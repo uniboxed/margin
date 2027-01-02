@@ -1,0 +1,24 @@
+/* A new version: a parcel, opened under the pointer. */
+.pixel .release-slot { position: relative; flex: none; height: 32px; margin: 0 2px 12px; z-index: 5; }
+.pixel .release-card { position: absolute; bottom: 0; width: 100%; background: var(--k-surface); box-shadow: var(--edge); color: var(--k-surface-fg); font-size: 15px; line-height: 20px; }
+.pixel .release-title { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; }
+.pixel .release-title > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .release-title svg.k-i { flex: none; width: 18px; height: 18px; }
+.pixel .release-controls { display: none; gap: 8px; padding: 4px 8px 10px; }
+.pixel .release-card:is(:hover, :focus-within, :focus-visible) { box-shadow: var(--edge), var(--lift); outline: none; }
+.pixel .release-card:is(:hover, :focus-within, :focus-visible) .release-controls { display: grid; }
+.pixel .release-controls button { height: 28px; padding: 0 8px 2px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: inherit; }
+.pixel .release-controls .restart { background: var(--plate); color: #fff; }
+.pixel .release-controls button:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
+.pixel .release-controls .restart:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+.pixel .release-controls button:active { padding: 2px 8px 0; box-shadow: none; }
+.pixel .release-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.pixel .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.pixel .release-controls .notes { display: grid; place-items: center; width: 28px; padding: 0 0 2px; }
+.pixel .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 5px; right: 6px; width: 22px; height: 22px; }
+.pixel .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.pixel .release-controls .notes:hover, .pixel .release-close:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
+.pixel .release-controls .notes:active, .pixel .release-close:active { padding: 2px 0 0; box-shadow: none; }
+.pixel .release-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) { .pixel .release-controls { animation: pixel-show 90ms steps(2, start); } }

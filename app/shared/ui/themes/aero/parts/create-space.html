@@ -1,0 +1,34 @@
+    <!-- Create a Space, drawn in the space's place in the colour it will get: a wizard's page, its question in blue, what's
+         asked, its two answers in the gray foot. A swipe toward the previous space takes it away (data-swipe-pane). -->
+    <m-if test="newSpace">
+      <section class="new-space" data-swipe-pane aria-label="Create a Space">
+        <div class="ns-head" aria-hidden="true"><!-- icon: space-new --><svg viewBox="0 0 24 24"></svg><span>New Space</span></div>
+        <h2 class="ns-title">Create a Space</h2>
+        <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
+        <div class="ns-page">
+          <span class="ns-label">Icon and name</span>
+          <div class="ns-name">
+            <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="ns-plus" viewBox="0 0 24 24" aria-hidden="true"></svg></span>
+            <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
+          </div>
+          <m-if test="newSpace.hasProfiles">
+            <span class="ns-label">{{newSpace.placeName}}</span>
+            <button class="ns-chip" title="Where this space’s tabs open" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>{{newSpace.profile}}</span><span class="ns-chevron" aria-hidden="true"></span></button>
+          </m-if>
+          <span class="ns-label">Window color</span>
+          <div class="ns-colors swatches" role="radiogroup" aria-label="Space color">
+            <m-for each="newSpace.colors" as="c">
+              <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+            </m-for>
+          </div>
+        </div>
+        <div class="ns-actions">
+          <button class="ns-create w-button primary" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create Space</button>
+          <button class="ns-cancel w-button" m-action="newSpace.cancel">Cancel</button>
+        </div>
+      </section>
+    </m-if>
+
+    <!-- A pull past the last space: light along the sidebar's edge and a round button that turns green once letting go makes
+         a space (Margin's m-pull, --m-pull, --m-pull-progress, m-pull-armed, m-pull-leaving). -->
+    <div class="pull-new" aria-hidden="true"><span class="pull-glow"></span><span class="pull-button"><!-- icon: plus --><svg viewBox="0 0 24 24"></svg></span></div>

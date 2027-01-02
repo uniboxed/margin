@@ -1,0 +1,249 @@
+/* Windows 11's look, drawn new for Margin's window: a title bar with the spaces, the address and the window's own cells, a
+   navigation pane on Mica, a taskbar with its start button and pinned apps in the middle. What each part is drawn after:
+   DESIGN.md. Here are its colours and what several parts share; each part's own rules are in parts/. Colours are the
+   system's own fills (black or white at a few percent), so they lie on any space's colour. */
+.arcadia.fluent {
+  --m-own-top: 1;
+  --space-default: #0067c0;
+  --k-font: Selawik, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --k-tint: 8%;
+  --k-base-light: #f1f3f8;
+  --k-base-dark: #1f2126;
+  --k-accent: #005fb8;
+  --k-fg: light-dark(#1a1a1a, #fff);
+  --k-muted: light-dark(#4d4d4d, #d2d2d2);
+  --k-hover: light-dark(rgb(0 0 0 / 4.5%), rgb(255 255 255 / 6%));
+  --k-press: light-dark(rgb(0 0 0 / 2.5%), rgb(255 255 255 / 4%));
+  --k-active: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 9%));
+  --k-behind: light-dark(rgb(0 0 0 / 3%), rgb(255 255 255 / 4.5%));
+  --k-line: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 9%));
+  --k-field: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 6.5%));
+  --k-field-hover: light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 9%));
+  --k-surface: light-dark(#f9f9f9, #2c2c2c);
+  --k-surface-fg: light-dark(#1a1a1a, #fff);
+  --k-surface-muted: light-dark(#5c5c5c, #cfcfcf);
+  --k-surface-line: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 9%));
+  --k-select: light-dark(rgb(0 0 0 / 4.5%), rgb(255 255 255 / 7%));
+  --k-page: light-dark(#f3f3f3, #202020);
+  --k-page-card: light-dark(#fbfbfb, #2b2b2b);
+  --k-shadow: 0 8px 16px rgb(0 0 0 / 14%), 0 0 1px rgb(0 0 0 / 22%);
+  --k-row: 36px;
+  --k-gap: 2px;
+  --k-row-pad: 12px;
+  --k-tile: 40px;
+  --k-r: 4px;
+  --k-r-field: 4px;
+  --k-r-card: 8px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-icon: 18px;
+  --k-icon-gap: 13px;
+  --k-mark: 18px;
+  --k-mark-s: 14px;
+  --k-mark-menu: 16px;
+  --k-sound: 1;
+  --pad: 6px;
+  --frame-radius: 8px;
+  --float-radius: 8px;
+  --k-strip: 48px;
+  --k-foot: max(48px, var(--k-tile) + 8px);
+  --k-inset: 0px;
+
+  /* The space's colour as the system draws an accent: dark enough for white words on it by day, light with black words at night. */
+  --w-own: color-mix(in srgb, var(--space-color) var(--k-own), var(--k-accent));
+  --accent: light-dark(oklch(from var(--w-own) min(l, .5) c h), oklch(from var(--w-own) max(l, .8) min(c, .12) h));
+
+  /* The system's own names for its fills. */
+  --w-ink: var(--k-surface-fg);
+  --w-dim: var(--k-surface-muted);
+  --w-flyout: light-dark(#f9f9f9, #2c2c2c);         /* acrylic, where nothing lies behind it to blur */
+  --w-dialog: light-dark(#fff, #2b2b2b);            /* a dialog's own sheet, and under it the strip with its buttons */
+  --w-base: light-dark(#f3f3f3, #202020);
+  --w-card: light-dark(#fbfbfb, #2b2b2b);           /* a card on a page of Margin's, its line, the pointer on it */
+  --w-card-hover: light-dark(#f6f6f6, #323232);
+  --w-stroke: light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 26%));
+  --w-stroke-flyout: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 9%));
+  --w-divider: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 8.5%));
+  --w-control: light-dark(#fefefe, #373737);        /* a button, a list, a field at rest; under the pointer; pressed */
+  --w-control-hover: light-dark(#f0f0f0, #454545);
+  --w-control-press: light-dark(#e8e8e8, #303030);
+  --w-control-off: light-dark(#f5f5f5, #333);
+  --w-ink-off: light-dark(#767676, #a0a0a0);
+  --w-input: light-dark(#fff, #1f1f1f);
+  --w-edge: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 8%));  /* a control's line, the lower one a little stronger */
+  --w-edge-low: light-dark(rgb(0 0 0 / 17%), rgb(255 255 255 / 5%));
+  --w-strong: light-dark(#868686, #9a9a9a);         /* a field's lower line, a switch's ring */
+  --w-lift: 0 2px 4px light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 14%));
+  --w-float: 0 0 0 1px var(--w-stroke-flyout), 0 8px 16px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 30%));
+  --w-dialog-lift: 0 0 0 1px light-dark(rgb(117 117 117 / 40%), rgb(117 117 117 / 40%)), 0 32px 64px light-dark(rgb(0 0 0 / 19%), rgb(0 0 0 / 38%)), 0 2px 21px light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 38%));
+  --w-red: #c42b1c;
+  --w-critical: light-dark(#c42b1c, #ff99a4);
+  --w-critical-ground: light-dark(#fde7e9, #442726);
+  --w-caution: light-dark(#9d5d00, #fce100);
+  --w-success: light-dark(#0f7b0f, #6ccb5f);
+  /* Fast out, slow in: what comes; in 83, 167 and 250 ms. */
+  --w-in: cubic-bezier(0, 0, 0, 1);
+  --w-fast: 167ms;
+  --w-focus: light-dark(#1a1a1a, #fff);
+  --drop: var(--accent);
+
+  /* What Margin draws itself (themes README): flyouts and dialogs of the same sheets. */
+  --own-paper: var(--w-base);
+  --own-ink: var(--k-surface-fg);
+  --own-line: var(--w-divider);
+  --own-surface: var(--w-card);
+  --own-key: var(--accent);
+  --own-on-key: var(--on-accent);
+  --own-lift: var(--w-lift);
+  --own-r: 8px;
+  --own-edge: 1px solid var(--w-stroke-flyout);
+  --own-font: var(--k-font);
+  --own-button: var(--w-control);
+  --own-on-button: var(--k-surface-fg);
+  --own-main: var(--accent);
+  --own-on-main: var(--on-accent);
+  --own-button-r: 4px;
+  --own-button-edge: 1px solid var(--w-edge);
+  --own-bar: var(--w-base);
+  --own-on-bar: var(--k-surface-fg);
+}
+/* (The space sliding in has its own colour: its accent the same way.) */
+.arcadia.look.fluent[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+.arcadia.fluent[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar {
+  --w-own: color-mix(in srgb, var(--space-color) var(--k-own), var(--k-accent));
+  --accent: light-dark(oklch(from var(--w-own) min(l, .5) c h), oklch(from var(--w-own) max(l, .8) min(c, .12) h));
+}
+
+/* Mica: the space's colour washed over the window from the pane's upper corner, a neighbour of it from the lower one: under
+   the title bar, the pane and the taskbar as one, never over the page. */
+.arcadia.fluent { --mica-x: 0%; --mica-far: 100%; }
+.arcadia.fluent[data-side="right"] { --mica-x: 100%; --mica-far: 0%; }
+.arcadia.fluent .card-edge::before,
+.arcadia.fluent .margin-sidebar::before {
+  content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(farthest-side at var(--mica-x) 0%, color-mix(in srgb, var(--space-shown) 15%, transparent), transparent), radial-gradient(farthest-side at var(--mica-far) 100%, color-mix(in srgb, oklch(from var(--space-shown) l c calc(h + 55)) 11%, transparent), transparent);
+}
+/* (Its ground drawn by Margin in a slide: the wash turns with the rest of the window, half way.) */
+.arcadia.fluent[m-space-blend-drawn][m-space-blend-past] :is(.card-edge, .margin-sidebar)::before { --space-shown: var(--space-to); }
+.arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
+  left: var(--k-x); right: auto; width: 100vw; --over: max(var(--width), var(--library-width) * var(--lib-p)); --cut: var(--over);
+  clip-path: polygon(0 0, 100% 0, 100% var(--k-top), var(--cut) var(--k-top), var(--cut) calc(100% - var(--k-foot)), 100% calc(100% - var(--k-foot)), 100% 100%, 0 100%);
+}
+.arcadia.fluent[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
+  --cut: calc(100% - var(--over));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 calc(100% - var(--k-foot)), var(--cut) calc(100% - var(--k-foot)), var(--cut) var(--k-top), 0 var(--k-top));
+}
+/* (And in what the page's round corner leaves of its square: the same wash, at its own place in the window.) */
+.arcadia.fluent .card-edge::before { z-index: 0; inset: 0 auto auto 0; width: var(--frame-radius); height: var(--frame-radius); border-radius: 0; background-size: 100vw 100vh; background-position: calc(-1 * var(--card-left)) calc(-1 * var(--card-top)); -webkit-mask: radial-gradient(circle at 100% 100%, transparent calc(var(--frame-radius) - .5px), #000 var(--frame-radius)); mask: radial-gradient(circle at 100% 100%, transparent calc(var(--frame-radius) - .5px), #000 var(--frame-radius)); }
+.arcadia.fluent[data-side="right"] .card-edge::before { inset: 0 0 auto auto; background-position: right calc(-1 * var(--card-left)) top calc(-1 * var(--card-top)); -webkit-mask: radial-gradient(circle at 0 100%, transparent calc(var(--frame-radius) - .5px), #000 var(--frame-radius)); mask: radial-gradient(circle at 0 100%, transparent calc(var(--frame-radius) - .5px), #000 var(--frame-radius)); }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"], .library-wide, [m-library-wide-slide]) .card-edge::before { content: none; }
+/* The page: a layer on it, its corner by the pane round, the window's edges its own. */
+.arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--frame-radius) 0 0 0; }
+.arcadia.fluent[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 var(--frame-radius) 0 0; }
+.fluent .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+/* (Hidden or out: on the page itself, so the flyout lies over it.) */
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+.arcadia.fluent.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { outline: 1px solid var(--k-line); }
+/* Out over the page: a flyout. */
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 1px solid var(--w-stroke-flyout); box-shadow: 0 8px 16px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 34%)); }
+.arcadia.fluent.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--w-stroke-flyout), var(--panel-shade); } /* (The card's own line goes round them both.) */
+.arcadia.fluent .resizer::after { top: 0; bottom: 0; right: 4px; width: 2px; border-radius: 0; background: var(--accent); }
+.arcadia.fluent[data-side="right"] .resizer::after { right: auto; left: 4px; }
+.arcadia.fluent .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+
+/* A letter for a page with no icon: white, or black on a light color. */
+.arcadia.fluent .avatar.letter:not(.busy > *) { color: oklch(from var(--letter, var(--accent)) calc((.62 - l) * 1000) 0 0); }
+
+/* The button, wherever a dialog, a card or a page has one: white, its lower line a little stronger; the main one in the accent. */
+.arcadia.fluent :is(.w-button, [m-startup-action], [m-restore-action]) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
+  min-width: 96px; min-height: 32px; padding: 4px 12px 5px;
+  border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px;
+  background: var(--w-control); background-clip: padding-box; box-shadow: none; color: var(--w-ink);
+  font: 400 14px/20px var(--k-font); text-align: center; white-space: nowrap; transition: background-color 83ms linear;
+}
+.arcadia.fluent :is(.w-button, [m-startup-action], [m-restore-action]):hover:not(:disabled) { background: var(--w-control-hover); background-clip: padding-box; color: var(--w-ink); }
+.arcadia.fluent :is(.w-button, [m-startup-action], [m-restore-action]):active:not(:disabled) { background: var(--w-control-press); background-clip: padding-box; border-bottom-color: var(--w-edge); color: var(--w-dim); }
+.arcadia.fluent .w-button.primary { border-color: light-dark(rgb(255 255 255 / 8%), rgb(255 255 255 / 8%)); border-bottom-color: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 14%)); background: var(--accent); background-clip: border-box; color: var(--on-accent); }
+.arcadia.fluent .w-button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 92%, var(--w-dialog)); background-clip: border-box; color: var(--on-accent); }
+.arcadia.fluent .w-button.primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 80%, light-dark(#000000, var(--w-dialog))); background-clip: border-box; border-color: transparent; color: var(--on-accent); }
+.arcadia.fluent .w-button.danger { color: var(--w-critical); }
+.arcadia.fluent .w-button:disabled { background: var(--w-control-off); color: var(--w-ink-off); }
+/* The keys: the system's two lines, dark round light (light round dark at night). */
+.arcadia.fluent :is(.w-button, [m-startup-action], [m-restore-action]):focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .arcadia.fluent :is(.w-button, [m-startup-action], [m-restore-action]) { transition: none; } }
+
+@media (prefers-contrast: more) {
+  .arcadia.fluent { --w-edge: var(--w-ink); --w-edge-low: var(--w-ink); --w-stroke: var(--w-ink); --w-stroke-flyout: var(--w-ink); --w-divider: var(--w-ink); --w-strong: var(--w-ink); }
+}
+
+@keyframes fluent-in { from { opacity: 0; } }
+@keyframes fluent-out { to { opacity: 0; } }
+@keyframes fluent-rise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes fluent-drop { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes fluent-down { from { transform: translateY(-14px); } }
+@keyframes fluent-dialog { from { opacity: 0; transform: scale(1.05); } }
+
+/* What Margin draws itself. First the browser's own controls: the list with its thin chevron, the check box, the slider, the
+   scroll bar that's a thin line. */
+@layer margin-controls {
+  ::selection { background: light-dark(#0067c0, #2f7fd1); color: #fff; }
+  select { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: 32px; padding: 0 32px 1px 11px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: linear-gradient(45deg, transparent 43%, var(--w-dim) 44% 56%, transparent 57%) right 16px top 12px / 6px 6px no-repeat, linear-gradient(-45deg, transparent 43%, var(--w-dim) 44% 56%, transparent 57%) right 11px top 12px / 6px 6px no-repeat, var(--w-control); color: var(--w-ink); font: 400 14px/20px var(--k-font); text-overflow: ellipsis; }
+  select:hover { background-color: var(--w-control-hover); }
+  select:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+  option { background: var(--w-flyout); color: var(--w-ink); }
+  input[type="checkbox"] { -webkit-appearance: none; appearance: none; position: relative; flex: none; box-sizing: border-box; width: 20px; height: 20px; margin: 0; border: 1px solid var(--w-strong); border-radius: 4px; background: light-dark(rgb(0 0 0 / 2.5%), rgb(0 0 0 / 10%)); }
+  input[type="checkbox"]:where(:enabled):hover { background: var(--k-select); }
+  input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+  input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6px; top: 2px; box-sizing: content-box; width: 4px; height: 9px; border: solid var(--on-accent); border-width: 0 1.5px 1.5px 0; border-radius: 0; background: none; transform: rotate(43deg); }
+  input[type="checkbox"]:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; height: 24px; background: linear-gradient(var(--w-strong), var(--w-strong)) center / 100% 4px no-repeat; border-radius: 2px; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 20px; height: 20px; border: 1px solid var(--w-edge); border-radius: 50%; background: radial-gradient(circle, var(--accent) 5.5px, light-dark(#fff, #454545) 6px); box-shadow: 0 1px 3px rgb(0 0 0 / 18%); }
+  input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--accent) 6.5px, light-dark(#fff, #454545) 7px); }
+  input[type="range"]:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { min-height: 32px; border: 5px solid transparent; border-radius: 6px; background: light-dark(#868686, #9f9f9f); background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { border-width: 3px; background: light-dark(#6e6e6e, #b4b4b4); background-clip: padding-box; }
+}
+/* Then every panel: a dialog's sheet, the system's buttons, boxes with their lower line, plates for rows. */
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 8px; background: var(--w-base); box-shadow: var(--w-dialog-lift); color: var(--w-ink); }
+  .ui-bar { background: none; color: var(--w-ink); }
+  .ui-title { color: var(--w-ink); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-close { display: grid; place-items: center; width: 40px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--w-ink); opacity: 1; }
+  .ui-close:hover { background: var(--w-red); color: #fff; }
+  .ui-heading { color: var(--w-ink); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-button { box-sizing: border-box; min-height: 32px; padding: 0 12px 1px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--w-control); box-shadow: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--w-control-hover); color: var(--w-ink); }
+  .ui-button:enabled:active { background: var(--w-control-press); color: var(--w-dim); transform: none; }
+  .ui-button:disabled { background: var(--w-control-off); color: var(--w-ink-off); opacity: 1; }
+  .ui-main { border-color: rgb(255 255 255 / 8%); border-bottom-color: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 14%)); background: var(--accent); color: var(--on-accent); }
+  .ui-main:enabled:is(:hover, :active) { background: color-mix(in srgb, var(--accent) 92%, var(--w-dialog)); color: var(--on-accent); }
+  .ui-main:enabled:active { background: color-mix(in srgb, var(--accent) 80%, light-dark(#000000, var(--w-dialog))); }
+  .ui-danger { color: var(--w-critical); }
+  .ui-danger:enabled:hover { color: var(--w-critical); }
+  .ui-tool, .ui-tab { border: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--w-ink); font-weight: 400; }
+  :is(.ui-tool, .ui-tab):enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-select); color: var(--w-ink); }
+  :is(.ui-tool, .ui-tab):enabled:active { background: var(--k-press); color: var(--w-dim); transform: none; }
+  .ui-tool.ui-on { background: var(--k-active); }
+  /* (Its line a box of its own: a gradient in its ground would count as the words' ground.) */
+  .ui-tab.ui-on { position: relative; background: var(--k-press); color: var(--w-ink); }
+  .ui-tab.ui-on::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: var(--accent); }
+  :is(.ui-button, .ui-tool, .ui-tab, .ui-close, .ui-link, .ui-switch):focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+  .ui-tool:disabled { opacity: .45; }
+  .ui-link { background: none; color: var(--accent); text-decoration: none; }
+  .ui-link:hover { background: var(--k-select); color: var(--accent); }
+  .ui-field { box-sizing: border-box; height: 32px; min-height: 32px; padding: 0 11px 1px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-strong); border-radius: 4px; background: var(--w-control); box-shadow: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+  .ui-field::placeholder { color: var(--w-dim); opacity: 1; }
+  .ui-field:hover { background: var(--w-control-hover); }
+  .ui-field:focus { outline: 0; border-bottom-color: var(--accent); background: var(--w-input); box-shadow: inset 0 -1px 0 var(--accent); }
+  .ui-switch { box-sizing: border-box; width: 40px; height: 20px; padding: 0; border: 1px solid var(--w-strong); border-radius: 10px; background: light-dark(rgb(0 0 0 / 2.5%), rgb(0 0 0 / 10%)); }
+  .ui-switch::after { width: 12px; height: 12px; left: 3px; top: 3px; border-radius: 50%; background: light-dark(#5d5d5d, #cecece); box-shadow: none; }
+  .ui-switch.ui-on { border-color: var(--accent); background: var(--accent); }
+  .ui-switch.ui-on::after { background: var(--on-accent); }
+  .ui-row { border-radius: 4px; }
+  .ui-note { color: var(--w-dim); opacity: 1; }
+  .ui-foot { border-color: var(--w-divider); background: none; }
+}

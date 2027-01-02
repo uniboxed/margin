@@ -1,0 +1,62 @@
+/* The options: a window for each group, its name on a plate; in it a word, a line of dots, what it's set to, and under them
+   what it does. A switch is [ON] and [OFF]; what's to press is a key. */
+.pixel .settings-form { color: var(--fg); font: 15px/20px var(--k-font); }
+.pixel .setting-group { position: relative; margin: 0 0 24px; }
+.pixel .group-label { position: relative; z-index: 1; box-sizing: border-box; width: fit-content; max-width: calc(100% - 20px); height: 24px; margin: 0 0 -11px 10px; padding: 0 8px; overflow: hidden; background: light-dark(#2b2340, #5a549a); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%); color: #fff; font: 400 15px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.pixel .setting-rows { box-sizing: border-box; padding: 12px 16px; background: var(--card); box-shadow: var(--edge), inset 0 0 0 2px var(--card), inset 0 0 0 4px var(--inner); }
+.pixel .group-label + .setting-rows { padding-top: 20px; }
+.pixel .setting { display: grid; grid-template-columns: auto minmax(8px, 1fr) auto; align-items: center; gap: 0 10px; margin: 0; padding: 5px 0; }
+.pixel .setting > .words { display: contents; }
+.pixel .setting .label { grid-area: 1 / 1; padding: 5px 0; overflow-wrap: anywhere; }
+.pixel .px-dots { grid-area: 1 / 2; height: 2px; background: repeating-linear-gradient(90deg, var(--border) 0 2px, transparent 2px 6px); }
+.pixel .setting > :not(.words) { grid-area: 1 / 3; justify-self: end; }
+.pixel .settings-form .help { grid-area: 2 / 1 / auto / -1; max-width: 520px; padding-bottom: 4px; color: var(--muted); text-wrap: pretty; }
+.pixel .settings-form .help.error { color: light-dark(#b0133a, #ff8fa8); }
+/* (A button with nothing before it: its note takes the name's place.) */
+.pixel .words > .help:first-child { grid-area: 1 / 1 / auto / 3; padding: 0; }
+.pixel .setting.joined { padding-top: 0; }
+.pixel .setting.stacked { grid-template-columns: minmax(0, 1fr); }
+.pixel .setting.stacked > :is(.words, textarea) { grid-area: auto; justify-self: stretch; }
+.pixel .setting.stacked .px-dots { display: none; }
+.pixel .setting.disabled > :not(.words), .pixel .setting.disabled .label { opacity: .5; }
+.pixel .setting.info { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; color: var(--muted); }
+.pixel .setting.info > * { justify-self: auto; }
+.pixel .setting.info.ready { color: var(--fg); }
+.pixel .setting.info .ready-mark { flex: none; width: 18px; height: 18px; margin-top: 1px; padding: 0; background: none; color: light-dark(#1f6b45, #7fe0a8); }
+.pixel .setting.theme-own .label::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 3px 0; background: var(--tip); }
+.pixel .settings-form :is(select, input:not(.toggle, .color), textarea) { box-sizing: border-box; height: 30px; padding: 0 10px; border: 0; border-radius: 0; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--edge-ink), inset 0 5px 0 light-dark(rgb(43 35 64 / 8%), rgb(0 0 0 / 34%)); color: var(--fg); caret-color: var(--accent); font: inherit; outline: none; }
+.pixel .settings-form .setting :is(select, input, textarea):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.pixel .settings-form .setting select { -webkit-appearance: none; appearance: none; max-width: min(340px, 60cqi); padding: 0 30px 3px 10px; overflow: hidden; text-overflow: ellipsis; cursor: default;
+  background: linear-gradient(var(--fg), var(--fg)) calc(100% - 10px) 10px / 10px 2px no-repeat, linear-gradient(var(--fg), var(--fg)) calc(100% - 12px) 12px / 6px 2px no-repeat, linear-gradient(var(--fg), var(--fg)) calc(100% - 14px) 14px / 2px 2px no-repeat, var(--key);
+  box-shadow: inset 0 0 0 2px var(--edge-ink), inset 0 -5px 0 light-dark(rgb(43 35 64 / 14%), rgb(0 0 0 / 30%)); }
+.pixel .settings-form .setting select:hover:not(:disabled) { background-color: color-mix(in srgb, var(--key) 90%, var(--fg)); }
+.pixel .settings-form input.number { width: 84px; }
+.pixel .settings-form textarea { height: auto; min-height: 76px; padding: 10px 10px 8px; resize: vertical; }
+.pixel .settings-form :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.pixel .settings-form input.color { box-sizing: border-box; width: 48px; height: 28px; padding: 4px; border: 0; border-radius: 0; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--edge-ink); cursor: default; }
+.pixel .settings-form input.shortcut { width: 136px; text-align: center; cursor: default; }
+.pixel .settings-form input.shortcut.recording { background: var(--k-active); box-shadow: inset 0 0 0 2px var(--accent); }
+/* [ON] and [OFF]. */
+.pixel .px-switch { position: relative; display: block; width: 64px; height: 22px; margin-right: 2px; }
+.pixel .settings-form input.toggle { -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 64px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 0; background: linear-gradient(90deg, var(--slot) 50%, light-dark(#655d7b, #5a549a) 50%); box-shadow: var(--edge); cursor: default; }
+.pixel .settings-form input.toggle:checked { background: linear-gradient(90deg, var(--plate) 50%, var(--slot) 50%); }
+.pixel .settings-form label.setting:hover input.toggle:not(:disabled) { background: linear-gradient(90deg, var(--k-select) 50%, light-dark(#554d6b, #6a63b0) 50%); }
+.pixel .settings-form label.setting:hover input.toggle:checked:not(:disabled) { background: linear-gradient(90deg, color-mix(in srgb, var(--plate) 88%, #000) 50%, var(--k-select) 50%); }
+.pixel .settings-form input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; box-shadow: var(--edge); }
+.pixel .px-switch svg { position: absolute; inset: 0; width: 64px; height: 22px; shape-rendering: crispEdges; pointer-events: none; }
+.pixel .px-on { fill: var(--muted); }
+.pixel .px-off { fill: #fff; }
+.pixel .px-switch :checked + svg .px-on { fill: #fff; }
+.pixel .px-switch :checked + svg .px-off { fill: var(--muted); }
+.pixel .setting-button { flex: none; max-width: min(320px, 56cqi); min-height: 30px; padding: 2px 12px 5px; border: 0; border-radius: 0; background: var(--key); box-shadow: var(--edge), var(--key-lip); margin: 2px; color: var(--fg); font: inherit; }
+.pixel .setting-button:hover { background: color-mix(in srgb, var(--key) 90%, var(--fg)); }
+.pixel .setting-button:active { padding: 5px 12px 2px; box-shadow: var(--edge); }
+.pixel .setting-button:disabled { padding: 2px 12px 5px; background: none; box-shadow: var(--edge); opacity: .5; }
+.pixel .setting-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* As narrow as a pane: what it's set to under its name. */
+@container (max-width: 380px) {
+  .pixel .setting:not(.info, .stacked) { grid-template-columns: minmax(0, 1fr) auto; }
+  .pixel .setting .px-dots { display: none; }
+  .pixel .setting > :not(.words) { grid-area: 1 / 2; }
+  .pixel .words > .help:first-child { grid-area: 1 / 1; }
+}

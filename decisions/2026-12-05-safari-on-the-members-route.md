@@ -1,6 +1,6 @@
 # A Safari profile on the members route is hosted again (`fix/safari-members-route`, 2026-12-05)
 
-On Tirth's Mac on 2026-12-05 (17:17–17:25), a test build's adoption loop held his second Safari profile at members
+On a real Mac on 2026-12-05 (17:17–17:25), a test build's adoption loop held the second Safari profile at members
 (routes.json), and from then on every open of it failed. The hold itself is #136's (a hold names the build that made
 it). This is the route: a profile that really steps down to members must still be hosted. Each failure, from the
 log, and what was wrong:
@@ -62,7 +62,7 @@ the sweep's closes waited for. Core: `acquire.rs`, `api.rs` and `close/tests.rs`
 fix, with the real log's own lines ("no full-screen Space of its own within 6 s", "strip 51 3 times within 5 s").
 
 **Not checked on the real screen.** Reproducing it needs Safari to restore a member window into Margin's Space, which
-means quitting Tirth's Safari mid-hosting. The stand-ins play the window server as the log shows it.
+means quitting a person's Safari mid-hosting. The stand-ins play the window server as the log shows it.
 
 **Left:** adoption keeps a window that's still full screen in window mode. With its toolbar now its own it stays put,
 but its next "full screen tried again" asks a window that's already full screen. Treating such an adopted window as a

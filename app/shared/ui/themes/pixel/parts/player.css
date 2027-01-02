@@ -1,0 +1,63 @@
+/* What's playing: a cassette deck in one strip. Under the pointer it grows upward: its whole name, who it's by, and
+   whatever else plays; the strip itself stays where it is. */
+.pixel .mini-player { position: relative; z-index: 4; flex: none; container-type: inline-size; height: 36px; margin: 0 2px 12px; background: var(--k-surface); box-shadow: var(--edge); }
+.pixel .mini-deck { position: absolute; inset: auto -2px -2px; display: flex; flex-direction: column-reverse; gap: 6px; max-height: min(276px, 80vh); padding: 2px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.pixel .mini-card { position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 72px; padding: 36px 4px 0; border-radius: 0; background: var(--k-surface); box-shadow: 0 -2px 0 var(--edge-ink), 0 2px 0 var(--edge-ink), -2px 0 0 var(--edge-ink), 2px 0 0 var(--edge-ink); color: var(--k-surface-fg); }
+.pixel .mini-player svg { pointer-events: none; }
+.pixel .mini-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 2px; border-radius: 0; color: inherit; font-size: 15px; line-height: 20px; text-align: left; }
+.pixel .px-tape { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 48px; height: 24px; padding: 0 3px; background: var(--plate); box-shadow: inset 0 0 0 2px var(--edge-ink), inset 0 5px 0 rgb(255 255 255 / 28%); clip-path: polygon(0 2px, 2px 2px, 2px 0, 46px 0, 46px 2px, 48px 2px, 48px 22px, 46px 22px, 46px 24px, 2px 24px, 2px 22px, 0 22px); }
+.pixel .mini-art { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 0; object-fit: cover; }
+.pixel .mini-art.letter { background: var(--letter, var(--accent)); color: #fff; font-size: 10px; line-height: 16px; }
+.pixel .px-reel { position: relative; flex: none; width: 10px; height: 10px; background: #fff; }
+.pixel .px-reel::before, .pixel .px-reel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#2b2340, #2b2340) 4px 0 / 2px 10px no-repeat, linear-gradient(#2b2340, #2b2340) 0 4px / 10px 2px no-repeat; }
+.pixel .px-reel::after { background: linear-gradient(#2b2340, #2b2340) 2px 2px / 2px 2px no-repeat, linear-gradient(#2b2340, #2b2340) 6px 2px / 2px 2px no-repeat, linear-gradient(#2b2340, #2b2340) 4px 4px / 2px 2px no-repeat, linear-gradient(#2b2340, #2b2340) 2px 6px / 2px 2px no-repeat, linear-gradient(#2b2340, #2b2340) 6px 6px / 2px 2px no-repeat; opacity: 0; }
+/* (The reels turn as it starts, and under the pointer: a loop that never ends is a screen that never rests.) */
+@media (prefers-reduced-motion: no-preference) {
+  .pixel .mini-card:not(.paused) .px-reel::before { animation: pixel-frame-a 600ms steps(1) 14; }
+  .pixel .mini-card:not(.paused) .px-reel::after { animation: pixel-frame-b 600ms steps(1) 14; }
+  .pixel .mini-card:not(.paused):hover .px-reel::before { animation: pixel-frame-c 600ms steps(1) infinite; }
+  .pixel .mini-card:not(.paused):hover .px-reel::after { animation: pixel-frame-d 600ms steps(1) infinite; }
+}
+@keyframes pixel-frame-a { 50% { opacity: 0; } }
+@keyframes pixel-frame-b { 50% { opacity: 1; } }
+@keyframes pixel-frame-c { 50% { opacity: 0; } }
+@keyframes pixel-frame-d { 50% { opacity: 1; } }
+.pixel .px-song { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .mini-text { position: absolute; left: 10px; right: 34px; top: 4px; height: 30px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
+.pixel .mini-title, .pixel .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 15px; }
+.pixel .mini-sub { color: var(--k-surface-muted); }
+.pixel .mini-controls { flex: none; display: flex; }
+.pixel .mini-btn { position: relative; display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border-radius: 0; color: inherit; }
+.pixel .mini-btn svg.k-i { width: 18px; height: 18px; }
+.pixel .mini-btn:disabled { opacity: .35; pointer-events: none; }
+.pixel .mini-btn:not(.muted) .k-off, .pixel .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.pixel .mini-btn:enabled:active svg { transform: translateY(2px); }
+.pixel .mini-dismiss { position: absolute; z-index: 1; top: 6px; right: 6px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; color: inherit; }
+.pixel .mini-dismiss svg.k-i { width: 15px; height: 15px; }
+.pixel .mini-card button:enabled:is(:hover, :focus-visible) { background: var(--k-select); }
+.pixel .mini-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pixel .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 38px) 2px 2px); overflow: clip; }
+.pixel .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-text, .mini-dismiss) { visibility: hidden; pointer-events: none; }
+/* (A slim sidebar: the cassette's icon alone, the song and Play.) */
+@container (max-width: 214px) {
+  .pixel .px-reel { display: none; }
+  /* (The song and Play; the others come beside it with the pointer. Play stands last, so it stays where it is.) */
+  .pixel .mini-btn[aria-label="Play or pause"] { order: 1; }
+  .pixel .mini-player:not(:hover, :has(:focus-visible)) .mini-btn:not([aria-label="Play or pause"]) { display: none; }
+  .pixel .px-tape { width: 24px; padding: 0 4px; clip-path: none; }
+  .pixel .mini-card { padding-inline: 2px; }
+}
+.pixel .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { background: var(--frame); box-shadow: var(--edge); }
+.pixel .mini-player:is(:hover, :has(:focus-visible)) .px-song { visibility: hidden; }
+/* More of them: the edges of the cassettes behind. */
+.pixel .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; left: 4px; right: 4px; top: -7px; height: 5px; background: var(--k-surface); box-shadow: 0 -2px 0 var(--edge-ink), -2px 0 0 var(--edge-ink), 2px 0 0 var(--edge-ink); pointer-events: none; }
+.pixel .mini-player:is(:hover, :has(:focus-visible))::before { opacity: 0; }
+/* (Whole cards, with their gaps, in a low window.) */
+@media (max-height: 480px) { .pixel .mini-deck { max-height: 232px; } }
+@media (max-height: 395px) { .pixel .mini-deck { max-height: 154px; } }
+@media (max-height: 315px) { .pixel .mini-deck { max-height: 76px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pixel .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { animation: pixel-deck 100ms steps(4); }
+}
+@keyframes pixel-deck { from { clip-path: inset(calc(100% - 38px) 0 0); } to { clip-path: inset(0); } }
+.pixel.creating .margin-sidebar .mini-player { display: none; }

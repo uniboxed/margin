@@ -374,6 +374,12 @@ impl AppWindow {
         .as_bool()
     }
 
+    /// Its close asked as its close button asks it (`AppEvent::CloseAsked`), in the message loop's own turn.
+    pub fn ask_close(&self) {
+        // SAFETY: posting to our own window.
+        let _ = unsafe { PostMessageW(Some(self.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+    }
+
     /// Whether it's full screen (`toggle_full_screen`).
     pub fn full_screen(&self) -> bool {
         self.state.full_screen.get()

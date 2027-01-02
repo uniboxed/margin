@@ -1,4 +1,4 @@
-//! The rows of shell/tests/host-model-tests.swift `windowKindsTests` (each a case a real session showed), and the
+//! The rows the Mac's own tests had until 2026-12-23 (`windowKindsTests`, each a case a real session showed), and the
 //! helper kind's own (Weather, 2026-11-18 13:30).
 
 use super::*;
@@ -7,7 +7,7 @@ fn r(x: f64, y: f64, w: f64, h: f64) -> Rect {
     Rect::new(x, y, w, h)
 }
 
-// His display (15:19): the full-screen area and the page area beside a 260 pt sidebar.
+// A 14-inch MacBook Pro's display: the full-screen area and the page area beside a 260 pt sidebar.
 const AREA: Rect = Rect::new(0.0, 33.0, 1512.0, 949.0);
 const PAGE: Rect = Rect::new(260.0, 41.0, 1244.0, 933.0);
 const DESK: Rect = Rect::new(100.0, 100.0, 1200.0, 800.0);
@@ -207,6 +207,20 @@ fn rows() -> Vec<Row> {
             app: app(true, &[]),
             want: vec![(71265, Main)],
             why: vec![],
+        },
+        Row {
+            name: "a hosted dialog-subrole window keeps its place when a settings panel opens",
+            windows: vec![
+                Window { subrole: Some("AXDialog".into()), ..std(10, PAGE, Margin, Some(true), Some(true)) },
+                Window {
+                    ax_main: true,
+                    ax_focused: true,
+                    ..std(12, r(485.0, 335.0, 836.0, 600.0), Margin, Some(true), Some(false))
+                },
+            ],
+            app: app(true, &[10]),
+            want: vec![(10, Main), (12, Auxiliary)],
+            why: vec![(10, "dialog-subrole")],
         },
         Row {
             name: "Dictionary's spares transient, its real window main",
@@ -460,7 +474,7 @@ fn rows() -> Vec<Row> {
             why: vec![(147914, "quick window")],
         },
         Row {
-            // (Tirth's Mac, 2026-12-05 17:20: the platform's quick set held the hosted full-screen Safari window's
+            // (2026-12-05: the platform's quick set held the hosted full-screen Safari window's
             // toolbar window; read as the person's own, it was put away to the Desktop again and again, and the hosted
             // window kept being found out of Margin's Space.)
             name: "the platform's quick set naming a hosted window's toolbar or the hosted window itself: never the person's",
@@ -659,6 +673,25 @@ fn with_the_hosted_window_gone_a_new_one_is_its_replacement_not_a_helper() {
     windows[0].on_screen = Some(false);
     windows[1].bounds = windows[0].bounds;
     assert_eq!(classify(&windows, &facts, &placement())[&91222].kind, Main);
+}
+
+#[test]
+fn only_a_visible_new_main_can_replace_the_splash_it_overlapped() {
+    let mut facts = app(true, &[100]);
+    facts.launch_windows.insert(101);
+    let mut next = std(101, DESK, Margin, Some(true), Some(true));
+    next.ax_main = true;
+    let splash = std(100, PAGE, Margin, Some(true), Some(false));
+    assert_eq!(classify(&[splash.clone(), next.clone()], &facts, &placement())[&101].kind, Leftover);
+    facts.closed.insert(100);
+    assert_eq!(classify(&[splash, next.clone()], &facts, &placement())[&101].kind, Main);
+    let other = std(102, PAGE, Margin, Some(true), Some(true));
+    assert_eq!(classify(&[other, next.clone()], &facts, &placement())[&101].kind, Leftover);
+    next.ax_main = false;
+    assert_eq!(classify(&[next.clone()], &facts, &placement())[&101].kind, Leftover);
+    next.ax_main = true;
+    next.minimized = Some(true);
+    assert_ne!(classify(&[next], &facts, &placement())[&101].kind, Main);
 }
 
 #[test]

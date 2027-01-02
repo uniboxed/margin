@@ -1,8 +1,22 @@
 # The hosting core (design, 2026-11-17)
 
-Asked by Tirth on 2026-11-17, after a day of app-by-app fixes: "if we keep having these issues with every
-app, this is not going to work. We have to address each issue properly and generically, and create a better
-framework to address these issues."
+**Since 2026-12-23 the Mac hosts ordinary windows on a Desktop of its own (`docs/WINDOWED-HOSTING.md`), and none of the
+engine below runs there any more:** no full-screen Space, tile, slot or parked Space, no model, reconciler or window kinds.
+Still holds: the principles (look, don't assume; no app by its bundle id, but for Apple TV's full screen at its start:
+`FullAtStart`), the behaviour test app, and margin-core's `host` module, which drives Windows' engine; the Mac asks it only which
+of an app's windows to host, whether a running app is the launch it knows, and for its waits. The text below is as it was written.
+
+**2026-12-18: one route.** The engine hosts by one route only, from macOS 27: a launch assigned its Space (process
+placement: window mode, parking by hiding, `.ordinary`) and the single full-screen Space's group (`FullScreenGroup`,
+the Dock's add-tile, placeholder tiles, the leftover Spaces' sweep, the Accessibility full-screen ask as its fallback).
+The route before it is gone: the early full-screen path, a window moved into Margin's Space as a member by the bridge,
+private Spaces for parked windows, the tiles' live resize and the anchors (`decisions/2026-12-18-remove-route-before-27.md`). The
+reconciler, the observed model, the kinds and the behaviour framework below are unchanged; where this document
+describes the removed primitives (the early path, bridged moves, private Spaces, "Live resize: tiles in Margin's Space"
+and "Anchors"), it is the history of that route.
+
+Asked for on 2026-11-17, after a day of app-by-app fixes: one framework that answers each kind of trouble once, for
+every app.
 
 This document is the contract for two pieces built against it:
 
@@ -55,12 +69,13 @@ Each row was fixed where it hurt, and the next app found the next gap.
 
    | Observed vs desired | Correction |
    |---|---|
+   | no `main` window, selected launch | give the application one activation. Pause acquisition while it asks a question, up to 60 s. A switch, close or timeout leaves the alert with its app. |
    | no `main` window, app running | ask the app to reopen (as a Dock-icon click: `kAEReopenApplication` / LaunchServices open), then wait for one |
-   | app not running | launch it (no Dock icon) |
+   | app not running | follow the user's Dock preference and the full-screen result for this app version |
    | `main` in its own full-screen Space | place it from there (reserve, move, destroy) |
    | `main` full screen with no Space of its own | take it out, then ask again |
    | `main` not full screen and the app can go full screen | ask, from a Space where macOS takes it |
-   | `main` can't go full screen | window mode: frame it into the page area (first, when it refuses only for having no Dock icon: its app given its Dock icon and shown full screen, `host/docked.rs`) |
+   | `main` can't go full screen | check whether it needs its Dock icon in place or from launch. Use window mode inside the page for apps that still decline. |
    | `main` in no Space / another Space while shown | put it back in Margin's Space (after macOS's transition is over) |
    | `main` in Margin's current Space but off screen | bring the app forward (activate, raise), then look again |
    | `main` replaced (a new `main`-kind window appeared, the old one went or is ordered out) | adopt the new one; never fight the app |
@@ -91,7 +106,9 @@ Each row was fixed where it hurt, and the next app found the next gap.
 - `HostEngine` keeps its public API (`open`, `show`, `close`, `pageRectChanged`, `parkShown`, `quitAll`, the
   events) so `HostedSession`, the shell and the UI don't change; its internals become: update desired →
   reconcile until settled or budget spent → emit events. The existing primitives (early path, freeze, edge
-  reservation, bridged moves, private Spaces, AX framing) stay as the corrections' building blocks.
+  reservation, bridged moves, private Spaces, AX framing) stay as the corrections' building blocks. (Since 2026-12-18:
+  the freeze, edge reservation, process placement, the single Space's group and AX framing; the early path, bridged
+  moves and private Spaces went with the route before macOS 27.)
 - Logging: one line per correction (`host: <app>: <observed> → <correction> (<budget left>)`) and one per
   settle/fallback, so a real session's log reads as a story.
 
@@ -127,12 +144,14 @@ Classes from the table above, to start:
 | restores windows (normal / full screen / both, n of them) | `restore` | Safari, Maps, WhatsApp, Mail |
 | outlives its window (runs with none after its window closes) | `windowless` | Maps |
 | attempts automatic termination when hidden | `autoTerminate` | Maps |
+| first document waits for a modal alert | `asks=launch` | first-run questions |
 | main window is a dialog-role window | `dialogMain` | Phone |
-| orders its window out / never orders it in until activated | `ordersOut` | Phone |
-| replaces its main window periodically / keeps a twin | `replacesWindow` | Messages |
+| orders its window out / only creates or shows it after activation | `ordersOut` | Phone |
+| replaces a chooser or splash with a document / remakes its window / keeps a twin | `replacesWindow` | Xcode, Messages |
 | AX busy for N s after launch | `axBusy` | Mail |
-| leaves a toolbar strip after full screen | `strip` | Mail |
+| leaves a strip after full screen / attached second row / title row clipped until resize | `strip` | Mail, Music |
 | extra auxiliary window (settings) / over the sidebar | `auxiliary` | Mail |
+| requires the Dock icon at launch or while running | `implicitFullScreen` | Games, Reminders |
 | can't go full screen / fixed size | `noFullScreen`, `fixedSize` | Calculator, Phone |
 | opens extra windows on demand (like a profile wake) | `extraWindow` | Safari |
 
@@ -152,9 +171,9 @@ world and the suite, and the suite fails without the fix.**
 
 ## A smoke run on the person's own apps
 
-Some behaviours will only ever show with real apps. With Tirth's OK (not given yet), a separate, opt-in run
-hosts a fixed list of his apps while he's away, after recording each app's saved window state
-(`defaults read <id>`) and puts it back after. Until he says yes, only Chameleon is used.
+Some behaviours will only ever show with real apps. A separate, opt-in run (not made yet) would host a fixed list of the
+person's apps, recording each app's saved window
+state first (`defaults read <id>`) and putting it back after. Until then only Chameleon is used.
 
 ## Stages (each ends green: gate + the real-screen suite)
 
@@ -195,7 +214,7 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
 - **Off screen in Margin's Space:** `bringForward` is for a window-mode window, and for a member once its show's late
   watch is over (its app ordered it out: ordersOut after, in Margin's Space off screen for good, 19:08); within the late
   watch the member's `backOnScreen` tries the same rungs before it places the window again; never a Space made current or a
-  window moved for it (his 14:05 session: each was a jump), so no "re-add" rung. A full-screen member off screen in
+  window moved for it (the session of 14:05: each was a jump), so no "re-add" rung. A full-screen member off screen in
   place within the late watch is still placed again (`backOnScreen`) if the rungs don't bring it. Fallback: parked, nothing shown, the item kept, the show said failed.
   *Why it was off screen* (the run of 17:32, macOS's own log): every app Margin starts is started hidden
   (LaunchServices' hide option, `hideAfter=1`); its window, ordered in while it was hidden, comes on screen only once its
@@ -214,16 +233,31 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
 - **Leftovers** are also the windows there as the first show of an app Margin started ended (`launchWindows`, the
   kinds' rule 8b: Chameleon's restored windows had higher numbers than the one Margin chose). Closed by their own close
   button only when surely harmless: made before the hosted window, its app discards windows at quit, Accessibility reads
-  it in Margin's Space; any other is parked (one private Space per app, its emptied full-screen Space destroyed) and
-  moved to its Desktop before its app is asked to quit. No `spare` kind was needed (transient stays nothing to do).
-- **Strips** are parked, not taken out of full screen. A hosted full-screen window's own toolbar window is the app's
-  and is never parked, moved or reordered: a strip of its app's in exactly the same user Spaces as the hosted window,
-  at its width and at its top edge (inside it: Chameleon's 1154×52; or resting just above it: Safari's with its
-  toolbar hidden, its bottom at the page's top), and once seen so, wherever it is while it's where its window is (the
-  window server moves the two together: parking Safari's 74772 took its window 74770 out of Margin's Space each time,
-  19:17). Only strips of its other windows (another Space, not at its frame: Mail's 1512×88) are parked.
-- **Replaced:** adopted as a window-mode window (fast, no full-screen change), its full screen tried again at its next
-  show from parked. A replacement is a window at the hosted one's frame (in it in no Space, or Accessibility's main
+  it in Margin's Space; any other is parked. On macOS 27 a parked leftover is minimized (Accessibility's AXMinimized,
+  as its yellow button: the window server keeps it listed in its Space, off screen), checked by Accessibility's word;
+  brought back as its row closes (the close run's `releaseOthers`), unless it's still in Margin's Space, where it would
+  come back over Margin's page: left in the Dock, said. One that doesn't minimize, or that the person brings back
+  from the Dock, is left as it is and never asked again (decisions/2026-12-18-route27-windows.md). A leftover whose
+  close button isn't pressed is minimized too. No `spare` kind was needed (transient stays nothing to do).
+- **Strips** belonging to a full-screen window stay with it. Check for the same app, exactly the same
+  nonempty set of Spaces, and a match for the window's left edge, width and top band (`toolbar_of`).
+  This includes the hidden toolbar resting just above the page and a second row below the title bar.
+  Once recognized, a row stays with its window while their Spaces agree. Moving the row independently
+  can take the whole window out of its Space. Ignore transparent strips and stale reads. Before
+  parking a remaining strip, check whether macOS groups it with a hosted window of the same app.
+  A positive match stops the move before it can consume a retry. On macOS 27 every full-screen toolbar window
+  rests at its window's tile (the real Mac: 1402×52, 680×32, 1402×68, in Margin's Space), so a member's strip is its
+  own toolbar. An independent visible strip left after a failed full-screen entry can still be parked: minimized as a
+  leftover is; a strip window has no minimize button, so it's left as it is after that one try, never asked again
+  (each poll's "park strip" that did nothing tripped the loop guard and moved its app to window mode).
+  A visible attached title row that straddles its settled tile's upper edge can require a layout pass.
+  Under a freeze, grow the parent tile two points and restore it once. Skip other rows, drags, splits and browser windows.
+- **Replaced:** fit a resizable main document replacing a fixed chooser or the first full-screen splash as part
+  of that selection. Other replacements use window mode and can try full screen on the next show from parked. A
+  member of the single Space whose app closed its window and made another: its membership ends as a closed window's
+  does (its tile gone, or kept as the window server's placeholder), and the new window is admitted into the group in
+  its place (never a return to a Desktop: its window is gone).
+  A replacement is a window at the hosted one's frame (in it in no Space, or Accessibility's main
   window), or, off its frame, a newer window on screen that's Accessibility's main window while the hosted one is off
   screen in Margin's Space (closed by its app; the window server lists a closed window a while).
 - **A closed window** is known by Accessibility's destroyed notification (the observer follows every window it reads),
@@ -233,7 +267,7 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
   never brought back; listed again by Accessibility (created, read): not closed.
 - **Its window closed while shown** (the person's ⌘W or close button, or its app's own close): another main window of
   its app's within `goneGrace` (1 s) is adopted, else its item closes (`closeItem`: the row's page goes, its app left
-  running), as before stage 3. Never a window reopened for it (Tirth, 2026-11-17). `reopen` (a Dock-icon click,
+  running), as before stage 3. Never a window reopened for it (2026-11-17). `reopen` (a Dock-icon click,
   `kAEReopenApplication` straight to its process, never through LaunchServices, which would give it a Dock icon) stays
   only for an item shown whose app runs with no window (Maps windowless at its show; a window gone while parked, at
   its next show, behind the loader). Its answer is logged: delivered and answered, not answered in time, refused
@@ -242,7 +276,9 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
   the display's size) for two reads after the show's late watch: placed again (`placeAgain`, out of full screen and
   asked again), once per 30 s.
 - **A leftover parked that its app takes back out** into a user Space (a full-screen ask of its own landing after the
-  park) is parked again; a strip counts as a member's own toolbar only in the member's own Space.
+  park) was parked again before macOS 27; on 27 one Margin minimized that's on screen again a moment later (the person
+  brought it back from the Dock, or its app did) is left as it is. A strip counts as a member's own toolbar only in the
+  member's own Space.
 - **In front of Margin's window:** never a leftover, a strip or a transient (the model's kinds), nor anything over the
   sidebar by more than 8 pt (was: a quarter of it).
 - **Window mode parked keeps the page area's frame**; it's given back only with the window (close, quit, a crash's
@@ -263,8 +299,8 @@ normal windows). A hold that starts while a correction of Margin's is under way 
 
 **After the run of 20:20** (DECISIONS.md, "the real-screen run of 20:20"):
 
-- **A Safari profile's link is waited for on evidence, not times** (Tirth: "time only paces retries and drives feedback;
-  evidence decides"). `HostedSession.safariLinked`: the link is taken the moment it comes; Safari's own copies have their
+- **A Safari profile's link is waited for on evidence, not times** (time only paces retries and drives feedback;
+  evidence decides). `HostedSession.safariLinked`: the link is taken the moment it comes; Safari's own copies have their
   turn first (a copy of a window it restored links by itself); Safari's menu is pressed for the item's profile once one
   copy has linked and it isn't that profile's (or after `firstCopiesPace` with none), and pressed again only while no
   window came of a press (the engine's `wokenWindows`, which also parks a woken window out of sight at once: the poll is
@@ -294,9 +330,12 @@ Not in scope here: the sidebar click's brief key flicker. (Live resize and the p
 
 ## Live resize: tiles in Margin's Space (design, 2026-11-17)
 
-Asked by Tirth on 2026-11-17, after the kit's second round (`/tmp/margin-toolbar-test/live-resize/opt4/FINDINGS.md`):
-the shown app follows a drag of the sidebar's edge live, every frame, "properly without causing any issues or errors
-and without reducing efficiency or performance", on the privileged route (the window manager's bridged operations,
+(Removed on 2026-12-18 with the route before macOS 27, its "Anchors" with it: `decisions/2026-12-18-remove-route-before-27.md`. Every
+hosted window is an ordinary one since 2026-12-23, framed by Accessibility: `decisions/2026-12-23-own-desktop.md`. Kept here as that route's history, through "Not proven" below.)
+
+Asked for on 2026-11-17, after the kit's second round (`/tmp/margin-toolbar-test/live-resize/opt4/FINDINGS.md`):
+the shown app follows a drag of the sidebar's edge live, every frame, with no errors and no loss of speed, on the
+privileged route (the window manager's bridged operations,
 which Margin already uses for every move and destroy). Until now a hosted full-screen window was a plain member of
 Margin's Space with its own Space destroyed: nothing could resize it, so a drag re-fitted it once at its end (out of
 full screen and in, about 0.9 s, behind the loader) and a parked one was re-fitted only when next shown.
@@ -401,7 +440,7 @@ Parked window-mode windows are re-placed when shown, as before (Accessibility ca
 
 ### A window's minimum size (2026-11-18)
 
-**The bug (Tirth's real use, 09:08):** a fast drag of the sidebar's edge with Weather shown sent Weather's window out of
+**The bug (in real use, 09:08):** a fast drag of the sidebar's edge with Weather shown sent Weather's window out of
 Margin's Space into a full-screen Space of its own, three times; each time Margin brought it back by leaving and
 entering full screen again (2-3 s, the loader).
 

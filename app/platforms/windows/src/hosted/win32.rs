@@ -10,12 +10,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
+use margin_core::browsers;
 use margin_core::data::library::LibraryStore;
 use margin_core::data::store::DataStore;
 use margin_core::geometry::Rect;
 use margin_core::library::actions::Env;
 use margin_core::library::{Library, LibraryHost};
 use margin_core::page::fill::Rgba;
+use margin_core::session::engine_op::EngineOp;
 use margin_core::session::quit::{QuitChoice, QuitSummary, after};
 use margin_core::session::sign_in;
 use margin_core::session::{Out, STARTUP_LABEL, Session};
@@ -34,7 +36,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::answers;
-use super::engine::{Engine, Frame, Told, back_said, said};
+use super::engine::{Engine, Frame, Told, back_said, hosts_browser, said};
 use super::engine_win32::WinApps;
 use super::keys::{AppKeyDo, KeyDo, Keys, QuitKey, Registrar};
 use super::links::{LinkDo, Links};
@@ -73,7 +75,7 @@ const KEYS: u32 = message_id(44);
 /// A choice in the quit prompt, carried out once the call that told it is over.
 const QUIT_CHOSEN: u32 = message_id(45);
 /// An engine operation as the session handed it out: its command, its name, its arguments.
-type EngineOp = (u64, String, Map<String, Value>);
+type DeferredOp = (u64, EngineOp, Map<String, Value>);
 /// The engine's open driven on (an op that answers later, its timer), a look after Windows said something changed, the
 /// processes' exits, a hosted window's caption buttons read (from its worker thread).
 const ENGINE_PUMP: u32 = message_id(46);
@@ -429,7 +431,10 @@ fn add_window(r: &Rc<Runner>, id: i64, app: Rc<AppWindow>) -> Rc<MarginWindow<Wi
                     r.front_pid.set(Some(std::process::id()));
                     (r.msg.waker(KEYS))();
                 }
-                w.surface.focused.set(on);
+                // (Another window in front instead: the one it hosts maybe, which counts as it: `keys_front`.)
+                if on && !w.surface.focused.replace(true) {
+                    w.say_windows();
+                }
                 if on {
                     r.desk.front.set(Some(id));
                 } else if r.desk.front.get() == Some(id) {
@@ -607,6 +612,9 @@ struct Runner {
     env: OnceCell<Rc<WebViewEnv>>,
     quit_prompt: RefCell<Option<QuitPrompt>>,
     quit_choice: Cell<Option<QuitChoice>>,
+    /// The theme's look for it, as Margin's page last said it (`ownLook`: ui/own-tokens.ts, which checks it again there);
+    /// null: none.
+    own_look: RefCell<Value>,
     /// The hosting engine (made with Margin's window), its pump and look asked for (coalesced), the person's move-size
     /// loops heard since its last look, the window in front last heard, the processes' exits, and the shown window's
     /// caption buttons (read off the UI thread, for the window they're of).
@@ -616,7 +624,7 @@ struct Runner {
     look_armed: Cell<bool>,
     /// Engine operations that came while it was busy, the exits it's to hear, Margin's window minimized or shown again
     /// (each carried out in a turn of its own), and its frame's look asked for.
-    deferred: RefCell<Vec<EngineOp>>,
+    deferred: RefCell<Vec<DeferredOp>>,
     exited: RefCell<Vec<u32>>,
     minimized: Cell<Option<bool>>,
     frame_queued: Cell<bool>,
@@ -708,7 +716,7 @@ impl Runner {
             for (id, c) in std::mem::take(&mut next.start) {
                 // (The engine's: answered now, or once its open is over, `engine_pump`.)
                 if let margin_core::session::Command::Engine { op, args } = &c {
-                    if let Some(value) = self.engine_op(id, op, args) {
+                    if let Some(value) = self.engine_op(id, *op, args) {
                         let o = self.session().answer(id, value);
                         self.drive(o);
                     }
@@ -1093,12 +1101,12 @@ impl Runner {
 
     /// One of the session's engine operations: its answer now, or None (an open, answered by a pump in a turn of its
     /// own: never inside the session's call).
-    fn engine_op(self: &Rc<Self>, id: u64, op: &str, args: &Map<String, Value>) -> Option<Value> {
+    fn engine_op(self: &Rc<Self>, id: u64, op: EngineOp, args: &Map<String, Value>) -> Option<Value> {
         let Some(engine) = self.engine() else { return Some(json!({ "failed": "window", "why": "no engine yet" })) };
         // (The engine in a call of its own (a cross-process call let Windows deliver Margin's window's messages
         // inside it): the operation waits for its turn, answered then.)
         if engine.try_borrow_mut().is_err() {
-            self.deferred.borrow_mut().push((id, op.to_string(), args.clone()));
+            self.deferred.borrow_mut().push((id, op, args.clone()));
             (self.msg.waker(ENGINE_OPS))();
             return None;
         }
@@ -1139,7 +1147,7 @@ impl Runner {
     fn engine_ops(self: &Rc<Self>) {
         let ops = std::mem::take(&mut *self.deferred.borrow_mut());
         for (id, op, args) in ops {
-            if let Some(value) = self.engine_op(id, &op, &args) {
+            if let Some(value) = self.engine_op(id, op, &args) {
                 let o = self.session().answer(id, value);
                 self.drive(o);
             }
@@ -1535,8 +1543,8 @@ impl Runner {
     fn draw(&self) {
         self.desk.dirty.set(false);
         let tail = self.tail();
-        let state = self.session().state_text(&self.library, &tail);
         for w in self.desk.windows.borrow().clone() {
+            let state = self.session().state_text(&self.library, &tail, Some(w.id));
             let theme = self.theme_of(w.id);
             w.draw(&state, theme.as_deref());
         }
@@ -1556,7 +1564,7 @@ impl Runner {
         for (id, s) in &spaces {
             let browser = s.get("browser").and_then(Value::as_str).unwrap_or("");
             let Some(profile) = s.get("profile").and_then(Value::as_str).filter(|p| !p.is_empty()) else { continue };
-            if browser.is_empty() || browser == "safari" {
+            if !hosts_browser(browser) {
                 continue;
             }
             browsers.insert(browser.to_owned());
@@ -1568,7 +1576,7 @@ impl Runner {
                 .or_default()
                 .push((order, id.clone()));
         }
-        browsers.retain(|b| b != "safari");
+        browsers.retain(|b| hosts_browser(b));
         let mut names = Map::new();
         {
             let mut all = self.browser_profiles.borrow_mut();
@@ -1838,6 +1846,15 @@ impl Runner {
                     Ok((id, bytes)) => {
                         say(&format!("themes: one stored ({bytes} bytes)"));
                         self.themes_changed();
+                        // (For one space, the theme store's: that space's theme, Margin's own settings as they were.)
+                        if let Some(space) = payload.get("space").and_then(Value::as_str) {
+                            let its = json!({ "spaceId": space, "theme": id });
+                            let done = self.library.perform("setSpaceTheme", &its);
+                            if !done.outcome.requests.is_empty() {
+                                self.input(json!({ "type": "edited" }));
+                            }
+                            return self.draw();
+                        }
                         let patch = json!({ "patch": { "theme": id } });
                         let patch = patch.as_object().cloned().unwrap_or_default();
                         if self.source.borrow_mut().perform(&self.library, "updateSettings", &patch, wall_ms(), &say) {
@@ -1868,8 +1885,8 @@ impl Runner {
                         self.themes_changed();
                         if chosen {
                             self.settings_changed();
-                            self.draw();
                         }
+                        self.draw(); // (a space that had it has Margin's: `remove_theme`)
                     }
                     Err(e) => log::warn(format!("hosted: themes: one couldn't be removed: {e}")),
                 }
@@ -1880,15 +1897,26 @@ impl Runner {
 
     /// The theme picker's choice read: to Margin's page (its `themeFile`), or nothing chosen.
     fn theme_picked(&self, file: Option<margin_core::data::themes::ThemeFile>) {
-        let Some(file) = file else { return log::note("hosted: themes: the picker closed with nothing chosen") };
-        log::note(format!("hosted: themes: a {} read ({} bytes)", file.kind, file.bytes));
-        if let Some(w) = self.desk.window_or_front(self.theme_window.take()) {
-            w.tell(&file.message.to_string());
+        let window = self.desk.window_or_front(self.theme_window.take());
+        let answer = match &file {
+            Some(file) => {
+                log::note(format!("hosted: themes: a {} read ({} bytes)", file.kind, file.bytes));
+                file.message.to_string()
+            }
+            // (Its line said to choose one: ShellThemes.swift's.)
+            None => {
+                log::note("hosted: themes: the picker closed with nothing chosen");
+                json!({ "type": "themeStoreResult", "key": "themeImport", "ok": true }).to_string()
+            }
+        };
+        if let Some(w) = window {
+            w.tell(&answer);
         }
     }
 
-    /// The imported themes' list told to Margin's page again (Settings lists them).
+    /// The imported themes' list told to the library, and to Margin's page again (Settings lists them).
     fn themes_changed(&self) {
+        self.source.borrow().say_themes(&self.library);
         let list = self.source.borrow().themes_list();
         for w in self.desk.windows.borrow().clone() {
             w.tell(&format!(r#"{{"type":"themes","list":{list}}}"#));
@@ -1915,7 +1943,7 @@ impl Runner {
 
     fn hello(&self, w: &MarginWindow<WinSurface>) -> String {
         let (tail, theme) = self.drawn(w.id);
-        let state = self.session().state_text(&self.library, &tail);
+        let state = self.session().state_text(&self.library, &tail, Some(w.id));
         let themes = self.source.borrow().themes_list();
         let apps = self.apps.borrow();
         w.hello(&Facts { state: &state, themes: &themes, apps: &apps, theme: theme.as_deref(), browser: "" })
@@ -1954,6 +1982,13 @@ impl Runner {
                 // (Its requests reached the session inside the perform: what they left, carried out.)
                 if !done.outcome.requests.is_empty() {
                     self.input(json!({ "type": "edited" }));
+                }
+                // (A setting or a theme's change taken back, or changed in the list: as when Settings changes one.)
+                if ["settings", "themeSettings", "madeThemes"].iter().any(|c| done.changed.contains(*c)) {
+                    self.settings_changed();
+                    let _ = self.input(json!({ "type": "settingsChanged" }));
+                    self.keys_from_settings();
+                    self.draw();
                 }
                 if done.outcome.ok {
                     json!({ "ok": true, "result": done.outcome.result })
@@ -2190,6 +2225,14 @@ impl Runner {
         let hosted = shown.is_some_and(|(hwnd, _)| hwnd as isize == self.front_hwnd.get());
         let front = super::keys::front(self.front_pid.get(), std::process::id(), hosted, open, self.on_desktop());
         let active = hosted_active(front);
+        // (In front, for its buttons' look: Margin's window, or the one what's in front is shown in.)
+        let in_front = self.desk.front.get().unwrap_or(self.engine_window.get());
+        for w in self.desk.windows.borrow().clone() {
+            let on = active && w.id == in_front;
+            if w.surface.focused.replace(on) != on {
+                w.say_windows();
+            }
+        }
         let os = WinKeys(hotkeys.clone());
         let mut registrar = Registrar { keys: &os, failed: Vec::new() };
         let was = self.keys.borrow().is_active();
@@ -2285,6 +2328,9 @@ impl Runner {
             margin_core::shortcuts::app_key_combo(key, Os::Windows).map_or_else(|| key.name().to_owned(), |c| c.text());
         match super::keys::app_key_reply(out.reply.as_ref().unwrap_or(&Value::Null)) {
             AppKeyDo::CloseTab { window } => {
+                if self.desk.window(window).is_some_and(|w| w.close_selection()) {
+                    return;
+                }
                 let answer =
                     self.ui("closeTab", json!({ "windowId": window }).as_object().cloned().unwrap_or_default());
                 log::note(format!("hosted: {name} in the hosted app: Margin's Close Tab ({answer})"));
@@ -2307,6 +2353,9 @@ impl Runner {
     /// Ctrl+W in Margin's own page: its Close Tab in its window, as the Mac's menu asks its source (`closeTab` with the
     /// window only: the session closes the item it shows, margin-core session/ui.rs).
     fn close_key(self: &Rc<Self>, window: i64) {
+        if self.desk.window(window).is_some_and(|w| w.close_selection()) {
+            return;
+        }
         let answer = self.ui("closeTab", json!({ "windowId": window }).as_object().cloned().unwrap_or_default());
         log::note(format!("hosted: Ctrl+W in Margin's window: its Close Tab ({answer})"));
     }
@@ -2361,7 +2410,10 @@ impl Runner {
             page.on_op(move |op| {
                 let Some(r) = weak.upgrade() else { return };
                 match op.op.as_str() {
-                    "hello" => op.reply.ok(Value::String(json!({ "note": note }).to_string())),
+                    "hello" => {
+                        let look = r.own_look.borrow().clone();
+                        op.reply.ok(Value::String(json!({ "note": note, "look": look }).to_string()));
+                    }
                     // (Its card's height: the window made to fit it, still centred.)
                     "size" => {
                         let height = op.body.get("height").and_then(Value::as_f64).unwrap_or(0.0);
@@ -2539,6 +2591,10 @@ impl Runner {
             // (The old theme's picture while a switch draws another: Margin.app's on the Mac, ThemeCover.swift. None
             // here: the page pictures it with a view transition, Chromium's.)
             "cover" => reply.ok(Value::Bool(false)),
+            "ownLook" => {
+                drop(reply);
+                *self.own_look.borrow_mut() = body.get("look").cloned().unwrap_or(Value::Null);
+            }
             _ => {
                 // (Its body's JSON as the page sent it: its hello's `saidText`, a layout's `layoutText`.)
                 let bytes = match body.get("json").and_then(Value::as_str) {
@@ -2561,6 +2617,12 @@ impl Runner {
                     }
                     Heard::Ask { name, arg } => {
                         self.ui(&name, arg);
+                    }
+                    // (As its close button: the theme's, and the command bar's Close Window.)
+                    Heard::Close => w.surface.app.ask_close(),
+                    Heard::Minimize => w.surface.app.minimize(),
+                    Heard::FullScreen => {
+                        self.ui("toggleFullscreen", Map::from_iter([("windowId".to_owned(), Value::from(w.id))]));
                     }
                     Heard::Log { warn, text } => say(warn, &format!("Margin's window {}: {text}", w.id)),
                     Heard::Ground(c) => {
@@ -2890,6 +2952,7 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
     }
     // (Margin's own settings in the library's set: seeded once from what a window drew before, said in the log.)
     source.seed(&library, wall_ms(), &|t| log::note(format!("hosted: {t}")));
+    source.say_themes(&library);
     let key_bindings = source.key_bindings(&library);
     let runner = Rc::new(Runner {
         desk: desk.clone(),
@@ -2922,6 +2985,7 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
         env: OnceCell::new(),
         quit_prompt: RefCell::new(None),
         quit_choice: Cell::new(None),
+        own_look: RefCell::new(Value::Null),
         engine: OnceCell::new(),
         pump_queued: Cell::new(false),
         look_queued: Cell::new(false),
@@ -2967,17 +3031,20 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
     });
     // (Nothing to prepare or show at launch until the links: the launcher. Margin's window hosts as it is, windowed or
     // maximized: no full screen of the Mac's kind.)
-    // (Chrome's and Edge's web items hosted here, not Safari's.)
+    // (The browsers whose web items are hosted here: app/engines/browsers.)
+    let hosted: Vec<&str> = browsers::ALL.iter().filter(|b| b.windows.is_some()).map(|b| b.id).collect();
     let options = json!({
         "resumesLast": false,
         "preparesBrowser": false,
         "hostsWindowed": true,
-        "browsers": ["chrome", "edge"],
+        "browsers": hosted,
         // (Each of their items in a window of its own: a switch moves windows alone, issue #43.)
-        "itemWindows": ["chrome", "edge"],
+        "itemWindows": hosted.iter().filter(|b| !browsers::tabbed(b)).collect::<Vec<_>>(),
         "itemWindowType": "popup",
         // (New Window: Ctrl+N, the command bar's, the page's.)
         "newWindows": true,
+        // (Its window can be in full screen, so the command bar's row for it is called that.)
+        "pageAlone": false,
     });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));
@@ -3297,6 +3364,15 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
         log::warn(format!("hosted: the page's files couldn't be read ({e}): Margin's window stays empty"));
         OverlayFiles::default()
     });
+    // (What Margin knows about itself, beside its page: scripts/facts.ts.)
+    let facts = files.get(margin_core::chat::facts::FILE);
+    if !facts.is_some_and(|file| margin_core::chat::facts::set(file, crate::features::FEATURES)) {
+        log::warn("hosted: what Margin knows about itself couldn't be read");
+    }
+    // (What can be changed of a theme is a part of it: the themes' lists of changes brought into line.)
+    if facts.is_some_and(margin_core::library::fields::set) {
+        margin_core::session::app_settings::start(&runner.library);
+    }
     let weak = Rc::downgrade(&runner);
     // (Its own user data folder: an environment's arguments are one per folder. Chromium's occlusion
     // check off: on the PC it took Margin's shown window for hidden (`document.visibilityState` "hidden", 2026-11-30) and

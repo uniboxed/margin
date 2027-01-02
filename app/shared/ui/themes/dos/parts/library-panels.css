@@ -1,0 +1,29 @@
+/* In the Library: on its paper, in its frame: the list as a Full view's, a name and what's told of it beside it, the line
+   to search in at the foot. */
+@layer margin-library-panels {
+  :host { --p-ink: var(--d-ink); --p-line: var(--d-line); --p-head: var(--d-head); --p-dim: var(--d-dim); --p-cur: var(--d-cur); --p-cur-ink: var(--d-cur-ink); --p-hov: var(--d-hov); --p-hov-ink: var(--d-hov-ink); gap: 0; padding: 20px 11px; color: var(--d-ink); font: 400 16px/20px var(--k-font); scrollbar-width: none; }
+  form { flex: none; order: 2; gap: 0 9px; margin: auto -2px 0; padding: 20px 2px 0 9px; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; }
+  form select { flex: 0 1 153px; height: 20px; border-radius: 0; background: var(--pick), var(--d-dos); color: var(--d-dos-ink); font: inherit; }
+  form .ui-button { flex: none; margin: 0; padding: 0 9px; background: var(--s-word); box-shadow: none; color: var(--d-sign); }
+  form .ui-button:enabled:hover { background: var(--s-word), var(--d-hov); color: var(--d-hov-ink); }
+  form .ui-button:enabled:focus-visible { background: var(--s-word), #ffff55; color: #000000; }
+  form .ui-button:enabled:active { translate: none; background: var(--s-word), var(--d-press); color: var(--d-press-ink); }
+  .ui-list { margin: 0 -9px; scrollbar-width: none; }
+  .ui-row { gap: 9px; min-height: 20px; padding: 0 9px; }
+  section { border: 0; }
+  .item { height: 20px; padding: 0 9px; gap: 9px; }
+  .item i { width: 18px; height: 20px; border-radius: 0; background: none; color: var(--d-head); }
+  .item svg { width: 16px; height: 16px; }
+  .item:hover i { color: inherit; }
+  .item > span, section > span { position: relative; height: 20px; padding-right: 45%; font: inherit; }
+  .item small, section small, section label { position: absolute; left: calc(57% + 2px); top: 0; max-width: 43%; margin: 0; font: inherit; opacity: 1; }
+  strong { font-weight: 400; }
+  .ui-tool { min-width: 18px; height: 20px; padding: 0 5px; }
+  .ui-foot { order: 1; gap: 10px 9px; margin: 0 -2px; padding: 20px 11px 10px; }
+  .ui-foot .ui-button { flex: none; }
+  .ui-foot .ui-button:enabled:not(.ui-main, :hover, :focus-visible) { background: var(--d-btn); }
+  .empty { gap: 20px; }
+  .empty svg { display: none; }
+  .empty strong { color: var(--d-strong); font: inherit; letter-spacing: 0; }
+  .empty small { font: inherit; opacity: 1; }
+}

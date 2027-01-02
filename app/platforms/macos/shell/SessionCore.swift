@@ -42,7 +42,7 @@ final class SessionCore {
         case hostedPage = 30, setLoading, setPaneLoading, setLoadingTabs
         case windowNumber = 40, windowFullScreen, windowLayoutMode, hostedPlacement, setHosting, fullScreenSpace, knownAppMinimums, setAppMinimums
         case setElsewhere = 60, setStartupStuck, clearCover, hasHostedPlacement, hasIdlePlacement, preparesOutOfSight, marginActive, activateMargin
-        case engineShows, setMinimized, setOutside, frontWindow
+        case engineShows, setMinimized, setOutside, frontWindow, leaveWindow, setFailed, desk, comesAlong
     }
     // A typed port's "none".
     static let none = Int64.min
@@ -224,11 +224,11 @@ final class SessionCore {
 
     // What a Margin window draws (one call a draw): the library's snapshot with the items open here as its tabs, `tail`
     // (the profile's `"settings":…,"favicons":…`) spliced in; the core's text as it is (nothing parsed).
-    func state(tail: String) -> String {
+    func state(tail: String, window: Int?) -> String {
         var tail = tail
         return tail.withUTF8 { t in
             var len = 0
-            guard let out = margin_session_state(core, t.baseAddress, t.count, &len) else { return "null" }
+            guard let out = margin_session_state(core, Int64(window ?? 0), t.baseAddress, t.count, &len) else { return "null" }
             defer { margin_buffer_free(out, len) }
             return String(decoding: UnsafeBufferPointer(start: out, count: len), as: UTF8.self)
         }
@@ -253,6 +253,9 @@ final class SessionCore {
     func linkWanted(_ profile: String) -> Bool { KeysCore.bytes(profile) { margin_session_link_wanted(core, $0, $1) } }
     func relinkExpected(_ profile: String) -> Bool { KeysCore.bytes(profile) { margin_session_relink_expected(core, $0, $1) } }
     func pinned(_ item: String) -> Bool { KeysCore.bytes(item) { margin_session_pinned(core, $0, $1) } }
+    // A private Margin window, and whether a window's page may ask `name` (asked before anything answers it): typed.
+    func privateWindow(_ window: Int) -> Bool { margin_session_private_window(core, Int64(window)) }
+    func may(window: Int, _ name: String) -> Bool { KeysCore.bytes(name) { margin_session_may(core, Int64(window), $0, $1) } }
     // The Margin window whose sidebar's edge is dragged and whether the one shown follows it: typed.
     var drag: (window: Int?, following: Bool) {
         var w: Int64 = -1, f = false

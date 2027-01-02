@@ -1,4 +1,4 @@
-//! Margin's own browsing history (docs/ARC-COMMAND-BAR.md Part 3 step 7; decided with Tirth, 2026-12-01): the pages
+//! Margin's own browsing history (docs/COMMAND-BAR.md §7; decided 2026-12-01): the pages
 //! visited in the tabs Margin hosts, from the moment Margin is used. Never Safari's (that would take Full Disk Access
 //! or a pick of its folder), never imported: Margin's own.
 //!
@@ -114,7 +114,7 @@ pub fn pick_key(key: &str) -> String {
 }
 
 /// Whether an address is a page of a search engine's results (shared/search.ts `searchEngineOf`'s hosts and paths:
-/// Google, Bing, DuckDuckGo, Ecosia, Yahoo), lowered in the bar as a tab of one is.
+/// Google, Bing, DuckDuckGo, Ecosia, Yahoo, Brave Search), lowered in the bar as a tab of one is.
 pub fn search_page(url: &str) -> bool {
     let Ok(u) = url::Url::parse(url) else { return false };
     let host = u.host_str().unwrap_or("");
@@ -129,7 +129,7 @@ pub fn search_page(url: &str) -> bool {
     if let Some(rest) = host.strip_prefix("www.google") {
         return tld(rest) && path == "/search";
     }
-    if host == "www.bing.com" || host == "www.ecosia.org" {
+    if host == "www.bing.com" || host == "www.ecosia.org" || host == "search.brave.com" {
         return path == "/search";
     }
     if host == "duckduckgo.com" {
@@ -166,13 +166,21 @@ fn id_of(v: Option<&str>) -> Option<Box<str>> {
 
 // ---- the book -----------------------------------------------------------------------------------------------------
 
+/// A bounded page summary for a single space. No item ids or visits outside the requested interval.
+pub(crate) struct RecentPage {
+    pub url: String,
+    pub title: String,
+    pub last: f64,
+    pub visits: usize,
+}
+
 /// One visit: when (its last load, ms), the item and space it was in (when known).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Visit {
     pub at: f64,
     pub item: Option<Box<str>>,
     pub space: Option<Box<str>>,
-    // Playback and explicit download requests on this visit, never a second browsing log.
+    // Playback, explicit download requests and the page surface on this visit, never a second browsing log.
     pub activity: u8,
 }
 
@@ -195,11 +203,13 @@ impl Page {
             address: url.to_string(),
             host: site_of(url),
             words: Vec::new(),
+            of: String::new(),
             here: false,
             open: false,
             current: false,
             disabled: false,
             search_page: search_page(url),
+            closes: false,
             used: 0.0,
             visits: 0,
         };
@@ -347,7 +357,7 @@ impl Book {
         let s = |i: usize| l.get(i).and_then(Value::as_str);
         let f = |i: usize| l.get(i).and_then(Value::as_f64).filter(|t| t.is_finite());
         let visit = |at: f64, item: Option<&Value>, space: Option<&Value>, flags: Option<&Value>| Visit {
-            activity: flags.and_then(Value::as_u64).filter(|v| *v < 8).unwrap_or(0) as u8,
+            activity: flags.and_then(Value::as_u64).filter(|v| *v < 32).unwrap_or(0) as u8,
             at,
             item: id_of(item.and_then(Value::as_str)),
             space: id_of(space.and_then(Value::as_str)),
@@ -367,7 +377,7 @@ impl Book {
             // ["v", url, at, title, item, space]: a new visit.
             Some("v") => match (f(2), s(3)) {
                 (Some(at), Some(title)) => {
-                    self.add(&key, url, title, visit(at, l.get(4), l.get(5), None));
+                    self.add(&key, url, title, visit(at, l.get(4), l.get(5), l.get(6)));
                     true
                 }
                 _ => false,
@@ -375,7 +385,7 @@ impl Book {
             // ["m", url, at, title, item, space]: its last visit again.
             Some("m") => match (f(2), s(3)) {
                 (Some(at), Some(title)) => {
-                    self.merge(&key, url, title, visit(at, l.get(4), l.get(5), None));
+                    self.merge(&key, url, title, visit(at, l.get(4), l.get(5), l.get(6)));
                     true
                 }
                 _ => false,
@@ -383,7 +393,7 @@ impl Book {
             Some("a") => {
                 if let (Some(p), Some(at), Some(flags)) =
                     (self.pages.get_mut(&key), f(2), l.get(3).and_then(Value::as_u64))
-                    && flags < 8
+                    && flags < 32
                     && let Some(v) = p.visits.last_mut()
                     && v.at == at
                 {
@@ -779,6 +789,10 @@ impl HistoryStore {
 
     /// A page load or a title (`now` ms): recorded as the rules say (the module's words).
     pub fn seen(&mut self, s: &Seen, now: f64) -> Recorded {
+        self.seen_on(s, now, "")
+    }
+
+    pub fn seen_on(&mut self, s: &Seen, now: f64, surface: &str) -> Recorded {
         self.ready(now);
         let Some(key) = page_key(&s.url) else { return Recorded::Nothing };
         let Some(url) = address(&s.url) else { return Recorded::Nothing };
@@ -792,9 +806,19 @@ impl HistoryStore {
             self.append(json!(["t", url, title]));
             return Recorded::Title;
         }
-        let visit = Visit { activity: 0, at: now, item: id_of(s.item.as_deref()), space: id_of(s.space.as_deref()) };
+        let activity = match surface {
+            "preview" => 8,
+            "quick" => 16,
+            _ => 0,
+        };
+        let visit = Visit { activity, at: now, item: id_of(s.item.as_deref()), space: id_of(s.space.as_deref()) };
         let again = self.book.pages.get(&key).is_some_and(|p| (now - p.row.used).abs() <= SAME_VISIT);
-        let line = json!([if again { "m" } else { "v" }, url, now, title, visit.item, visit.space]);
+        let mut line = json!([if again { "m" } else { "v" }, url, now, title, visit.item, visit.space]);
+        if activity != 0
+            && let Some(fields) = line.as_array_mut()
+        {
+            fields.push(json!(activity));
+        }
         if again {
             self.book.merge(&key, &url, &title, visit);
         } else {
@@ -826,31 +850,41 @@ impl HistoryStore {
         true
     }
 
-    pub fn activity(&mut self, downloads: bool, query: &str, now: f64) -> Vec<Value> {
+    /// The panel's list of a section, newest first (ui/behaviors/activity.ts): each page's latest visit that was one
+    /// (`pages`: every page's), those with every word typed in their title or address.
+    pub fn activity(&mut self, section: &str, query: &str, now: f64) -> Vec<Value> {
         self.ready(now);
         let q = clip(query.trim(), QUERY_MAX).to_lowercase();
-        let mask = if downloads { 4 } else { 3 };
+        let words: Vec<&str> = q.split_whitespace().collect();
+        let mask = match section {
+            "pages" => 0,
+            "downloads" => 4,
+            "media" => 3,
+            "preview" => 8,
+            "quick" => 16,
+            _ => return Vec::new(),
+        };
         let mut matches: Vec<_> = self
             .book
             .pages
             .values()
             .filter_map(|p| {
-                let v = p.visits.iter().rev().find(|v| v.activity & mask != 0 && now - v.at <= MAX_AGE)?;
-                if !q.is_empty()
-                    && !p.row.title.to_lowercase().contains(&q)
-                    && !p.row.address.to_lowercase().contains(&q)
-                {
-                    return None;
-                }
-                Some((v, &p.row))
+                let its = |v: &&Visit| (mask == 0 || v.activity & mask != 0) && now - v.at <= MAX_AGE;
+                let v = p.visits.iter().rev().find(its)?;
+                let found = words.iter().all(|t| p.title_lc.as_str().contains(t) || p.url_lc.as_str().contains(t));
+                found.then_some((v, &p.row))
             })
             .collect();
         matches.sort_by(|a, b| b.0.at.total_cmp(&a.0.at).then(a.1.address.cmp(&b.1.address)));
         matches
             .into_iter()
-            .take(200)
+            .take(if mask == 0 { 500 } else { 200 })
             .map(|(v, row)| {
-                let kind = if downloads {
+                let kind = if mask == 0 {
+                    "page"
+                } else if mask >= 8 {
+                    section
+                } else if section == "downloads" {
                     "request"
                 } else if v.activity & 2 != 0 {
                     "video"
@@ -942,6 +976,40 @@ impl HistoryStore {
         self.log.push(format!("history: cleared, {what}: {n} visit(s) ({} kept)", self.book.visits));
         self.write_whole();
         n
+    }
+
+    /// Only a page's latest title is stored, so leave out pages shared between spaces.
+    /// Pick the newest candidates before copying any strings, even with a full history file.
+    pub(crate) fn recent_in_space(&mut self, space: &str, since: f64, now: f64, limit: usize) -> Vec<RecentPage> {
+        self.ready(now);
+        let mut pages: Vec<_> = self
+            .book
+            .pages
+            .values()
+            .filter(|p| {
+                (since..=now).contains(&p.row.used)
+                    && !p.row.search_page
+                    && !p.row.title.trim().is_empty()
+                    && !p.row.title.contains("://")
+                    && p.visits.iter().all(|v| v.space.as_deref() == Some(space))
+            })
+            .collect();
+        let newest =
+            |a: &&Page, b: &&Page| b.row.used.total_cmp(&a.row.used).then_with(|| a.row.address.cmp(&b.row.address));
+        if pages.len() > limit {
+            pages.select_nth_unstable_by(limit, newest);
+            pages.truncate(limit);
+        }
+        pages.sort_unstable_by(newest);
+        pages
+            .into_iter()
+            .map(|p| RecentPage {
+                url: p.row.address.clone(),
+                title: p.row.title.clone(),
+                last: p.row.used,
+                visits: p.visits.len() - p.visits.partition_point(|v| v.at < since),
+            })
+            .collect()
     }
 
     /// Every visit, then pages (counts: tests, diagnostics).

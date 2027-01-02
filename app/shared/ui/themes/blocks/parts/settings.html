@@ -1,0 +1,34 @@
+      <main class="settings-page">
+        <nav class="settings-nav" aria-label="{{settingsTab.title}}">
+          <h1 class="settings-title">{{settingsTab.title}}</h1>
+          <m-if test="settingsTab.canSearch">
+            <label class="settings-search"><!-- icon: search --><svg class="line-icon"></svg><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+          </m-if>
+          <ul class="settings-categories">
+            <m-for each="settingsTab.categories" as="c">
+              <li>
+                <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
+                  <span class="category-icon" aria-hidden="true">
+                    <m-if test="c.isAppearance"><!-- icon: appearance --><svg></svg></m-if>
+                    <m-if test="c.isTabs"><!-- icon: tabs --><svg></svg></m-if>
+                    <m-if test="c.isBrowsing"><!-- icon: globe --><svg></svg></m-if>
+                    <m-if test="c.isApps"><!-- icon: apps --><svg></svg></m-if>
+                    <m-if test="c.isBrowser"><!-- icon: window --><svg></svg></m-if>
+                    <m-if test="c.isBrief"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="miter" stroke-linecap="round" d="M2 2H18V15H10L5 18V15H2Z M6 7H14M6 11H11"></path></svg></m-if>
+                    <m-if test="c.isKeyboard"><!-- icon: keyboard --><svg></svg></m-if>
+                  </span>
+                  <span class="category-label">{{c.label}}<m-if test="c.isBeta"> <span class="beta">Beta</span></m-if></span>
+                </button>
+              </li>
+            </m-for>
+          </ul>
+        </nav>
+        <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
+          <header class="pane-head">
+            <i class="bk-head" aria-hidden="true"></i>
+            <h2 class="pane-title">{{settingsTab.current.label}}<m-if test="settingsTab.current.isBeta"> <span class="beta">Beta</span></m-if></h2>
+            <p class="pane-help">{{settingsTab.current.help}}</p>
+          </header>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </main>

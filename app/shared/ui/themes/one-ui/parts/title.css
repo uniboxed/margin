@@ -1,0 +1,48 @@
+/* The head of the app: its name in the middle of a good deal of room, how many are open under it. It's the list's first
+   thing, so it goes as the list is scrolled; where the engine can tie a motion to the scroll, it stays as a small bar. */
+/* (A narrow sidebar has smaller letters, so a name isn't cut at its fourth. The size is a number without a unit, as what the name
+   shrinks by is worked out from it: small, it's 18 px whatever it was.) */
+.arcadia.one-ui { --u-size: clamp(23, var(--m-sidebar-width, 260) * .12, 33); --u-small: calc(18 / var(--u-size)); }
+.arcadia.one-ui[m-sidebar-fixed] { --u-size: 28; }
+.one-ui .margin-sidebar .space-title { --u-down: calc(var(--k-title-room) / 2 - 15px); position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: clamp(0px, var(--width) * .05 - 8px, 4px); box-sizing: border-box; height: var(--k-title-room); margin-top: var(--u-top, 0px); padding: 0; color: var(--k-title-fg, var(--fg)); font-size: calc(var(--u-size) * 1px); }
+/* (On one line, --u-line, the count is beside the name while there's room for both, else it's on a second line that isn't seen.) */
+.one-ui .margin-sidebar .u-names { flex: 1; display: flex; flex-flow: var(--u-flow, column nowrap); align-items: var(--u-base, center); justify-content: center; column-gap: 6px; min-width: 0; max-height: var(--u-line, none); overflow: var(--u-over, visible); }
+.one-ui .margin-sidebar .u-line { display: flex; align-items: center; justify-content: center; max-width: 100%; }
+.one-ui .margin-sidebar .space-title .emoji { display: none; }
+.one-ui .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; padding: 0 2px; font-size: 1em; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .margin-sidebar .u-count { color: var(--k-over, var(--k-muted)); font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; }
+.one-ui .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: grid; place-items: center; width: clamp(25px, var(--width) * .15, 34px); height: min(34px, var(--k-title-room) - 6px); padding: 0; border-radius: 17px; color: inherit; }
+.one-ui .margin-sidebar .space-title .title-chevron[aria-expanded="true"] { opacity: 0; }
+.one-ui .margin-sidebar .space-title:is(:hover, :focus-within) .title-chevron { opacity: 1; }
+.arcadia.one-ui .margin-sidebar .space-title :is(.title-chevron, .title-more) svg.k-i { width: 20px; height: 20px; opacity: 1; }
+.one-ui .margin-sidebar .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.one-ui .margin-sidebar .space-title :is(.title-chevron, .title-more):hover { background: var(--hover); }
+.one-ui .margin-sidebar .space-title :is(.title-chevron, .title-more):active { background: var(--press); }
+.one-ui .margin-sidebar .space-title :is(.title-chevron, .title-more):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.one-ui .margin-sidebar .space-title:has(.m-renaming) :is(.title-more, .title-chevron) { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) { .one-ui .margin-sidebar .title-chevron svg { transition: transform 220ms var(--out); } }
+.arcadia.one-ui[m-starting] .space-title .title { width: 110px; height: 26px; border-radius: 13px; background: var(--press); }
+.arcadia.one-ui[m-starting] :is(.u-count, .title-more) { visibility: hidden; }
+/* The big name gives way to a small one: tied to the scroll, so it's wherever the fingers are. (Not over a background, where nothing
+   can lie under it: this space's, or the one sliding in's for its own.) */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .space-title { position: sticky; top: min(0px, 48px - var(--k-title-room)); padding-top: 0; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .space-title::before { content: ""; position: absolute; z-index: -1; inset: auto calc(-1 * var(--pad)) 0; height: var(--u-ground, 52px); background: linear-gradient(var(--ground) 84%, transparent); opacity: 0; animation: one-ui-ground linear both; animation-timeline: scroll(); animation-range: 20px 56px; pointer-events: none; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .u-line { transform-origin: 50% 50%; animation: one-ui-name linear both; animation-timeline: scroll(); animation-range: 0px 56px; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .u-count { animation: one-ui-count linear both; animation-timeline: scroll(); animation-range: 0px 28px; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .space-title > :is(.title-chevron, .title-more) { animation: one-ui-tool linear both; animation-timeline: scroll(); animation-range: 0px 56px; }
+  }
+}
+/* Out over the page, in a narrow sidebar or a low window it's the small bar from the start: one line, the count beside the name.
+   (Docked it's then the first thing under the window's edge, --u-top.) */
+.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --compact-name: yes; }
+@media (max-height: 819px) { .one-ui { --compact-name: yes; } }
+@container u-list (width < 216px) or style(--compact-name: yes) {
+  .arcadia.one-ui .margin-sidebar .space-title { --k-title-room: 36px; --u-small: 1; --u-down: 0px; --u-flow: row wrap; --u-line: 24px; --u-over: clip; --u-base: baseline; --u-ground: 100%; --u-gone: 1; font-size: 19px; }
+  .one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .space-title { --u-top: 10px; }
+}
+@keyframes one-ui-name { to { transform: translateY(var(--u-down)) scale(var(--u-small)); } }
+@keyframes one-ui-count { to { opacity: var(--u-gone, 0); } }
+@keyframes one-ui-ground { to { opacity: 1; } }
+@keyframes one-ui-tool { to { transform: translateY(max(0px, var(--k-title-room) / 2 - 24px)); } }

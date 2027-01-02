@@ -1,0 +1,16 @@
+<!-- The command line: the space's drive and the site. A press opens the command box. -->
+<div class="address-bar">
+  <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+    <span class="cli" data-swipe-swap aria-hidden="true" m-style:--i="{{space.index}}"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ123456789</i></i>:\&gt;</span>
+    <m-if test="address.host">
+      <span class="host">{{address.host}}</span>
+      <m-else><span class="host hint">Search or Enter URL…</span></m-else>
+    </m-if>
+  </button>
+  <m-if test="address.host">
+    <span class="address-tools">
+      <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl"><i>[</i><b>Copy URL</b><b class="ok">√</b><i>]</i></button>
+      <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open"><i>[</i><b>Boosts</b><i>]</i></button>
+    </span>
+  </m-if>
+</div>

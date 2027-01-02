@@ -1,0 +1,199 @@
+/* The list: two groups under their headings, rows of 32. A row is a deployment: its site, its title, its address in mono at the end
+   where there's room, and a dot for its state. */
+.vercel .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.vercel .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 64px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
+.vercel .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: var(--k-gap); }
+.vercel .margin-sidebar .pins { position: relative; }
+.vercel .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
+
+/* A group's heading; Pinned's folds its group. A line of the grid between the two. */
+.vercel .margin-sidebar .v-head { display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 32px; padding: 0 8px; border-radius: 6px; color: var(--fg); font-size: 13px; font-weight: 500; line-height: 20px; text-align: left; }
+.vercel .margin-sidebar .title-chevron { width: 100%; margin-top: 6px; outline: none; }
+.vercel .margin-sidebar .title-chevron > * { pointer-events: none; }
+.vercel .margin-sidebar .title-chevron:hover { background: var(--hover); }
+.vercel .margin-sidebar .title-chevron:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.arcadia.vercel .margin-sidebar svg.v-fold.k-i { flex: none; width: 14px; height: 14px; color: var(--muted); pointer-events: none; }
+.vercel .margin-sidebar :is(.title-chevron, .folder)[aria-expanded="true"] > .v-fold { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) { .vercel .margin-sidebar .v-fold { transition: transform 150ms cubic-bezier(.4, 0, .2, 1); } }
+.vercel .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 38px; padding-top: 6px; }
+.vercel .margin-sidebar .pins-section:has(> .title-chevron) + .today-split { height: 47px; margin-top: 8px; }
+.vercel .margin-sidebar .pins-section:has(> .title-chevron) + .today-split::before { content: ""; position: absolute; top: 0; left: calc(-1 * var(--pad)); right: calc(-1 * var(--pad)); height: 1px; background: var(--rule); }
+.vercel .margin-sidebar .v-number { margin-left: 4px; color: var(--muted); font: 400 12px/20px var(--mono); }
+.vercel .margin-sidebar .clear { display: flex; align-items: center; gap: 4px; height: 24px; margin-right: 4px; padding: 0 6px 0 4px; border-radius: 6px; color: var(--muted); font-size: 13px; line-height: 20px; opacity: 0; outline: none; }
+.arcadia.vercel .margin-sidebar .clear-icon.k-i { width: 14px; height: 14px; }
+.vercel .margin-sidebar .clear > * { pointer-events: none; }
+.vercel .margin-sidebar:hover .clear, .vercel .margin-sidebar .clear:focus-visible { opacity: 1; }
+.vercel .margin-sidebar .clear:hover { background: var(--active); color: var(--fg); }
+.vercel .margin-sidebar .clear:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.arcadia.vercel.m-dragging .margin-sidebar .clear { pointer-events: none; }
+
+/* A row. */
+.vercel .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) {
+  position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r);
+  background: var(--row, none); color: var(--muted); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; outline: none;
+}
+/* (The gaps between rows are theirs to press.) */
+.arcadia.vercel:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before { content: ""; position: absolute; inset: calc(var(--k-gap) / -2) 0 100%; }
+.arcadia.vercel:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after { content: ""; position: absolute; inset: 100% 0 calc(var(--k-gap) / -2); }
+.vercel .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--hover); color: var(--fg); }
+.vercel .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--active); color: var(--fg); font-weight: var(--k-active-weight); }
+.vercel .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); color: var(--fg); }
+.vercel .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
+.vercel .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--press); }
+.vercel .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.vercel .margin-sidebar :is(.tab, .pin)[m-selected] { --row: light-dark(#eaf4ff, #0f1c2e); color: var(--fg); box-shadow: inset 0 0 0 1px var(--ring); }
+@media (prefers-contrast: more) {
+  .arcadia.vercel .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 1.5px solid currentColor; outline-offset: -1.5px; }
+  .vercel .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid currentColor; outline-offset: -2px; }
+}
+.vercel .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 3px; object-fit: contain; }
+.vercel .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+.vercel .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep .avatar { opacity: .5; }
+.vercel .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted .avatar { opacity: .6; }
+/* (Loading with no icon yet: a still square as big as the icon will be, its letter gone.) */
+.vercel .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 16px; height: 16px; background: var(--press); color: transparent; }
+.vercel .margin-sidebar .tab svg, .vercel .margin-sidebar .pin svg { pointer-events: none; }
+.vercel .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row) .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .margin-sidebar :is(.folder, .new-tab-row) .title { flex: 1; }
+/* The title, and the address at the end of the line: with no room for both it goes to a second line, out of sight. */
+.vercel .margin-sidebar .v-face { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 12px; min-width: 0; height: 20px; overflow: clip; pointer-events: none; }
+.vercel .margin-sidebar .v-face > .title { flex: 1 1 auto; max-width: 100%; box-sizing: border-box; pointer-events: auto; }
+.vercel .margin-sidebar .v-face > .title:not(.m-renaming) { overflow: clip; }
+.vercel .margin-sidebar .v-host { flex: none; color: var(--k-over-2, var(--host, var(--faint))); font: 400 12px/20px var(--mono); white-space: nowrap; }
+/* The dot: open and ready, busy, asleep or not open. */
+.vercel .margin-sidebar :is(.tab, .pin) > .v-dot { order: 2; flex: none; width: 6px; height: 6px; margin: 0 1px; border-radius: 50%; background: var(--ready); }
+.vercel .margin-sidebar .pin:not(.open) > .v-dot, .vercel .margin-sidebar :is(.tab.asleep, .tab.not-open, .pin.asleep) > .v-dot { background: var(--over-dot, var(--queued)); }
+.vercel .margin-sidebar { --over-dot: color-mix(in srgb, var(--k-over) 50%, transparent); }
+.vercel .margin-sidebar .m-swipe-ghost { --over-dot: color-mix(in srgb, var(--k-over) 50%, transparent); }
+.arcadia.vercel .margin-sidebar .active .v-host { color: var(--k-over, var(--host, var(--faint))); }
+.vercel .margin-sidebar :is(.tab, .pin).busy > .v-dot { background: var(--building); }
+@media (prefers-reduced-motion: no-preference) { .vercel .margin-sidebar :is(.tab, .pin).busy > .v-dot { animation: vercel-pulse 1s ease-in-out infinite alternate; } }
+@keyframes vercel-pulse { from { opacity: 1; } to { opacity: .35; } }
+.vercel .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.arcadia.vercel .margin-sidebar .new-tab-row .plus-icon.k-i { width: 16px; height: 16px; }
+.vercel .margin-sidebar .new-tab-row .v-key { min-width: 28px; box-shadow: inset 0 0 0 1px var(--rule); color: var(--muted); }
+.vercel .margin-sidebar .new-tab-row .v-key:not([data-os="mac"]) { display: none; }
+
+/* Playing: a small button at the row's end. The close button comes in the dot's place. */
+.vercel .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px; padding: 0; border-radius: 6px; color: var(--muted); outline: none; }
+.vercel .margin-sidebar .row-sound:hover { background: var(--active); color: var(--fg); }
+.arcadia.vercel .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
+.vercel .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .vercel .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }
+.vercel .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; color: var(--muted); outline: none; visibility: hidden; }
+.arcadia.vercel .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; }
+.vercel .margin-sidebar .icon:hover { background: var(--press); color: var(--fg); }
+.vercel .margin-sidebar :is(.icon, .row-sound):focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.vercel .margin-sidebar :is(.tab, .pin):not(:hover, :focus-within) > .icon.close { display: none; }
+.vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
+.vercel .margin-sidebar :is(.tab, .pin.open):is(:hover, :focus-visible, :has(> :focus-visible)) { padding-right: 32px; }
+.vercel .margin-sidebar :is(.tab, .pin.open):is(:hover, :focus-visible, :has(> :focus-visible)) > .v-dot { display: none; }
+/* (A name edited in place stays as it was, nothing round it: marked in the blue of what has the keys.) */
+.vercel .margin-sidebar .m-renaming[contenteditable][contenteditable] { --mark: color-mix(in srgb, var(--ring) 32%, transparent); outline: none; text-overflow: clip; }
+.vercel .margin-sidebar :is(.tab, .pin):has(.m-renaming) > .icon { visibility: hidden; }
+.vercel .margin-sidebar .m-renaming + .v-host { display: none; }
+
+/* Folders: how many are in one that's shut, its arrow at the end; what's in one hangs from a line of the grid under its icon. */
+.vercel .margin-sidebar .folder { color: var(--fg); }
+.vercel .margin-sidebar .folder-toggle { flex: 1; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: 100%; }
+.arcadia.vercel .margin-sidebar .folder-icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.arcadia.vercel .margin-sidebar .folder-icon i { position: static; transform: none; }
+.arcadia.vercel .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.vercel .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
+.arcadia.vercel .margin-sidebar .folder-icon.marked svg.k-i { display: none; }
+.arcadia.vercel .margin-sidebar .folder-icon .folder-mark { inset: 0; width: 16px; height: 16px; scale: none; clip-path: none; background: none; color: inherit; font: 14px/16px var(--k-font); text-align: center; }
+.vercel .margin-sidebar .v-count { flex: none; min-width: 8px; color: var(--muted); font: 400 12px/20px var(--mono); text-align: right; pointer-events: none; }
+.vercel .margin-sidebar :is(.folder.open > .v-count, .v-count[data-n="0"]) { display: none; }
+.vercel .margin-sidebar .folder > .v-fold { margin: 0 -3px 0 -6px; }
+.vercel .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: min(var(--depth, 0) * 20px, 40%); }
+.vercel .margin-sidebar .tab.child-tab { margin-left: min(var(--tab-depth, 1) * 20px, 40%); }
+.vercel .margin-sidebar .v-rail { position: absolute; top: calc(var(--k-gap) / -2); bottom: calc(var(--k-gap) / -2); right: 100%; width: calc(var(--depth, var(--tab-depth, 0)) * 20px); background: linear-gradient(90deg, transparent 15px, var(--rule) 15px 16px, transparent 16px) 0 0 / 20px 100%; pointer-events: none; }
+.vercel .margin-sidebar .m-drag-ghost > .v-rail { display: none; }
+
+/* Away from its pinned address: a slash after the icon, as between two crumbs, and the icon is the way back. */
+.vercel .margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
+.vercel .margin-sidebar .pin .pin-home { position: absolute; z-index: 0; inset: 0 auto 0 0; width: 32px; padding: 0; border-radius: 6px 0 0 6px; outline: none; }
+.vercel .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--press); }
+.vercel .margin-sidebar .pin .pin-home:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.vercel .margin-sidebar .pin-slash { flex: none; width: 1px; height: 14px; margin: 0 -2px; background: var(--muted); transform: rotate(21deg); }
+.vercel .margin-sidebar .pin-hint { position: absolute; left: 43px; right: 8px; top: 50%; overflow: hidden; color: var(--muted); font-size: 11px; font-weight: 400; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; visibility: hidden; pointer-events: none; }
+.vercel .margin-sidebar .pin-hint .apart, .vercel[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.vercel[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.vercel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.vercel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .icon) { visibility: hidden; }
+.vercel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .v-face { font-size: 13px; line-height: 16px; height: 16px; transform: translateY(-7px); }
+.vercel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) .v-host { visibility: hidden; }
+.vercel .margin-sidebar .pin.open:has(> .pin-home:is(:hover, :focus-visible)) { padding-right: 8px; }
+
+/* A split: one row, a line of the grid between its panes, the one in front underlined. */
+.vercel .split-row { position: relative; flex: none; display: flex; box-sizing: border-box; height: var(--k-row); border-radius: var(--k-r); background: var(--row, none); box-shadow: inset 0 0 0 1px var(--rule); color: var(--muted); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; overflow: hidden; }
+.vercel .split-row:hover { --row: none; }
+.vercel .split-row.active { --row: var(--field); }
+.vercel .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 8px; container-type: inline-size; outline: none; }
+.vercel .split-pane-btn:hover { background: var(--hover); color: var(--fg); }
+.vercel .split-row.active .split-pane-btn.active { color: var(--fg); font-weight: var(--k-active-weight); }
+.vercel .split-row.active .split-pane-btn.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--fg); pointer-events: none; }
+.vercel .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.vercel .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--rule); pointer-events: none; }
+.vercel .split-pane-btn > .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .margin-sidebar .split-pane-btn > .title.m-renaming { flex: 1; margin-right: 0; }
+.vercel .margin-sidebar .split-pane-btn > .icon { top: calc((var(--k-row) - 20px) / 2); right: 4px; width: 20px; height: 20px; border-radius: 4px; background: var(--ground); }
+.arcadia.vercel .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 12px; height: 12px; }
+.vercel .split-pane-btn > .apart, .vercel[m-option] .split-pane-btn > .close { display: none; }
+.vercel[m-option] .split-pane-btn > .apart { display: grid; }
+.vercel .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.vercel .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+/* Keep the speaker under the pointer. Close takes the end of the title, or the icon's place in a small pane. */
+.vercel .margin-sidebar .split-pane-btn > .row-sound { margin-left: auto; }
+.vercel .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 28px; }
+@container (max-width: 80px) {
+  .vercel .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .vercel .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; max-width: 50%; margin: 0; }
+  .vercel .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .vercel .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 20px); }
+  .vercel .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+}
+@container (max-width: 56px) {
+  .vercel .split-pane-btn > .title { display: none; }
+  .vercel .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .vercel .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  .vercel .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); background: none; }
+}
+
+/* Dragging: what's carried is a card; where it goes, a line of 2; a folder or list it goes into, a ring. */
+.vercel .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--float); transition: none; will-change: transform; }
+.vercel .m-drag-ghost .icon, .arcadia.vercel.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover .icon { visibility: hidden; }
+.arcadia.vercel.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row):not(.active, .m-drag-ghost, .m-drop-into) { background: none; }
+.arcadia.vercel.m-dragging .margin-sidebar :is(.tab, .pin.open):hover { padding-right: 8px; }
+.arcadia.vercel.m-dragging .margin-sidebar :is(.tab, .pin.open):hover > .v-dot { display: block; }
+.vercel .margin-sidebar .m-drop-before::before, .vercel .margin-sidebar .m-drop-after::after, .vercel .margin-sidebar .pins.m-drop-end::after {
+  content: ""; position: absolute; z-index: 1; inset: auto 0; height: 2px; background: var(--drop); pointer-events: none;
+}
+.vercel .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 1px); }
+.vercel .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
+.vercel .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { bottom: calc(var(--k-gap) / -2 - 1px); }
+.vercel .margin-sidebar .favorite-tile:is(.m-drop-before, .m-drop-after)::before { content: ""; position: absolute; z-index: 1; inset: 0 auto; width: 2px; height: auto; background: var(--drop); }
+.vercel .margin-sidebar .favorite-tile.m-drop-before::before { left: -1px; }
+.vercel .margin-sidebar .favorite-tile.m-drop-after::before { right: -1px; left: auto; }
+.vercel .margin-sidebar .favorite-tile.m-drop-after::after { content: none; }
+.vercel .margin-sidebar :is(.folder, .tabs).m-drop-into { box-shadow: 0 0 0 2px var(--ring); border-radius: var(--k-r); }
+.vercel .margin-sidebar .folder.m-drop-into { background: var(--hover); }
+.vercel .margin-sidebar .drop-hint { display: none; }
+.arcadia.vercel.m-drag-tab .margin-sidebar .pins:not(.has) { display: grid; place-items: center; box-sizing: border-box; height: 44px; margin-top: 8px; border: 1px dashed var(--muted); border-radius: 6px; }
+.arcadia.vercel.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--muted); font-size: 13px; }
+
+/* The way back to the tab in front, and how far the list is scrolled. */
+.vercel .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 16px); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--float); outline: none; }
+.vercel .scroll-jump.up { top: 8px; }
+.vercel .scroll-jump.down { bottom: 8px; }
+.arcadia.vercel .margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; }
+.vercel .margin-sidebar .scroll-jump:hover { background: var(--soft); }
+.vercel .margin-sidebar .scroll-jump:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.vercel .scroll-jump[hidden], .vercel.m-dragging .scroll-jump, .vercel .m-swipe-ghost .scroll-jump { display: none; }
+.vercel .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(2px - var(--pad)); width: 4px; pointer-events: none; }
+.vercel .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--fg); opacity: 0; transition: opacity 160ms ease-out; }
+.vercel .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .25; transition-duration: 60ms; }
+.vercel .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+
+/* Starting: skeletons in the list's place, drawn once. */
+.arcadia.vercel[m-starting] .tabs::after { content: ""; flex: none; height: 16px; margin: 8px 48px 88px 8px; border-radius: 4px; background: var(--hover); box-shadow: 0 34px 0 var(--hover), 0 68px 0 var(--hover); animation: vercel-fade 600ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .arcadia.vercel[m-starting] .tabs::after { animation: none; } }

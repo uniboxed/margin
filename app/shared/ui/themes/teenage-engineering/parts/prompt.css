@@ -1,0 +1,20 @@
+/* A question: a printed label, its corner striped as a warning's; the words large and light; its answers two keys in a row. */
+.teenage-engineering .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; padding: 12px; background: light-dark(rgb(189 188 183 / 72%), rgb(0 0 0 / 66%)); }
+.teenage-engineering .prompt { position: relative; box-sizing: border-box; width: min(388px, 100%); max-height: 100%; padding: 30px 26px 20px; overflow: auto; overscroll-behavior: none; scrollbar-width: none; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-fg); font: 400 14px/20px var(--k-font); overflow-wrap: anywhere; outline: none; -webkit-font-smoothing: antialiased; }
+.teenage-engineering .prompt-corner { position: absolute; top: 1px; right: 1px; width: 58px; height: 58px; background: linear-gradient(45deg, var(--k-surface) 50%, transparent 50.5%), repeating-linear-gradient(45deg, var(--k-fg) 0 7px, var(--on) 7px 14px); }
+.teenage-engineering .prompt-title { padding-right: 34px; font-size: 25px; font-weight: 300; line-height: 30px; text-wrap: balance; }
+.teenage-engineering .prompt-text { padding-top: 10px; color: var(--k-surface-muted); text-wrap: pretty; }
+.teenage-engineering .prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; padding-top: 14px; background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 1px, transparent 1px 6px) 0 0 / 100% 5px no-repeat; }
+.teenage-engineering .prompt button { flex: 1 1 auto; min-width: 104px; min-height: 42px; padding: 8px 16px; border-radius: 5px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font: inherit; font-weight: 500; }
+.teenage-engineering .prompt button:hover { background: var(--key-hover); }
+.teenage-engineering .prompt button.primary { background: var(--on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 40%), 0 1px 1px var(--lo); color: var(--on-ink); }
+.teenage-engineering .prompt button.primary:hover { background: color-mix(in srgb, var(--on) 88%, #fff); }
+.teenage-engineering .prompt button.danger { background: #c22a17; box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 1px 1px var(--lo); color: #fff; }
+.teenage-engineering .prompt button.danger:hover { background: #ad2412; }
+.teenage-engineering .prompt button:active { box-shadow: var(--down); transform: translateY(1px); }
+.teenage-engineering .prompt button:focus-visible { outline: 2px solid var(--k-fg); outline-offset: 2px; }
+@media (prefers-contrast: more) { .teenage-engineering .prompt { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering .prompt { animation: teenage-engineering-rise 140ms var(--t); }
+  .teenage-engineering .prompt-layer { animation: teenage-engineering-in 90ms linear; }
+}

@@ -1,0 +1,60 @@
+/* The bar over a quick window: a window's header, its path, one button in two halves, the window's buttons at its end. */
+.arcadia.ubuntu.quick-bar-root { --quick-row: 40; --quick-rows: 8; --quick-menu: 74; position: relative; color: var(--k-fg); font: 473 14px/20px var(--k-font); }
+.arcadia.ubuntu.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 9px 0 7px; background: var(--u-head); box-shadow: inset 0 -1px var(--u-line); }
+/* (No dock nor wallpaper round this window to tell its space by: the space's background shows a little through the header.) */
+.arcadia.ubuntu.quick-bar-root[m-background] .quick-bar { isolation: isolate; }
+.arcadia.ubuntu.quick-bar-root[m-background] .quick-bar::after { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--u-head) 70%, transparent); box-shadow: inset 0 -1px var(--u-line); pointer-events: none; }
+.ubuntu.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(34px, 100% - 6px); padding: 0; border-radius: 6px; }
+.arcadia.ubuntu.quick-bar-root .quick-field { position: relative; justify-content: flex-start; gap: 0; padding: 3px; background: var(--k-hover); color: var(--k-muted); text-align: left; }
+.arcadia.ubuntu.quick-bar-root[m-background] .quick-field { color: var(--k-fg); }
+.arcadia.ubuntu.quick-bar-root .quick-field[m-hover] { background: color-mix(in srgb, var(--k-fg) 16%, transparent); }
+.arcadia.ubuntu.quick-bar-root .quick-field:active { background: var(--k-press); }
+.ubuntu .quick-profile { flex: none; display: flex; align-items: center; gap: 6px; max-width: 40%; padding-left: 8px; }
+.ubuntu .quick-profile::after { content: ""; flex: none; width: 1px; height: 14px; margin: 0 2px 0 5px; background: currentColor; transform: skewX(-18deg); }
+.ubuntu .quick-host { flex: 1; min-width: 0; padding: 0 8px; color: var(--u-strong); font-weight: 700; }
+.ubuntu :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.ubuntu.quick-bar-root svg.k-i { flex: none; width: 16px; height: 16px; }
+.ubuntu .quick-copy { position: relative; flex: none; width: 16px; height: 16px; margin-right: 8px; color: var(--k-fg); }
+.ubuntu .quick-copy > svg { position: absolute; inset: 0; }
+.arcadia.ubuntu .quick-field:not(.copied) .k-copied, .arcadia.ubuntu .quick-field.copied .addr-link { opacity: 0; }
+
+.arcadia.ubuntu.quick-bar-root .quick-go { flex: none; max-width: 45%; overflow: hidden; background: var(--u-go); color: #ffffff; }
+.ubuntu .quick-go button { flex: none; height: 100%; padding: 0; color: inherit; }
+.ubuntu .quick-go button[m-hover] { background: rgb(0 0 0 / 10%); }
+.ubuntu .quick-go button:active { background: rgb(0 0 0 / 20%); }
+.ubuntu .quick-go .quick-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 14px; font-weight: 600; }
+.ubuntu .quick-open b { font-weight: 700; }
+.ubuntu.quick-bar-root .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 473 13px/20px var(--k-font); opacity: 1; }
+.ubuntu.quick-bar-root .quick-more { display: grid; place-items: center; width: 34px; border-left: 1px solid rgb(0 0 0 / 22%); }
+.ubuntu.menu-open .quick-go .quick-more { background: rgb(0 0 0 / 18%); }
+
+.arcadia.ubuntu.quick-bar-root .quick-lights { flex: none; display: flex; gap: 0; margin: 0; }
+.arcadia.ubuntu.quick-bar-root .quick-light { display: grid; place-items: center; width: 30px; height: 34px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--k-fg); }
+.arcadia.ubuntu.quick-bar-root .quick-light::before, .arcadia.ubuntu.quick-bar-root .quick-light::after { content: none; }
+.ubuntu .quick-light > svg { width: 24px; height: 24px; box-sizing: border-box; padding: 4px; border-radius: 12px; background: var(--k-hover); fill: none; stroke: currentColor; stroke-width: 1.15; opacity: 1; }
+.ubuntu .quick-light[m-hover] > svg { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .quick-light:active > svg { background: color-mix(in srgb, var(--k-fg) 34%, transparent); }
+.arcadia.ubuntu.quick-bar-root.blurred .quick-lights .quick-light:not([m-hover]) { background: none; }
+.ubuntu.blurred .quick-light:not([m-hover]) > svg { background: none; opacity: .55; }
+
+/* The spaces: a bubble on that button, typed in. */
+.arcadia.ubuntu .quick-bar-menu { position: absolute; top: 4px; right: 8px; box-sizing: border-box; width: 272px; max-height: calc(100% - 14px); margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 0; overflow: hidden; border: 0; border-radius: 16px; background: var(--k-surface); color: var(--k-fg); box-shadow: var(--k-shadow); animation: ubuntu-quick-in 150ms cubic-bezier(.33, 1, .68, 1); }
+.ubuntu .quick-find { position: relative; flex: none; display: flex; align-items: center; height: 34px; margin: 4px 4px 8px; border: 0; border-radius: 17px; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .quick-find > svg { margin: 0 8px 0 12px; }
+.ubuntu .quick-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--u-strong); font: inherit; }
+.ubuntu .quick-find input::placeholder { color: var(--k-muted); opacity: 1; }
+.ubuntu .quick-find .quick-more { height: 34px; padding: 0; border: 0; border-radius: 17px; color: inherit; }
+.ubuntu .quick-find .quick-more[m-hover] { background: var(--k-hover); }
+.ubuntu .quick-find .quick-more svg { scale: 1 -1; }
+.ubuntu .quick-list { min-height: 0; overflow: hidden auto; }
+.arcadia.ubuntu .quick-list .quick-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 10px; border-radius: 10px; background: none; color: inherit; }
+.arcadia.ubuntu .quick-list .quick-menu-item.chosen { background: var(--k-active); color: var(--u-strong); }
+.ubuntu .quick-tile { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--row-color, #888) 82%, #000); color: #ffffff; font-size: 14px; }
+.ubuntu .iconless > .quick-tile::after { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; }
+.ubuntu .quick-label { font-weight: 473; }
+.ubuntu .quick-none { margin: 0; padding: 10px; color: var(--k-muted); text-align: center; }
+@keyframes ubuntu-quick-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .arcadia.ubuntu .quick-bar-menu { animation: none; } }
+@media (max-width: 620px) {
+  .ubuntu.quick-bar-root :is(.quick-open kbd, .quick-profile) { display: none; }
+}

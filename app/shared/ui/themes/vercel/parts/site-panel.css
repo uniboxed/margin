@@ -1,0 +1,65 @@
+/* A site's card: cells of the grid. What's done with it in a row of cells that share their lines, its extensions the same way,
+   then its settings as rows, and its address in mono on a gray strip. */
+.arcadia.vercel m-site-panel { --tool-bg: var(--k-surface); --tool-fg: var(--k-surface-fg); box-sizing: border-box; width: min(256px, 100vw - 12px); padding: 6px; overscroll-behavior: none; border-radius: 12px; background: var(--k-surface); box-shadow: var(--float); color: var(--k-surface-fg); font-family: var(--k-font); transform-origin: var(--tip) 0; }
+.arcadia.vercel m-site-panel button { height: 36px; border-radius: 6px; font-size: 14px; font-weight: 400; }
+.arcadia.vercel m-site-panel button[hidden] { display: none; }
+.arcadia.vercel m-site-panel button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.vercel m-site-panel [data-tool=extensions]::after { content: ""; width: 5px; height: 5px; margin: 0 3px 0 auto; border: solid var(--k-surface-muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.arcadia.vercel m-site-panel[m-pointed] { overflow: visible; }
+.arcadia.vercel m-site-panel.site-card { width: min(288px, 100vw - 12px); padding: 0; }
+.arcadia.vercel m-site-panel :is(strong, small) { opacity: 1; }
+.arcadia.vercel .site-card strong { flex: none; display: flex; align-items: center; height: 36px; margin: 0; padding: 0 8px 0 16px; opacity: 1; color: var(--k-surface-muted); font-size: 13px; font-weight: 400; line-height: 18px; }
+.arcadia.vercel .site-card strong button { width: auto; height: 24px; margin-left: auto; padding: 0 8px; color: var(--k-surface-muted); font-size: 13px; }
+.arcadia.vercel .site-card section { flex: none; display: grid; gap: 0; grid-auto-columns: minmax(0, 1fr); }
+.arcadia.vercel .site-card .site-actions { grid-auto-flow: column; box-shadow: inset 0 -1px 0 var(--k-surface-line); }
+.arcadia.vercel .site-card :is(section, footer) button { justify-content: center; box-sizing: border-box; height: 44px; padding: 0; border-radius: 0; background: none; }
+.arcadia.vercel .site-card .site-actions button + button { box-shadow: -1px 0 0 var(--k-surface-line); }
+.arcadia.vercel .site-card .site-actions svg { width: 16px; height: 16px; }
+.arcadia.vercel .site-card .site-actions button:disabled { opacity: 1; }
+.arcadia.vercel .site-card .site-actions button:disabled svg { opacity: .35; }
+.arcadia.vercel .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: solid var(--k-surface-line); border-width: 1px 0; }
+.arcadia.vercel .site-card .site-manage { grid-column: 1 / -1; box-shadow: 0 -1px 0 var(--k-surface-line); }
+.arcadia.vercel .site-tiles > div { position: relative; box-shadow: 1px 1px 0 var(--k-surface-line); }
+.arcadia.vercel .site-card .site-pin { width: 100%; color: var(--k-surface-muted); font-size: 14px; font-weight: 500; }
+.arcadia.vercel .site-card .site-pin m-ext-icon { width: 18px; height: 18px; }
+.arcadia.vercel .site-card .site-tiles button[data-tool=pin] { position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 4px; color: var(--k-surface-muted); }
+.arcadia.vercel .site-card .site-tiles button[data-tool=pin][aria-pressed=true] { background: var(--main); color: var(--on-main); }
+.arcadia.vercel .site-tiles [data-tool=pin] svg { width: 10px; height: 10px; }
+.arcadia.vercel .site-card button.site-setting { gap: 12px; height: 48px; margin: 0; padding: 0 16px; border-radius: 0; color: inherit; font-size: 14px; font-weight: 500; line-height: 18px; }
+.arcadia.vercel .site-setting > * { pointer-events: none; }
+.arcadia.vercel .site-setting small { padding: 0; opacity: 1; color: var(--k-surface-muted); font-size: 13px; font-weight: 400; line-height: 16px; }
+.arcadia.vercel .site-setting svg { box-sizing: border-box; width: 16px; height: 16px; color: var(--k-surface-muted); }
+.arcadia.vercel .site-setting[aria-pressed=true] svg { color: var(--main); }
+.arcadia.vercel .site-card .site-setting[aria-pressed]::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; border: 0; border-radius: 50%; background: var(--queued); box-shadow: none; transform: none; }
+.arcadia.vercel .site-card .site-setting[aria-pressed=true]::after { background: var(--ready); }
+.arcadia.vercel .site-card .site-setting:disabled { opacity: .5; }
+.arcadia.vercel .site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 6px 8px 6px 16px; border-top: 1px solid var(--k-surface-line); border-radius: 0 0 12px 12px; background: var(--strip); }
+.arcadia.vercel .site-card .site-host { display: flex; align-items: center; gap: 8px; min-width: 0; height: 28px; color: var(--k-surface-muted); font: 400 12px/18px var(--mono); }
+.arcadia.vercel .site-host svg { width: 14px; height: 14px; }
+.arcadia.vercel .site-card footer button { width: 28px; height: 28px; border-radius: 6px; }
+.arcadia.vercel .site-card .site-origin { padding: 8px 16px; color: var(--k-surface-muted); font: 400 12px/18px var(--mono); white-space: normal; overflow-wrap: anywhere; }
+.arcadia.vercel .site-card .site-origin[hidden] { display: none; }
+.arcadia.vercel m-site-panel button:enabled:hover, .arcadia.vercel m-site-panel button[aria-expanded=true] { background: var(--k-select); }
+.arcadia.vercel m-site-panel button:enabled:active { background: var(--soft-2); }
+@media (prefers-reduced-motion: no-preference) { .arcadia.vercel m-site-panel { animation: vercel-in 200ms cubic-bezier(.175, .885, .32, 1.1); } }
+/* The extensions' own list: which have a button in the toolbar. A gray pin, filled in ink where it has one. */
+.arcadia.vercel m-site-panel button[data-tool=pin] { color: var(--k-surface-muted); }
+.arcadia.vercel m-site-panel button[data-tool=pin]:hover { color: var(--k-surface-fg); }
+.arcadia.vercel m-site-panel button[data-tool=pin][aria-pressed=true] { color: var(--main); }
+.arcadia.vercel m-site-panel button[data-tool=pin][aria-pressed=true] svg.k-i { fill: currentColor; }
+/* (Said once more in its block, which is over the sheet: cells have no corners of their own.) */
+@layer margin-site-panel {
+  .site-tiles [data-tool="pin"] { border-radius: 4px; color: var(--k-surface-muted); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--main); color: var(--on-main); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:hover { background: var(--main-hover); }
+  .site-actions .ui-button, .site-tiles .ui-button { height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .site-actions .ui-button + .ui-button { box-shadow: -1px 0 0 var(--k-surface-line); }
+  .site-tiles .site-manage { box-shadow: 0 -1px 0 var(--k-surface-line); }
+  /* (The two at the card's own corners are cut as it is, or their ground under the pointer would stand out of it.) */
+  .site-actions:first-child .ui-button:first-child { border-top-left-radius: 12px; }
+  .site-actions:first-child .ui-button:last-child { border-top-right-radius: 12px; }
+  :is(.site-actions, .site-tiles) .ui-button:where(:enabled):hover { background: var(--k-select); }
+  :is(.site-actions, .site-tiles) .ui-button:where(:enabled):active { background: var(--soft-2); }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] svg { box-sizing: border-box; width: 20px; height: 20px; padding: 3px; border-radius: 5px; background: var(--main); color: var(--on-main); }
+}

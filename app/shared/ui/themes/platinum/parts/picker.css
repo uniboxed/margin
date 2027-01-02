@@ -1,0 +1,24 @@
+/* Edit Theme Color: a palette, its field a well, its colors squares, its slider with a ridged thumb. */
+@layer margin-picker {
+  :host { gap: 9px; padding: 0 8px 8px; border-radius: 0; }
+  .ui-bar { margin: 0 -8px; }
+  .field { border: 1px solid #000000; border-radius: 0; background-color: var(--o-well); box-shadow: var(--o-sunk); }
+  .wheel, .own { box-sizing: border-box; height: 20px; padding: 1px 9px 0; border: 1px solid #000000; border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); }
+  .wheel:hover, .own:hover:not(:disabled) { background: var(--o-hover); }
+  .appearance, .pm { gap: 0; }
+  .appearance button { width: 32px; height: 26px; margin-left: -1px; border-radius: 0; }
+  .pm button { width: 28px; height: 24px; margin: 4px 0 0; border-radius: 0; }
+  .pm button + button { border-left-width: 0; }
+  .presets { gap: 6px; }
+  .presets .nav { width: 20px; height: 20px; border-radius: 0; }
+  .swatches button { position: relative; box-sizing: border-box; width: 19px; height: 17px; border: 1px solid #000000; border-radius: 0; box-shadow: inset 1px 1px rgb(255 255 255 / 60%), inset -1px -1px rgb(0 0 0 / 20%); }
+  .swatches button::after { content: ""; position: absolute; inset: -4px; }
+  .swatches button:hover { transform: none; outline: 1px solid var(--o-ink); outline-offset: 1px; }
+  .swatches button[aria-checked="true"] { outline: 2px solid var(--o-ring); outline-offset: 1px; box-shadow: none; }
+  .slider { height: 32px; border: 1px solid #000000; border-radius: 0; background: var(--o-well); box-shadow: var(--o-sunk); }
+  .slider path { stroke-linecap: butt; stroke-width: 2; }
+  .slider [m-thumb] { width: 11px; border: 1px solid #000000; border-radius: 0; background: repeating-linear-gradient(90deg, var(--o-a1) 0 1px, var(--o-a4) 1px 2px) 50% 50% / 5px 9px no-repeat, var(--o-a2); box-shadow: inset 1px 1px var(--o-a1), inset -1px -1px var(--o-a3); }
+  .picture .thumb { border: 1px solid #000000; border-radius: 0; }
+  .foot { padding-top: 11px; }
+  .foot .ui-button { padding: 1px 10px 0; }
+}

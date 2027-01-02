@@ -3,7 +3,7 @@
 //! page object). What its page card shows and when, where the hosted windows show through and what's around them, how
 //! it's kept in front of them, and the page area its page's layout makes:
 //!
-//! - **The page card's state** (`empty`, `loading`, `shown`, `elsewhere`, `minimized`, `outside`): hosting, with a window hosted and ready
+//! - **The page card's state** (`empty`, `loading`, `shown`, `elsewhere`, `minimized`, `outside`, `failed`): hosting, with a window hosted and ready
 //!   (no slow step, no show under way) `shown`, else `loading`; not hosting, its card when its item is in another
 //!   window, else the launcher (`empty`). Into `loading` from neither `loading` nor `elsewhere`, for a show not known to
 //!   be slow, what's drawn stays for the loader's grace (a deadline: the caller's one timer calls `grace_over` then);
@@ -25,6 +25,7 @@
 pub mod area;
 pub mod cover;
 pub mod drawn;
+pub mod features;
 pub mod fill;
 pub mod front;
 pub mod hello;
@@ -40,7 +41,7 @@ use crate::host::layout::{self, Placement};
 use crate::passthrough::{Cg, Edges, Holes, PagePointer, Placed};
 use crate::protocol::{PageLayout, PagePane};
 use fill::Rgba;
-use front::{Front, FrontOps, KeepFront, Mechanism};
+use front::{Front, KeepFront, Mechanism};
 use holes::Piece;
 
 /// The loader's grace for a show (seconds): what's drawn stays this long before the loader comes, so a quick show is
@@ -70,12 +71,14 @@ pub enum PageState {
     Loading,
     Shown,
     Elsewhere,
-    /// Its item's app has only minimized windows (Tirth, 2026-12-03): the card says so, with a way to bring it back
+    /// Its item's app has only minimized windows (2026-12-03): the card says so, with a way to bring it back
     /// when its window can be restored (`minimized_restorable`).
     Minimized,
-    /// Its item's app is open outside Margin with a window of the person's (Tirth, 2026-12-07): the card says so, with
+    /// Its item's app is open outside Margin with a window of the person's (2026-12-07): the card says so, with
     /// Open in Margin, which takes that window in (session/outside.rs).
     Outside,
+    /// Its item couldn't be shown: the card says so, why in plain words, and the one thing that helps (session/failed.rs).
+    Failed,
 }
 
 impl PageState {
@@ -87,6 +90,7 @@ impl PageState {
             PageState::Elsewhere => "elsewhere",
             PageState::Minimized => "minimized",
             PageState::Outside => "outside",
+            PageState::Failed => "failed",
         }
     }
 }
@@ -206,8 +210,6 @@ pub struct Page {
     /// A hosted window its row's close took out of sight (`hosted_closed`): no hole of it is kept or opened, the grace's
     /// hole kept from before neither, until a window is said hosted or it is said visible again.
     closed: Option<i64>,
-    /// The hosted window lies in a tile of Margin's Space (the engine's word): it can be placed past the window's edge.
-    hosted_tile: bool,
     /// What the page was last told of `page_slides` (the hello's, then each `pageSlides`): a change said once.
     slides_said: std::cell::Cell<bool>,
     /// A field of Margin's wants the keys (the page's `focus`: press.rs).
@@ -241,15 +243,22 @@ pub struct Page {
     minimized: Option<String>,
     minimized_app: Option<String>,
     minimized_restorable: bool,
-    /// `setOutside`'s card: the item whose app is open outside Margin, and its app.
+    /// `setOutside`'s card: the item whose app is open outside Margin, its app, and what its quit is waiting for.
     outside: Option<String>,
     outside_app: Option<String>,
+    outside_why: Option<String>,
+    /// `setFailed`'s card: the item that couldn't be shown, its app, and why (a code the page has the words for).
+    failed: Option<String>,
+    failed_app: Option<String>,
+    failed_why: Option<String>,
     stuck: Option<String>,
     state: PageState,
     loader: Option<String>,
     loader_app: Option<String>,
     /// What the page was told of the minimized card's way back (`minimized_restorable`): its change alone is news too.
     loader_restorable: bool,
+    /// The outside or failed card's `why`, as the page was told it.
+    loader_why: Option<String>,
     grace_until: Option<f64>,
     page_rect: Option<Rect>,
     page_radius: f64,
@@ -258,6 +267,8 @@ pub struct Page {
     following: bool,
     /// The hosted window's bounds read in this follow (`set_follow_frame`; none: none read, the page area then).
     follow_frame: Option<Rect>,
+    /// Several hosts' bounds (`frames`) read in this follow: each pane's hole where its window is, never ahead of it.
+    frames_followed: bool,
     hole: Option<Rect>,
     holes: Vec<Rect>,
     pane_holes: Vec<PaneHole>,
@@ -312,7 +323,6 @@ impl Page {
             hosting: false,
             hosted: None,
             closed: None,
-            hosted_tile: false,
             slides_said: std::cell::Cell::new(true),
             field_keys: false,
             hosted_frame: None,
@@ -334,11 +344,16 @@ impl Page {
             minimized_restorable: false,
             outside: None,
             outside_app: None,
+            outside_why: None,
+            failed: None,
+            failed_app: None,
+            failed_why: None,
             stuck: None,
             state: PageState::Empty,
             loader: None,
             loader_app: None,
             loader_restorable: false,
+            loader_why: None,
             grace_until: None,
             page_rect: None,
             page_radius: 0.0,
@@ -346,6 +361,7 @@ impl Page {
             frames: Vec::new(),
             following: false,
             follow_frame: None,
+            frames_followed: false,
             hole: None,
             holes: Vec::new(),
             pane_holes: Vec::new(),
@@ -670,7 +686,6 @@ impl Page {
         if !on {
             self.hosted = None;
             self.closed = None;
-            self.hosted_tile = false;
             self.hosted_frame = None;
             had = !self.visible.is_empty();
             if had {
@@ -734,10 +749,10 @@ impl Page {
         true
     }
 
-    /// The loader says the browser's copy is slow: loading the item being shown (not an engine's slow step, not
-    /// Margin's start), its copy slow.
+    /// The loader says the browser's copy is slow: loading the item being shown (not Margin's start), its copy slow, or
+    /// not linked yet a while into its window's open.
     pub fn copy_slow(&self) -> bool {
-        self.copy_slow && self.state == PageState::Loading && self.loading.is_none() && !self.starting()
+        self.copy_slow && self.state == PageState::Loading && !self.starting()
     }
 
     /// `setElsewhere`'s card (its item in another Margin window, or parked; None: none). False: nothing new.
@@ -766,14 +781,35 @@ impl Page {
         true
     }
 
-    /// `setOutside`'s card (its item's app is open outside Margin; None: none). False: nothing new.
-    pub fn set_outside(&mut self, label: Option<&str>, app: Option<&str>) -> bool {
-        if label == self.outside.as_deref() && app == self.outside_app.as_deref() {
+    /// `setOutside`'s card (its item's app is open outside Margin; None: none), and what the quit asked of it is waiting
+    /// for (`quitting`, `asking`; None: not asked). False: nothing new.
+    pub fn set_outside(&mut self, label: Option<&str>, app: Option<&str>, why: Option<&str>) -> bool {
+        let why = label.and(why);
+        if label == self.outside.as_deref() && app == self.outside_app.as_deref() && why == self.outside_why.as_deref()
+        {
             return false;
         }
         self.outside = label.map(str::to_owned);
         self.outside_app = label.and(app).map(str::to_owned);
+        self.outside_why = why.map(str::to_owned);
         true
+    }
+
+    /// `setFailed`'s card (its item couldn't be shown; None: none), and why (session/failed.rs). False: nothing new.
+    pub fn set_failed(&mut self, label: Option<&str>, app: Option<&str>, why: Option<&str>) -> bool {
+        let why = label.and(why);
+        if label == self.failed.as_deref() && app == self.failed_app.as_deref() && why == self.failed_why.as_deref() {
+            return false;
+        }
+        self.failed = label.map(str::to_owned);
+        self.failed_app = label.and(app).map(str::to_owned);
+        self.failed_why = why.map(str::to_owned);
+        true
+    }
+
+    /// Why, on the outside or the failed card (a code the page has the words for); None: the card says none, or no such card.
+    pub fn card_why(&self) -> Option<&str> {
+        self.loader_why.as_deref()
     }
 
     /// The minimized card's window can be brought back (its click shown): only while the card is up.
@@ -822,17 +858,11 @@ impl Page {
         self.closed
     }
 
-    /// Whether the hosted window lies in a tile of Margin's Space (the engine's word, with each window it says).
-    pub fn set_hosted_tile(&mut self, on: bool) {
-        self.hosted_tile = on;
-    }
-
     /// Whether the page area may be placed past the window's edge (a theme's Library slides the page then, its width
-    /// kept, rather than making room: `m-page-slides`): Margin's own page (nothing hosted, or nothing shown yet), or a
-    /// hosted window in a tile of Margin's Space, which macOS keeps past the display's edge. Not a window placed by
-    /// its own Space's reservation (the tiles off), which can't pass it: made room for instead.
+    /// kept, rather than making room: `m-page-slides`): Margin's own page (nothing hosted, or nothing shown yet). Not a
+    /// hosted window's, which can't pass it: made room for instead.
     pub fn page_slides(&self) -> bool {
-        !self.hosting || self.hosted.is_none() || self.hosted_tile
+        !self.hosting || self.hosted.is_none()
     }
 
     /// `page_slides` when it differs from what the page was last told (then told: said once). None: no change.
@@ -901,9 +931,15 @@ impl Page {
     }
 
     /// The visible hosts' windows' bounds as the window server read them (`readVisible`: those it could read).
+    /// Read in a follow (a split's divider dragged): each pane's hole is then its window's bounds in its pane's rect, as
+    /// `set_follow_frame` keeps one window's (the real Mac, 2026-12-20: a split's holes moved with the page's frame, each
+    /// window a tick behind them, so a growing pane showed what was under Margin's page and a shrinking one's window
+    /// showed past its neighbour's edge: cuts between the panes as the divider moved; now the ground's colour, the
+    /// theme's, a moment at a growing pane's edge).
     pub fn set_frames(&mut self, frames: impl IntoIterator<Item = (i64, Rect)>) {
         self.frames.clear();
         self.frames.extend(frames);
+        self.frames_followed = self.following;
     }
 
     /// `followsPage`: the hosted window follows a drag live (the hole is the page area meanwhile, where its window is
@@ -914,6 +950,7 @@ impl Page {
         }
         self.following = on;
         self.follow_frame = None;
+        self.frames_followed = false;
         true
     }
 
@@ -938,6 +975,8 @@ impl Page {
                 PageState::Minimized
             } else if self.outside.is_some() {
                 PageState::Outside
+            } else if self.failed.is_some() {
+                PageState::Failed
             } else {
                 PageState::Empty
             }
@@ -958,9 +997,11 @@ impl Page {
         let grace = if self.showing_pace == Pace::Quick { self.switch_grace } else { self.grace };
         if target == PageState::Loading
             && self.state != PageState::Loading
-            && self.state != PageState::Elsewhere
+            // (Its card stays as well until its item, there already, comes over it in one step: elsewhere.rs `focused`.)
+            && (self.state != PageState::Elsewhere || self.elsewhere.is_some() && self.showing_pace == Pace::Quick)
             && self.state != PageState::Minimized
             && self.state != PageState::Outside
+            && self.state != PageState::Failed
             && self.loading.is_none()
             && self.showing_pace != Pace::Slow
             && !self.copy_slow
@@ -986,18 +1027,26 @@ impl Page {
             PageState::Elsewhere => (self.elsewhere.as_deref(), self.elsewhere_app.as_deref()),
             PageState::Minimized => (self.minimized.as_deref(), self.minimized_app.as_deref()),
             PageState::Outside => (self.outside.as_deref(), self.outside_app.as_deref()),
+            PageState::Failed => (self.failed.as_deref(), self.failed_app.as_deref()),
             _ => (None, None),
         };
         let restorable = state == PageState::Minimized && self.minimized_restorable;
+        let why = match state {
+            PageState::Outside => self.outside_why.as_deref(),
+            PageState::Failed => self.failed_why.as_deref(),
+            _ => None,
+        };
         let changed = state != self.state
             || label != self.loader.as_deref()
             || app != self.loader_app.as_deref()
-            || restorable != self.loader_restorable;
+            || restorable != self.loader_restorable
+            || why != self.loader_why.as_deref();
         if changed {
-            let (label, app) = (label.map(str::to_owned), app.map(str::to_owned));
+            let (label, app, why) = (label.map(str::to_owned), app.map(str::to_owned), why.map(str::to_owned));
             self.loader = label;
             self.loader_app = app;
             self.loader_restorable = restorable;
+            self.loader_why = why;
         }
         self.state = state;
         Applied { changed, shown: state == PageState::Shown }
@@ -1012,12 +1061,27 @@ impl Page {
         let placed = self.place_hole_now(content);
         self.ground_said = placed.ground;
         let page = self.page_rect.map(|p| layout::below_strip(&p, self.strip()));
-        self.hole_inside = placed.ground == Ground::One
+        // (A split's panes covered, one window alone kept seen in its pane: as when it's alone there. A small app's surround
+        // turned the space's colour for as long as the pane beside it loaded, 2026-12-28.)
+        let alone = placed.ground == Ground::One || (self.cover.is_some() && self.ground_holes.len() == 1);
+        self.hole_inside = alone
             && self.hole.zip(page).is_some_and(|(h, p)| {
                 let (h, p) = (cg::standard(&h), cg::standard(&p));
                 h.x > p.x + 1.0 || h.y > p.y + 1.0 || h.max_x() < p.max_x() - 1.0 || h.max_y() < p.max_y() - 1.0
             });
         placed
+    }
+
+    /// The pane of the split laid out that a window shown by itself is in. (Never one that still fills the page area, a
+    /// new split just laid out under it: it reaches further past its pane than a window's own title bar, 33 points.)
+    fn pane_of(&self, hole: &Rect, content: Rect) -> Option<Rect> {
+        const PAST: f64 = 40.0;
+        let (h, (_, mut panes)) = (cg::standard(hole), self.panes(content)?);
+        panes.find_map(|(_, r)| {
+            let p = cg::standard(&r);
+            let past = (p.x - h.x).max(p.y - h.y).max(h.max_x() - p.max_x()).max(h.max_y() - p.max_y());
+            (past <= PAST).then_some(r)
+        })
     }
 
     fn place_hole_now(&mut self, content: Rect) -> HolePlaced {
@@ -1027,7 +1091,7 @@ impl Page {
         }
         // While an item opens (`loading`) the page draws its loader over the whole page area: the ground under it is the
         // loader's colour (the layout's `under`), so what shows before the page has drawn it (a frame or two after the
-        // hole closed) is that colour, not the frame's (Neubrutalism's ink: the page area black as a swipe landed on a
+        // hole closed) is that colour, not the frame's (a theme's ink: the page area black as a swipe landed on a
         // space whose tab was still opening, 2026-12-09).
         if self.hosting && self.state == PageState::Loading {
             if let Some(under) = self.layout_under {
@@ -1059,6 +1123,11 @@ impl Page {
                     None
                 };
                 next = bounds.and_then(|b| Cg::intersection(&b, &page)).filter(|r| r.width >= 1.0 && r.height >= 1.0);
+                // (Alone in a split whose other pane didn't open: its window reaches a few points past its pane, and
+                // stood in the gap between the two.)
+                if self.hosted.is_some() && !self.following {
+                    next = next.map(|n| self.pane_of(&n, content).and_then(|p| Cg::intersection(&n, &p)).unwrap_or(n));
+                }
             }
         }
         // The window's own caption buttons taken out of its hole (never while a drag is followed: the page area then):
@@ -1118,12 +1187,21 @@ impl Page {
                 if Some(v.window) == self.closed {
                     continue;
                 }
-                let bounds = if self.following {
+                // A platform which reports live bounds must confirm the window
+                // before we let pixels or clicks through. A missing reading is
+                // not evidence that the requested pane is covered.
+                let bounds = if self.following && !self.frames_followed {
                     v.rect
+                } else if let Some((_, bounds)) = self.frames.iter().find(|(w, _)| *w == v.window) {
+                    *bounds
+                } else if self.following && v.role != role::CARD {
+                    continue;
                 } else {
-                    self.frames.iter().find(|(w, _)| *w == v.window).map_or(v.rect, |(_, r)| *r)
+                    v.rect
                 };
-                let r = Cg::intersection(&bounds, &v.rect).and_then(|r| Cg::intersection(&r, &page));
+                // (A preview's card may lie over Margin's own page toolbar: cut to the window's content, not the page area.)
+                let within = if v.role == role::CARD { content } else { page };
+                let r = Cg::intersection(&bounds, &v.rect).and_then(|r| Cg::intersection(&r, &within));
                 let Some(r) = r.filter(|r| r.width >= 1.0 && r.height >= 1.0) else { continue };
                 // Its window's own caption buttons taken out (never while a drag is followed), each piece with the
                 // corners `cut_buttons` gives it.
@@ -1154,12 +1232,12 @@ impl Page {
                 self.cut_radii.push(self.list_radii[k]);
             }
         }
-        if let Some(page) = page {
+        if page.is_some() {
             for (i, v) in self.visible.iter().enumerate() {
                 if v.role != role::CARD {
                     continue;
                 }
-                if let Some(r) = Cg::intersection(&v.rect, &page).filter(|r| r.width >= 1.0 && r.height >= 1.0) {
+                if let Some(r) = Cg::intersection(&v.rect, &content).filter(|r| r.width >= 1.0 && r.height >= 1.0) {
                     self.cuts.push((r, i));
                     self.cut_radii.push(None);
                 }
@@ -1177,9 +1255,18 @@ impl Page {
             holes::ground_holes(&self.rects, &mut self.pieces, &mut self.scratch);
             let radii = self.layout.as_ref().map_or(&[][..], |l| &l.radii[..]);
             for p in &self.pieces {
-                let whole = p.whole.then(|| {
+                let mut whole = p.whole.then(|| {
                     self.cut_radii[p.from].unwrap_or_else(|| holes::hole_radii(&self.cuts[p.from].0, &page, radii))
                 });
+                // (A pane's corner under a preview's card: the card is open there too, and a speck of the ground stood on
+                // its page.)
+                if let Some(corners) = whole.as_mut() {
+                    for (r, i) in &self.cuts {
+                        if self.visible[*i].role == role::CARD {
+                            holes::under(corners, &self.cuts[p.from].0, r);
+                        }
+                    }
+                }
                 self.ground_holes.push(GroundHole {
                     rect: p.rect,
                     radii: whole.unwrap_or_default(),
@@ -1225,28 +1312,9 @@ impl Page {
     }
 
     /// `keepFront` (the caller checked its window is open and on the current Space): the window's level `level` now.
-    pub fn keep_front(&mut self, level: i64, now: &mut dyn FnMut() -> f64) -> KeepFront {
+    pub fn keep_front(&mut self, level: i64) -> KeepFront {
         let target = self.front_target();
-        self.front.keep(self.full_screen, level, target, now)
-    }
-
-    /// Whether the poll's read of `hosted` is this window's (in full screen, nothing let in front, its hosted window
-    /// or a visible host's).
-    pub fn front_reads(&self, hosted: i64) -> bool {
-        let ours = self.hosted == Some(hosted) || self.visible.iter().any(|v| v.window == hosted);
-        self.front.reads(self.full_screen, ours)
-    }
-
-    /// `frontRead` (the caller checked `front_reads`, its window open and on the current Space).
-    pub fn front_read(
-        &mut self,
-        hosted: i64,
-        layer: i64,
-        above: bool,
-        level: i64,
-        now: &mut dyn FnMut() -> f64,
-    ) -> FrontOps {
-        self.front.read(hosted, layer, above, level, now)
+        self.front.keep(self.full_screen, level, target)
     }
 }
 

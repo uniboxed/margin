@@ -12,6 +12,14 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { elapse } from '../support/wait.ts';
+import { motion as motionCheck } from '../support/motion.ts';
+import { harnessScript, themeForPage, themeDir } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
+import type { Harness } from './harness.ts';
+import { FADE_MS, QUICK_MS, type MoveHooks, type MotionLayout } from '../../app/shared/ui/space-switch-motion.ts';
+
+declare const T: Harness;
+declare const motion: typeof import('../../app/shared/ui/space-switch-motion.ts');
 
 const overlay = readFileSync(new URL('../../app/shared/host/overlay.html', import.meta.url), 'utf8');
 const RULES = overlay.split('\n').filter((l) => /view-transition|m-theme/.test(l)).join('\n');
@@ -22,7 +30,7 @@ const SCRIPT = buildSync({
 
 const OLD_FILL = [40, 60, 120], NEW_FILL = [240, 200, 80], INK = [200, 30, 30], CANVAS = [255, 255, 255];
 // The old theme: Arcadia's kind (no border, a soft shadow on a card edge beside the page, its colour around the card a
-// fill shadow); the new one Neubrutalism's (a border, a hard shadow, its fill), its card bigger on every side.
+// fill shadow); the new one with a hard edge (a border, a hard shadow, its fill), its card bigger on every side.
 const PAGE = `<!doctype html><style>
 html,body{margin:0;background:transparent}
 ${RULES}
@@ -54,6 +62,80 @@ async function pixels(page: Page, points: [number, number][]): Promise<number[][
 const close = (got: number[], want: number[], eps = 10) => got.every((v, i) => Math.abs(v - want[i]) <= eps);
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test('the live toolbar shares every Space switch frame with the page in ' + name, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.route('**/*', route => route.abort());
+      await page.setContent('<!doctype html><style>body{margin:0}' + RULES + '</style><body></body>');
+      await page.addScriptTag({ content: harnessScript() });
+      await page.addScriptTag({ content: SCRIPT });
+      // (Themes with Margin's bar over the page while the sidebar is docked: one with a toolbar of its own has none then.)
+      const themes = ['arcadia', 'my-theme', 'liquid-glass', 'pixel', 'metro', 'arcadia'].map(id => ({
+        id, pkg: themeForPage(themeDir(id)), bar: arcadiaBuilt(id) ? 32 : 40,
+      }));
+      const result = await page.evaluate(async themes => {
+        const errors: string[] = [], looks: string[] = [], jumped: string[] = [];
+        const mount = async (i: number) => {
+          const { pkg, id } = themes[i];
+          if (!(await T.loadBuiltin(pkg, id)).ok) throw Error(id);
+          T.mountRuntime({ container: 'document', hosted: true, appWindow: true, platform: { os: 'mac', browser: 'safari', app: true },
+            settings: { pageToolbar: true, sidebarSide: i % 2 ? 'right' : 'left', sidebarPinnedOpen: true } });
+          T.rtChange('setBackground', 'personal', { colors: ['#ff9732', '#287abc'], intensity: 0.7, appearance: i === 2 ? 'dark' : 'light' });
+          return document.querySelector<HTMLElement>('m-page')!;
+        };
+        await mount(0);
+        for (let i = 1; i < themes.length; i++) {
+          const before = T.rtLayoutNow()!;
+          const oldHeight = themes[i - 1].bar;
+          const newHeight = themes[i].bar;
+          let to: MotionLayout, mid = 0;
+          const hooks: MoveHooks = {
+            draw: () => mount(i),
+            drawn() {
+              to = T.rtLayoutNow()!;
+              T.rtGroundHoles([motion.holeOf(before)]);
+              return true;
+            },
+            layout: p => motion.mixLayout(before, to, p),
+            frame(_, p, now) {
+              if (p > 0 && p < 1) mid++;
+              T.rtMoveGround(now!, p === 0);
+              T.rtGroundHoles([motion.holeOf(before)]);
+              const r = document.querySelector('m-page-toolbar')!.getBoundingClientRect();
+              const loader = document.querySelector('m-page-loader')!.getBoundingClientRect();
+              if (Math.abs(loader.top - r.bottom) > 0.5) errors.push(themes[i].id + ' loader seam ' + JSON.stringify([p, loader.top, r.bottom]));
+              const { left, top, right } = now!.insets;
+              const cut = /Z\s*M\s*(-?[\d.]+)/.exec(T.rtBackground().clip);
+              if (Number(cut?.[1]) !== left) errors.push('delayed native report moved the background');
+              if (r.left !== left || r.right !== innerWidth - right || r.bottom !== top || r.height !== Math.round(oldHeight + (newHeight - oldHeight) * p))
+                errors.push(themes[i].id + ' ' + JSON.stringify([p, r.left, r.right, r.bottom, left, innerWidth - right, top]));
+              if (JSON.stringify(T.rtLayoutNow()!.insets) !== JSON.stringify(to.insets)) errors.push('feedback into the destination');
+            },
+          };
+          // Exercise both the app's cover and the view transition fallback.
+          const run = motion.moveCard(window, document.querySelector('m-page')!, hooks, i === 3 ? null : {
+            show: async () => true, cut() {}, reveal: async () => true, end() {},
+          })!;
+          await run.done;
+          T.rtGroundHoles([motion.holeOf(to!)]);
+          T.rtMoveGround(null);
+          T.rtGroundHoles([]);
+          if (T.rtBackground().clip.match(/M/g)?.length !== 1) errors.push('window closure left an open cut');
+          if (!mid) jumped.push(themes[i].id);
+          const bar = document.querySelector('m-page-toolbar')!;
+          const url = getComputedStyle(bar.querySelector('.m-tool-url')!);
+          looks.push([url.borderRadius, url.fontFamily, url.borderWidth, url.boxShadow, url.backgroundColor].join('/'));
+          if (document.querySelector('[m-card-moving], [style*="--m-tools-"], #m-theme-card')) errors.push('leftover motion');
+        }
+        return { errors: errors.slice(0, 5), looks, jumped };
+      }, themes);
+      assert.deepEqual(result.errors, []);
+      assert.equal(new Set(result.looks).size, 5, 'each installed theme styles the toolbar');
+      await motionCheck(t, 'every switch drawn between its two ends', () => assert.deepEqual(result.jumped, []));
+    } finally { await browser.close(); }
+  });
+
   test(`a switch's card motion and circle, as drawn in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
@@ -250,6 +332,26 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       });
       assert.deepEqual(after, { ends: 1, frame: false, vars: '', transitions: 0 });
 
+      // A new swipe or selection while a fade is waiting for the native
+      // window must finish immediately, even if neither reply comes back.
+      for (const started of [false, true]) {
+        await page.evaluate(() => (globalThis as any).begin(true, {}, 'fade'));
+        await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
+        if (started) {
+          await page.evaluate(() => (globalThis as any).under(true));
+          await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p > 0));
+        }
+        const interrupted = await page.evaluate(async () => {
+          const w = globalThis as any;
+          const duration = w.log.find(([op]: string[]) => op === 'reveal')[2];
+          w.run.finish();
+          const done = await Promise.race([w.run.done.then(() => true), new Promise((r) => setTimeout(() => r(false), 1000))]);
+          return { done, duration, up: w.up, last: w.frames.at(-1)[0], frame: !!document.getElementById('m-theme-card') };
+        });
+        assert.ok([FADE_MS, QUICK_MS].includes(interrupted.duration), `${interrupted.duration} ms`);
+        assert.deepEqual({ ...interrupted, duration: 0 }, { done: true, duration: 0, up: false, last: 1, frame: false });
+      }
+
       // ---- the old theme taken apart (an effect, longer than the card moves): the card kept at the picture's own until
       // the effect is under way, then moved while it goes on, over before it ends; the circle said as the circle, moving
       // meanwhile as above ----
@@ -437,7 +539,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       assert.equal(held.cls, 'new', 'the new theme drawn');
       assert.deepEqual(held.cut, [300, 120, 500, 300], 'cut at the old card');
       assert.deepEqual(held.slot, [306, 126, 488, 288], 'the new page at the old card, its own 6 px in');
-      // (Its corners the old card's, less its inset, not the new theme's square ones from the start: Tirth, 2026-12-10,
+      // (Its corners the old card's, less its inset, not the new theme's square ones from the start: 2026-12-10,
       // Material's rounded page in Pixel's square card, black between the two.)
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.slot')!).borderTopLeftRadius), '16px', 'its corners the old card\'s, less its inset');
       assert.deepEqual(held.mark.slice(0, 2), [306, 126], 'its left edge where the cut shows it');
@@ -466,7 +568,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       assert.equal(await page.evaluate(() => (globalThis as any).begin('cloth')), true);
       await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
       assert.deepEqual(await page.evaluate(() => (globalThis as any).box('.slot')), [246, 86, 608, 388], 'the smaller new page at the bigger old card');
-      // (The new theme's own ground, drawn by its root outside its own card only, not drawn in the card in between: Tirth,
+      // (The new theme's own ground, drawn by its root outside its own card only, not drawn in the card in between:
       // 2026-12-10, Pixel's dots over the left of the page before the card had moved.)
       const [ground] = await pixels(page, [[270, 220]]);
       assert.ok(!close(ground, [255, 0, 255], 40), `the root's ground not drawn in the card in between: ${ground}`);
@@ -497,7 +599,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       const [fill] = await pixels(page, [[265, 450]]);
       assert.ok(!close(fill, OLD_FILL, 40) && !close(fill, NEW_FILL, 40), `the new card's fill not drawn in the card in between either: ${fill}`);
       // (Nor in its own box's corners, outside its rounded ones (22 px), where its fill is drawn too: those stood in the
-      // card in between as the new card's corners, over the page, until it had moved. Tirth, 2026-12-11: Arcadia to
+      // card in between as the new card's corners, over the page, until it had moved. 2026-12-11: Arcadia to
       // Liquid Glass, "border radius coming through".)
       const wedges = await pixels(page, [[301, 419], [799, 419], [799, 121]]);
       for (const w of wedges) assert.ok(!close(w, OLD_FILL, 40) && !close(w, NEW_FILL, 40), `the new card's fill not drawn in its corners in the card in between: ${w}`);

@@ -1,0 +1,7 @@
+/* A theme tried: the action bar's pill over the window's foot, what comes first in white. */
+@layer margin-try-bar {
+  .ui-window { gap: 8px; padding: 7px 7px 7px 20px; border-radius: 24px; color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); }
+  .ui-title { margin: 0; font: inherit; }
+  .ui-button { min-height: 34px; border-radius: 17px; background: var(--own-button); color: var(--own-on-button); }
+  .ui-main { background: var(--own-main); color: var(--own-on-main); }
+}

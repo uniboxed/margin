@@ -1,0 +1,16 @@
+/* The icons a space or a folder can have: what rises from the application bar, square all through. */
+@layer margin-icon-picker {
+  .ui-window { background: var(--chrome); color: var(--chrome-ink); }
+  .ui-bar { min-height: 0; gap: 8px; padding: 10px; }
+  .ui-field { height: 36px; min-height: 36px; }
+  .ui-field:focus { box-shadow: none; }
+  .ui-bar .ui-button { height: 36px; line-height: 32px; }
+  .ui-heading { padding: 3px 5px 0; line-height: 20px; font-size: 14px; color: var(--k-surface-muted); }
+  .ui-tool.on { box-shadow: inset 0 0 0 2px var(--chrome-ink); }
+  .ui-tool.ui-on { background: var(--fill); }
+  .ui-note { color: var(--k-surface-muted); font-size: 15px; }
+  .ui-foot { justify-content: space-between; gap: 0; padding: 6px 8px 8px; border: 0; }
+  .ui-tab { width: 25px; height: 28px; color: var(--k-surface-muted); }
+  .ui-tab:hover:not(.ui-on) { background: var(--box-hover); color: var(--chrome-ink); }
+  .ui-tab.ui-on { background: var(--fill); color: #fff; }
+}

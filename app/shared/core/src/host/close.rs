@@ -173,6 +173,16 @@ pub fn home_after(closed: bool, f: &Facts) -> bool {
     !closed && (f.window_mode || f.person)
 }
 
+/// A row's close that asked its app to quit with its window still open (kept across the quit and taken home first, or
+/// not closed by its press): its app's answer watched until its exit or `quit`. A question it answers with (unsaved
+/// work: "Do you want to keep this new document?", a save sheet, an alert) is revealed where the person is, as one up
+/// at the close's start (`reveals`): on the Mac it came up on the window's Desktop, out of sight, its app running on
+/// unseen with no Dock icon (TextEdit, the real Mac, 2026-12-18 06:04:58). Not Margin's quit (the person lands on that
+/// Desktop as Margin's Space goes) nor a failed open's (waited for), nor a copy's window (its copy closes it).
+pub fn watches_answer(exit: Exit, closed: bool, f: &Facts) -> bool {
+    hides_first(exit, f) && !closed
+}
+
 /// Whether where its window is before the quit matters (the OS side reads whether it's in Margin's Space then).
 pub fn before_quit_asks(quits: bool, closed: bool, f: &Facts) -> bool {
     quits && !closed && f.an_app && !f.copy_window

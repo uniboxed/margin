@@ -1,0 +1,168 @@
+/* The list: two labelled groups, Pinned and Today, of 32 px menu buttons. */
+.shadcn .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.shadcn .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 96px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
+.shadcn .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: var(--k-gap); }
+.shadcn .margin-sidebar .pins { position: relative; }
+.shadcn .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
+
+/* A group's label. Pinned's folds its group. */
+.shadcn .margin-sidebar .shadcn-label { display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--muted); font-size: 12px; font-weight: 500; line-height: 16px; text-align: left; }
+.shadcn .margin-sidebar .title-chevron { width: 100%; }
+.shadcn .margin-sidebar .title-chevron:hover { background: var(--hover); color: var(--fg); }
+.shadcn .margin-sidebar .title-chevron:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .margin-sidebar svg.shadcn-fold { flex: none; width: 14px; height: 14px; color: var(--muted); pointer-events: none; }
+.shadcn .margin-sidebar :is(.title-chevron, .folder)[aria-expanded="true"] > .shadcn-fold { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) { .shadcn .margin-sidebar .shadcn-fold { transition: transform 150ms ease-out; } }
+.shadcn .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; height: 32px; padding-top: 6px; }
+.shadcn .margin-sidebar .clear { display: flex; align-items: center; gap: 4px; height: 24px; margin-right: 4px; padding: 0 6px; border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 500; opacity: 0; }
+.shadcn .margin-sidebar .clear-icon.k-i { width: 14px; height: 14px; }
+.shadcn .margin-sidebar:hover .clear, .shadcn .margin-sidebar .clear:focus-visible { opacity: 1; }
+.shadcn .margin-sidebar .clear:hover { background: var(--hover); color: var(--fg); }
+.shadcn .margin-sidebar .clear:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.shadcn.m-dragging .margin-sidebar .clear { pointer-events: none; }
+
+/* A row. */
+.shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) {
+  position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r);
+  background: var(--row, none); color: var(--fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; outline: none;
+}
+/* (The gaps between rows are theirs to press.) */
+.arcadia.shadcn:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before { content: ""; position: absolute; inset: calc(var(--k-gap) / -2) 0 100%; }
+.arcadia.shadcn:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after { content: ""; position: absolute; inset: 100% 0 calc(var(--k-gap) / -2); }
+.shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--hover); }
+.shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--active); font-weight: var(--k-active-weight); }
+.shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); }
+.shadcn .margin-sidebar .new-tab-row.active:hover:not(.m-pressed) { --row: color-mix(in srgb, var(--fg) 5%, var(--active)); }
+.shadcn .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
+.shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--press); }
+.shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row).active.m-pressed { --row: var(--active); }
+.shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.shadcn .margin-sidebar :is(.tab, .pin)[m-selected] { --row: color-mix(in srgb, var(--primary) 12%, var(--active)); outline: 1px solid var(--ring); outline-offset: -1px; }
+@media (prefers-contrast: more) {
+  .arcadia.shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 1.5px solid currentColor; outline-offset: -1.5px; }
+  .shadcn .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid currentColor; outline-offset: -2px; }
+}
+.shadcn .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 4px; object-fit: contain; }
+.shadcn .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+.shadcn .margin-sidebar :is(.tab, .pin).busy .avatar.letter { background: var(--press); color: transparent; }
+.shadcn .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep .avatar { opacity: .45; }
+.shadcn .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted .avatar { opacity: .6; }
+.shadcn .margin-sidebar .tab svg, .shadcn .margin-sidebar .pin svg { pointer-events: none; }
+/* New Tab has its button at the top: here only while the page in front is one. */
+.shadcn .margin-sidebar .new-tab-row:not(.active) { display: none; }
+.shadcn .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.shadcn .margin-sidebar .new-tab-row .plus-icon.k-i { width: 16px; height: 16px; }
+
+/* Playing: a small button at the row's end; the close button comes beside it. */
+.shadcn .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 6px; color: var(--muted); }
+.shadcn .margin-sidebar .row-sound:hover { background: var(--hover); color: var(--fg); }
+.shadcn .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; }
+.shadcn .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .shadcn .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }
+.shadcn .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; color: var(--muted); visibility: hidden; }
+.shadcn .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; }
+.shadcn .margin-sidebar .icon:hover { background: var(--press); color: var(--fg); }
+.shadcn .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
+.shadcn .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
+.shadcn .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
+.shadcn .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
+.shadcn .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -24px; }
+
+/* Folders: how many are in one that's shut, its arrow at the end; what's in one hangs from a line under its icon. */
+.shadcn .margin-sidebar .folder-toggle { flex: 1; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: 100%; }
+.shadcn .margin-sidebar .folder > .folder-toggle > .title { font-weight: var(--k-weight); }
+.arcadia.shadcn .margin-sidebar .folder-icon { flex: none; width: 16px; height: 16px; }
+.arcadia.shadcn .margin-sidebar .folder-icon i { position: static; transform: none; }
+.arcadia.shadcn .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.shadcn .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
+/* (One with an icon of its own: that alone, as a page in a docs' sidebar.) */
+.arcadia.shadcn .margin-sidebar .folder-icon.marked svg.k-i { display: none; }
+.arcadia.shadcn .margin-sidebar .folder-icon .folder-mark { inset: 0; width: 16px; height: 16px; scale: none; clip-path: none; background: none; color: inherit; font: 14px/16px var(--k-font); text-align: center; }
+@media (prefers-reduced-motion: no-preference) { .shadcn .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 120ms ease-out; } }
+.shadcn .margin-sidebar .shadcn-count { flex: none; min-width: 20px; box-sizing: border-box; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--hover); color: var(--k-over, color-mix(in srgb, var(--fg) 72%, transparent)); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; pointer-events: none; }
+.shadcn .margin-sidebar :is(.folder.open > .shadcn-count, .shadcn-count[data-n="0"]) { display: none; }
+.shadcn .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: min(var(--depth, 0) * 20px, 40%); }
+.shadcn .margin-sidebar .tab.child-tab { margin-left: min(var(--tab-depth, 1) * 20px, 40%); }
+.shadcn .margin-sidebar .shadcn-rail { position: absolute; top: calc(var(--k-gap) / -2); bottom: calc(var(--k-gap) / -2); right: 100%; width: calc(var(--depth, var(--tab-depth, 0)) * 20px); background: linear-gradient(90deg, transparent 15px, var(--rule) 15px 16px, transparent 16px) 0 0 / 20px 100%; pointer-events: none; }
+.shadcn .margin-sidebar .m-drag-ghost > .shadcn-rail { display: none; }
+
+/* Away from its pinned address: a slash after the icon, and the icon is the way back. */
+.shadcn .margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
+.shadcn .margin-sidebar .pin .pin-home { position: absolute; z-index: 0; inset: 0 auto 0 0; width: 36px; padding: 0; border-radius: 8px 0 0 8px; }
+.shadcn .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--press); }
+.shadcn .margin-sidebar .pin-slash { flex: none; width: 1px; height: 14px; margin: 0 1px; background: currentColor; opacity: .4; transform: rotate(14deg); }
+.shadcn .margin-sidebar .pin-hint { position: absolute; left: 44px; right: 8px; top: 50%; overflow: hidden; color: var(--muted); font-size: 11px; font-weight: 400; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; visibility: hidden; pointer-events: none; }
+.shadcn .margin-sidebar .pin-hint .apart, .shadcn[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.shadcn[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.shadcn .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.shadcn .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .icon) { visibility: hidden; }
+.shadcn .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { font-size: 13px; line-height: 16px; transform: translateY(-7px); }
+.shadcn .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)):has(> .icon) { padding-right: 8px; }
+
+/* A split: one row, its panes a button group with a line between. */
+.shadcn .split-row { position: relative; flex: none; display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: var(--k-row); padding: 3px; border-radius: var(--k-r); background: var(--row, none); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; }
+.shadcn .split-row:not(.active) { box-shadow: inset 0 0 0 1px var(--border); }
+.shadcn .split-row.active { --row: var(--active); font-weight: var(--k-active-weight); }
+.shadcn .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 5px; border-radius: 5px; container-type: inline-size; outline: none; }
+.shadcn .split-pane-btn:hover { background: var(--hover); }
+.shadcn .split-row.active .split-pane-btn.active { background: light-dark(#ffffff, rgb(255 255 255 / 10%)); box-shadow: var(--xs); }
+.shadcn .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.shadcn .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -3px; top: 5px; bottom: 5px; width: 1px; background: var(--rule); pointer-events: none; }
+.shadcn .split-pane-btn > .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .margin-sidebar .split-pane-btn > .title.m-renaming { flex: 1; margin-right: 0; }
+.shadcn .margin-sidebar .split-pane-btn > .icon { top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 4px; }
+.shadcn .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 12px; height: 12px; }
+.shadcn .split-pane-btn > .apart, .shadcn[m-option] .split-pane-btn > .close { display: none; }
+.shadcn[m-option] .split-pane-btn > .apart { display: grid; }
+.shadcn .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.shadcn .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+/* Keep the speaker under the pointer. Close takes the end of the title, or the icon's place in a small pane. */
+.shadcn .margin-sidebar .split-pane-btn > .row-sound { margin-left: auto; }
+.shadcn .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 25px; }
+@container (max-width: 80px) {
+  .shadcn .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .shadcn .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; max-width: 50%; margin: 0; }
+  .shadcn .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .shadcn .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 20px); }
+  .shadcn .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+}
+@container (max-width: 56px) {
+  .shadcn .split-pane-btn > .title { display: none; }
+  .shadcn .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .shadcn .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  .shadcn .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); }
+}
+
+/* Dragging: what's carried is a card; where it goes, a line; a folder or list it goes into, a ring. */
+.shadcn .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--k-surface); opacity: .96; box-shadow: 0 0 0 1px var(--border), var(--k-shadow); transition: none; will-change: transform; }
+.shadcn .m-drag-ghost .icon, .arcadia.shadcn.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover .icon { visibility: hidden; }
+.arcadia.shadcn.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row):not(.active, .m-drag-ghost, .m-drop-into) { background: none; }
+.arcadia.shadcn.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 8px; }
+.shadcn .margin-sidebar .m-drop-before::before, .shadcn .margin-sidebar .m-drop-after::after, .shadcn .margin-sidebar .pins.m-drop-end::after {
+  content: ""; position: absolute; z-index: 1; inset: auto 0; height: 2px; border-radius: 1px; background: var(--drop); pointer-events: none;
+}
+.shadcn .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 1px); }
+.shadcn .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
+.shadcn .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { bottom: calc(var(--k-gap) / -2 - 1px); }
+.shadcn .margin-sidebar :is(.folder, .tabs).m-drop-into { box-shadow: 0 0 0 2px var(--ring); border-radius: var(--k-r); }
+.shadcn .margin-sidebar .folder.m-drop-into { background: var(--soft); }
+.shadcn .margin-sidebar .drop-hint { display: none; }
+.arcadia.shadcn.m-drag-tab .margin-sidebar .pins:not(.has) { display: grid; place-items: center; box-sizing: border-box; height: 40px; margin-top: 4px; border: 1px dashed var(--muted); border-radius: 8px; }
+.arcadia.shadcn.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+
+/* The way back to the tab in front, and how far the list is scrolled. */
+.shadcn .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 16px); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--border), var(--k-shadow); }
+.shadcn .scroll-jump.up { top: 6px; }
+.shadcn .scroll-jump.down { bottom: 8px; }
+.shadcn .margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; }
+.shadcn .margin-sidebar .scroll-jump:hover { background: var(--soft); }
+.shadcn .scroll-jump[hidden], .shadcn.m-dragging .scroll-jump, .shadcn .m-swipe-ghost .scroll-jump { display: none; }
+.shadcn .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(2px - var(--pad)); width: 4px; pointer-events: none; }
+.shadcn .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity 160ms ease-out; }
+.shadcn .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .22; transition-duration: 60ms; }
+.shadcn .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+
+/* Starting: skeletons in the list's place. */
+.arcadia.shadcn[m-starting] .tabs::after { content: ""; flex: none; height: 16px; margin: 8px 48px 88px 8px; border-radius: 4px; background: var(--press); box-shadow: 0 34px 0 var(--press), 0 68px 0 var(--press); animation: shadcn-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; }
+@keyframes shadcn-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .arcadia.shadcn[m-starting] .tabs::after { animation: none; } }

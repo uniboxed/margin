@@ -1,17 +1,13 @@
 // macOS's private calls the host builds on (docs/PRIVATE-APIS.md lists each one with its fallback; first written for
 // the profile handoff, which went with the overlay on 2026-11-16): SkyLight's freeze (SLSNewTransition and its
-// reveal: the host's first full screen), its Space reads, a private Space per parked hosted window, the
-// window-management bridge that moves another process's window between Spaces, a window's model bounds, and a
-// full-screen Space's reserved edges, which make macOS size a hosted window to the page's place in Margin's layout.
-// The host's own calls beyond these are HostCalls.swift's.
+// reveal: a split's windows coming in), its Space reads and a launch's process assignment to a Space, and a window's
+// model bounds. The host's own calls beyond these are HostCalls.swift's.
 //
 // - Checked at launch (PrivateCalls.check, from AppDelegate.startShell before
-//   the shell starts): each function looked up with dlsym, each class with
-//   NSClassFromString, each selector with instancesRespond(to:) and its type
-//   encoding against the one recorded on macOS 27.2 (26B123). Anything missing
-//   or changed turns that part off, with one log line and no notice: without
-//   the Space reads, parking, the slot or geometry nothing is hosted
-//   (HostCalls.evaluate); without the freeze the first full screen shows.
+//   the shell starts): each function looked up with dlsym. Anything missing
+//   turns that part off, with one log line and no notice: without
+//   the Space reads or geometry nothing is hosted
+//   (HostCalls.evaluate); without the freeze a split's windows are seen coming in.
 // - The rule: no private call without a fallback and a launch check, and
 //   nothing checked that nothing calls (a call going away in an update would
 //   turn hosting off for nothing).
@@ -24,21 +20,18 @@
 // - The log holds names, counts and results only.
 
 import AppKit
-import ObjectiveC
 
 nonisolated enum PrivateFramework: String, CaseIterable, Sendable {
     case skyLight = "SkyLight.framework"
-    case windowManagement = "WindowManagement.framework"
     // Public, but the host's calls in it are private (HostCalls.swift): its no-Dock launch and its notifications.
     case launchServices = "LaunchServices.framework"
-    // Public, its process calls deprecated (unavailable in Swift): a pid's process serial number and back, for the panes
-    // kept active (HostCalls.swift, PaneRecords.swift).
+    // Public, its process calls deprecated (unavailable in Swift): a pid's process serial number and back, for the front
+    // app (HostCalls.swift, PaneRecords.swift).
     case hiServices = "HIServices.framework"
 
     var path: String {
         switch self {
         case .skyLight: return "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
-        case .windowManagement: return "/System/Library/PrivateFrameworks/WindowManagement.framework/WindowManagement"
         case .launchServices: return "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/LaunchServices"
         case .hiServices: return "/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices"
         }
@@ -51,10 +44,6 @@ nonisolated protocol PrivateResolver: Sendable {
     var build: String? { get } // kern.osversion, "26B123"
     func open(_ framework: PrivateFramework) -> Bool
     func function(_ name: String, in framework: PrivateFramework) -> UnsafeRawPointer?
-    func objcClass(_ name: String) -> AnyClass?
-    func responds(_ className: String, _ selector: String) -> Bool
-    func typeEncoding(_ className: String, _ selector: String) -> String?
-    func implementation(_ className: String, _ selector: String) -> UnsafeRawPointer?
 }
 
 enum PrivateCalls {
@@ -68,9 +57,6 @@ enum PrivateCalls {
     nonisolated static let freezeFunctions = ["SLSMainConnectionID", "SLSNewTransition", "SLSInvokeTransition", "SLSReleaseTransition"]
     nonisolated static let spaceFunctions = ["SLSMainConnectionID", "SLSCopySpacesForWindows", "SLSCopyManagedDisplaySpaces"]
     nonisolated static let geometryFunctions = ["SLSMainConnectionID", "SLSGetWindowBounds"]
-    nonisolated static let parkFunctions = ["SLSSpaceCreate", "SLSSpaceDestroy"] // and the Space reads, to verify
-    // The slot: a full-screen Space's reserved edges set, and its values read back to verify.
-    nonisolated static let slotFunctions = ["SLSMainConnectionID", "SLSSpaceSetEdgeReservation", "SLSSpaceCopyValues"]
     // The quick window's bar kept on its window through Stage Manager's springs (QuickBar.swift): the window's transform
     // as the window server composes it (read of another app's window) and a transform set on Margin's own bar.
     nonisolated static let followFunctions = ["SLSMainConnectionID", "SLSGetCatenatedWindowTransform", "SLSSetWindowTransform"]
@@ -81,50 +67,27 @@ enum PrivateCalls {
     // a window its app closed but keeps listed (FaceTime's, a UIKit app's, 2026-12-07: ordered out, still in its
     // Desktop), a spare never shown. Read only.
     nonisolated static let orderFunctions = ["SLSMainConnectionID", "SLSWindowIsOrderedIn"]
-    nonisolated static var functions: [String] { var seen = Set<String>(); return (freezeFunctions + spaceFunctions + parkFunctions + geometryFunctions + slotFunctions + followFunctions + cornerFunctions + orderFunctions).filter { seen.insert($0).inserted } }
-
-    // The bridge's one operation the host uses: a window into a Space, out of every other.
-    nonisolated static let addRemoveClass = "SLSBridgedSpaceAddWindowsAndRemoveFromSpacesOperation"
-    nonisolated static let classes = [addRemoveClass]
-    nonisolated static let initAddRemove = "initWithSpaceID:windows:options:"
-    nonisolated static let perform = "performWithWMBridgeDelegate"
-
-    nonisolated struct Selector: Equatable, Sendable {
-        var className: String
-        var name: String
-        var encoding: String // as macOS 27.2 (26B123) has it
-        var label: String { "\(className) -\(name)" }
-    }
-    // Read on a real Mac with method_getTypeEncoding (macOS 27.2, 26B123). The perform selector is
-    // SkyLight's own (implemented in SkyLight).
-    nonisolated static let selectors = [
-        Selector(className: addRemoveClass, name: initAddRemove, encoding: "@36@0:8Q16@24I32"), // (UInt64 space, NSArray windows, UInt32 options)
-        Selector(className: addRemoveClass, name: perform, encoding: "v16@0:8"),
-    ]
+    nonisolated static let associationFunctions = ["SLSMainConnectionID", "SLSCopyAssociatedWindows"]
+    nonisolated static var functions: [String] { var seen = Set<String>(); return (freezeFunctions + spaceFunctions + geometryFunctions + followFunctions + cornerFunctions + orderFunctions + associationFunctions).filter { seen.insert($0).inserted } }
 
     nonisolated struct Availability: Equatable, Sendable {
         var freeze = false // the freeze and its reveal
         var spaces = false // the Space reads (a window's Spaces, each display's Spaces)
         var geometry = false // untransformed window geometry, independent of Mission Control presentation
-        var park = false // the private Spaces and the bridge (needs spaces)
-        var slot = false // a full-screen Space's reserved edges (needs spaces, to know a window's Space, and geometry, to verify)
         var follow = false // a quick window's bar following its window's springs (its transform read, the bar's set)
         var corners = false // a window's own corners read (a window-mode app's hole rounded as its window is)
         var order = false // whether a window is ordered in, read (a closed window its app keeps listed told from a live one)
-        var missing: [String] = [] // frameworks, functions, classes and "Class -selector"
-        var mismatched: [String] = [] // "Class -selector" whose type encoding changed
-        var reasons: [String: String] = [:] // "freeze", "spaces", "park": why it's off
+        var associations = false // read the window group before moving an unmatched strip
+        var missing: [String] = [] // frameworks and functions
+        var reasons: [String: String] = [:] // "freeze", "spaces", ...: why it's off
         var functionsFound = 0, functionsTotal = 0
-        var classesFound = 0, classesTotal = 0
-        var selectorsFound = 0, selectorsTotal = 0
         static let off = Availability()
 
         // The launch line.
         func line(version: String, build: String?) -> String {
             func part(_ name: String, _ on: Bool) -> String { on ? "\(name) ok" : "\(name) off: \(reasons[name] ?? "not checked")" }
-            let encodings = mismatched.isEmpty ? "encodings ok" : "\(mismatched.count) encoding\(mismatched.count == 1 ? "" : "s") changed"
-            return "private calls on macOS \(version) (\(build ?? "build unknown")): \(part("freeze", freeze)), \(part("spaces", spaces)), \(part("park", park)), \(part("geometry", geometry)) "
-                + "(\(functionsFound)/\(functionsTotal) functions, \(classesFound)/\(classesTotal) classes, \(selectorsFound)/\(selectorsTotal) selectors, \(encodings)); \(part("slot", slot)), \(part("follow", follow)), \(part("corners", corners)), \(part("order", order))"
+            return "private calls on macOS \(version) (\(build ?? "build unknown")): \(part("freeze", freeze)), \(part("spaces", spaces)), \(part("geometry", geometry)) "
+                + "(\(functionsFound)/\(functionsTotal) functions); \(part("follow", follow)), \(part("corners", corners)), \(part("order", order)), \(part("associations", associations))"
         }
     }
 
@@ -135,9 +98,7 @@ enum PrivateCalls {
         func lack(_ name: String) { if !missing.contains(name) { missing.append(name) } }
 
         let sky = resolver.open(.skyLight)
-        let wm = resolver.open(.windowManagement)
         if !sky { lack(PrivateFramework.skyLight.rawValue) }
-        if !wm { lack(PrivateFramework.windowManagement.rawValue) }
 
         var found = Set<String>()
         for name in functions {
@@ -145,25 +106,6 @@ enum PrivateCalls {
         }
         a.functionsTotal = functions.count
         a.functionsFound = found.count
-
-        var classFound = Set<String>()
-        for name in classes {
-            if sky, resolver.objcClass(name) != nil { classFound.insert(name) } else if sky { lack(name) }
-        }
-        a.classesTotal = classes.count
-        a.classesFound = classFound.count
-
-        var selectorProblems: [String] = []
-        a.selectorsTotal = selectors.count
-        for s in selectors where classFound.contains(s.className) {
-            guard resolver.responds(s.className, s.name) else { lack(s.label); selectorProblems.append("-\(s.name) missing"); continue }
-            a.selectorsFound += 1
-            let got = resolver.typeEncoding(s.className, s.name)
-            if got != s.encoding {
-                a.mismatched.append(s.label)
-                selectorProblems.append("-\(s.name) encoding changed (\(got ?? "none"), expected \(s.encoding))")
-            }
-        }
         a.missing = missing
 
         // Why each part is off: the first few of its own problems.
@@ -176,25 +118,13 @@ enum PrivateCalls {
         let freezeProblems = skyProblem + freezeFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
         let geometryProblems = skyProblem + geometryFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
         let spaceProblems = skyProblem + spaceFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
-        var parkProblems = skyProblem + (wm ? [] : ["WindowManagement.framework didn't open"])
-        parkProblems += parkFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
-        parkProblems += classes.filter { sky && !classFound.contains($0) }.map { "\($0) missing" }
-        parkProblems += selectorProblems
-        if spaceProblems.isEmpty == false, parkProblems.isEmpty { parkProblems = ["the Space reads are off"] }
-        var slotProblems = skyProblem + slotFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
-        if slotProblems.isEmpty, !spaceProblems.isEmpty { slotProblems = ["the Space reads are off"] }
-        if slotProblems.isEmpty, !geometryProblems.isEmpty { slotProblems = ["model geometry is off"] }
 
         a.geometry = geometryProblems.isEmpty
         a.reasons["geometry"] = why(geometryProblems)
         a.freeze = freezeProblems.isEmpty
         a.spaces = spaceProblems.isEmpty
-        a.park = a.spaces && parkProblems.isEmpty
         a.reasons["freeze"] = why(freezeProblems)
         a.reasons["spaces"] = why(spaceProblems)
-        a.reasons["park"] = why(parkProblems)
-        a.slot = slotProblems.isEmpty
-        a.reasons["slot"] = why(slotProblems)
         let followProblems = skyProblem + followFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
         a.follow = followProblems.isEmpty
         a.reasons["follow"] = why(followProblems)
@@ -204,6 +134,9 @@ enum PrivateCalls {
         let orderProblems = skyProblem + orderFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
         a.order = orderProblems.isEmpty
         a.reasons["order"] = why(orderProblems)
+        let associationProblems = skyProblem + associationFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
+        a.associations = associationProblems.isEmpty
+        a.reasons["associations"] = why(associationProblems)
         return a
     }
 
@@ -229,7 +162,12 @@ enum PrivateCalls {
     }
 }
 
-// The system's: dlopen, dlsym and the Objective-C runtime. Made only in Shell.forApp(). Under
+// A function as macOS has it. Nil too for one this run takes as gone (`PublicOnly.without`).
+nonisolated func privateSymbol(_ name: String, in handle: UnsafeMutableRawPointer?) -> UnsafeMutableRawPointer? {
+    PublicOnly.without.contains(name) ? nil : dlsym(handle, name)
+}
+
+// The system's: dlopen and dlsym. Made only for Shell.forApp() (PublicOnly.standIns). Under
 // MARGIN_APP_TESTS it opens nothing and finds nothing, so a test that made one by mistake still
 // can't reach a real function.
 nonisolated final class RealPrivateResolver: PrivateResolver {
@@ -238,7 +176,7 @@ nonisolated final class RealPrivateResolver: PrivateResolver {
     nonisolated(unsafe) private let handles: [PrivateFramework: UnsafeMutableRawPointer]
 
     init() {
-        refused = PrivateCalls.inTests
+        refused = PrivateCalls.inTests || PublicOnly.on
         var handles: [PrivateFramework: UnsafeMutableRawPointer] = [:]
         if !refused {
             for framework in PrivateFramework.allCases { handles[framework] = dlopen(framework.path, RTLD_LAZY) }
@@ -262,27 +200,10 @@ nonisolated final class RealPrivateResolver: PrivateResolver {
     func open(_ framework: PrivateFramework) -> Bool { !refused && handles[framework] != nil }
 
     func function(_ name: String, in framework: PrivateFramework) -> UnsafeRawPointer? {
-        guard !refused, let handle = handles[framework], let symbol = dlsym(handle, name) else { return nil }
+        guard !refused, let handle = handles[framework], let symbol = privateSymbol(name, in: handle) else { return nil }
         return UnsafeRawPointer(symbol)
     }
 
-    func objcClass(_ name: String) -> AnyClass? { refused ? nil : NSClassFromString(name) }
-
-    func responds(_ className: String, _ selector: String) -> Bool {
-        guard let cls = objcClass(className) as? NSObject.Type else { return false }
-        return cls.instancesRespond(to: NSSelectorFromString(selector))
-    }
-
-    func typeEncoding(_ className: String, _ selector: String) -> String? {
-        guard let cls = objcClass(className), let method = class_getInstanceMethod(cls, NSSelectorFromString(selector)),
-              let encoding = method_getTypeEncoding(method) else { return nil }
-        return String(cString: encoding)
-    }
-
-    func implementation(_ className: String, _ selector: String) -> UnsafeRawPointer? {
-        guard let cls = objcClass(className), let method = class_getInstanceMethod(cls, NSSelectorFromString(selector)) else { return nil }
-        return unsafeBitCast(method_getImplementation(method), to: UnsafeRawPointer.self)
-    }
 }
 
 // SLSNewTransition's spec: version 0, type 1 (the whole screen held still), as every lab ran it.
@@ -295,9 +216,8 @@ nonisolated struct TransitionSpec {
 }
 
 // The functions, typed, behind wrappers that refuse under MARGIN_APP_TESTS and return nil (or
-// false) for anything they can't do. Only the parts the launch check passed are filled in: the
-// bridge's initializer is never called with an encoding that changed. The freezer (Freezer.swift),
-// the Space reads and bridge (SpaceReads.swift) and the slot (SlotEdges.swift) are built on these.
+// false) for anything they can't do. Only the parts the launch check passed are filled in. The freezer
+// (Freezer.swift) and the Space reads (SpaceReads.swift) are built on these.
 // Nonisolated: the freezer's watchdog reveals from its own queue.
 nonisolated struct SkyLight: @unchecked Sendable {
     typealias MainConnectionID = @convention(c) () -> UInt32
@@ -307,32 +227,23 @@ nonisolated struct SkyLight: @unchecked Sendable {
     typealias GetWindowBounds = @convention(c) (UInt32, UInt32, UnsafeMutablePointer<CGRect>) -> Int32
     typealias CopySpacesForWindows = @convention(c) (UInt32, Int32, CFArray) -> Unmanaged<CFArray>?
     typealias CopyManagedDisplaySpaces = @convention(c) (UInt32) -> Unmanaged<CFArray>?
-    typealias SpaceCreate = @convention(c) (UInt32, Int32, CFDictionary?) -> UInt64
-    typealias SpaceDestroy = @convention(c) (UInt32, UInt64) -> Void
-    // (connection, Space, edge mask, left, right, top, bottom): mask bits 1 left, 2 top, 4 right,
-    // 8 bottom. Returns nothing; the Space's values and the window's bounds are the check.
-    typealias SpaceSetEdgeReservation = @convention(c) (UInt32, UInt64, UInt64, Double, Double, Double, Double) -> Void
-    typealias SpaceCopyValues = @convention(c) (UInt32, UInt64) -> Unmanaged<CFDictionary>?
+    typealias ProcessAssignToSpace = @convention(c) (UInt32, pid_t, UInt64) -> Int32
     // A window's transform as the window server composes it (its own and what's applied over it: Stage Manager's springs
     // and strip), screen to window; and a transform set on one of Margin's own windows (screen to window).
     typealias GetCatenatedWindowTransform = @convention(c) (UInt32, UInt32, UnsafeMutablePointer<CGAffineTransform>) -> Int32
     typealias SetWindowTransform = @convention(c) (UInt32, UInt32, CGAffineTransform) -> Int32
     // A window query (connection, the windows as numbers, how many), its result's iterator, a step of it (false: no more),
-    // and the window it's at's corner radii: its top corners', then its bottom ones' (macOS 27.2: 16 a titled window's,
-    // 0 a borderless or full-screen one's).
+    // and the window it's at's four corner radii, clockwise from its top left, in a new array (macOS 27.3: 16 a titled
+    // window's, 0 a borderless or full-screen one's).
     typealias WindowQueryWindows = @convention(c) (UInt32, CFArray, UInt32) -> Unmanaged<CFTypeRef>?
     typealias WindowQueryResultCopyWindows = @convention(c) (CFTypeRef) -> Unmanaged<CFTypeRef>?
     typealias WindowIteratorAdvance = @convention(c) (CFTypeRef) -> Bool
-    typealias WindowIteratorGetCornerRadii = @convention(c) (CFTypeRef) -> CGSize
+    typealias WindowIteratorGetCornerRadii = @convention(c) (CFTypeRef) -> Unmanaged<CFArray>?
     // (connection, window, out: whether it's ordered in) -> its error (0: read).
     typealias WindowIsOrderedIn = @convention(c) (UInt32, UInt32, UnsafeMutablePointer<Bool>) -> Int32
-    // The receiver goes in as a raw pointer: init consumes the object alloc made and may return
-    // another, so Swift must never retain or release it. The result is +1 (an init's).
-    typealias InitAddRemove = @convention(c) (UnsafeMutableRawPointer, ObjectiveC.Selector, UInt64, NSArray, UInt32) -> Unmanaged<AnyObject>?
-    typealias Perform = @convention(c) (AnyObject, ObjectiveC.Selector) -> Void
+    typealias CopyAssociatedWindows = @convention(c) (UInt32, UInt32) -> Unmanaged<CFArray>?
 
     let refuses: Bool
-    private let canPark: Bool
     private var mainConnectionID: MainConnectionID?
     private var newTransition: NewTransition?
     private var invokeTransition: InvokeTransition?
@@ -340,10 +251,7 @@ nonisolated struct SkyLight: @unchecked Sendable {
     private var getWindowBounds: GetWindowBounds?
     private var copySpacesForWindows: CopySpacesForWindows?
     private var copyManagedDisplaySpaces: CopyManagedDisplaySpaces?
-    private var spaceCreate: SpaceCreate?
-    private var spaceDestroy: SpaceDestroy?
-    private var spaceSetEdgeReservation: SpaceSetEdgeReservation?
-    private var spaceCopyValues: SpaceCopyValues?
+    private var processAssignToSpace: ProcessAssignToSpace?
     private var getCatenatedWindowTransform: GetCatenatedWindowTransform?
     private var setWindowTransform: SetWindowTransform?
     private var windowQueryWindows: WindowQueryWindows?
@@ -351,24 +259,17 @@ nonisolated struct SkyLight: @unchecked Sendable {
     private var windowIteratorAdvance: WindowIteratorAdvance?
     private var windowIteratorGetCornerRadii: WindowIteratorGetCornerRadii?
     private var windowIsOrderedIn: WindowIsOrderedIn?
+    private var copyAssociatedWindows: CopyAssociatedWindows?
     let canFollow: Bool
-    private var addRemoveClass: AnyClass?
-    private var initAddRemove: InitAddRemove?
-    private var performAddRemove: Perform?
-    // The bridge's operations are asynchronous (SLSAsynchronousBridgedWindowManagementOperation):
-    // each is kept alive long after its step is verified or given up, as the labs (which never
-    // released them) did. Never by count: a burst (quit's returns) mustn't release one in flight.
-    private let kept = KeptOperations()
 
     // refusing: always true under MARGIN_APP_TESTS, except in the test that checks the wrappers
     // against its own fake functions.
     init(resolver: PrivateResolver, availability: PrivateCalls.Availability, refusing: Bool = PrivateCalls.inTests) {
         refuses = refusing
-        canPark = availability.park
         canFollow = availability.follow
         func fn<T>(_ name: String, _: T.Type) -> T? { resolver.function(name, in: .skyLight).map { unsafeBitCast($0, to: T.self) } }
-        func imp<T>(_ cls: String, _ sel: String, _: T.Type) -> T? { resolver.implementation(cls, sel).map { unsafeBitCast($0, to: T.self) } }
-        if availability.freeze || availability.spaces || availability.geometry || availability.slot || availability.follow || availability.corners || availability.order { mainConnectionID = fn("SLSMainConnectionID", MainConnectionID.self) }
+        if availability.freeze || availability.spaces || availability.geometry || availability.follow || availability.corners || availability.order || availability.associations { mainConnectionID = fn("SLSMainConnectionID", MainConnectionID.self) }
+        if availability.associations { copyAssociatedWindows = fn("SLSCopyAssociatedWindows", CopyAssociatedWindows.self) }
         if availability.follow {
             getCatenatedWindowTransform = fn("SLSGetCatenatedWindowTransform", GetCatenatedWindowTransform.self)
             setWindowTransform = fn("SLSSetWindowTransform", SetWindowTransform.self)
@@ -387,21 +288,9 @@ nonisolated struct SkyLight: @unchecked Sendable {
             releaseTransition = fn("SLSReleaseTransition", ReleaseTransition.self)
         }
         if availability.spaces {
+            processAssignToSpace = fn("SLSProcessAssignToSpace", ProcessAssignToSpace.self)
             copySpacesForWindows = fn("SLSCopySpacesForWindows", CopySpacesForWindows.self)
             copyManagedDisplaySpaces = fn("SLSCopyManagedDisplaySpaces", CopyManagedDisplaySpaces.self)
-        }
-        if availability.park {
-            spaceCreate = fn("SLSSpaceCreate", SpaceCreate.self)
-            spaceDestroy = fn("SLSSpaceDestroy", SpaceDestroy.self)
-        }
-        if availability.slot {
-            spaceSetEdgeReservation = fn("SLSSpaceSetEdgeReservation", SpaceSetEdgeReservation.self)
-            spaceCopyValues = fn("SLSSpaceCopyValues", SpaceCopyValues.self)
-        }
-        if availability.park {
-            addRemoveClass = resolver.objcClass(PrivateCalls.addRemoveClass)
-            initAddRemove = imp(PrivateCalls.addRemoveClass, PrivateCalls.initAddRemove, InitAddRemove.self)
-            performAddRemove = imp(PrivateCalls.addRemoveClass, PrivateCalls.perform, Perform.self)
         }
     }
 
@@ -409,6 +298,8 @@ nonisolated struct SkyLight: @unchecked Sendable {
         guard !refuses, let mainConnectionID else { return nil }
         return mainConnectionID()
     }
+
+    var isConnected: Bool { (connection() ?? 0) != 0 }
 
     // WindowServer's model bounds, not CGWindowList's animated/presentation rectangle. Read only.
     func modelBounds(of window: Int) -> CGRect? {
@@ -429,16 +320,30 @@ nonisolated struct SkyLight: @unchecked Sendable {
         return windowIsOrderedIn(cid, id, &on) == 0 ? on : nil
     }
 
+    // A group includes the queried window itself. Reject partial or malformed results.
+    func associatedWindows(_ window: Int) -> [Int]? {
+        guard let id = UInt32(exactly: window), id > 0, let copyAssociatedWindows, let cid = connection(), cid != 0,
+              let list = copyAssociatedWindows(cid, id)?.takeRetainedValue() as? [NSNumber] else { return nil }
+        var ids: [Int] = []
+        for number in list {
+            guard CFGetTypeID(number) != CFBooleanGetTypeID(), let n = UInt32(exactly: number), n > 0 else { return nil }
+            ids.append(Int(n))
+        }
+        return ids.contains(window) ? ids : nil
+    }
+
     // A window's own corners as the window server draws them (top-left, top-right, bottom-right, bottom-left; nil:
     // unknown). Read only; nothing is asked of its app. Anything but finite radii from 0 to half its shorter side is unknown.
     func cornerRadii(of window: Int) -> [CGFloat]? {
         guard let id = UInt32(exactly: window), id > 0, let cid = connection(), cid != 0, let windowQueryWindows, let windowQueryResultCopyWindows,
               let windowIteratorAdvance, let windowIteratorGetCornerRadii,
               let query = windowQueryWindows(cid, [NSNumber(value: id)] as CFArray, 1)?.takeRetainedValue(),
-              let windows = windowQueryResultCopyWindows(query)?.takeRetainedValue(), windowIteratorAdvance(windows) else { return nil }
-        let r = windowIteratorGetCornerRadii(windows)
-        guard [r.width, r.height].allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 200 }) else { return nil }
-        return [r.width, r.width, r.height, r.height]
+              let windows = windowQueryResultCopyWindows(query)?.takeRetainedValue(), windowIteratorAdvance(windows),
+              let radii = windowIteratorGetCornerRadii(windows)?.takeRetainedValue() as? [NSNumber], radii.count == 4 else { return nil }
+        // (An app told to draw its corners square has them at a hundredth of a point: HostEngine `squareCorners`.)
+        let r = radii.map { CGFloat($0.doubleValue) }
+        guard r.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 200 }) else { return nil }
+        return r.map { $0 < 0.1 ? 0 : $0 }
     }
 
     // ---- a quick window's bar (QuickBar.swift) ----
@@ -499,91 +404,14 @@ nonisolated struct SkyLight: @unchecked Sendable {
         return copyManagedDisplaySpaces(cid)?.takeRetainedValue() as? [[String: Any]]
     }
 
-    // ---- the slot: a full-screen Space's reserved edges ----
+    // ---- a launch's process assignment ----
 
-    // All four edges at once (mask 15), in whole points from the Space's own edges: the window
-    // manager lays the Space's tile out again and the app sizes its full-screen window to it.
-    // Zeros give the whole Space back. Any process may set another app's Space (no ownership, no
-    // permission), and the reservation outlives the process that set it. True means it was sent.
-    func reserveEdges(of space: UInt64, left: Double, right: Double, top: Double, bottom: Double) -> Bool {
-        guard space > 0, [left, right, top, bottom].allSatisfy({ $0.isFinite && $0 >= 0 }),
-              let cid = connection(), cid != 0, let spaceSetEdgeReservation else { return false }
-        spaceSetEdgeReservation(cid, space, 15, left.rounded(), right.rounded(), top.rounded(), bottom.rounded())
-        return true // sent; reservedEdges(of:) and the window's bounds are the caller's check
-    }
-
-    // What a full-screen Space reserves now ("TileLayoutManager" → "ReservedArea"); nil: unknown,
-    // or not a Space that lays tiles out (a Desktop has no layout manager).
-    func reservedEdges(of space: UInt64) -> (left: Double, right: Double, top: Double, bottom: Double)? {
-        guard space > 0, let cid = connection(), cid != 0, let spaceCopyValues,
-              let values = spaceCopyValues(cid, space)?.takeRetainedValue() as? [String: Any],
-              let manager = values["TileLayoutManager"] as? [String: Any],
-              let area = manager["ReservedArea"] as? [String: Any] else { return nil }
-        func edge(_ key: String) -> Double? { (area[key] as? NSNumber)?.doubleValue }
-        guard let left = edge("Left"), let right = edge("Right"), let top = edge("Top"), let bottom = edge("Bottom"),
-              [left, right, top, bottom].allSatisfy(\.isFinite) else { return nil }
-        return (left, right, top, bottom)
-    }
-
-    // ---- private Spaces and the bridge (a hosted window parked, or moved into Margin's Space) ----
-
-    // A new private Space (SLSSpaceCreate(cid, 1, nil), as the labs made it); nil when it's 0.
-    func createSpace() -> UInt64? {
-        guard canPark, let cid = connection(), let spaceCreate else { return nil }
-        let space = spaceCreate(cid, 1, nil)
-        return space == 0 ? nil : space
-    }
-
-    // SLSSpaceDestroy returns nothing: true means it was called.
-    func destroySpace(_ space: UInt64) -> Bool {
-        guard canPark, let cid = connection(), let spaceDestroy else { return false }
-        spaceDestroy(cid, space)
-        return true
-    }
-
-    // The windows into `space`, out of the Spaces they were in (options 7, as every lab parked).
-    // True means it was sent; whether it landed is the caller's to verify.
-    func bridgeAdd(windows: [UInt32], toSpace space: UInt64, options: UInt32 = 7) -> Bool {
-        guard !refuses, let initAddRemove, let performAddRemove, let raw = alloc(addRemoveClass) else { return false }
-        guard let op = initAddRemove(raw, NSSelectorFromString(PrivateCalls.initAddRemove), space, windows.map { NSNumber(value: $0) } as NSArray, options)?.takeRetainedValue() else { return false }
-        performAddRemove(op, NSSelectorFromString(PrivateCalls.perform))
-        kept.keep(op)
-        return true
-    }
-
-    // +alloc's object, +1, handed to an init that consumes it.
-    private func alloc(_ cls: AnyClass?) -> UnsafeMutableRawPointer? {
-        guard let cls = cls as? NSObject.Type, let made = cls.perform(NSSelectorFromString("alloc")) else { return nil }
-        return made.toOpaque()
-    }
-}
-
-// Each op held for `keepFor` after it was sent: far past its step's end (two tries of 300 ms), so
-// none is released while SkyLight may still carry it out, however many are sent at once. Older
-// ones go as new ones come; what releasing one mid-flight would do was never tried.
-nonisolated final class KeptOperations: @unchecked Sendable {
-    static let keepFor: TimeInterval = 10
-    private let lock = NSLock()
-    private let keepFor: TimeInterval
-    private let now: @Sendable () -> TimeInterval
-    private var operations: [(op: AnyObject, at: TimeInterval)] = []
-
-    init(keepFor: TimeInterval = KeptOperations.keepFor, now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
-        self.keepFor = keepFor
-        self.now = now
-    }
-
-    var count: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return operations.count
-    }
-
-    func keep(_ op: AnyObject) {
-        let at = now()
-        lock.lock()
-        operations.removeAll { at - $0.at >= keepFor }
-        operations.append((op, at))
-        lock.unlock()
+    // This moves the whole launch, including future windows. A zero return
+    // only acknowledges submission. The caller verifies the window's Space.
+    // Space 0: the launch belongs to none any more, its windows stay where they are.
+    func assignProcess(_ pid: pid_t, to space: UInt64) -> Bool {
+        guard pid > 1, pid != getpid(), let cid = connection(), cid != 0,
+              let processAssignToSpace else { return false }
+        return processAssignToSpace(cid, pid, space) == 0
     }
 }

@@ -1,4 +1,4 @@
-// Margin's own history in the command bar (docs/ARC-COMMAND-BAR.md Part 3 step 7; margin-core library/history.rs):
+// Margin's own history in the command bar (docs/COMMAND-BAR.md §7; margin-core library/history.rs):
 // the page never holds the history, it asks the core for what's typed (ui/host-app.ts `searchHistory`) and ranks the
 // answer with its other rows by the core's rule (shared/ranking.ts); its rows ("History", the page's address, its ✕);
 // the bar's own rows (an open tab, a pin, a favourite, an archived page) beat a history row of the same page; a late
@@ -16,6 +16,7 @@ import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
 import { tick } from './support/wait.ts';
+import { MAC } from './support/app-platform.ts';
 
 const PAGES = JSON.parse(readFileSync(new URL('./fixtures/history-pages.json', import.meta.url), 'utf8'));
 const NOW = 1_764_590_400_000;
@@ -43,6 +44,46 @@ test('a named website follows installed apps and history, with the ordinary sear
     assert.deepEqual(home.action, { type: 'newTab', windowId: W, url: 'https://github.com/' });
     assert.deepEqual(rankPalette(state, 'github', palette, 1).map((r) => r.id), [rows[0].id]);
   }
+});
+
+test('a homepage stays visible with four engine suggestions, personal matches and a full result limit', () => {
+  const items = ['github desktop', 'github login', 'github copilot', 'github status'];
+  const search = { query: 'github', items };
+  const empty = withHistory('github', [], [], { search });
+  assert.deepEqual(rankPalette(empty, 'github', palette, 5).map((r) => r.title), ['github', 'github.com', ...items.slice(0, 3)]);
+
+  const pages = Array.from({ length: 8 }, (_, i) =>
+    row('https://github.com/project/' + i, 'GitHub project ' + i, 'hist:000000000000000' + i, { visits: 20 - i }));
+  const state = withHistory('github', pages, [], { apps: [{ name: 'GitHub Desktop', bundleId: 'com.github.desktop' }] });
+  const before = rankPalette(state, 'github', palette);
+  const withEngine = { ...state, search } as State;
+  const rows = rankPalette(withEngine, 'github', palette);
+  const at = rows.findIndex((r) => r.badge === 'Website');
+  assert.ok(at > 0 && at < 5);
+  assert.deepEqual(rows.slice(0, at + 1).map((r) => r.id), before.slice(0, at + 1).map((r) => r.id));
+  assert.deepEqual(rows.filter((r) => r.kind === 'suggestion').map((r) => r.title), items);
+  for (const limit of [1, 2, 3, 4, 5]) {
+    const clipped = rankPalette(withEngine, 'github', palette, limit);
+    assert.equal(clipped.length, limit);
+    assert.equal(clipped[0].id, before[0].id);
+    if (limit >= 3) assert.ok(clipped.some((r) => r.badge === 'Website'));
+  }
+});
+
+test('the homepage is represented once, even on a late history reply or a low-ranked existing result', () => {
+  const search = { query: 'github', items: ['github desktop', 'github login', 'github copilot', 'github status'] };
+  const url = 'https://github.com/';
+  const home = row(url, 'GitHub', 'hist:0000000000000001');
+  const results = (s: State) => rankPalette(s, 'github', palette, 5).filter((r) => r.url === url);
+  const before = results(withHistory('github', [], [], { search }));
+  assert.deepEqual(before.map((r) => r.badge), ['Website']);
+  assert.deepEqual(results(withHistory('github', [home], [url], { search })), before, 'keep the chosen destination');
+  assert.deepEqual(results(withHistory('github', [home], [], { search })).map((r) => r.forget), [url]);
+  const archived = withHistory('github', [], [], { search, archive: [{ id: 'a', title: 'GitHub', url, spaceId: 'home', closedAt: 10 }] });
+  assert.deepEqual(results(archived).map((r) => r.id), ['archive:a']);
+  const tab = withHistory('github', [], [], { search });
+  tab.tabs[11] = { ...tab.tabs[11], title: 'My dashboard', url };
+  assert.deepEqual(results(tab).map((r) => [r.id, r.detail, r.action]), [['tab:11', 'github.com', { type: 'activateTab', tabId: 11 }]]);
 });
 
 test('website results work with no visits, keep scopes separate and never invent a domain for arbitrary words', () => {
@@ -207,7 +248,7 @@ test('the app host asks the core for what\'s typed, keeps its answer (the new pa
     return JSON.stringify({ ok: true, result: true });
   };
   const stored = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true });
-  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null, host: 'app-window' };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored, windows: [], theme: null, host: 'app-window' };
   const host = createAppHost({ hello, post });
   const history = () => (host.getState() as { history?: any })?.history;
   assert.equal(host.platform.features.history, true, 'Margin.app\'s window offers it');
@@ -270,15 +311,17 @@ test('Settings › Browsing: Keep history (on unless turned off) and Clear histo
   const keep = field({}, { history: true }, 'keepHistory')!;
   assert.deepEqual([keep.kind, keep.label, keep.checked], ['toggle', 'Keep history', true]);
   assert.match(keep.help, /on this computer only/);
-  assert.match(keep.help, /never reads your browser’s own history/);
+  assert.match(keep.help, /Your browser’s own history is never read/);
   assert.equal(field({ keepHistory: false }, { history: true }, 'keepHistory')!.checked, false);
   const clear = field({}, { history: true }, 'clearHistory')!;
-  assert.deepEqual([clear.isButton, clear.label], [true, 'Clear history…']);
+  assert.deepEqual([clear.isButton, clear.label], [true, 'Clear History…']);
   assert.equal(runField(clear), null, 'a question first, not a request');
   assert.equal(field({}, {}, 'keepHistory'), undefined, 'not over a browser');
   assert.deepEqual([categoryOf('keepHistory'), categoryOf('clearHistory')], ['browsing', 'browsing']);
-  // "Clear what the command bar learned" stays its own.
-  assert.ok(field({}, { history: true, appSearch: true }, 'forgetPalette'));
+  const forget = field({}, { history: true, appSearch: true }, 'forgetPalette')!;
+  assert.equal(forget.group, 'Search');
+  assert.deepEqual(runField(forget), { type: 'paletteForget', payload: {} }, 'clear learned picks without clearing history');
+  assert.match(clearHistoryPrompt().text, /Everything also clears what the command bar learned/);
   const p = clearHistoryPrompt();
   assert.deepEqual(p.actions.map((x) => x.id), ['hour', 'today', 'all', 'cancel']);
   assert.equal(p.actions.find((x) => x.id === 'all')!.danger, true);

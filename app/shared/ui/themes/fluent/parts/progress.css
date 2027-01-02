@@ -1,0 +1,36 @@
+/* A page loading: a progress bar along the page's upper edge, two strokes of the accent running through it. */
+.fluent .loader { position: absolute; top: -2px; left: 0; right: 0; width: auto; height: 3px; transform: none; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--w-fast) linear, visibility 0s linear var(--w-fast); }
+.arcadia.fluent.look.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -3px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 0; left: 8px; right: 8px; }
+.arcadia.fluent.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -4px; }
+.arcadia.fluent.loading .loader { opacity: 1; visibility: visible; transition: opacity 83ms linear; }
+.fluent .loader::before, .fluent .loader::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--accent); transform-origin: 0 50%; transform: translateX(-60%) scaleX(.4); }
+.fluent .loader-bar { display: none; }
+.arcadia.fluent.loading .loader::before { animation: fluent-load-1 2s cubic-bezier(.4, 0, .6, 1) infinite; }
+.arcadia.fluent.loading .loader::after { animation: fluent-load-2 2s cubic-bezier(.4, 0, .6, 1) infinite; }
+@keyframes fluent-load-1 { 0% { transform: translateX(-42%) scaleX(.4); } 60%, 100% { transform: translateX(104%) scaleX(.4); } }
+@keyframes fluent-load-2 { 0%, 40% { transform: translateX(-64%) scaleX(.6); } 100% { transform: translateX(104%) scaleX(.6); } }
+
+/* The trackpad's pull and swipes: a round flyout with a progress ring, filled with the accent once letting go does it. */
+.fluent .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--w-flyout); color: var(--w-ink); box-shadow: var(--w-float); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; transition: background-color 83ms linear; }
+.fluent .gesture::before { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--g) * 360deg), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+.arcadia.fluent .gesture svg.k-i { width: 18px; height: 18px; }
+.fluent .gesture.pull { top: calc(16px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 44px)); }
+.fluent .gesture.pull svg { transform: rotate(calc(var(--g) * 300deg)); }
+.fluent .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.fluent .gesture.swipe.back { left: calc(16px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 40px), -50%); }
+.fluent .gesture.swipe.forward { right: calc(16px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 40px), -50%); }
+.fluent .gesture.swipe.forward svg { scale: -1 1; }
+.fluent .gesture.armed { background: var(--accent); color: var(--on-accent); }
+.fluent .gesture.armed::before { opacity: 0; }
+.fluent .gesture.done { opacity: 0; transition: opacity var(--w-fast) linear 160ms, translate 250ms var(--w-in); }
+.fluent .gesture.pull.done svg { animation: fluent-spin 700ms linear infinite; }
+.fluent .gesture.swipe.back.done { translate: 28px 0; }
+.fluent .gesture.swipe.forward.done { translate: -28px 0; }
+.fluent .gesture.leaving { transition: opacity var(--w-fast) linear; }
+@keyframes fluent-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .fluent .gesture, .fluent .gesture svg { animation: none !important; transition: none; translate: none; }
+  .arcadia.fluent.loading .loader::before { animation: none; transform: none; opacity: .55; }
+  .arcadia.fluent.loading .loader::after { animation: none; }
+}

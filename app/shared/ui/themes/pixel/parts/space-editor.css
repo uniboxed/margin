@@ -1,0 +1,28 @@
+/* A space edited, under its name or on its card: its name to enter, its color picked from a row of paints. */
+.pixel :is(.margin-sidebar, .lib-card) .editor { flex: none; display: flex; flex-direction: column; gap: 10px; margin: 2px 6px 4px; padding: 6px 6px 12px; background: repeating-linear-gradient(90deg, var(--k-line) 0 4px, transparent 4px 8px) 0 100% / 100% 2px no-repeat; font-size: 15px; line-height: 20px; }
+.pixel :is(.margin-sidebar, .lib-card) .editor .row { display: flex; align-items: center; gap: 6px; }
+.pixel :is(.margin-sidebar, .lib-card) .editor input { box-sizing: border-box; min-width: 0; height: 32px; padding: 0 8px; border: 0; border-radius: 0; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--edge-ink), inset 0 5px 0 light-dark(rgb(43 35 64 / 8%), rgb(0 0 0 / 34%)); color: var(--k-fg); caret-color: var(--accent); font: inherit; outline: none; }
+.pixel :is(.margin-sidebar, .lib-card) .editor input:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.pixel :is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 36px; padding: 0; text-align: center; font-size: 14px; caret-color: transparent; cursor: default; }
+.pixel :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: var(--k-field-hover); }
+.pixel :is(.margin-sidebar, .lib-card) .editor input::placeholder { color: var(--k-muted); opacity: 1; }
+.pixel .editor .emoji::selection { background: transparent; }
+.pixel :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
+.pixel :is(.margin-sidebar, .lib-card) .swatches { display: flex; flex-wrap: wrap; gap: 2px; }
+.pixel :is(.margin-sidebar, .lib-card) .swatch { position: relative; width: 24px; height: 24px; padding: 0; border-radius: 0; background: var(--chip-color); box-shadow: inset 0 0 0 2px var(--win), inset 0 -5px 0 rgb(0 0 0 / 18%); }
+.pixel :is(.margin-sidebar, .lib-card) .swatch:hover { box-shadow: inset 0 0 0 2px var(--win), inset 0 0 0 4px rgb(255 255 255 / 45%); transform: none; }
+.pixel :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--k-fg), inset 0 0 0 4px var(--win); }
+.pixel :is(.margin-sidebar, .lib-card) .theme-choice { align-self: flex-start; max-width: 100%; height: 28px; padding: 0 8px 3px; overflow: hidden; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-fg); white-space: nowrap; text-overflow: ellipsis; }
+.pixel :is(.margin-sidebar, .lib-card) .theme-choice:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-fg)); }
+.pixel :is(.margin-sidebar, .lib-card) .editor .actions { flex-flow: row wrap; gap: 4px; }
+.pixel :is(.margin-sidebar, .lib-card) .editor .actions .spacer { flex: 1; }
+.pixel :is(.margin-sidebar, .lib-card) .editor .actions button { height: 28px; padding: 0 8px 3px; border-radius: 0; color: var(--k-fg); }
+.pixel :is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--k-hover); }
+.pixel :is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--plate); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 26%); color: #fff; }
+.pixel :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+.pixel :is(.margin-sidebar, .lib-card) .editor .actions .delete { color: light-dark(#b0133a, #ff8fa8); }
+.pixel :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming { background: light-dark(#b0133a, #ff8fa8); color: light-dark(#ffffff, #1d0b1a); }
+.pixel :is(.margin-sidebar, .lib-card) .editor .delete:disabled { opacity: .45; }
+.pixel :is(.margin-sidebar, .lib-card) .editor button:focus-visible { outline: 2px solid var(--drop); outline-offset: 2px; }
+/* (On its card in the Library, in the card's own color.) */
+.pixel .lib-card .editor-slot:not(:empty) { flex: none; --space-color: var(--card-color); --accent: color-mix(in srgb, var(--card-color) var(--k-own), var(--k-accent)); }

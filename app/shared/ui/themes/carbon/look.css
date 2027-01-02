@@ -1,0 +1,193 @@
+/* IBM Carbon, drawn whole (DESIGN.md): the 2x grid (8, 16, 32, 40, 48), square corners, Plex, layers of gray, one blue. Its
+   parts are its own (parts/); here are its colors and sizes. --c-*: the theme's own; --k-*: what the looks and Settings read
+   (the row, the tile, the front row, the font); --own-*: the panels Margin draws itself. */
+.arcadia.carbon {
+  --m-own-top: 1;
+  --space-default: #0f62fe;
+  --k-font: "IBM Plex Sans", system-ui, sans-serif;
+  --c-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --k-tint: 1.5%;
+  --k-base-light: #f4f4f4;
+  --k-base-dark: #262626;
+
+  /* Layers: the page's own ground, what lies on it, and that layer under the pointer, chosen, pressed. */
+  --c-bg: light-dark(#ffffff, #161616);
+  --c-layer: light-dark(#f4f4f4, #262626);
+  --c-hover: light-dark(#e8e8e8, #333333);
+  --c-sel: light-dark(#e0e0e0, #393939);
+  --c-selh: light-dark(#d1d1d1, #474747);
+  --c-press: light-dark(#c6c6c6, #525252);
+  --c-rule: light-dark(#e0e0e0, #393939);
+  --c-edge: light-dark(#c6c6c6, #525252);
+  --c-strong: light-dark(#8d8d8d, #8d8d8d);
+  --c-text: light-dark(#161616, #f4f4f4);
+  --c-text2: light-dark(#525252, #c6c6c6);
+  --c-inverse: light-dark(#393939, #f4f4f4);
+  --c-inverse-fg: light-dark(#ffffff, #161616);
+  --c-second: light-dark(#393939, #6f6f6f);
+  --c-secondh: light-dark(#474747, #5e5e5e);
+  --c-secondp: light-dark(#6f6f6f, #393939);
+  --c-red: light-dark(#da1e28, #da1e28);
+  --c-redh: #b81921;
+  --c-redp: #750e13;
+  --c-redtext: light-dark(#c21a23, #ff8389);
+  --c-green: light-dark(#198038, #42be65);
+  --c-yellow: #f1c21b;
+  --c-pick: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%) calc(100% - 20px) 52% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 43%, currentColor 43% 57%, transparent 57%) calc(100% - 15px) 52% / 6px 6px no-repeat;
+  --c-lift: 0 0 0 1px light-dark(transparent, #393939), 0 2px 6px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%));
+  /* How things move: Carbon's productive curves and times. */
+  --c-in: cubic-bezier(0, 0, 0.38, 0.9);
+  --c-std: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --c-out: cubic-bezier(0.2, 0, 1, 0.9);
+
+  --k-fg: var(--c-text);
+  --k-muted: var(--c-text2);
+  --k-hover: var(--c-hover);
+  --k-press: var(--c-press);
+  --k-active: light-dark(#e0e0e0, #393939);
+  --k-behind: var(--c-hover);
+  --k-line: var(--c-rule);
+  --k-field: light-dark(#ffffff, #393939);
+  --k-field-hover: var(--c-hover);
+  --k-surface: light-dark(#ffffff, #262626);
+  --k-surface-fg: var(--c-text);
+  --k-surface-muted: var(--c-text2);
+  --k-surface-line: var(--c-rule);
+  --k-select: var(--c-hover);
+  --k-page: var(--c-bg);
+  --k-page-card: var(--c-layer);
+  --k-shadow: var(--c-lift);
+  --k-row: 32px;
+  --k-tile: 48px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --k-row-pad: 16px;
+  --k-icon-gap: 12px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 600;
+  --k-off: light-dark(#8d8d8d, #6f6f6f);
+  --k-on: light-dark(#198038, #24a148);
+  --k-switch: 48px;
+  --k-switch-h: 24px;
+  --k-knob: 18px;
+  --k-knob-h: 18px;
+  --k-knob-in: 3px;
+  --k-knob-shadow: none;
+
+  /* The sidebar's width at each side of the page (what's centered over the page counts them). */
+  --side-l: var(--width);
+  --side-r: 0px;
+  --k-strip: 48px;
+  --k-page-top: 0px;
+  --k-inset: 0px;
+  --frame-radius: 0px;
+  --frame-inset: 0px;
+  --float-inset: 0px;
+  --pad: 0px;
+
+  /* What Margin draws itself, and the windows of the app's own. */
+  --own-paper: light-dark(#ffffff, #262626);
+  --own-ink: light-dark(#161616, #f4f4f4);
+  --own-line: light-dark(#e0e0e0, #393939);
+  --own-surface: light-dark(#f4f4f4, #333333);
+  --own-key: var(--c-line);
+  --own-on-key: #ffffff;
+  --own-lift: 0 2px 6px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%));
+  --own-r: 0px;
+  --own-edge: 1px solid light-dark(#e0e0e0, #393939);
+  --own-font: "IBM Plex Sans", system-ui, sans-serif;
+  --own-button: light-dark(#393939, #6f6f6f);
+  --own-on-button: #ffffff;
+  --own-main: var(--c-fill);
+  --own-on-main: #ffffff;
+  --own-button-r: 0px;
+  --own-button-edge: 0;
+  --own-bar: #161616;
+  --own-on-bar: #f4f4f4;
+}
+/* The one color: the space's own (blue unless it has one), as a fill white words are read on, as words, as a line, as the
+   ring around what has the keys. Said again on a space sliding in, which has its own. */
+.arcadia.carbon, .arcadia.carbon .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
+  --c-fill: color(from var(--accent) xyz-d65 calc(x * min(1, .16 / y)) calc(y * min(1, .16 / y)) calc(z * min(1, .16 / y))); /* (as light as white words, and the gray shade's #f4f4f4, are read on, 4.5; Carbon's own blue is just that) */
+  --c-fillh: oklch(from var(--c-fill) calc(l - 0.05) c h);
+  --c-fillp: oklch(from var(--c-fill) calc(l - 0.17) calc(c * 0.8) h);
+  --c-link: light-dark(oklch(from var(--accent) min(l, 0.5) c h), oklch(from var(--accent) max(l, 0.76) min(c, 0.13) h));
+  --c-line: light-dark(oklch(from var(--accent) min(l, 0.555) c h), oklch(from var(--accent) max(l, 0.64) min(c, 0.19) h));
+  --c-focus: light-dark(oklch(from var(--accent) min(l, 0.555) c h), #ffffff);
+  --c-tag: light-dark(oklch(from var(--accent) 0.91 min(c, 0.05) h), oklch(from var(--accent) 0.38 min(c, 0.13) h));
+  --c-tagfg: light-dark(oklch(from var(--accent) 0.4 min(c, 0.17) h), oklch(from var(--accent) 0.9 min(c, 0.06) h));
+}
+.arcadia.carbon[data-side="right"] { --side-l: 0px; --side-r: var(--width); }
+.arcadia.carbon .card-edge { box-shadow: none; }
+.arcadia.carbon :is(button, input, a) { font-family: inherit; }
+/* (Windows' own high contrast and more contrast: every line and second word as strong as the text.) */
+@media (prefers-contrast: more) {
+  .arcadia.carbon { --c-rule: var(--c-strong); --c-edge: var(--c-text); --c-text2: var(--c-text); --k-line: var(--c-strong); --k-muted: var(--c-text); }
+}
+
+/* ---- what Margin draws itself (themes README): Carbon's own buttons, fields, tables and toggles --------------------------- */
+
+@layer margin-controls {
+  /* (Not quite opaque: Safari's engine draws a selection's color see-through when it is.) */
+  ::selection { background: rgb(from var(--c-fill) r g b / 99%); color: #ffffff; }
+  input, textarea { caret-color: var(--c-text); }
+  input[type="checkbox"]:not(.toggle) { appearance: none; position: relative; flex: none; display: grid; place-content: center; box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 1px solid var(--c-text); border-radius: 0; background: none; }
+  input[type="checkbox"]:not(.toggle):checked { background: var(--c-text); }
+  input[type="checkbox"]:not(.toggle):checked::before { content: ""; box-sizing: border-box; width: 5px; height: 9px; margin-top: -2px; border: solid var(--c-bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  input[type="checkbox"]:not(.toggle)::after { content: none; }
+  input[type="checkbox"]:not(.toggle):focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--c-edge) 0 0) 0 50% / 100% 2px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--c-text); }
+  input[type="range"]:is(:hover, :focus-visible)::-webkit-slider-thumb { background: var(--c-line); }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-tabs, .ui-field, .ui-select, .ui-row, .ui-list, .ui-card { border-radius: 0; }
+  .ui-window { border: 0; box-shadow: var(--c-lift); color: var(--c-text); font: 400 14px/18px var(--k-font); }
+  .ui-title { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+  .ui-heading { color: var(--c-text); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 1; }
+  /* A button is a block of color, its words at its start. One that's off doesn't answer the pointer. */
+  .ui-button { min-height: 32px; padding: 0 24px 0 16px; border: 0; background: var(--c-second); box-shadow: none; color: #ffffff; font-size: 14px; font-weight: 400; transform: none; }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--c-secondh); }
+  .ui-button:where(:not(:disabled)):active { background: var(--c-secondp); transform: none; }
+  .ui-main, .ui-button.ui-on { background: var(--c-fill); color: #ffffff; }
+  .ui-main:where(:not(:disabled)):hover, .ui-button.ui-on:where(:not(:disabled)):hover { background: var(--c-fillh); }
+  .ui-main:where(:not(:disabled)):active, .ui-button.ui-on:where(:not(:disabled)):active { background: var(--c-fillp); }
+  .ui-danger { background: var(--c-red); color: #ffffff; }
+  .ui-danger:where(:not(:disabled)):hover { background: var(--c-redh); }
+  .ui-danger:where(:not(:disabled)):active { background: var(--c-redp); }
+  .ui-tool, .ui-close { border: 0; background: none; box-shadow: none; color: var(--c-text); }
+  .ui-tool:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: var(--c-hover); }
+  .ui-tool:where(:not(:disabled)):active, .ui-close:active { background: var(--c-press); transform: none; }
+  .ui-tool.ui-on { background: var(--c-sel); box-shadow: inset 0 -2px 0 var(--c-line); }
+  .ui-link { color: var(--c-link); font-weight: 400; }
+  .ui-link:hover { text-decoration: underline; }
+  /* A few to choose one of: tabs, the line on top of the one chosen. */
+  .ui-tabs { gap: 0; padding: 0; border: 0; background: var(--c-sel); box-shadow: none; }
+  .ui-tab { border: 0; background: none; box-shadow: none; color: var(--c-text2); font-size: 14px; font-weight: 400; }
+  .ui-tab:hover:not(.ui-on) { background: var(--c-selh); color: var(--c-text); }
+  .ui-tab.ui-on, .ui-tab.ui-on:hover { background: var(--c-layer); box-shadow: inset 0 2px 0 var(--c-line); color: var(--c-text); font-weight: 600; }
+  /* A field has a line under it, and the ring once it has the keys. */
+  .ui-field, .ui-select { min-height: 40px; padding: 0 16px; border: 0; background: var(--k-field); box-shadow: inset 0 -1px 0 var(--c-strong); color: var(--c-text); font-size: 14px; font-weight: 400; }
+  .ui-field:hover, .ui-select:hover { background: var(--c-hover); }
+  .ui-select { appearance: none; padding-right: 40px; background: var(--c-pick), var(--k-field); }
+  .ui-select:hover { background: var(--c-pick), var(--c-hover); }
+  .ui-field::placeholder { color: var(--c-text2); opacity: 1; }
+  .ui-field:focus, .ui-field:focus-within, .ui-select:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--c-focus); }
+  .ui-row:hover { background: var(--c-hover); }
+  .ui-row:active { background: var(--c-press); }
+  .ui-card { border: 0; background: var(--c-layer); box-shadow: none; }
+  .ui-note { color: var(--c-text2); font-size: 12px; opacity: 1; }
+  .ui-foot { border-color: var(--c-rule); }
+  /* The small toggle, 32 by 16, in a box of 24 to hit. */
+  .ui-switch, .ui-switch.ui-on { position: relative; width: 32px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ui-switch::before { content: ""; position: absolute; inset: 4px 0; border-radius: 8px; background: var(--c-strong); }
+  .ui-switch.ui-on::before { background: var(--k-on); }
+  .ui-switch::after { position: absolute; top: 7px; left: 3px; width: 10px; height: 10px; margin: 0; background: #ffffff; box-shadow: none; }
+  .ui-switch.ui-on::after { left: 19px; margin: 0; }
+  .ui-button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--c-bg); }
+  .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-card:focus-visible, .ui-link:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 0.42; }
+}

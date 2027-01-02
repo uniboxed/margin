@@ -19,7 +19,14 @@
 //   The colours are a tint over it (`0.6 × intensity`). Until the picture's samples are there, it's drawn as without.
 import { clamp01, contrast, hexToRgb, lerp, oklch, oklchOf, over, rgbCss, rgbToHex } from './color.ts';
 import type { Rgb } from './color.ts';
+import { drawsBackground } from '../../../extension/shared/space-background.ts';
+import { artAt, artFlat, artOf, artPoints, type Art, type ArtOf } from './ground-art.ts';
 import type { SpaceBackground } from '../../../types/margin';
+
+/** A space's background as it's drawn: its own, or its theme's own drawing in its colours (`art`: ui/ground-art.ts), its texture over it. */
+export type Backdrop = SpaceBackground & { art?: ArtOf };
+/** Whether anything's drawn for it. */
+export const drawsBackdrop = (bg: Backdrop | null | undefined): bg is Backdrop => !!bg?.art || drawsBackground(bg as SpaceBackground | null | undefined);
 
 export type Appearance = 'light' | 'dark';
 export type Texture = SpaceBackground['texture'];
@@ -99,7 +106,7 @@ export function drawnColor(hex: string, appearance: Appearance): Rgb | null {
 }
 
 /** The appearance a background is drawn in: its own, or (automatic) the system's. */
-export function appearanceOf(bg: SpaceBackground | null | undefined, systemDark: boolean): Appearance {
+export function appearanceOf(bg: Backdrop | null | undefined, systemDark: boolean): Appearance {
   return bg?.appearance === 'light' || bg?.appearance === 'dark' ? bg.appearance : systemDark ? 'dark' : 'light';
 }
 
@@ -127,12 +134,14 @@ export type Look = {
   texture: { kind: Texture, opacity: number },
   /** The background as one colour: the average of its samples. */
   flat: Rgb,
+  /** The theme's own drawing in place of all that (`right`: turned round, the sidebar on that side). */
+  art?: Art & { right: boolean },
   palette: Palette,
   /** The variables themes read, each a plain CSS value (ui/sanitize.ts checkCssValue passes them). */
   vars: Record<string, string>,
 };
 
-type Ground = Pick<Look, 'underlay' | 'colors' | 'alpha'> & Partial<Pick<Look, 'samples' | 'wash'>>;
+type Ground = Pick<Look, 'underlay' | 'colors' | 'alpha'> & Partial<Pick<Look, 'samples' | 'wash' | 'art'>>;
 
 /** A picture's colour at (x, y) of a w × h box: its samples' grid, between them in proportion. */
 export function pictureAt(samples: PictureSamples, x: number, y: number, w: number, h: number): Rgb {
@@ -146,6 +155,7 @@ export function pictureAt(samples: PictureSamples, x: number, y: number, w: numb
 
 /** The ground at (x, y) of a w × h box: the underlay (a picture over it, the wash over that), the colours over it at their opacity (no texture). */
 export function groundAt(look: Ground, x: number, y: number, w: number, h: number): Rgb {
+  if (look.art) return artAt(look.art, x, y, w, h, look.art.right);
   const base = look.samples ? over(look.underlay, look.wash ?? 0, pictureAt(look.samples, x, y, w, h)) : look.underlay;
   const layer = layerAt(look.colors, x, y, w, h);
   return layer ? over(layer, look.alpha, base) : base;
@@ -181,19 +191,22 @@ function toward([L, C, h]: [number, number, number], down: boolean, grounds: Rgb
 
 /**
  * Everything a background is drawn from, in an appearance. `size`: the window's (the colours' layout depends on its
- * proportions; the contrast is checked over it). `moreContrast`: the system's "Increase contrast".
+ * proportions; the contrast is checked over it). `moreContrast`: the system's "Increase contrast". `quiet`: how much more
+ * the quieter words have than they need (small ones on a small ground, where its grain takes some).
  */
-export function lookOf(bg: SpaceBackground, appearance: Appearance, { moreContrast = false, size = { width: 1440, height: 900 }, picture = null }: {
-  moreContrast?: boolean, size?: { width: number, height: number },
+export function lookOf(bg: Backdrop, appearance: Appearance, { moreContrast = false, quiet = 0, size = { width: 1440, height: 900 }, picture = null }: {
+  moreContrast?: boolean, quiet?: number, size?: { width: number, height: number },
   /** The picture's samples, once read (none: drawn as without it). */
   picture?: PictureSamples | null,
 } = {}): Look {
-  const colors = (bg.colors ?? []).map((c) => drawnColor(c, appearance)).filter((c): c is Rgb => !!c).slice(0, 3);
-  const keyHex = bg.colors?.[0];
+  // (The theme's own drawing: its points are what the words read against.)
+  const own = bg.art, art = own && { ...artOf(own, appearance), right: !!own.right };
+  const colors = (art ? [] : bg.colors ?? []).map((c) => drawnColor(c, appearance)).filter((c): c is Rgb => !!c).slice(0, 3);
+  const keyHex = own ? own.colors[0] : bg.colors?.[0];
   const key = keyHex ? hexToRgb(keyHex) : null;
   const [, keyC, keyH] = key ? oklchOf(key) : [0, 0, 0];
   const dark = appearance === 'dark';
-  const underlay = underlayOf(bg, appearance);
+  const underlay = art ? art.base : underlayOf(bg, appearance);
   const w = Math.max(1, size.width), h = Math.max(1, size.height);
   const need = moreContrast ? 7 : 4.5;
   const samples = picture && picture.length === SAMPLES.cols * SAMPLES.rows ? picture : null;
@@ -204,25 +217,24 @@ export function lookOf(bg: SpaceBackground, appearance: Appearance, { moreContra
   let grounds: Rgb[];
   let fg: Rgb;
   for (;;) {
-    grounds = samplesOf({ underlay, colors, alpha, samples, wash }, w, h);
+    grounds = art ? artPoints(art) : samplesOf({ underlay, colors, alpha, samples, wash }, w, h);
     fg = toward(dark ? [0.96, Math.min(keyC, 0.02), keyH] : [0.26, Math.min(keyC, 0.05), keyH], !dark, grounds, 7);
     if (worst(fg, grounds) >= need) break;
     if (samples && wash < 0.9) { wash = Math.min(0.9, Math.round((wash + 0.05) * 100) / 100); continue; }
     if (alpha <= 0) break;
     alpha = Math.max(0, Math.round((alpha - 0.05) * 100) / 100);
   }
-  const fg2 = toward(dark ? [0.8, Math.min(keyC, 0.04), keyH] : [0.45, Math.min(keyC, 0.06), keyH], !dark, grounds, need);
+  const fg2 = toward(dark ? [0.8, Math.min(keyC, 0.04), keyH] : [0.45, Math.min(keyC, 0.06), keyH], !dark, grounds, need + quiet);
   const accent = toward(dark ? [0.78, Math.max(Math.min(keyC, 0.16), 0.08), keyH] : [0.52, Math.max(Math.min(keyC, 0.2), 0.1), keyH], !dark, grounds, 3);
   const fills = dark ? (moreContrast ? [0.14, 0.26] : [0.08, 0.16]) : (moreContrast ? [0.55, 0.95] : [0.3, 0.85]);
   const white = { r: 1, g: 1, b: 1 };
   const palette: Palette = { fg, fg2, accent, hover: rgbCss(white, fills[0]), selected: rgbCss(white, fills[1]) };
-  const n = grounds.length;
-  const flat = grounds.reduce((s, g) => ({ r: s.r + g.r / n, g: s.g + g.g / n, b: s.b + g.b / n }), { r: 0, g: 0, b: 0 });
+  const flat = artFlat(grounds);
   const opacity = clamp01(bg.amount) * TEXTURE_K[bg.texture];
   return {
     appearance, underlay, samples, wash, colors, alpha, layer: layerCss(colors),
     texture: { kind: bg.texture, opacity: Math.round(opacity * 1000) / 1000 },
-    flat, palette,
+    flat, palette, ...(art && { art }),
     vars: {
       '--m-bg': rgbToHex(flat),
       '--m-fg': rgbToHex(fg),

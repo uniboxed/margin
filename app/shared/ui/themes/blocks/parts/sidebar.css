@@ -1,0 +1,40 @@
+/* The sidebar: a column of fields down the window, the widest line of the composition between it and the page. What's left
+   under the last tab is the space's own ground, its colors or its picture. */
+.blocks .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; box-sizing: border-box; width: var(--width); height: 100%; padding: 0; border: solid var(--line); border-width: 0 var(--l3) 0 0; background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased; }
+.blocks .list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.blocks .list > .swipes { flex: none; }
+.blocks .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.blocks.creating .margin-sidebar :is(.space-pane, .swipes) { display: none; }
+.blocks .margin-sidebar.m-swiping :is(.space-pane, .swipes) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.blocks .margin-sidebar.m-settling :is(.space-pane, .swipes) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+
+/* The page's strip: cells on the line's own black, which shows between them and under them. */
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid { align-items: stretch; gap: var(--l1); padding: 0 0 var(--l3); background: linear-gradient(var(--line), var(--line)) 0 100% / 100% var(--l3) no-repeat; }
+/* (The window's planes are in it, and it stays while the Library is open: the Library needs none of its own.) */
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) { --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
+
+/* Another space's light or dark sliding in: the window's ground shows through. */
+.blocks[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none; }
+
+/* Out over the page: the same column, drawn across from the window's edge. The frame round it is the line, black over a space's
+   own background too. */
+.arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: 0; outline: 0; --half: calc(var(--panel-x) / 2); --aside: calc(var(--half) * -1 * var(--m-toward-page, 1)); box-shadow: var(--aside) calc(-1 * var(--half)) 0 var(--half) var(--line), var(--aside) var(--half) 0 var(--half) var(--line); transform: translateX(calc(-100% - var(--panel-x))); visibility: hidden; transition: transform 180ms cubic-bezier(.7, 0, 1, .5), visibility 0s linear 180ms; }
+/* The frame is ink. The open field below the tabs keeps its paper, even while changing spaces. */
+.blocks.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-background], [m-space-blend-background], [m-space-blend-drawn]) .margin-sidebar { background: color-mix(in srgb, var(--frame-own), var(--frame-to) calc(var(--m-space-blend, 0) * 100%)); }
+.arcadia.blocks[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--slide); }
+.blocks.m-resizing .margin-sidebar { transition: none !important; }
+
+/* Its edge by the page: the line itself is the handle. */
+.blocks .resizer { position: absolute; z-index: 2; top: 0; right: calc(-1 * var(--l3) - 4px); width: 14px; height: 100%; cursor: col-resize; touch-action: none; }
+.blocks .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; right: 4px; width: var(--l3); background: var(--red); opacity: 0; }
+.blocks .resizer:hover::after, .blocks .resizer.m-resizing::after { opacity: 1; }
+.blocks:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+.blocks[data-side="right"] .margin-sidebar { left: auto; right: 0; border-width: 0 0 0 var(--l3); }
+.arcadia.blocks[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.blocks[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x))); }
+.blocks[data-side="right"] .resizer { right: auto; left: calc(-1 * var(--l3) - 4px); }
+.blocks[data-side="right"] .resizer::after { right: auto; left: 4px; }
+@media (prefers-reduced-motion: reduce) { .blocks .margin-sidebar { transition: none !important; } }

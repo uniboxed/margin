@@ -1,0 +1,114 @@
+{
+ "top": {
+  "class=\"keep-open\"": "the page's own title bar has it, at its right end, as a window's zoom box was (sidebar.html, a .top too)",
+  "class=\"nav\"": "Back, Forward and Reload stand in the page's bar with the address (address.html)",
+  "prefers-reduced-motion": "its boxes turn over at once and nothing in it moves"
+ },
+ "bottom": {
+  "shows {{spaces[].color}}": "one bit: a space's color is its pattern on the desktop (look.html), its box is black or white",
+  "[m-list-more]": "the bar has its line whether the list goes on under it or not, as a window's bottom edge does",
+  "prefers-color-scheme": "light and dark are one rule (light-dark) for ink and paper",
+  "prefers-reduced-motion": "its boxes turn over at once and nothing in it moves"
+ },
+ "favorites": {
+  ".open": "the window shows what's chosen, not what's open, as a folder of pictures did",
+  "[data-sidebar]": "the same docked, hidden or out over the page",
+  "[m-bar-away]": "the same with the toolbar hidden",
+  ".app": "look.css has a site's picture and an app's for every list"
+ },
+ "title": {
+  "prefers-reduced-motion": "its buttons are there at once and gone at once",
+  "[data-sidebar]": "the same docked, hidden or out over the page",
+  "[m-bar-away]": "the same with the toolbar hidden",
+  "[m-starting]": "the bar is there from the first moment, with no name in it yet"
+ },
+ "rows": {
+  "prefers-reduced-motion": "nothing in a row moves: it turns over, or it gets a line",
+  "[m-scrolling]": "the list has a scroll bar that stays, so there is no knob to come and go",
+  "[m-changed]": "a pin put back is there at once, so there is nothing to spring"
+ },
+ "sidebar": {
+  "[m-scrolling]": "the list has a scroll bar that stays, so the edge has no knob to make way for",
+  "[m-space-blend-background]": "the desktop's pattern stands still while the windows slide, so there is no ground to blend"
+ },
+ "player": {
+  "shows {{mediaDeck[].icon}}": "the display has the level instead of a picture",
+  "m-icon=\"{{mediaDeck[].icon}}\"": "the display has the level instead of a picture",
+  "shows {{mediaDeck[].color}}": "one bit: it is drawn in ink and paper, not in a color",
+  "shows {{mediaDeck[].letter}}": "the display has the level instead of a picture",
+  "prefers-reduced-motion": "its words and buttons turn over at once; nothing in it moves"
+ },
+ "palette": {
+  "shows {{palette.site.color}}": "one bit: it is drawn in ink and paper, not in a color",
+  "shows {{palette.site.ink}}": "one bit: it is drawn in ink and paper, not in a color",
+  "shows {{palette.fieldIcon}}": "\"Go to:\" stands before the field; the chosen row has its picture",
+  "m-icon=\"{{palette.fieldIcon}}\"": "\"Go to:\" stands before the field; the chosen row has its picture",
+  "shows {{palette.rows[].parts[].color}}": "one bit: it is drawn in ink and paper, not in a color",
+  "shows {{palette.rows[].goes}}": "the ringed button beside the list says what Return does, so a row needs no arrow",
+  ".dark-ink": "one bit: it is drawn in ink and paper, not in a color",
+  ".folder": "a folder's name has the paper folder before it, in the same frame as a space's",
+  ".disabled": "[aria-disabled] thins its words",
+  "prefers-color-scheme": "light and dark are one rule (light-dark)",
+  "[m-appearance]": "light and dark are one rule (light-dark)",
+  ".app": "look.css has a site's picture and an app's for every list"
+ },
+ "create-space": {
+  ":hover": "its buttons, fields and patterns are look.css's own (.mb, .mac-pop, .mac-tile), which know the pointer",
+  ":focus-visible": "its buttons, fields and patterns are look.css's own (.mb, .mac-pop, .mac-tile), which know the keys"
+ },
+ "folder-card": {
+  "[m-left]": "it opens at once, so it grows from no side",
+  "[m-closing]": "it is gone at once",
+  "prefers-reduced-motion": "its words and buttons turn over at once; nothing in it moves"
+ },
+ "space-editor": {
+  ":focus-visible": "its buttons, fields and patterns are look.css's own (.mb, .mac-pop, .mac-tile), which know it",
+  ":hover": "its buttons, fields and patterns are look.css's own (.mb, .mac-pop, .mac-tile), which know it",
+  ":disabled": "its buttons, fields and patterns are look.css's own (.mb, .mac-pop, .mac-tile), which know it"
+ },
+ "notice": {
+  ".primary": "both its buttons look the same, as the drawing has them; the one with the keys gets the ring",
+  ".danger": "no red here: the words say it"
+ },
+ "prompt": {
+  ":hover": "a button's own (look.css, .mb)",
+  ":active": "a button's own (look.css, .mb)",
+  "prefers-reduced-motion": "its words and buttons turn over at once; nothing in it moves"
+ },
+ "toast": {
+  ":active": "its button's own (look.css, .mb)",
+  ":focus-visible": "its button's own (look.css, .mb)",
+  "prefers-reduced-motion": "it is there at once and gone at once"
+ },
+ "split": {
+  "prefers-reduced-motion": "its line is there at once and gone at once"
+ },
+ "tooltips": {
+  "prefers-reduced-motion": "it is there at once and gone at once"
+ },
+ "launcher": {
+  ".app": "look.css has a site's picture and an app's for every list"
+ },
+ "preview": {
+  "shows {{preview.bare}}": "a preview is a window of its own here, so it always has its bar"
+ },
+ "quick-bar": {
+  "shows {{quickBar.choices[].color}}": "one bit: it is drawn in ink and paper, not in a color"
+ },
+ "library": {
+  "shows {{library.items[].color}}": "one bit: it is drawn in ink and paper, not in a color",
+  "shows {{library.spaces[].pinned[].color}}": "one bit: it is drawn in ink and paper, not in a color",
+  "shows {{library.spaces[].today[].color}}": "one bit: it is drawn in ink and paper, not in a color",
+  "shows {{library.section}}": "an empty section says its words; its picture is on top, turned over",
+  "shows {{library.spaces[].ground}}": "a card has its space's pattern along its foot (data-pattern), or its background there (m-grounded)",
+  "shows {{library.spaces[].hasProfile}}": "the line of facts stays with no profile in it, for the pencil and the menu",
+  "[aria-checked]": "the editor's patterns say it themselves (look.css .mac-tile)"
+ },
+ "page-toolbar": {
+  "prefers-reduced-motion": "its cells turn over at once and nothing in it moves"
+ },
+ "site-panel": {
+  "[m-pointed]": "it hangs from its sign, which is turned over, so it needs no point",
+  "prefers-reduced-motion": "it is there at once and gone at once"
+ }
+}

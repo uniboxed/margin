@@ -1,0 +1,6 @@
+Icons (icons.svg), drawn for Margin on 2026-12-28, each on a grid of 16 by 16:
+lines up to 2 wide with round ends, filled where a shape reads better so. They
+are in the manner of GNOME's symbolic icons and take the ink of what they're on.
+None is GNOME's.
+
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

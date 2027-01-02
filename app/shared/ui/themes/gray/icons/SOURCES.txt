@@ -1,0 +1,6 @@
+Icons (icons.svg), drawn for Margin on 2026-12-28, each on a grid of 16 by 16: a
+black outline (the words' own color) and up to four of the colors of 1995, given
+by the look (look.css). Shown at 16, 32 or 48 points, so every square of them is
+on whole points. None is one of the system's own.
+
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

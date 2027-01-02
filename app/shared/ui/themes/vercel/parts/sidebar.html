@@ -1,0 +1,66 @@
+<!-- sidebar: the bar across the window (its first cell over the sidebar, the breadcrumb over the page), the spaces as underlined
+     tabs, the favorites as cells of the grid, the list, what plays, the foot. The grid's own lines, and a cross where two meet. -->
+  <m-if test="tab">
+    <m-else>
+      <!-- An empty space's page: the grid drawn out, and the one button there is. (Before the sidebar, which lies over it.) -->
+      <div class="launcher-slot v-empty" m-resize-box="inset">
+        <div class="v-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="v-empty-box">
+          <!-- (A private window's New Tab page, with its pages at the side.) -->
+          <m-if test="space.tabCount">
+            <strong>No tab in front</strong>
+            <span>Pick one at the side, or open another.</span>
+          <m-else>
+            <strong>No tabs open</strong>
+            <span>Open one, and it’s listed at the side.</span>
+          </m-else>
+          </m-if>
+          <button class="v-button v-main" m-action="tab.new">New Tab</button>
+        </div>
+      </div>
+    </m-else>
+  </m-if>
+
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <div class="strip">
+      <!-- part: top -->
+      <div class="v-crumbs">
+        <!-- part: title -->
+        <svg class="v-slash docked-only" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 1.5 5.5 14.5"></path></svg>
+        <!-- part: address -->
+        <m-drag-region class="v-drag docked-only"></m-drag-region>
+        <button class="v-button v-main v-add docked-only" aria-haspopup="menu" aria-label="New folder, space or Easel" m-attr:aria-expanded="{{menu.arc}}" m-action="menu.open" m-arg="add"><span>New</span><!-- icon: chevron-down --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+      </div>
+      <m-drag-region class="v-over docked-only"></m-drag-region>
+    </div>
+    <span class="v-lines" aria-hidden="true"><i class="v-across"></i><i class="v-down"></i><i class="v-cross"></i></span>
+
+    <!-- The spaces: tabs over the list they open, the one in front underlined. -->
+    <nav class="spaces" aria-label="Spaces" m-fit="items">
+      <m-for each="spaces" as="s">
+        <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+      </m-for>
+      <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
+    </nav>
+
+    <!-- part: favorites -->
+
+    <!-- part: create-space -->
+
+    <div class="space-pane">
+      <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+      <!-- part: rows -->
+    </div>
+
+    <!-- part: player -->
+
+    <!-- part: update -->
+
+    <!-- What's coming in and what just came: Margin's own cards (parts/downloads.css). -->
+    <div class="downloads-slot"></div>
+
+    <!-- part: bottom -->
+
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

@@ -1,355 +1,402 @@
-// Split View (docs/PEEK-SPLIT.md §4), part of tests.swift's run: the library's splits shown by the session on the real
-// engine and the stand-in world. A split's item picked shows the whole split (main: its first web pane, in its
-// profile's main window; a profile's other web panes in `#pane1`…, each opened at its page; an app as itself), the
-// picked one focused, each pane at its `<m-pane>` as the window's page lays it out; another item picked parks the
-// panes; a pane focused by a press; ⌘W closes the focused pane, the split going on, then ending at one; a divider's
-// drag placing each window at its new rect; idle pane windows closed. The engine's side: a drag's frame tells Margin's
-// window every pane's rect at once (its holes follow), and each visible host's off-screen budget is its own.
+// Split View as a person has it (docs/PEEK-SPLIT.md §4), part of tests.swift's run: the library, the session and the real
+// engine on the stand-in's world (`HostedRig`). A split made, grown, left for another item and picked again; the keys in
+// its halves; its divider dragged; a half with no room, one whose app doesn't start, one whose app ends; its halves closed;
+// one app in two splits. The kit at the top (`SplitRig`) is that of the preview card's and the first open's tests too.
 import AppKit
 import Foundation
 
+// ---- the kit ----
+
+// A library of one space and Margin's window over it, everything said by name: "a" is a web page (https://a.example/, of
+// Safari's one profile), "TextEdit" an app, "card" the preview's card. Each step runs to its end and a moment more.
+final class SplitRig {
+    let r: HostedRig, library: Library, home: String
+    var space: String // the one in front: names are those of its rows
+    var ratios: [CGFloat] = [] // as the divider was dragged (none: even)
+    private let folder: URL
+    private static var made = 0
+    var w: FakeHostWorld { r.w }
+    var window: FakeHostedWindow { r.window }
+
+    init(_ world: FakeHostWorld = FakeHostWorld()) {
+        Self.made += 1
+        folder = tempFolder("split-\(Self.made)")
+        library = Library.open(dataRoot: folder) // (its file written meanwhile: waited for at each change, that was most of a test's time)
+        var n = 0
+        library.randomIds = { (0..<4).map { _ in n += 1; return "s\(n)x" } }
+        r = HostedRig(library, world, names: ["com.apple.TextEdit": "TextEdit", "com.apple.Notes": "Notes", "com.apple.calculator": "Calculator"])
+        home = ((library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"]).result as? JSONObject)?["spaceId"] as? String) ?? ""
+        space = home
+        r.links.profiles = ["s-default"]
+        // (Its page lays out the split of the item in front, the one asked for else the one shown.)
+        r.window.splitShown = { [unowned self] in
+            guard let front = r.session.requested[1] ?? r.session.shown[1], let s = library.split(ofItem: front) else { return nil }
+            return (s.id, s.panes, s.vertical, ratios)
+        }
+    }
+    func ends() { try? FileManager.default.removeItem(at: folder) }
+
+    // ---- names ----
+    func bundle(_ name: String) -> String {
+        if let known = w.installed.first(where: { FakeHostWorld.name($0) == name }) { return known }
+        w.installed.insert("test.\(name)")
+        return "test.\(name)"
+    }
+    func isApp(_ name: String) -> Bool { name.first?.isUppercase == true }
+    func item(_ name: String) -> String {
+        let url = isApp(name) ? "app://\(bundle(name))" : "https://\(name).example/"
+        return library.items(space: space).first { $0.value["url"] as? String == url }?.id ?? ""
+    }
+    func host(_ name: String) -> HostID {
+        name == "card" ? HostTarget.safariWindow("s-default", .card).id : isApp(name) ? HostTarget.app(bundle(name)).id : r.session.open[item(name)]?.host ?? HostID(raw: "none")
+    }
+    func number(_ name: String) -> Int { r.engine.hosts[host(name)]?.window ?? 0 } // its window's
+    func pid(_ name: String) -> pid_t { isApp(name) ? w.pid(bundle(name)) : w.pid(FakeHostWorld.safari) }
+    // A window's name: an app's; for one of Safari's, the page whose tab its copy last showed in it.
+    func name(ofWindow n: Int) -> String {
+        guard let id = r.links.windows.first(where: { $0.value == n })?.key else { return w.name(n) }
+        let last = r.links.asked.last { $0.type == "hostShow" && int($0.payload["windowId"]) == id || $0.type == "hostPromotePeek" && int($0.payload["toWindowId"]) == id }
+        guard let its = (last?.payload["toItemId"] ?? last?.payload["itemId"]) as? String else { return "an empty page" }
+        guard its != "peek-card" else { return "card" }
+        let url = library.items().first { $0.id == its }?.value["url"] as? String ?? "closed"
+        return URL(string: url)?.host?.replacingOccurrences(of: ".example", with: "") ?? url
+    }
+
+    // ---- what a person does ----
+    func does(_ what: String, _ args: JSONObject) { let library = library; r.run { _ = library.perform(what, args.merging(["windowId": 1]) { a, _ in a }) } }
+    func opens(_ names: String...) {
+        for n in names { if isApp(n) { r.run { [self] in r.session.openApp(bundle(n), windowId: 1) } } else { does("newTab", ["url": "https://\(n).example/"]) } }
+    }
+    func adds(_ name: String) { // a row, never opened
+        let its: JSONObject = isApp(name) ? ["target": ItemTarget.app(bundleId: bundle(name), name: name).json] : ["url": "https://\(name).example/", "title": name.uppercased()]
+        does("addItem", its.merging(["spaceId": space]) { a, _ in a })
+    }
+    func goes(to new: String) { // a new space, in front
+        let library = library
+        r.run { [self] in space = ((library.perform("createSpace", ["windowId": 1, "name": new, "emoji": "🗂"]).result as? JSONObject)?["spaceId"] as? String) ?? "" }
+    }
+    func picks(_ name: String) { does("activateTab", ["tabId": item(name)]) }
+    func splits(_ names: String...) { does("createSplit", ["panes": names.map { item($0) }]) }
+    func joins(_ name: String, _ other: String) { does("addToSplit", ["tabId": item(name), "splitId": split(other)]) } // beside `other`
+    func leaves(_ name: String) { does("removeFromSplit", ["tabId": item(name)]) }
+    func closes(_ name: String) { does("closeTab", ["tabId": item(name)]) }
+    func split(_ name: String) -> String { library.split(ofItem: item(name))?.id ?? "" }
+    func panes(_ name: String) -> [String] { (library.split(ofItem: item(name))?.panes ?? []).map { id in ["a", "b", "c", "d", "e", "TextEdit", "Notes", "Big"].first { item($0) == id } ?? id } }
+    // What Margin's page asks for: ⌘W is its `closeTab`.
+    @discardableResult func asks(_ what: String, _ args: JSONObject = [:]) -> Bool {
+        let source = LibraryWindowSource(library: library, session: r.session, profileSource: DataSetWindowSource(data: DataSets(root: tempFolder("split-profile")), library: library, pick: { nil }))
+        var ok: Bool?
+        r.run { ok = source.perform(what, args.merging(["windowId": 1]) { a, _ in a })?["ok"] as? Bool }
+        return ok == true
+    }
+    // What was asked of the world, and of Safari's copy, while `body` ran; of the copy, the asks of one type (`asks`).
+    typealias Did = (calls: [String], asked: [(type: String, payload: JSONObject)])
+    func during(_ body: () -> Void) -> Did {
+        let calls = w.acts.count, asked = r.links.asked.count
+        body()
+        return (Array(w.acts.dropFirst(calls)), r.links.asked.dropFirst(asked).map { ($0.type, $0.payload) })
+    }
+
+    // A click in the middle of a pane: macOS brings its window in front, and Margin's own watch of presses tells the session.
+    func clicks(_ name: String) {
+        let at = CGPoint(x: box(name).midX, y: box(name).midY)
+        r.run { [self] in w.personClicks(number(name), at: at); r.session.pagePressed(window, at: at) }
+    }
+
+    // ---- what they see ----
+    // Which boxes don't have their own window in front in the middle of them, right now.
+    var strays: [String] {
+        let list = w.order().filter { $0 != FakeHostWorld.marginPanel }
+        return (window.visibleSaid.last ?? []).compactMap { b in
+            let top = list.first { w.bounds(window: $0)?.contains(CGPoint(x: b.rect.midX, y: b.rect.midY)) == true }
+            return top == b.window ? nil : "\(top.map(name(ofWindow:)) ?? "nothing") in \(name(ofWindow: b.window))'s box"
+        }
+    }
+    // Its box in the page: its part of the split, the card's place, or the whole page area.
+    func box(_ name: String) -> CGRect {
+        let page = window.hostedPlacement?.page ?? .zero
+        return name == "card" ? window.cardRect ?? HostedSession.defaultCardRect(page: page) : window.paneLayout?.panes.first { $0.item == item(name) }?.rect ?? page
+    }
+    // These and nothing else over Margin's ground, the first with the keys (a card in front too), each over its box and let
+    // through there, no loader left; the first of them lit in the sidebar (under a card, the one that had the keys before).
+    // With none, Margin's own page and its keys. What isn't so is said.
+    func shows(_ label: String, _ names: String...) {
+        var wrong: [String] = []
+        let seen = r.seen.map(name(ofWindow:)), told = window.visibleSaid.last ?? []
+        if seen.sorted() != names.sorted() || names.first == "card" && seen.first != "card" { wrong.append("in view: \(seen)") }
+        if w.front != names.first.map(pid) ?? FakeHostWorld.own { wrong.append("the front app: \(w.front.map { "\($0)" } ?? "none")") }
+        if let first = names.first, w.keys != number(first) { wrong.append("the keys: \(w.keys.map(name(ofWindow:)) ?? "none")") }
+        if r.session.shown[1] != names.first(where: { $0 != "card" }).map({ item($0) }) { wrong.append("lit in the sidebar: \(r.session.shown[1] ?? "nothing")") }
+        for n in names {
+            if !r.rests(host(n), in: box(n)) { wrong.append("\(n) at \(r.engine.r(w.bounds(window: number(n)))), its box \(r.engine.r(box(n)))") }
+            guard names.count > 1, told.first(where: { $0.window == number(n) }).map({ $0.rect == box(n) && $0.focused == (n == names[0]) }) != true else { continue }
+            wrong.append("\(n) let through at \(r.engine.r(told.first { $0.window == number(n) }?.rect))")
+        }
+        if told.count != (names.count > 1 ? names.count : 0) || window.hosted != names.first.map(number) {
+            wrong.append("let through: \(told.map { name(ofWindow: $0.window) }), \(window.hosted.map(name(ofWindow:)) ?? "nothing")")
+        }
+        if window.loading != nil || window.showing != nil || window.paneLoadingsSaid.last?.item != nil || (window.panesCoverSaid.last ?? "[]") != "[]" {
+            wrong.append("a loader left: \(window.loading ?? window.showing ?? window.paneLoadingsSaid.last?.item ?? window.panesCoverSaid.last ?? "")")
+        }
+        if w.frozen { wrong.append("the screen held still") }
+        check(label, wrong.isEmpty, wrong.joined(separator: "; "))
+    }
+}
+
 func splitTests() {
-    splitEngineTests()
-    splitSessionTests()
-}
-
-private func splitEngineTests() {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("margin-split-tests-\(UUID().uuidString)", isDirectory: true)
-    defer { try? FileManager.default.removeItem(at: folder) }
-    let page = CGRect(x: 276, y: 41, width: 1228, height: 933)
-    let placement = HostPlacement(page: page, area: FakeHostWorld.display)
-    let left = CGRect(x: 276, y: 41, width: 610, height: 933), right = CGRect(x: 894, y: 41, width: 610, height: 933)
-    let textEdit = HostTarget.app("com.apple.TextEdit"), notes = HostTarget.app("com.apple.Notes")
-    func world(_ n: Int) -> (FakeHostWorld, HostEngine) {
-        let w = FakeHostWorld()
-        w.tilesOn = true
-        let e = HostEngine(system: w, marker: folder.appendingPathComponent("\(n)/\(HostMarker.fileName)"), pid: 1)
-        e.options.privateRetire = 0
-        e.options.earlyFullScreen = false
-        return (w, e)
-    }
-    func open(_ e: HostEngine, _ t: HostTarget) { _ = hostRun { await e.open(app: t, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } }
-    func split(_ e: HostEngine) -> [HostID: HostResult] {
-        hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [HostExtra(target: notes, role: .pane, rect: right)], focused: nil, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
-    }
-    func window(_ w: FakeHostWorld, _ bundle: String) -> Int { w.running(bundleId: bundle).first.flatMap { w.apps[$0.pid]?.windows.first } ?? 0 }
-
-    // ---- a divider's drag: Margin's window told every pane's rect in the frame it's asked, its holes following ----
-    do {
-        let (w, e) = world(1)
-        var told: [[HostShownWindow]] = []
-        e.hostedWindows = { told.append($0) }
-        open(e, textEdit)
-        _ = split(e)
-        let edit = window(w, "com.apple.TextEdit"), n = window(w, "com.apple.Notes")
-        let on = e.dragging(true)
-        let left2 = CGRect(x: 276, y: 41, width: 410, height: 933), right2 = CGRect(x: 694, y: 41, width: 810, height: 933)
-        let mark = told.count
-        e.follow(placement, rects: [textEdit.id: left2, notes.id: right2])
-        let atOnce = told.dropFirst(mark).last
-        check("split: a divider's frame: Margin's window told each pane's rect in it at once (its holes follow the page, a frame before the windows at most)",
-              on && atOnce == [HostShownWindow(window: edit, rect: left2, role: .main, z: 0, focused: true, frame: left2), HostShownWindow(window: n, rect: right2, role: .pane, z: 1, focused: false, frame: right2)],
-              "\(on) \(String(describing: atOnce))")
-        _ = hostRun { await w.sleep(0.05); return true }
-        check("split: …and the windows follow (their tiles)", w.bounds(window: edit) == left2 && w.bounds(window: n) == right2,
-              "\(String(describing: w.bounds(window: edit))) \(String(describing: w.bounds(window: n)))")
-        let count = told.count
-        e.follow(placement, rects: [textEdit.id: left2, notes.id: right2])
-        check("split: the same frame again: nothing said (no work for a frame that changed nothing)", told.count == count)
-        _ = e.dragging(false)
-        _ = hostRun { await e.pageRectChanged(placement, rects: [textEdit.id: left2, notes.id: right2]) }
-        check("split: let go: each at its rect from now", e.visible[notes.id]?.rect == right2 && e.hosts[textEdit.id]?.rect == left2 && w.bounds(window: n) == right2)
-    }
-
-    // ---- each visible host's own off-screen budget: the pane's tries never use up main's ----
-    do {
-        let (w, e) = world(2)
-        w.autoOnScreen = true
-        open(e, textEdit)
-        _ = split(e)
-        let edit = window(w, "com.apple.TextEdit"), n = window(w, "com.apple.Notes")
-        var lines: [String] = []
-        let echo = Diagnostics.echo
-        Diagnostics.echo = { lines.append($0) }
-        defer { Diagnostics.echo = echo }
-        func polls(_ k: Int) { for _ in 0..<k { w.clock += 0.25; e.poll(); _ = hostRun { await w.sleep(0.001); return true } } }
-        // The pane's window off screen though it's in Margin's Space (its app ordered it out): acted on, once this show.
-        w.orderedOut.insert(n)
-        polls(3)
-        let paneActed = lines.contains { $0.contains("host: \(notes.id): shown, not on screen though it's in Margin's Space") }
-        w.orderedOut.remove(n)
-        polls(2)
-        // Then main's, in the same show: its own look acts too (before 2026-11-21 the pane's act was the show's only one).
-        lines = []
-        w.orderedOut.insert(edit)
-        polls(3)
-        let mainActed = lines.contains { $0.contains("host: \(textEdit.id): shown, not on screen though it's in Margin's Space") }
-        let mainRefused = lines.contains { $0.contains("host: \(textEdit.id): shown, still not on screen in Margin's Space") }
-        w.orderedOut.remove(edit)
-        check("split: each visible host's own budget: the pane brought forward, then main in the same show (never refused by the pane's try)",
-              paneActed && mainActed && !mainRefused, "\(paneActed) \(mainActed) \(mainRefused) \(lines.filter { $0.contains("on screen") }.suffix(4))")
-    }
-}
-
-private func splitSessionTests() {
     let echo = Diagnostics.echo
     Diagnostics.echo = { _ in }
     defer { Diagnostics.echo = echo }
-    let dataRoot = tempFolder("split")
-    defer { try? FileManager.default.removeItem(at: dataRoot) }
-    let library = Library.open(dataRoot: dataRoot, background: false)
-    var n = 0
-    library.randomIds = { (0..<4).map { _ in n += 1; return "s\(n)x" } }
-    let w = FakeHostWorld()
-    let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
-    let links = FakeHostedLinks()
-    let session = HostedSession(library: library, engine: engine, links: links)
-    session.sleep = { _ in await Task.yield() }
-    let clock = 1000.0
-    session.now = { clock }
-    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-    session.window = { id in id == nil || id == 1 ? window : nil }
-    session.appName = { $0 == "com.apple.TextEdit" ? "TextEdit" : nil }
-    engine.requestSafariWindow = { await session.requestSafariWindow($0) }
-    engine.requestRoleWindow = { await session.requestSafariWindow($0, role: $1) }
-    engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
-    engine.safariFullScreen = { await session.safariFullScreen($0, $1, $2) }
-    engine.safariLinked = { await session.safariLinked($0) }
-    engine.onEvent = { session.hostEvent($0) }
-    engine.hostedWindow = { session.hosted($0) }
-    engine.hostedWindows = { session.hostedWindows($0) }
-    engine.onMinimum = { session.minimum($0) }
-    var copyWindows: [Int: Int] = [:]
-    links.onNewWindow = { id, _ in
-        guard let pid = w.running(bundleId: "com.apple.Safari").first?.pid else { return }
-        let n = w.nextWindow
-        w.nextWindow += 1
-        w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
-        w.apps[pid]?.windows.append(n)
-        copyWindows[id] = n
+    let s = SplitRig()
+    defer { s.ends() }
+    splitMade(s)
+    splitKeys(s)
+    splitDivider(s)
+    splitArranged(s)
+    splitClosed(s)
+    splitPaneFails()
+    splitPaneEnds()
+    splitSameApp()
+    splitLeast()
+}
+
+func asks(_ did: SplitRig.Did, _ type: String) -> [JSONObject] { did.asked.filter { $0.type == type }.map(\.payload) }
+
+// Made, grown, left for another item and picked again: at the end a, TextEdit and b side by side, a with the keys.
+private func splitMade(_ s: SplitRig) {
+    s.opens("TextEdit", "a", "b", "c")
+    s.splits("a", "TextEdit")
+    s.shows("split: made of a page and an app: side by side, the one added with the keys", "TextEdit", "a")
+    // No room for a third (under 220 pt, 2026-11-21): said, and nothing else happens.
+    s.ratios = [12, 12, 1]
+    var did = s.during { s.joins("b", "a") }
+    s.ratios = []
+    s.shows("split: a third pane with no room for it: the two as they were", "TextEdit", "a")
+    check("split: ...said in the window, no window made for it, out of the split",
+          s.window.pushed.last { $0.contains("toast") }?.contains("Not enough room for") == true && asks(did, "newWindow").isEmpty && s.panes("a") == ["a", "TextEdit"],
+          "\(s.window.pushed.suffix(2)) \(did.asked) \(s.panes("a"))")
+    // A second page of the same profile: a Safari window of its own, made round its tab as it is. (Made with a new-tab page
+    // first, that one's address field held Safari's toolbar down over the page, 2026-11-21.)
+    did = s.during { s.joins("b", "a") }
+    s.shows("split: a second page of the profile put beside them", "b", "a", "TextEdit")
+    check("split: ...in a window made round its tab",
+          asks(did, "newWindow").map { $0["itemId"] as? String } == [s.item("b")] && asks(did, "newWindow").first?["url"] as? String == "about:blank" && s.host("b") != s.host("a"), "\(did.asked)")
+    let live = (drawnState(s.r.session)["openTabs"] as? JSONObject)?["tabs"] as? JSONObject ?? [:]
+    func tab(_ n: String) -> JSONObject? { live[String(s.r.session.number(ofItem: s.item(n)))] as? JSONObject }
+    check("split: ...its row drawn with the one with the keys lit, the others as seen",
+          tab("b")?["active"] as? Bool == true && ["a", "TextEdit"].allSatisfy { tab($0)?["active"] as? Bool != true && tab($0)?["visible"] as? Bool == true }, "\(live)")
+    // One never opened: at its page at once, its loader over its own part alone.
+    s.adds("d")
+    let (whole, over) = (s.window.loadings.count, s.window.paneLoadingsSaid.count)
+    did = s.during { s.joins("d", "a") }
+    s.shows("split: a page never opened put beside them", "d", "a", "b", "TextEdit")
+    let loaders = s.window.paneLoadingsSaid.dropFirst(over)
+    check("split: ...its window opened at its page, a loader with its name over its own part, never over the others or the whole page",
+          asks(did, "newWindow").map { $0["url"] as? String } == ["https://d.example/"] && s.window.loadings.count == whole
+          && loaders.map(\.item) == [s.item("d"), nil] && loaders.first?.label == "D", "\(did.asked) \(Array(loaders)) \(s.window.loadings.dropFirst(whole))")
+    did = s.during { s.leaves("d") }
+    s.shows("split: Remove from Split View: the rest side by side, the next with the keys", "b", "a", "TextEdit")
+    check("split: ...the window it had there closed", asks(did, "closeWindow").count == 1 && !s.panes("a").contains("d"), "\(did.asked)")
+    // An item outside it, of the very Safari window its first page is in, picked from its row, by the next-tab key or as a new
+    // tab: over the whole page. (Only its tab was switched, 2026-11-21: it stood in that page's part, the rest still beside it.)
+    let away: [(String, String, () -> Void)] = [
+        ("its row picked", "c", { s.picks("c") }), ("the next-tab key", "c", { s.r.session.cycled(windowId: 1); s.picks("c") }), ("a new tab", "e", { s.opens("e") }),
+    ]
+    for (how, name, goes) in away {
+        s.picks("a")
+        goes()
+        s.shows("split: an item outside it, \(how): it alone, over the whole page", name)
+        check("split: ...the split kept (\(how))", s.panes("a") == ["a", "TextEdit", "b"], "\(s.panes("a"))")
     }
-    links.onSetWindowState = { id, on in
-        guard let n = copyWindows[id], let pid = w.wins[n]?.pid else { return }
-        w.applyFullScreen(pid: pid, window: n, on)
+    // Back by one of its panes: all of it, as it was, in one step.
+    var late: [String] = []
+    s.w.onReveal = { late = s.strays }
+    did = s.during { s.picks("a") }
+    s.w.onReveal = nil
+    s.shows("split: one of its panes picked: all of it again, that one with the keys", "a", "b", "TextEdit")
+    check("split: ...no window made or laid out again but the one that was away",
+          asks(did, "newWindow").isEmpty && !did.calls.contains { $0.hasPrefix("frame \(s.number("b")) ") || $0.hasPrefix("frame \(s.number("TextEdit")) ") }, "\(did.calls)")
+    check("split: ...each in its own part as the screen, held still for it, goes on", late.isEmpty, "\(late)")
+}
+
+// The keys: with the pane clicked, and back to it after a field of Margin's. TextEdit has them at the end.
+private func splitKeys(_ s: SplitRig) {
+    var did = s.during { s.clicks("TextEdit") }
+    s.shows("split: a click in another pane: that one has the keys and is lit", "TextEdit", "a", "b")
+    check("split: ...nothing moved", !did.calls.contains { $0.hasPrefix("frame") }, "\(did.calls)")
+    s.r.margin.wantsKeys = true
+    s.r.run { s.w.comesFront(FakeHostWorld.own) }
+    let held = s.w.front
+    s.r.margin.wantsKeys = false
+    s.r.run { s.r.session.fieldClosed(s.window) }
+    s.shows("split: the palette opened and closed: the keys back with the pane that had them", "TextEdit", "a", "b")
+    check("split: ...(they were Margin's meanwhile)", held == FakeHostWorld.own, "\(held ?? 0)")
+    // The first click in another pane goes through to it (PaneClickTap.swift): the tap has given that window the keys and says
+    // so. Nothing is brought in front again, which changed the front app in the middle of the click. One it let go says nothing.
+    let outcomes: [(String, PaneClickResult.Outcome, String)] = [
+        ("not its key window in time", .notKey, "TextEdit"),
+        ("something over it there", .covered(PaneClickCover(window: 7, pid: 9, layer: 101)), "TextEdit"),
+        ("gone through", .delivered(already: false), "a"),
+    ]
+    for (what, outcome, keys) in outcomes {
+        if keys == "a" { s.r.run { s.w.personClicks(s.number("a"), at: CGPoint(x: s.box("a").midX, y: s.box("a").midY)) } }
+        did = s.during { s.r.run { s.r.session.paneClicked(s.window, PaneClickResult(window: s.number("a"), pid: s.pid("a"), outcome: outcome, ms: 7, number: 41)) } }
+        s.shows("split: a first click in another pane, \(what): \(keys) has the keys", keys, keys == "a" ? "TextEdit" : "a", "b")
+        check("split: ...nothing asked for it (\(what))", did.calls.isEmpty, "\(did.calls)")
     }
-    links.onCloseWindow = { id in if let n = copyWindows.removeValue(forKey: id) { w.closeWindow(n) } }
-    // The page lays out the split of the item in front (the one asked for, else the one shown), as Margin's renderer
-    // does; `ratios`: as the divider was dragged (the library's otherwise).
-    var dragged: [CGFloat]?
-    window.splitShown = {
-        guard let front = session.requested[1] ?? session.shown[1], let s = library.split(ofItem: front) else { return nil }
-        let saved = ((library.values["splits"] as? JSONObject)?[s.id] as? JSONObject)?["ratios"] as? [Double] ?? []
-        return (s.id, s.panes, s.vertical, dragged ?? saved.map { CGFloat($0) })
+    s.clicks("TextEdit")
+}
+
+// Its divider dragged: the windows follow it, all of a step told before the first is asked for.
+private func splitDivider(_ s: SplitRig) {
+    let names = ["a", "TextEdit", "b"]
+    var steps: [(told: [Int], at: Int)] = []
+    s.r.engine.going = { steps.append(($0.map(\.window), s.w.calls.count)) }
+    _ = s.during {
+        s.r.session.sidebarResizing(s.window, true, divider: true)
+        for left in [1.2, 1.5, 2] { s.ratios = [left, 1, 1]; s.r.session.pageRectChanged(s.window); s.r.pass(1.0 / 60) }
+        s.r.session.sidebarResizing(s.window, false, divider: true)
+        s.r.run()
     }
-    func run(_ body: @escaping () async -> Void) { hostRun { await body(); await session.idle() } }
-    let made = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
-    let home = (made.result as? JSONObject)?["spaceId"] as? String ?? ""
-    run { session.openApp("com.apple.TextEdit", windowId: 1) }
-    let edit = library.items(space: home).first { $0.value["url"] as? String == "app://com.apple.TextEdit" }?.id ?? ""
-    links.profiles = ["s-default"]
-    for url in ["https://a.example/", "https://b.example/", "https://c.example/"] { run { _ = library.perform("newTab", ["windowId": 1, "url": url]) } }
-    func item(_ url: String) -> String { library.items(space: home).first { $0.value["url"] as? String == url }?.id ?? "" }
-    let a = item("https://a.example/"), b = item("https://b.example/"), c = item("https://c.example/")
-    let safari = HostTarget.safariWindow("s-default").id, pane1 = HostTarget.safariWindow("s-default", .pane(1)).id, editId = HostTarget.app("com.apple.TextEdit").id
-    func bounds(_ id: HostID) -> CGRect? { engine.hosts[id].flatMap { w.bounds(window: $0.window) } }
-    func inMargin(_ id: HostID) -> Bool { engine.hosts[id].map { w.spaces(window: $0.window) == [FakeHostWorld.marginSpace] } ?? false }
-    func panes() -> [String: CGRect] { Dictionary(uniqueKeysWithValues: (window.paneLayout?.panes ?? []).map { ($0.item, $0.rect) }) }
-    check("split session: set up: three web items in the profile's main window, TextEdit open", !a.isEmpty && !b.isEmpty && !c.isEmpty && !edit.isEmpty && session.shown[1] == c)
-
-    // ---- a split made: the whole split shown, the pane added focused ----
-    var mark = links.asked.count
-    run { _ = library.perform("createSplit", ["windowId": 1, "panes": [a, edit]]) }
-    let sp = library.split(ofItem: a)?.id ?? ""
-    var rects = panes()
-    check("split session: a split made: shown whole, the web pane in the profile's main window at its <m-pane>, TextEdit at its own",
-          session.layout[1]?.split == sp && session.layout[1]?.main == a && bounds(safari) == rects[a] && bounds(editId) == rects[edit] && inMargin(safari) && inMargin(editId)
-          && rects[a].map { $0.maxX < (rects[edit]?.minX ?? 0) } == true, "\(String(describing: session.layout[1])) \(rects) \(String(describing: bounds(safari))) \(String(describing: bounds(editId)))")
-    check("split session: …the pane added focused (the keys, the sidebar's highlight), a's tab shown in the main window",
-          session.shown[1] == edit && engine.shown == editId && links.asked.dropFirst(mark).contains { $0.type == "hostShow" && $0.payload["itemId"] as? String == a && int($0.payload["windowId"]) == 90 },
-          "\(String(describing: session.shown[1])) \(String(describing: engine.shown))")
-    let live = drawnState(session)
-    let tabs = ((live["openTabs"] as? JSONObject)?["tabs"] as? JSONObject) ?? [:]
-    func tab(_ i: String) -> JSONObject? { tabs[String(session.number(ofItem: i))] as? JSONObject }
-    check("split session: what the UI draws: the focused pane active, the other visible", tab(edit)?["active"] as? Bool == true && tab(a)?["visible"] as? Bool == true)
-
-    // ---- a third pane, a web page of the same profile: its own pane window, opened at its page ----
-    mark = links.asked.count
-    run { _ = library.perform("addToSplit", ["windowId": 1, "tabId": b, "splitId": sp]) }
-    rects = panes()
-    let opened = links.asked.dropFirst(mark).first { $0.type == "newWindow" }
-    check("split session: a pane of the same profile: a pane window asked of its copy AROUND its item's tab open in the main window (`itemId`: no blank first page, whose address field keeps Safari's toolbar down; blank only for an older copy), never the new-tab page",
-          opened?.payload["itemId"] as? String == b && opened?.payload["url"] as? String == "about:blank" && session.safariWindows[SafariKey("s-default", .pane(1))] == 91
-          && links.asked.dropFirst(mark).contains { $0.type == "hostShow" && $0.payload["itemId"] as? String == b && int($0.payload["windowId"]) == 91 }, "\(links.types(since: mark)) \(session.safariWindows)")
-    check("split session: …three panes at their rects, b focused in its pane window",
-          bounds(safari) == rects[a] && bounds(editId) == rects[edit] && bounds(pane1) == rects[b] && inMargin(pane1) && session.shown[1] == b && engine.shown == pane1
-          && session.open[b]?.host == pane1 && engine.visible.count == 3, "\(rects) \(String(describing: bounds(pane1))) \(engine.visible)")
-
-    // ---- a fourth, never opened: its pane window opened at its page; then removed from the split: the rest shown ----
-    run { _ = library.perform("addItem", ["spaceId": home, "windowId": 1, "url": "https://d.example/", "title": "D"]) }
-    let d = item("https://d.example/")
-    mark = links.asked.count
-    // (The engine's slow step said to the session, as the shell wires it: a pane's first open.)
-    engine.loading = { session.loading($0) }
-    let pageLoadings = window.loadings.count, paneLoadings = window.paneLoadingsSaid.count
-    run { _ = library.perform("addToSplit", ["windowId": 1, "tabId": d, "splitId": sp]) }
-    engine.loading = nil
-    let pane2 = HostTarget.safariWindow("s-default", .pane(2)).id
-    let paneSaid = Array(window.paneLoadingsSaid.dropFirst(paneLoadings))
-    // (The panes shown placed again around it, each a plain member here, are each under their own box's loader too.)
-    let paneItems = Set([a, edit, b, d])
-    check("split session: a pane's first open beside the panes shown: its loader over its own box only (its item, its name), never the whole page area's",
-          window.loadings.count == pageLoadings && paneSaid.suffix(2).map(\.item) == [d, nil] && paneSaid.suffix(2).first?.label == "D" && paneSaid.suffix(2).first?.app == safariIdentifier
-          && paneSaid.enumerated().allSatisfy { $0.offset % 2 == 0 ? $0.element.item.map(paneItems.contains) == true : $0.element.item == nil },
-          "\(window.loadings.dropFirst(pageLoadings)) \(paneSaid)")
-    let openedD = links.asked.dropFirst(mark).first { $0.type == "newWindow" }
-    check("split session: a pane never opened: its pane window opened at its page (the keys in its page, never the new-tab page)",
-          !d.isEmpty && openedD?.payload["url"] as? String == "https://d.example/" && engine.visible.count == 4 && session.shown[1] == d && bounds(pane2) == panes()[d],
-          "\(links.types(since: mark)) \(String(describing: openedD?.payload))")
-    run { _ = library.perform("removeFromSplit", ["windowId": 1, "tabId": d]) }
-    rects = panes()
-    check("split session: Remove from Split View: the rest shown, its next pane focused, the removed one's window parked",
-          library.split(sp)?.panes == [a, edit, b] && session.shown[1] == b && engine.visible.count == 3 && !inMargin(pane2) && bounds(pane1) == rects[b], "\(engine.visible)")
-
-    // ---- an item outside it: shown alone, the panes parked; the split kept ----
-    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": c]) }
-    check("split session: an item outside the split: shown alone, the panes' windows parked, the split kept for next time",
-          session.shown[1] == c && session.layout[1] == nil && engine.visible.count == 1 && engine.shown == safari && !inMargin(pane1) && !inMargin(editId) && library.split(sp)?.panes == [a, edit, b],
-          "\(String(describing: session.shown[1])) \(engine.visible)")
-
-    // ---- a pane picked again (the sidebar's capsule): the whole split, that pane focused, its window reused ----
-    mark = links.asked.count
-    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": a]) }
-    rects = panes()
-    check("split session: a pane picked: the whole split again, it focused, no window made again",
-          session.layout[1]?.split == sp && session.shown[1] == a && engine.shown == safari && bounds(pane1) == rects[b] && bounds(editId) == rects[edit] && inMargin(pane1)
-          && !links.types(since: mark).contains("newWindow"), "\(links.types(since: mark)) \(String(describing: session.layout[1]))")
-
-    // ---- an item outside it of the SAME profile picked while main has the focus (the real screen, 2026-11-21: only the
-    // copy's hostShow in the main window, a tab switch, the engine never asked: msu.edu shown in the split's top pane's
-    // rect, the other pane and Notes left on screen). Every show path: shown alone at the page area, the panes parked. ----
-    func leftAlone(_ label: String, _ shownItem: String) {
-        check("split session: \(label) of the main pane's own profile, main focused: shown alone at the page area, the other panes' windows parked, the split kept",
-              session.shown[1] == shownItem && session.layout[1] == nil && engine.visible.count == 1 && engine.shown == safari && engine.visible[safari]?.rect == nil
-              && bounds(safari) == window.hostedPlacement?.page && !inMargin(pane1) && !inMargin(editId) && library.split(sp)?.panes == [a, edit, b],
-              "\(String(describing: session.shown[1])) \(String(describing: session.layout[1])) \(engine.visible) \(String(describing: bounds(safari)))")
+    s.r.engine.going = nil
+    s.shows("split: its divider dragged: each over its new part at the end, the keys where they were", "TextEdit", "a", "b")
+    check("split: ...every step told once, for all its windows", steps.count >= 3 && steps.allSatisfy { Set($0.told) == Set(names.map { s.number($0) }) }, "\(steps)")
+    // Live: one app that lays itself out slowly holds none of the others (Notes beside Safari, 2026-11-21), and each is over
+    // its part at the end, wherever its last frame came from.
+    let slow = s.bundle("TextEdit")
+    s.w.sizeTakes[slow] = 0.3
+    var followed: [CGFloat] = []
+    _ = s.during {
+        s.r.session.sidebarResizing(s.window, true, divider: true)
+        for left in stride(from: 1.9, through: 1, by: -0.1) {
+            s.ratios = [CGFloat(left), 1, 1]
+            s.r.session.pageRectChanged(s.window)
+            s.r.pass(1.0 / 30)
+            followed.append((s.w.bounds(window: s.number("a"))?.maxX ?? 0) - s.box("a").maxX)
+        }
     }
-    func splitAgain() {
-        run { _ = library.perform("activateTab", ["windowId": 1, "tabId": a]) }
-        check("split session: …the split's main pane picked again: the whole split, main focused", session.layout[1]?.split == sp && engine.shown == safari && engine.visible.count == 3)
+    let lagged = s.w.bounds(window: s.number("TextEdit"))?.minX != s.box("TextEdit").minX - 4
+    s.r.run { s.r.session.sidebarResizing(s.window, false, divider: true) }
+    s.w.sizeTakes[slow] = nil
+    s.shows("split: followed live, one app slow: each over its part at the end", "TextEdit", "a", "b")
+    check("split: ...the quick one was with it all the way, never short of its edge", lagged && followed.allSatisfy { $0 >= 0 && $0 < 150 }, "\(lagged) \(followed)")
+    s.ratios = []
+}
+
+// Stacked and side by side again; two of its panes swapped (TextEdit, a, b then).
+private func splitArranged(_ s: SplitRig) {
+    let page = s.window.hostedPlacement?.page.width
+    s.does("toggleSplitAxis", ["splitId": s.split("a")])
+    s.shows("split: stacked: each over its new part, the keys where they were", "TextEdit", "a", "b")
+    check("split: ...(one above the other)", s.box("a").width == page && s.box("TextEdit").minY > s.box("a").maxY, "\(s.box("a")) \(s.box("TextEdit"))")
+    s.does("toggleSplitAxis", ["splitId": s.split("a")])
+    let was = s.box("a")
+    s.does("swapSplit", ["splitId": s.split("a"), "a": 0, "b": 1])
+    s.shows("split: side by side again, two of them swapped: each over its new part", "TextEdit", "a", "b")
+    check("split: ...(the one in the other's place)", s.box("TextEdit") == was, "\(s.box("TextEdit")) \(was)")
+}
+
+// Its panes closed: the one with the keys, then the last but one; one taken out of it; all of it by ⌘W.
+private func splitClosed(_ s: SplitRig) {
+    s.closes("TextEdit")
+    s.shows("split: the pane with the keys closed: the rest side by side, the next with the keys", "a", "b")
+    s.closes("a")
+    s.shows("split: one pane left: it alone, over the whole page", "b")
+    check("split: ...no split any more", s.split("b").isEmpty)
+    // The window its second page was in is kept out of sight for the next page put beside another.
+    let did = s.during { s.splits("b", "c") }
+    s.shows("split: two pages of one profile, the second picked before: side by side", "c", "b")
+    check("split: ...no window made for it", asks(did, "newWindow").isEmpty, "\(did.asked)")
+    s.does("breakOutSplit", ["tabId": s.item("b")])
+    s.shows("split: a pane taken out of it: it alone, over the whole page", "b")
+    // (⌘W closed only one of its apps, 2026-12-06: a split is one row of the list.)
+    s.splits("b", "c")
+    s.asks("closeTab")
+    s.shows("split: ⌘W: all of it closed, the tab before it alone", "e")
+    check("split: ...(both its pages)", s.item("b").isEmpty && s.item("c").isEmpty)
+}
+
+// An app that doesn't start stays in the split, its part saying so with a way to try again: never the end of a split made
+// (2026-11-29). Tried again as it's picked.
+private func splitPaneFails() {
+    let whys: [(String, (FakeHostWorld) -> Void, (FakeHostWorld) -> Void)] = [
+        ("never starts", { $0.neverStarts.insert("com.apple.Notes") }, { $0.neverStarts = [] }),
+        ("has no window", { $0.windowless.insert("com.apple.Notes") }, { $0.windowless.remove("com.apple.Notes"); $0.quitNow($0.pid("com.apple.Notes")) }),
+    ]
+    for (why, breaks, mends) in whys {
+        let s = SplitRig()
+        defer { s.ends() }
+        s.opens("a")
+        s.adds("Notes")
+        breaks(s.w)
+        s.splits("a", "Notes")
+        s.shows("split: an app that \(why): the page beside it in its own part, with the keys", "a")
+        check("split: ...still a split, that part saying so (\(why))",
+              s.panes("a") == ["a", "Notes"] && s.window.panesUnopenedSaid.last == [s.item("Notes")] && s.box("a").width < 700, "\(s.panes("a")) \(s.window.panesUnopenedSaid)")
+        mends(s.w)
+        s.picks("Notes")
+        s.shows("split: ...tried again: there, with the keys (\(why))", "Notes", "a")
+        check("split: ...that part said to be all right (\(why))", s.window.panesUnopenedSaid.last == [], "\(s.window.panesUnopenedSaid)")
     }
-    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": c]) }
-    leftAlone("a sidebar pick (activateTab)", c)
-    splitAgain()
-    session.cycled(windowId: 1)
-    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": c]) }
-    leftAlone("the next/previous-tab key's pick", c)
-    splitAgain()
-    run { _ = library.perform("newTab", ["windowId": 1, "url": "https://e.example/"]) }
-    leftAlone("a new tab (the palette's address)", item("https://e.example/"))
-    splitAgain()
-    let fav = library.perform("addFavorite", ["windowId": 1, "url": "https://fav.example/", "title": "Fav"]).result as? String ?? ""
-    run { _ = library.perform("openFavorite", ["windowId": 1, "favoriteId": fav]) }
-    let favItem = library.items().first { $0.value["url"] as? String == "https://fav.example/" }?.id ?? ""
-    check("split session: (a favorite made and opened)", !fav.isEmpty && !favItem.isEmpty, "\(fav) \(favItem)")
-    leftAlone("a favorite opened", favItem)
-    splitAgain()
-    rects = panes()
+}
 
-    // ---- a press in a pane: it's focused ----
-    session.pagePressed(window, at: CGPoint(x: rects[edit]!.midX, y: rects[edit]!.midY))
-    run { await Task.yield() }
-    hostRun { await session.idle(); for _ in 0..<5 { await Task.yield() } }
-    check("split session: a press in another pane focuses it (the keys and the sidebar's highlight), nothing moved",
-          session.shown[1] == edit && engine.shown == editId && session.layout[1]?.focused == edit && bounds(safari) == rects[a], "\(String(describing: session.shown[1]))")
+// An app in it ends by itself (quit from its own menu, or crashed): the rest stay where they are, lit and with the keys.
+private func splitPaneEnds() {
+    let s = SplitRig()
+    defer { s.ends() }
+    s.opens("TextEdit", "a", "b")
+    s.splits("a", "TextEdit")
+    s.picks("a")
+    s.r.run { s.w.personQuits(s.pid("TextEdit")) }
+    s.shows("split: an app beside the page with the keys ends: the page as it was", "a")
+    s.window.layout = PageLayout(left: 320, top: 8, right: 8, bottom: 8, radius: 6, radii: [6, 6, 6, 6], width: 1512, height: 949, mode: "fullscreen")
+    s.r.run { s.r.session.pageRectChanged(s.window) }
+    s.shows("split: ...the sidebar made wider then: still over its part", "a")
+    s.picks("TextEdit")
+    s.shows("split: ...its part picked: started again", "TextEdit", "a")
+    s.joins("b", "a")
+    s.picks("TextEdit")
+    s.r.run { s.w.personQuits(s.pid("TextEdit")) }
+    let next = s.r.engine.shown == s.host("b") ? ["b", "a"] : ["a", "b"]
+    s.shows("split: the app with the keys ends: another pane has them, and is lit", next[0], next[1])
+    s.picks("TextEdit")
+    s.r.run { s.w.personQuits(s.pid("a")) }
+    s.shows("split: Safari ends: the app in its part, with the keys", "TextEdit")
+    s.picks("a")
+    s.shows("split: ...a page of its picked: all of it again", "a", "TextEdit", "b")
+}
 
-    // ---- a field of Margin's let go of the keys (the palette closed): the focused pane has them again, never another ----
-    let editWindowNumber = engine.hosts[editId]?.window ?? 0
-    session.fieldClosed(window)
-    hostRun { for _ in 0..<10 { await Task.yield() } }
-    check("split session: the keys back after a field of Margin's: the focused pane's app fronted last (never main's)",
-          w.calls.last { $0.hasPrefix("activate") }?.hasSuffix(" \(editWindowNumber)") == true, "\(w.calls.suffix(4))")
+// One app in two splits, a row of its in each of two spaces: its one window goes to whichever is shown.
+private func splitSameApp() {
+    let s = SplitRig()
+    defer { s.ends() }
+    s.opens("TextEdit", "a")
+    s.splits("a", "TextEdit")
+    let n = s.number("TextEdit"), first = s.w.bounds(window: n)
+    s.goes(to: "Work")
+    s.adds("TextEdit")
+    s.adds("w")
+    s.splits("TextEdit", "w")
+    s.shows("split: an app in another split too: in its part of that one", "w", "TextEdit")
+    check("split: ...its one window, at another place", s.number("TextEdit") == n && s.w.windows(of: s.pid("TextEdit")) == [n] && s.w.bounds(window: n) != first)
+    s.space = s.home
+    s.picks("TextEdit")
+    s.shows("split: ...and back in the first one", "TextEdit", "a")
+    check("split: ...where it was", s.w.bounds(window: n) == first)
+}
 
-    // ---- a press the pane click tap gave its pane's window the keys for (PaneClickTap.swift): focused here as a press is
-    // (the keys, the sidebar's highlight), nothing fronted again (that would flip the app in front mid-click) ----
-    let mainWindowNumber = engine.hosts[safari]?.window ?? 0
-    var mark2 = w.calls.count
-    var changes = 0
-    let onChange = session.onChange
-    session.onChange = { changes += 1; onChange?() }
-    session.paneClicked(window, PaneClickResult(window: mainWindowNumber, pid: engine.hosts[safari]?.pid ?? 0, outcome: .delivered(already: false), ms: 7, number: 41))
-    hostRun { await session.idle(); for _ in 0..<5 { await Task.yield() } }
-    check("split session: a press the pane click tap focused: that pane focused (the keys, the sidebar's highlight), nothing fronted, nothing moved",
-          session.shown[1] == a && engine.shown == safari && session.layout[1]?.focused == a && changes > 0
-          && !w.calls.dropFirst(mark2).contains { $0.hasPrefix("activate") || $0.hasPrefix("frontmost") } && bounds(safari) == rects[a],
-          "\(String(describing: session.shown[1])) \(w.calls.dropFirst(mark2))")
-    mark2 = w.calls.count
-    session.paneClicked(window, PaneClickResult(window: editWindowNumber, pid: engine.hosts[editId]?.pid ?? 0, outcome: .notKey, ms: 120, number: 42))
-    session.paneClicked(window, PaneClickResult(window: editWindowNumber, pid: engine.hosts[editId]?.pid ?? 0, outcome: .covered(PaneClickCover(window: 7, pid: 9, layer: 101)), ms: 1, number: 43))
-    hostRun { await session.idle(); for _ in 0..<5 { await Task.yield() } }
-    check("split session: …one let go as before (not key in time, covered): nothing done by the tap's word (the monitor's press does it the usual way)",
-          session.shown[1] == a && engine.shown == safari && w.calls.count == mark2, "\(w.calls.dropFirst(mark2))")
-    session.paneClicked(window, PaneClickResult(window: editWindowNumber, pid: engine.hosts[editId]?.pid ?? 0, outcome: .delivered(already: true), ms: 0.4, number: 44))
-    hostRun { await session.idle(); for _ in 0..<5 { await Task.yield() } }
-    session.onChange = onChange
-    check("split session: …its window key already (Margin's word behind): focused here the same way, nothing fronted",
-          session.shown[1] == edit && engine.shown == editId && session.layout[1]?.focused == edit && !w.calls.dropFirst(mark2).contains { $0.hasPrefix("activate") || $0.hasPrefix("frontmost") },
-          "\(String(describing: session.shown[1])) \(w.calls.dropFirst(mark2))")
-
-    // ---- a divider dragged (tiles off: each a plain member, placed again at the release) ----
-    window.followingPage = false
-    var dragSaid: [String] = []
-    Diagnostics.echo = { dragSaid.append($0) }
-    session.sidebarResizing(window, true, divider: true)
-    Diagnostics.echo = { _ in }
-    // (The real screen's log, 2026-11-21, said "the sidebar's edge dragged … the hosted window follows it live" for a
-    // divider's drag.)
-    check("split session: a divider's drag said as one, with how many windows follow it (here none live: plain members, placed again at the release)",
-          dragSaid.contains { $0.contains("a split's divider dragged in Margin's window 1: the page area's changes held until it's let go (3 hosted windows placed again then)") }
-          && !dragSaid.contains { $0.contains("sidebar's edge") }, "\(dragSaid)")
-    dragged = [1, 2, 1]
-    session.pageRectChanged(window) // (each frame's layout: held while it's dragged)
-    run {}
-    let held = bounds(safari) == rects[a]
-    session.sidebarResizing(window, false)
-    run {}
-    let after = panes()
-    // (Before 2026-11-21 the focused pane's placing out of full screen and in made it the layout alone: the others
-    // were never placed, and dropped out of the layout.)
-    check("split session: a divider dragged: plain members held as they are meanwhile, each placed at its new rect at the release, the layout kept",
-          held && after[a] != rects[a] && bounds(safari) == after[a] && bounds(editId) == after[edit] && bounds(pane1) == after[b] && session.layout[1]?.mainRect == after[a]
-          && engine.visible.count == 3 && engine.shown == editId,
-          "\(held) \(after) \(String(describing: bounds(safari))) \(String(describing: bounds(editId))) \(engine.visible)")
-    dragged = nil
-
-    // ---- ⌘W on the focused pane: the split goes on with the rest, its next pane focused ----
-    run { _ = library.perform("closeTab", ["windowId": 1, "tabId": edit]) }
-    rects = panes()
-    check("split session: ⌘W on the focused pane: it's closed, the split shown with the rest, its next pane focused",
-          library.split(sp)?.panes == [a, b] && session.layout[1]?.split == sp && session.shown[1] == b && !engine.isHosted(editId) && bounds(safari) == rects[a] && bounds(pane1) == rects[b],
-          "\(String(describing: library.split(sp))) \(String(describing: session.layout[1])) \(String(describing: session.shown[1]))")
-
-    // ---- ⌘W again: one pane left, shown alone (its tab moved back into the main window) ----
-    mark = links.asked.count
-    run { _ = library.perform("closeTab", ["windowId": 1, "tabId": b]) }
-    check("split session: ⌘W on the last but one: the split ends, the one left shown alone in the profile's main window",
-          library.split(sp) == nil && session.layout[1] == nil && session.shown[1] == a && engine.shown == safari && engine.visible.count == 1 && bounds(safari) == window.hostedPlacement?.page
-          && links.asked.dropFirst(mark).contains { $0.type == "hostClose" && $0.payload["itemId"] as? String == b }, "\(String(describing: session.layout[1])) \(engine.visible)")
-
-    // ---- the split ended: its pane window, needed by no split now, closed at once (not 15 minutes on: a split still
-    // there keeps it for 15 minutes, core/session/events.rs `sweep_pane_windows`, its tests there) ----
-    run {}
-    check("split session: the split ended, its pane window needed by no split: closed by its copy at once, no 15 minutes' wait",
-          session.safariWindows[SafariKey("s-default", .pane(1))] == nil && links.asked.dropFirst(mark).contains { $0.type == "closeWindow" && int($0.payload["windowId"]) == 91 },
-          "\(session.safariWindows) \(links.types(since: mark))")
-
-    // ---- a pane window goes with its profile's main window ----
-    run { _ = library.perform("createSplit", ["windowId": 1, "panes": [a, c]]) }
-    let paneAgain = session.safariWindows[SafariKey("s-default", .pane(1))]
-    mark = links.asked.count
-    session.hostEvent(.windowClosed(safari))
-    run {}
-    check("split session: the profile's main window gone: its pane window closed by its copy with it",
-          paneAgain != nil && session.safariWindows[SafariKey("s-default", .pane(1))] == nil && links.asked.dropFirst(mark).contains { $0.type == "closeWindow" && int($0.payload["windowId"]) == paneAgain },
-          "\(String(describing: paneAgain)) \(session.safariWindows) \(links.types(since: mark))")
+// An app that can't get as narrow as its part: the page is told how wide it has to be, and makes the part so.
+private func splitLeast() {
+    let s = SplitRig()
+    defer { s.ends() }
+    s.w.minSize[s.bundle("TextEdit")] = CGSize(width: 800, height: 300)
+    s.opens("a", "TextEdit")
+    s.splits("TextEdit", "a")
+    let at = s.w.bounds(window: s.number("TextEdit")), its = s.box("TextEdit")
+    check("split: an app wider than its part: from its part's edge, under the page beside it, how wide it has to be said",
+          at?.minX == its.minX - 4 && at?.width == 800 && s.strays.isEmpty && s.window.paneMinimumsSaid.last == [s.item("TextEdit"): CGSize(width: 792, height: 0)],
+          "\(String(describing: at)) \(its) \(s.strays) \(s.window.paneMinimumsSaid)")
+    s.ratios = [792, 444]
+    s.r.run { s.r.session.pageRectChanged(s.window) }
+    s.shows("split: ...its part made as wide: each over its own", "a", "TextEdit")
 }

@@ -7,7 +7,7 @@
   closes its window at the re-placement's first call. The poll is held off while an operation runs, so it never saw the
   host `preparing`. The re-placement's own failure decided instead: its full screen refused (3 s), fallen back to window
   mode, that failed too, parked (`failed` + `unshown`), then the poll read "gone while parked → reopen at its next show".
-  Its item stayed with no page and the next pick reopened the app. That breaks Tirth's rule (2026-11-17): a window the
+  Its item stayed with no page and the next pick reopened the app. That breaks the rule of 2026-11-17: a window the
   person closes closes its item, it's never reopened. 11 of the 12 checks failed. The one that passed was a
   replacement window adopted later by the parked host's own rule, by luck.
 - **The rule is the core's** (host/model/watch.rs). `HostState::was_shown` is derived from the phase alone: set when

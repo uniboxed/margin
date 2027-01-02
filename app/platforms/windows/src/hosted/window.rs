@@ -56,6 +56,12 @@ pub enum Heard {
     Ready,
     /// A request of its source (the session's UI request), its `windowId` set as the Mac's `ask` sets it.
     Ask { name: String, arg: Object },
+    /// Its close asked by the page (the command bar's Close Window), as its close button asks it.
+    Close,
+    /// Its minimize asked by the page (a theme's button).
+    Minimize,
+    /// Its own full screen toggled by the page (a theme's button).
+    FullScreen,
     /// A line for the log.
     Log { warn: bool, text: String },
     /// Its ground changed (the layout's fills, the core's `fill::ground`): told to its surface, to be kept.
@@ -81,6 +87,7 @@ pub struct MarginWindow<S: Surface> {
     ready: Cell<bool>,
     /// Its page asked for its hello (MarginWindowController `asked`): told from then on.
     asked: Cell<bool>,
+    tab_selection: Cell<bool>,
     /// The theme's package its page was last told (MarginWindowController `themeSent`).
     theme_sent: RefCell<Option<String>>,
     /// The theme's ground last known (its page's last layout, or kept from before it).
@@ -115,6 +122,7 @@ impl<S: Surface> MarginWindow<S> {
             }),
             ready: Cell::new(false),
             asked: Cell::new(false),
+            tab_selection: Cell::new(false),
             theme_sent: RefCell::new(None),
             ground: Cell::new(None),
             margin_page: RefCell::new(None),
@@ -148,6 +156,7 @@ impl<S: Surface> MarginWindow<S> {
     /// The reply to its page's `{ op: 'hello' }` (a page loaded, or loaded again: its state comes with it).
     pub fn hello(&self, f: &Facts) -> String {
         self.asked.set(true);
+        self.tab_selection.set(false);
         *self.theme_sent.borrow_mut() = f.theme.map(str::to_owned);
         let windows = self.windows_json();
         let margin_page = self.margin_page.borrow();
@@ -155,7 +164,8 @@ impl<S: Surface> MarginWindow<S> {
         let facts = HelloFacts {
             window_id: self.id,
             browser: f.browser,
-            os: "windows",
+            os: margin_core::shortcuts::Os::Windows,
+            features: crate::features::FEATURES,
             mode: if self.surface.full_screen() { "fullscreen" } else { "windowed" },
             state: f.state,
             windows: &windows,
@@ -171,12 +181,19 @@ impl<S: Surface> MarginWindow<S> {
             hosted_frames: "[]",
             theme: f.theme,
             pane_unopened: "[]",
+            outside_activates: false,
+            pane_tiles: false,
         };
         self.page.borrow().hello(&facts)
     }
 
     /// An op its page said (its body's JSON as the page sent it), read by the core and carried out.
     pub fn said(&self, op: &str, body: &[u8]) -> Heard {
+        if op == "tabSelection" {
+            let active = serde_json::from_slice::<Value>(body).is_ok_and(|v| v["active"] == true);
+            self.tab_selection.set(active);
+            return Heard::Done;
+        }
         let content = self.surface.content();
         // (The core's answer taken, the page let go, before the window is called: it may call back in.)
         let (said, rects, laid) = {
@@ -204,13 +221,16 @@ impl<S: Surface> MarginWindow<S> {
                 }
                 Heard::Done
             }
+            Said::Ask { name, .. } if name == "window.close" => Heard::Close,
+            Said::Ask { name, .. } if name == "window.minimize" => Heard::Minimize,
+            Said::FullScreen => Heard::FullScreen,
             Said::Ask { name, mut arg } => {
                 arg.entry("windowId").or_insert(Value::from(self.id));
                 Heard::Ask { name, arg }
             }
             Said::Log { warn, text } => Heard::Log { warn, text },
             // (The card's page box: kept for the session (`card_rect`), a change told.)
-            Said::PeekRect(r) => {
+            Said::PeekRect { rect: r, .. } => {
                 if self.card_rect.replace(r) != r && r.is_some() {
                     Heard::CardRect
                 } else {
@@ -246,9 +266,14 @@ impl<S: Surface> MarginWindow<S> {
                 }
             }
             // (The positions the page wants: kept by the core, none told, as the page hears the pointer over the whole
-            // window itself: appwindow.rs. The sidebar's drag, the full screen, a haptic tick, the card's rect: kept by
-            // the core, not carried out yet.)
-            _ => Heard::Done,
+            // window itself: appwindow.rs. The sidebar's drag, a haptic tick: not carried out yet, and not offered to the
+            // page: features.rs.)
+            Said::None
+            | Said::Counts { .. }
+            | Said::Want { .. }
+            | Said::Resizing { .. }
+            | Said::Haptic { .. }
+            | Said::Drawn { .. } => Heard::Done,
         }
     }
 
@@ -267,11 +292,25 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
+    /// Its list of windows again: whether it's the one in front changed (its buttons' look: the theme's).
+    pub fn say_windows(&self) {
+        self.tell(&push::envelope("windows", "list", &self.windows_json()));
+    }
+
     /// A message for its page, once it has asked for its hello (before, its hello says it).
     pub fn tell(&self, json: &str) {
         if self.asked.get() {
             self.surface.push(json);
         }
+    }
+
+    /// While a group is selected, only the page can identify the items to close.
+    pub fn close_selection(&self) -> bool {
+        if !self.tab_selection.get() {
+            return false;
+        }
+        self.tell(r#"{"type":"command","name":"close-selection"}"#);
+        true
     }
 
     /// Margin's own page in its page area (None: the launcher): told once each change.
@@ -500,6 +539,14 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
+    /// Its card for an item that couldn't be shown (none: no card), and why.
+    pub fn set_failed(&self, label: Option<&str>, app: Option<&str>, why: Option<&str>, now: f64) {
+        let new = self.page.borrow_mut().set_failed(label, app, why);
+        if new {
+            self.settle(now);
+        }
+    }
+
     pub fn set_stuck(&self, why: Option<&str>) {
         let new = self.page.borrow_mut().set_stuck(why);
         if new {
@@ -598,6 +645,22 @@ mod tests {
     }
 
     const FACTS: Facts = Facts { state: "{\"spaces\":[]}", themes: "[]", apps: "[]", theme: None, browser: "" };
+
+    #[test]
+    fn close_selection_stays_in_its_window_and_ends_on_reload() {
+        let w = window();
+        w.hello(&FACTS);
+        assert!(!w.close_selection());
+        said(&w, "tabSelection", json!({ "active": true }));
+        assert!(w.close_selection());
+        assert!(!window().close_selection());
+        assert_eq!(*w.surface.pushed.borrow(), [r#"{"type":"command","name":"close-selection"}"#]);
+        said(&w, "tabSelection", json!({ "active": false }));
+        assert!(!w.close_selection());
+        said(&w, "tabSelection", json!({ "active": true }));
+        w.hello(&FACTS);
+        assert!(!w.close_selection());
+    }
 
     #[test]
     fn its_hello_is_the_cores_with_its_own_facts() {
@@ -798,6 +861,10 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        // (Its own window's close, minimize and full screen: carried out here, never asked of the library.)
+        assert_eq!(said(&w, "perform", json!({ "name": "window.close" })), Heard::Close);
+        assert_eq!(said(&w, "perform", json!({ "name": "window.minimize" })), Heard::Minimize);
+        assert_eq!(said(&w, "perform", json!({ "name": "window.fullscreen" })), Heard::FullScreen);
         assert_eq!(
             said(&w, "log", json!({ "level": "warn", "text": "x" })),
             Heard::Log { warn: true, text: "x".into() }
@@ -824,6 +891,11 @@ mod tests {
                 r#"{"type":"state","state":{"spaces":[]},"windows":[{"windowId":1,"id":1,"state":"normal","focused":true}]}"#
                     .to_string(),
             ]
+        );
+        w.say_windows();
+        assert_eq!(
+            w.surface.pushed.borrow().last().map(String::as_str),
+            Some(r#"{"type":"windows","list":[{"windowId":1,"id":1,"state":"normal","focused":true}]}"#)
         );
     }
 

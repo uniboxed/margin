@@ -1,0 +1,12 @@
+<!-- The shelf: every space a lit solid on its place (one with an emoji shows that), the open one on a white plate; its name in a
+     black strip under the pointer. Many: they stand closer, then the shelf scrolls. -->
+<div class="bar nx-shelf">
+  <nav class="spaces" aria-label="Spaces" m-fit="items">
+    <m-for each="spaces" as="s">
+      <button class="chip" data-space-id="{{s.id}}" m-attr:data-mark="{{s.emoji}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="nx-plate" aria-hidden="true"><span class="chip-icon">{{s.emoji}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+    </m-for>
+    <!-- (Create a Space: the space being made, in front.) -->
+    <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="nx-plate"></span></span></m-if>
+  </nav>
+  <m-if test="ask"><button class="bar-button ask nx-key" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter" stroke-linecap="round" d="M2 3H16V13H10L5 17V13H2Z M5 6H13M5 9H10M18 5V15H12"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
+</div>

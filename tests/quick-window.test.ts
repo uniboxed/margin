@@ -123,6 +123,13 @@ test('its page\'s address and title said as they change; its close said once and
   await f.q.open(ASK);
   assert.equal(await f.q.tabUpdated(500, { title: 'Story' }, { id: 500, windowId: 300, url: ASK.url, title: 'Story' }), true);
   assert.deepEqual(f.pushes.at(-1), [300, { type: 'quickPage', quickId: 'quick-1', url: ASK.url, title: 'Story' }]);
+  const tab = { id: 500, windowId: 300, url: ASK.url };
+  await f.q.tabUpdated(500, { status: 'complete' }, tab);
+  assert.equal(f.pushes.at(-1)?.[1].loaded, true);
+  for (const other of [{ ...tab, incognito: true }, { ...tab, windowId: 90 }]) {
+    await f.q.tabUpdated(500, { status: 'complete' }, other);
+    assert.equal(f.pushes.at(-1)?.[1].loaded, undefined);
+  }
   assert.equal(await f.q.tabUpdated(77, { title: 'x' }, { id: 77, windowId: 90 }), false);
   assert.equal(await f.q.windowRemoved(300), true);
   assert.deepEqual(f.pushes.at(-1), [300, { type: 'quickClosed', quickId: 'quick-1' }]);

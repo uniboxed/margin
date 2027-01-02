@@ -1,0 +1,62 @@
+/* The application bar's buttons: round, outlined, the glyph the bar's own ink; pressed, full. "…" at the corner is the
+   space's menu. The spaces are square marks between them. */
+/* (Its own room for each: seven spaces 20px wide each in a sidebar of 200, where "…" stands beside the name, and of 264.) */
+.metro .margin-sidebar .bar { position: relative; flex: none; display: flex; --face: 26px; --round: clamp(22px, max((var(--width) - 200px) * .05 + 24px, (var(--width) - 240px) * .4167 + 26px), 36px); column-gap: 3px; align-items: center; height: 48px; margin: 0 calc(-1 * var(--pad)); padding: 0 3px 0 clamp(3px, (var(--width) - 200px) * .12 + 3px, var(--pad) - 4px); background: var(--chrome); color: var(--chrome-ink); --fg: var(--chrome-ink); --ink: var(--chrome-ink); --hover: var(--box-hover); }
+/* With Ask, leave 140 for the spaces even when the menu (24) and the two margins (10) come back. */
+.metro .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --button-gap: clamp(0px, (var(--width) - 200px) / 20, 3px); --round: clamp(20px, (var(--width) - 174px - 4 * var(--button-gap)) / 3, 36px); column-gap: var(--button-gap); padding-inline: clamp(0px, (var(--width) - 200px) / 10, 5px); }
+.metro .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--round); height: var(--round); padding: 0; border: 2px solid currentColor; border-radius: 50%; color: var(--chrome-ink); }
+.metro .margin-sidebar .bar .bar-button::before { display: none; }
+.metro .margin-sidebar .bar .bar-button:hover { background: var(--box-hover); }
+.metro .margin-sidebar .bar .bar-button:is(:active, [aria-expanded="true"]) { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
+.metro .margin-sidebar .bar :is(.bar-button, .bar-more, .chip):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+/* Something coming down: the Library's circle fills from its foot as it does. */
+.metro .margin-sidebar .receiving { position: absolute; inset: 0; border-radius: 50%; clip-path: circle(50%); pointer-events: none; }
+.metro .margin-sidebar .receiving::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--fill) 45%, var(--chrome)); transform-origin: 0 100%; transform: scaleY(var(--received, 0)); transition: transform 450ms linear; }
+.metro .margin-sidebar .receiving.unsure::before { transform: none; animation: metro-receiving 900ms ease-in-out infinite alternate; }
+@keyframes metro-receiving { from { opacity: .2; } }
+.metro .margin-sidebar .bar .bar-button svg:is(.k-i, .ask-icon) { position: relative; width: min(18px, 68%); height: 18px; opacity: 1; transform: none; transition: none; }
+.metro .margin-sidebar .bar .bar-more { flex: none; display: grid; place-items: center; width: 24px; height: 36px; padding: 0; color: inherit; }
+@container metro (width < 212px) { .metro .margin-sidebar .bar .bar-more { display: none; } }
+.metro .margin-sidebar .bar .bar-more:hover { background: var(--box-hover); }
+.metro .margin-sidebar .bar .bar-more:active { background: var(--fill); color: #fff; }
+.metro .margin-sidebar .bar .bar-more svg.k-i { width: 20px; height: 20px; opacity: 1; }
+
+.metro .margin-sidebar .spaces { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-width: 0; height: 36px; }
+.metro .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 20px; max-width: 34px; height: 36px; padding: 0; font-size: 13px; line-height: 1; }
+.metro .margin-sidebar .chip-face { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; }
+.metro .margin-sidebar .chip-face::before { content: ""; position: absolute; left: 50%; top: 50%; width: min(var(--face), 100%); aspect-ratio: 1; translate: -50% -50%; }
+.metro .margin-sidebar .chip.active .chip-face::before { background: var(--fill); }
+.metro .margin-sidebar .chip:not(.active):hover .chip-face::before { background: var(--box-hover); }
+.metro .margin-sidebar .chip-face::after { content: ""; position: absolute; left: 50%; top: 50%; width: min(6px, 60%); aspect-ratio: 1; translate: -50% -50%; background: currentColor; opacity: 0; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+.metro .margin-sidebar .chip-icon { position: relative; display: block; filter: saturate(1) opacity(1); text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.metro .margin-sidebar .chip:not(.active, :hover) .chip-icon { filter: saturate(.15) opacity(.85); }
+.metro .margin-sidebar .chip.active { color: #fff; }
+/* (One without an icon: a tile of its own color.) */
+.metro .margin-sidebar .chip.iconless .chip-icon { display: none; }
+.metro .margin-sidebar .chip.iconless .chip-face::after { width: 10px; background: var(--chip-color, currentColor); outline: 1px solid color-mix(in srgb, currentColor 65%, transparent); opacity: 1; }
+.metro .margin-sidebar .chip.iconless.active .chip-face::after { background: #fff; outline: 0; }
+.metro .margin-sidebar .chip.m-drop-into .chip-face::before { background: none; box-shadow: 0 0 0 3px var(--fill); }
+/* More than fit: the one in front whole, the others small squares, closer the more there are. (Nothing moves under the
+   pointer, so what's pointed at is what's pressed; the band over the bar says its name.) */
+.metro .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
+.metro .margin-sidebar .spaces[m-crowded] .chip.active { flex: none; width: 26px; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::after { width: min(6px, 60%); background: currentColor; outline: 0; opacity: 1; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover .chip-face::before { inset: 0; width: auto; aspect-ratio: auto; translate: none; background: var(--fill); }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover { color: #fff; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:focus-visible { outline-offset: -2px; }
+.metro .margin-sidebar .spaces .chip.making { pointer-events: none; }
+/* The name of the one pointed at: a band across the bar's top. */
+.metro .margin-sidebar .chip-tip { position: absolute; z-index: 3; left: 0; right: 0; bottom: 100%; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 var(--pad); background: var(--fill); color: #fff; font-size: 20px; font-weight: 300; line-height: 1.4; text-align: left; text-transform: lowercase; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.metro .margin-sidebar .tip-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.metro .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; }
+.metro .margin-sidebar .tip-keys { flex: none; display: flex; gap: 2px; font-size: 14px; font-weight: 600; }
+@container metro (width < 164px) { .metro .margin-sidebar .tip-profile { display: none; } }
+.metro .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
+.metro[m-list-more] .margin-sidebar .bar { box-shadow: none; }
+.metro[m-starting] .spaces::before { content: ""; flex: none; width: 10px; height: 10px; margin-right: 52px; background: currentColor; opacity: .3; box-shadow: 26px 0 0 currentColor, 52px 0 0 currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .metro .margin-sidebar .chip[m-hover-hint] .chip-tip { transition-duration: 0s; }
+  .metro .margin-sidebar .receiving::before { transition: none; animation: none !important; }
+}

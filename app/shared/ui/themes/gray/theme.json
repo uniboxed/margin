@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "gray",
+  "name": "Windows 95",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "Gray bevels and a navy title bar, 1995",
+  "description": "Gray bevels, a navy title bar, a taskbar and your tabs as a tree of folders.",
+  "licence": "Icons: drawn for Margin, see icons/SOURCES.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 248, "min": 160, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 248 }
+}

@@ -1,28 +1,26 @@
 //! A host's id as the session's log lines say it and the role it names (Host.swift `HostID`): the lines print
 //! `\(id)`, so the form is ported exactly, with a vector (tests below).
 
+use crate::browsers::{self, Browser, Pages};
 use crate::hosted_browser::Role;
 
-const SAFARI: &str = "safari:";
-
-/// A role's suffix in an id (`card`, `pane1`…`pane3`, after the last `#`); None: not a role.
+/// A role's suffix in an id (`card`, `pane1`…, after the last `#`); None: not a role.
 fn role_of(suffix: &str) -> Option<Role> {
     if suffix == "card" {
         return Some(Role::Card);
     }
     // (Swift's `Int(_:)`: ASCII digits, an optional sign, within an Int64.)
     let n: i64 = suffix.strip_prefix("pane")?.parse().ok()?;
-    (1..=3).contains(&n).then_some(Role::Pane(n as u8))
+    u8::try_from(n).ok().filter(|n| *n > 0).map(Role::Pane)
 }
 
-/// A Safari host's profile (as in its id) and its role (None: main).
-fn safari_parts(raw: &str) -> (&str, Option<Role>) {
-    parts(raw, SAFARI)
+/// What a host's id says after its browser's prefix (`chrome:`): an app's id has none.
+fn after_prefix(raw: &str) -> Option<(&'static Browser, &str)> {
+    browsers::ALL.iter().find_map(|b| Some((b, raw.strip_prefix(b.id)?.strip_prefix(':')?)))
 }
 
 /// A browser host's profile and role, after its prefix.
-fn parts<'a>(raw: &'a str, prefix: &str) -> (&'a str, Option<Role>) {
-    let rest = &raw[prefix.len()..];
+fn parts(rest: &str) -> (&str, Option<Role>) {
     match rest.rfind('#') {
         Some(hash) => match role_of(&rest[hash + 1..]) {
             Some(role) => (&rest[..hash], Some(role)),
@@ -42,40 +40,39 @@ fn suffix(role: Role) -> String {
 
 /// How the log says a host: an app's id as it is, a Safari window's `safari:default` (no profile) or
 /// `safari:p<number>` (the djb2 hash of its profile's UTF-8, modulo 10000: never a profile's name), its role's
-/// suffix after it. Chrome's and Edge's (`chrome:`, `edge:`) the same way.
+/// suffix after it. Chrome's, Edge's and Firefox's (`chrome:` …) the same way.
 pub fn logged(raw: &str) -> String {
-    for (prefix, name) in [(SAFARI, "safari"), ("chrome:", "chrome"), ("edge:", "edge")] {
-        if !raw.starts_with(prefix) {
-            continue;
-        }
-        let (profile, role) = parts(raw, prefix);
-        // (An item's own window, `<browser>:<profile>@<item>`: its profile hashed, its item's id said as it is.)
-        let (profile, item) = match profile.split_once('@') {
-            Some((p, i)) if prefix != SAFARI => (p, format!("@{i}")),
-            _ => (profile, String::new()),
-        };
-        let suffix = role.map(suffix).unwrap_or_default() + &item;
-        // (Chrome's and Edge's already as the log says them (`p` and 1 to 4 digits, or `default`: never a copy's id),
-        // said again: as they are, never hashed twice. Safari's stays the Mac's `HostID` form.)
-        let said_already = profile == "default"
-            || profile
-                .strip_prefix('p')
-                .is_some_and(|d| (1..=4).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()));
-        if prefix != SAFARI && said_already {
-            return format!("{name}:{profile}{suffix}");
-        }
-        if profile.is_empty() {
-            return format!("{name}:default{suffix}");
-        }
-        let hash = profile.bytes().fold(5381u32, |h, b| h.wrapping_mul(33).wrapping_add(u32::from(b)));
-        return format!("{name}:p{}{suffix}", hash % 10000);
+    let Some((browser, rest)) = after_prefix(raw) else { return raw.to_string() };
+    let (name, tabbed) = (browser.id, browser.pages == Pages::Tabs);
+    let (profile, role) = parts(rest);
+    // (An item's own window, `<browser>:<profile>@<item>`: its profile hashed, its item's id said as it is.)
+    let (profile, item) = match profile.split_once('@') {
+        Some((p, i)) if !tabbed => (p, format!("@{i}")),
+        _ => (profile, String::new()),
+    };
+    let suffix = role.map(suffix).unwrap_or_default() + &item;
+    // (Chrome's and Edge's already as the log says them (`p` and 1 to 4 digits, or `default`: never a copy's id),
+    // said again: as they are, never hashed twice. Safari's stays the Mac's `HostID` form.)
+    let said_already = profile == "default"
+        || profile
+            .strip_prefix('p')
+            .is_some_and(|d| (1..=4).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()));
+    if !tabbed && said_already {
+        return format!("{name}:{profile}{suffix}");
     }
-    raw.to_string()
+    if profile.is_empty() {
+        return format!("{name}:default{suffix}");
+    }
+    let hash = profile.bytes().fold(5381u32, |h, b| h.wrapping_mul(33).wrapping_add(u32::from(b)));
+    format!("{name}:p{}{suffix}", hash % 10000)
 }
 
 /// Its Safari role (`HostID.safariRole`): main for an app's and for a main window's.
 pub fn safari_role(raw: &str) -> Role {
-    if raw.starts_with(SAFARI) { safari_parts(raw).1.unwrap_or(Role::Main) } else { Role::Main }
+    match after_prefix(raw) {
+        Some((browser, rest)) if browser.pages == Pages::Tabs => parts(rest).1.unwrap_or(Role::Main),
+        _ => Role::Main,
+    }
 }
 
 #[cfg(test)]
@@ -95,7 +92,8 @@ mod tests {
             ("safari:s-default#card", "safari:p8010#card", Role::Card),
             ("safari:s-default#pane1", "safari:p8010#pane1", Role::Pane(1)),
             ("safari:s-default#pane3", "safari:p8010#pane3", Role::Pane(3)),
-            ("safari:s-default#pane4", "safari:p3333", Role::Main),
+            ("safari:s-default#pane4", "safari:p8010#pane4", Role::Pane(4)),
+            ("safari:s-default#pane0", "safari:p3329", Role::Main),
             ("safari:s-default#pane+2", "safari:p8010#pane2", Role::Pane(2)),
             ("safari:s-default#pane02", "safari:p8010#pane2", Role::Pane(2)),
             ("safari:s-default#pane", "safari:p2097", Role::Main),

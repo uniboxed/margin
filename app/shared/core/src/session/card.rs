@@ -2,6 +2,7 @@
 //! what a web address is and its host (pure), and the card's state machine and flows, transliterated as requests.rs
 //! is (each decision at the same point between the same awaits).
 
+use super::engine_op::EngineOp;
 use std::cell::Cell;
 use std::ops::Range;
 
@@ -12,6 +13,7 @@ use super::items::Split;
 use super::state::{Card, Extra, Layout};
 use super::target::Target;
 use super::{Core, Field, host_id, object, swift_int, swift_max, swift_min};
+use crate::browsers;
 use crate::geometry::{Rect, cg};
 use crate::host::layout::TOOLBAR_ROOM;
 use crate::hosted_browser::Role;
@@ -320,7 +322,7 @@ impl Core {
 
     /// The card a Margin window shows or keeps (open or hidden with its opener); its open one. (Of several, the
     /// lowest profile: Swift's dictionary had no order, and one window has one in practice.)
-    fn card_in(&self, w: i64) -> Option<Card> {
+    pub(crate) fn card_in(&self, w: i64) -> Option<Card> {
         self.read(|s| s.cards.values().find(|c| c.window == w).cloned())
     }
 
@@ -525,6 +527,9 @@ impl Core {
         if window_id.is_some() && self.safari_window(profile, Role::Card) != window_id {
             return;
         }
+        if window_id.is_some() {
+            self.auxiliary_visit(msg, "preview", c.space.as_deref());
+        }
         let was = c.clone();
         if let Some(url) = msg.get("url").and_then(Value::as_str)
             && self.web_address(url)
@@ -585,7 +590,9 @@ impl Core {
         } else {
             None
         };
-        let Some(main) = main.filter(|m| self.open_item(m).is_some() && !is_card_item(m)) else {
+        // (Its profile: the space's, as a new tab there would have.)
+        let main = main.filter(|m| self.open_item(m).is_some() && !is_card_item(m));
+        let Some((main, profile)) = main.zip(self.space_profile_now(space.as_deref())) else {
             self.note("Quick Tab: nothing hosted under it: opened as the space's new tab".into());
             self.push_peek(w, None);
             let mut payload = object(json!({ "windowId": w, "url": url }));
@@ -595,14 +602,18 @@ impl Core {
             self.library.perform("newTab", &payload);
             return;
         };
-        // (Its profile: the space's, as a new tab there would have.)
-        let of_space = space
-            .as_deref()
-            .and_then(|s| self.library.item("spaces", s))
-            .and_then(|v| v.get("profile")?.as_str().map(str::to_string))
-            .filter(|p| !p.is_empty());
-        let profile = self.resolve(of_space.as_deref());
         self.show_card(w, &profile, url, &main, space, None, None);
+    }
+
+    /// Quick Tab's choice was no address after all: the card the page already draws for it goes, with a word why.
+    pub(crate) fn little_arc_refused(&self, window: Option<i64>) {
+        let Some(w) = self.ports.window(window) else { return };
+        self.set_little_arc(w, None);
+        match self.open_card_in(w) {
+            Some(open) => self.tell_page_in(w, &open),
+            None => self.push_peek(w, None),
+        }
+        self.ports.push(w, r#"{"type":"toast","text":"That address can’t be opened"}"#);
     }
 
     // ---- open, hide, show again ----
@@ -680,7 +691,7 @@ impl Core {
         }
         // (Chrome's and Edge's card popup: its own top band lies just above its page, under the theme's opaque bar of
         // 52 points (themes/README.md); a band taller than that would show past it: refused, said.)
-        if self.browser_of(profile) != "safari"
+        if !browsers::tabbed(&self.browser_of(profile))
             && let Some(band) = self.ports.pane_band(w).filter(|b| *b > TOOLBAR_ROOM + 0.5)
         {
             self.note(format!(
@@ -704,8 +715,13 @@ impl Core {
         let Some(after) = self.card(profile).filter(|a| a.open && a.window == w) else { return };
         if !self.layout_of(w).is_some_and(|l| l.extras.iter().any(|e| e.item == item)) {
             self.note("Preview: the card wasn't shown (refused or failed: see the layout's line)".into());
-            self.ports.push(w, r#"{"type":"toast","text":"Not enough room for that card"}"#);
-            return self.drop_card(profile, w);
+            self.drop_card(profile, w);
+            // (Its page opened as a tab of its space instead, as a click does with no preview: never dropped, never
+            // left to the browser outside Margin (three links clicked and lost, the real Mac 2026-12-18 23:43).)
+            if !self.open_card_as_tab(w, &after) {
+                self.ports.push(w, r#"{"type":"toast","text":"Couldn’t open that preview"}"#);
+            }
+            return;
         }
         c = after;
         c.ready = true;
@@ -814,14 +830,19 @@ impl Core {
             return true;
         }
         let Some(c) = self.open_card_in(w) else { return false };
-        let p = c.profile.clone();
+        self.end_card(w, &c.profile, why, tell_page);
+        true
+    }
+
+    fn end_card(&self, w: i64, profile: &str, why: &str, tell_page: bool) {
+        let p = profile.to_string();
         self.set_card(&p, None);
         self.card_used(&p, Some(self.ports.now()));
         if tell_page {
             self.push_peek_closed(w);
         }
         self.note(format!("Preview: the card closed ({why})"));
-        let Some(core) = self.rc() else { return true };
+        let Some(core) = self.rc() else { return };
         self.exec.enqueue(async move {
             core.sleep(CARD_COVER_WAIT).await;
             let item = card_item(&p);
@@ -841,7 +862,6 @@ impl Core {
             core.ports.push(w, r#"{"type":"peek","gone":true}"#);
             core.tell(&p, "hostCardClose", Object::new()).await;
         });
-        true
     }
 
     /// ⌘W in window `window` (Margin's own Close Tab, a hosted app's ⌘W): the card there, or Quick Tab's field,
@@ -870,13 +890,49 @@ impl Core {
             self.note(format!("Preview: split refused ({})", outcome.error.as_deref().unwrap_or("unknown")));
             return false;
         }
-        self.close_card(Some(w), "Open in Split View", false);
+        // (Even hidden already, by the pick just made, to come back with its opener: this one's page is a pane now.)
+        self.end_card(w, &c.profile, "Open in Split View", false);
         self.push_peek(w, None);
         true
     }
 
     /// Expand: the card's page a new item of its space, its tab moved into the profile's main window (its page kept),
     /// shown as main; the card window parked for the next preview.
+    /// A card that couldn't be shown: its page a new item of its space (its opener's, else the window's), shown in
+    /// Margin's window `w` as a pick is. False: not a web page, or the library made no item.
+    fn open_card_as_tab(&self, w: i64, c: &Card) -> bool {
+        if !self.web_address(&c.url) {
+            return false;
+        }
+        let p = c.profile.clone();
+        let space = c.space.clone().or_else(|| self.space_of_window(w));
+        let target = Target::Web { browser: self.browser_of(&p), profile: Some(p) };
+        let mut payload =
+            object(json!({ "windowId": w, "url": c.url, "title": c.title, "target": target.json(), "front": true }));
+        if let Some(space) = &space {
+            payload.insert("spaceId".into(), json!(space));
+        }
+        if self.nested_opener(&c.opener) {
+            payload.insert("openerId".into(), json!(c.opener));
+        }
+        let out = self.library.perform("addItem", &payload);
+        let made = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };
+        let Some(item) = made else {
+            self.note(format!("Preview: its page not opened as a tab ({})", out.error.as_deref().unwrap_or("?")));
+            return false;
+        };
+        self.note(format!("Preview: its page opened as item {item} instead"));
+        self.set_requested(w, Some(&item));
+        self.ports.changed();
+        let Some(core) = self.rc() else { return true };
+        let url = c.url.clone();
+        self.exec.enqueue(async move {
+            core.show(&item, Some(&url), None, Some(w)).await;
+            core.settle_hosting();
+        });
+        true
+    }
+
     pub(crate) fn expand_card(&self, window: Option<i64>, space: Option<&str>) {
         let Some(w) = self.ports.window(window) else { return };
         let Some(c) = self.open_card_in(w) else { return };
@@ -912,7 +968,7 @@ impl Core {
         let Some(core) = self.rc() else { return };
         let url = c.url.clone();
         self.exec.enqueue(async move {
-            if browser != "safari" && core.item_windowed(&p) {
+            if !browsers::tabbed(&browser) && core.item_windowed(&p) {
                 core.expand_in_place(&p, &browser, &item).await;
             } else if let Some(main) = core.safari_window(&p, Role::Main) {
                 let payload = object(json!({ "fromItemId": CARD_TAG, "toWindowId": main, "toItemId": item }));
@@ -948,7 +1004,7 @@ impl Core {
                     s.safari_windows.remove(&(p.to_string(), Role::Card));
                     s.item_windows.insert(item.to_string(), (p.to_string(), window));
                 });
-                let renamed = self.engine("rename", json!({ "from": from, "to": to })).await;
+                let renamed = self.engine(EngineOp::Rename, json!({ "from": from, "to": to })).await;
                 if json::flag(renamed.get("renamed")) == Some(true) {
                     self.note(format!("Preview: the card's window is item {item}'s own now"));
                     return;
@@ -973,13 +1029,17 @@ impl Core {
         }
     }
 
-    /// The card's Back and Forward: its page's history (the copy's goBack/goForward for the card's window's tab).
-    pub(crate) fn card_history(&self, window: Option<i64>, back: bool) {
+    /// The card's Back, Forward and Reload (`how`): the copy's goBack, goForward, reload for the card's window's tab.
+    pub(crate) fn card_navigate(&self, window: Option<i64>, how: &str) {
         let Some(w) = self.ports.window(window) else { return };
         let Some(c) = self.open_card_in(w) else { return };
         let Some(card_window) = self.safari_window(&c.profile, Role::Card) else { return };
         let Some(core) = self.rc() else { return };
-        let kind = if back { "goBack" } else { "goForward" };
+        let kind = match how {
+            "back" => "goBack",
+            "forward" => "goForward",
+            _ => "reload",
+        };
         self.exec.spawn(async move {
             core.ask(&c.profile, kind, object(json!({ "windowId": card_window }))).await;
         });
@@ -1027,7 +1087,7 @@ impl Core {
         self.card_used(profile, None);
         let Some(core) = self.rc() else { return };
         self.exec.enqueue(async move {
-            core.engine("close", json!({ "host": card_id })).await;
+            core.engine(EngineOp::Close, json!({ "host": card_id })).await;
         });
     }
 
@@ -1050,7 +1110,7 @@ impl Core {
             self.note(format!("Preview: the card window unused for {} minutes: closed", (CARD_IDLE / 60.0) as i64));
             let Some(core) = self.rc() else { continue };
             self.exec.enqueue(async move {
-                core.engine("close", json!({ "host": id })).await;
+                core.engine(EngineOp::Close, json!({ "host": id })).await;
             });
         }
     }
@@ -1074,7 +1134,10 @@ impl Core {
             }
             "closeForKey" => return Ok(Some(json!(self.close_card_for_key(window)))),
             "expand" => self.expand_card(window, s("space")),
-            "history" => self.card_history(window, a.get("back").and_then(Value::as_bool) == Some(true)),
+            "history" => {
+                let back = a.get("back").and_then(Value::as_bool) == Some(true);
+                self.card_navigate(window, if back { "back" } else { "forward" })
+            }
             "hostGone" => self.card_host_gone(s("host").unwrap_or("")),
             "idle" => self.close_idle_cards(),
             "rect" => {

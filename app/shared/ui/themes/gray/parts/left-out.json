@@ -1,0 +1,85 @@
+{
+ "palette": {
+  "shows {{palette.rows[].goes}}": "the list has a column that says where a row goes, and OK takes you there: no arrow on each",
+  ".dark-ink": "what's chosen is navy whatever the space's color, so its words never turn dark",
+  ".folder": "a folder's name has its picture before it and no capsule to tint"
+ },
+ "preview": {
+  "shows {{preview.bare}}": "its caption and its tools are drawn over the page whether its window has a bar of its own or none"
+ },
+ "favorites": {
+  ".open": "the tree shows an open favorite as any other, as it does an open pin",
+  "[data-sidebar]": "the same tree docked, hidden or out over the page",
+  "[m-bar-away]": "the same tree with the toolbar hidden"
+ },
+ "title": {
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
+  "[data-sidebar]": "the same branch docked, hidden or out over the page",
+  "[m-bar-away]": "the same branch with the toolbar hidden"
+ },
+ "rows": {
+  ".m-pressed": "a name is marked as it's pressed, which is all Windows 95 did"
+ },
+ "update": {
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
+ },
+ "bottom": {
+  "[m-list-more]": "the taskbar always has its raised edge, whether the list goes on under it or not",
+  "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"
+ },
+ "library": {
+  "prefers-reduced-motion": "nothing in it moves by itself, and the slide it comes in with is Margin's",
+  "[m-changed]": "its pictures are still, so none has to skip its first drawing",
+  "[aria-checked]": "the space's editor on a card has its own rules (space-editor.css), as in the sidebar"
+ },
+ "menu": {
+  ".danger": "Windows 95 marked no command as dangerous; the question that follows has the warning sign",
+  ":active": "what is under the pointer is chosen already, and a press runs it",
+  "[m-closing]": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
+  "prefers-contrast": "black on gray, white on navy: the contrast tokens in look.css do the rest",
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
+ },
+ "folder-card": {
+  "[m-left]": "it opens at once, so it has no side to grow from",
+  "[m-closing]": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
+ },
+ "notice": {
+  ":hover": "every push button's states are in look.css (.g-btn), one for all of them",
+  ".primary": "every push button's states are in look.css (.g-btn), one for all of them",
+  ":focus-visible": "every push button's states are in look.css (.g-btn), one for all of them",
+  ":active": "every push button's states are in look.css (.g-btn), one for all of them",
+  ".danger": "every push button's states are in look.css (.g-btn), one for all of them"
+ },
+ "prompt": {
+  ":hover": "every push button's states are in look.css (.g-btn), one for all of them",
+  ".primary": "every push button's states are in look.css (.g-btn), one for all of them",
+  ":focus-visible": "every push button's states are in look.css (.g-btn), one for all of them",
+  ":active": "every push button's states are in look.css (.g-btn), one for all of them",
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
+ },
+ "create-space": {
+  ":hover": "every push button's states are in look.css (.g-btn), one for all of them"
+ },
+ "loader": {
+  ".with-icon": "the app's picture and the globe stand in the same place, the same size"
+ },
+ "page-toolbar": {
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
+ },
+ "site-panel": {
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
+  "[m-pointed]": "a window has no arrow to the button that opened it"
+ },
+ "split": {
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
+ },
+ "tooltips": {
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
+  "[m-kind]": "one kind of tip for everything, yellow"
+ },
+ "top": {
+  "prefers-reduced-motion": "its buttons go down at once and come up at once, as in Windows 95, so nothing moves to be made still",
+  "[m-library-swipe]": "the title bar and its buttons stay as the Library comes in under them; beside Margin's toolbar the Library brings its own"
+ }
+}

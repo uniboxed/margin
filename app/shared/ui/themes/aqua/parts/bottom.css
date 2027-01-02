@@ -1,0 +1,85 @@
+/* The Dock along the window's bottom: a striped pane of white glass, everything on it standing on its edge. */
+.aqua .margin-sidebar .bar { position: relative; flex: none; display: flex; justify-content: center; height: 40px; margin: 8px 0 0; padding: 0; background: none; box-shadow: none; }
+.aqua .dock { position: relative; display: flex; align-items: flex-end; justify-content: center; min-width: 0; max-width: 100%; height: 100%; padding: 0 4px 5px; --item: 30px; }
+.aqua .dock-line { flex: none; align-self: center; width: 1px; height: 24px; margin: 5px 5px 0; background: light-dark(rgb(0 0 0 / 32%), rgb(255 255 255 / 24%)); box-shadow: 1px 0 light-dark(rgb(255 255 255 / 60%), rgb(0 0 0 / 40%)); }
+.aqua .spaces { flex: 0 1 auto; display: flex; align-items: flex-end; justify-content: center; min-width: 0; height: 100%; }
+.arcadia.aqua .margin-sidebar .dock-item { position: relative; flex: 0 1 calc(var(--item) + 6px); display: flex; align-items: flex-end; justify-content: center; width: calc(var(--item) + 6px); min-width: 24px; max-width: none; height: 100%; margin: 0; padding: 0; border-radius: 0; background: none; color: inherit; transform: none; opacity: 1; }
+.arcadia.aqua .margin-sidebar .bar-button.dock-item { flex: none; }
+.arcadia.aqua .margin-sidebar .dock-item::before { content: none; }
+/* (Its name is placed from the Dock, or it would count as wider than its row: Margin asks whether they fit.) */
+.arcadia.aqua .margin-sidebar .chip { position: static; }
+.arcadia.aqua .margin-sidebar .dock-art, .aqua .add-face, .aqua .chip-face { position: relative; display: grid; place-items: center; width: min(100%, var(--item)); height: var(--item); transform: none; transform-origin: 50% 100%; opacity: 1; }
+.aqua .dock-art .a-shade { fill: rgb(0 0 0 / 30%); }
+/* A download on its way: the blue filling its small tube, at the Library's foot. */
+.aqua .receiving { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 6px; overflow: hidden; border-radius: 3px; background: light-dark(#ffffff, #1e1f22); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 58%), rgb(0 0 0 / 85%)); pointer-events: none; }
+.aqua .receiving::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#a9cdf4, #3f89e2 52%, #97d3fb); transform-origin: 0 50%; transform: scaleX(var(--received, 0)); }
+.aqua .receiving.unsure::before { transform: none; background: linear-gradient(rgb(255 255 255 / 55%), transparent 50%, rgb(255 255 255 / 28%)), repeating-linear-gradient(135deg, #5b9ae8 0 4px, #d6e8fc 4px 8px); }
+/* A space's drop: its color, the light on its shoulder, the glow at its foot; its picture inside. */
+.aqua .chip-face { border-radius: 50%; }
+.aqua .chip-face::before { content: ""; position: absolute; inset: auto 0 0; width: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 62%), transparent), radial-gradient(circle at 50% 42%, transparent 52%, rgb(0 0 0 / 34%) 74%), var(--chip-color, var(--space-default)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%), 0 1px 2px rgb(0 0 0 / 40%); }
+.aqua .chip-icon { position: relative; display: grid; place-items: center; font-size: 16px; line-height: 1; transform: none; opacity: 1; --hair: 0 0 1px oklch(from var(--chip-color, var(--space-color)) calc((0.62 - l) * 1000) 0 0); text-shadow: var(--hair), var(--hair), var(--hair); }
+.aqua .chip.iconless .chip-icon { display: none; }
+/* The gel lightens the color under a letter. Use dark ink on the middle tones too. */
+.aqua .chip-mark { position: relative; display: block; height: 18px; color: oklch(from var(--chip-color, var(--space-color)) calc((0.55 - l) * 1000) 0 0); font-size: 0; font-weight: 700; line-height: 18px; }
+.aqua .chip-mark::first-letter { font-size: 14px; }
+.aqua .add-face { border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 95%), rgb(255 255 255 / 20%) 88%, transparent), var(--gel); box-shadow: inset 0 0 0 1px var(--gel-edge), 0 1px 2px rgb(0 0 0 / 34%); color: var(--gel-words); }
+.arcadia.aqua .margin-sidebar .add-face svg.k-i { width: 15px; height: 15px; transform: none; }
+/* In front: the black triangle. */
+.aqua .chip.active::after { content: ""; position: absolute; bottom: 0; border: solid transparent; border-width: 0 4px 5px; border-bottom-color: light-dark(#101114, #f1f1f3); }
+.aqua .chip.m-drop-into .chip-face, .aqua .dock-item:focus-visible :is(.chip-face, .add-face), .aqua .dock-item:focus-visible > .dock-art { box-shadow: var(--glow); border-radius: 50%; }
+.aqua .dock-item:focus-visible { outline: 0; }
+.aqua .dock-item:where(:not(:active)):hover > :is(.add-face, .dock-art) { filter: brightness(1.08); }
+.aqua .dock-item:active :is(.chip-face, .add-face), .aqua .dock-item:active > .dock-art, .aqua .add[aria-expanded="true"] .add-face, .aqua .ask[aria-expanded="true"] .dock-art, .aqua.library-open .archive .dock-art { filter: brightness(.66); }
+.aqua .chip.making { pointer-events: none; }
+/* Too many for their drops: the one in front whole, the rest small ones that grow under the pointer. (Out over the page a row
+   the sidebar's width, every drop with its picture down to 20 px; more: it scrolls.) */
+.arcadia.aqua .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 24px; min-width: 0; width: auto; }
+.aqua .spaces[m-crowded] .chip:not(.active) .chip-face { width: min(100%, 16px); height: 16px; margin-bottom: 6px; }
+.aqua .spaces[m-crowded] .chip:not(.active) :is(.chip-icon, .chip-mark) { display: none; }
+.arcadia.aqua .margin-sidebar .spaces[m-crowded] .chip.active { flex: 0 0 calc(var(--item) + 6px); }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin-inline: -8px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .dock { --item: clamp(18px, (var(--width) - 164px) / 2, 30px); width: 100%; padding: 0 0 5px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces { flex: 1 1 0; justify-content: safe center; box-sizing: content-box; margin-bottom: -5px; padding-bottom: 5px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+/* (The triangle goes along with its drop as the row scrolls.) */
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .chip.active::after { content: none; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .chip.active .chip-face::after { content: ""; position: absolute; top: 100%; left: calc(50% - 4px); border: solid transparent; border-width: 0 4px 5px; border-bottom-color: light-dark(#101114, #f1f1f3); }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .dock .spaces[m-crowded] .chip { flex: 0 1 28px; min-width: 20px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces[m-crowded] .chip .chip-face { width: min(100%, 24px); height: auto; aspect-ratio: 1; margin: 0; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces[m-crowded] .chip:not(.iconless) .chip-icon { display: grid; font-size: 13px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces[m-crowded] .chip .chip-mark { display: block; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .dock-line { margin: 5px clamp(1px, (var(--width) - 224px) / 4, 3px) 0; }
+.arcadia.aqua[m-starting] .spaces::before { content: ""; width: 110px; height: var(--item); border-radius: 15px; background: rgb(255 255 255 / 26%); }
+/* Its name over it, white on a shadow of the desktop. */
+.aqua .chip-tip { position: absolute; z-index: 6; bottom: calc(100% + 4px); display: flex; width: max-content; align-items: center; flex-wrap: wrap; gap: 2px 7px; max-width: 260px; padding: 3px 10px 4px; border-radius: 11px; background: rgb(20 22 27 / 82%); color: #ffffff; font: 700 11.5px/15px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
+/* (Out over the page from the sidebar's edge: the row may have scrolled, and at the right there's no window beside it.) */
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-tip { left: 4px; box-sizing: border-box; max-width: calc(100% - 8px); }
+.aqua .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.aqua :is(.tip-profile, .tip-keys) { flex: none; display: flex; font-weight: 400; opacity: .82; }
+.aqua .tip-key { min-width: 0; padding: 0; background: none; box-shadow: none; }
+.aqua .chip:is(:hover, :focus-visible, [m-hover-hint]) .chip-tip { visibility: visible; opacity: 1; }
+.aqua .chip:active .chip-tip { visibility: hidden; }
+/* Along the window's bottom edge: larger, on its pane, and growing under the pointer. */
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar {
+  background: radial-gradient(120vw 90vh at 18vw 108vh, transparent 61%, var(--ray) 61.3%, transparent 78%) 0 100% / 100vw 100vh no-repeat; pointer-events: none;
+}
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock { --item: 34px; align-self: flex-end; height: 44px; padding: 0 6px 6px; pointer-events: auto; background: var(--stripes), light-dark(rgb(255 255 255 / 48%), rgb(214 222 238 / 20%)); box-shadow: inset 1px 1px light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 26%)), inset -1px 0 light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 26%)), 0 0 0 1px rgb(0 0 0 / 16%); }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-icon { font-size: 18px; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock-line { height: 30px; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-tip { bottom: calc(100% + 12px); }
+@media (prefers-reduced-motion: no-preference) {
+  .aqua .receiving::before { transition: transform 450ms linear; }
+  .aqua .receiving.unsure::before { animation: aqua-pulse 1.1s ease-in-out infinite alternate; }
+  .aqua :is(.chip-face, .add-face), .arcadia.aqua .margin-sidebar .dock-art { transition: transform 110ms ease-out; }
+  .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock-item:hover > :is(.chip-face, .add-face, .dock-art) { transform: scale(1.36); }
+  .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.dock-item:hover + .dock-item, .dock-item:has(+ .dock-item:hover)) > :is(.chip-face, .add-face, .dock-art) { transform: scale(1.14); }
+}
+
+/* With Ask there are three keys. In the smallest panels give the dividers' room to the keys and drops. */
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking { margin-inline: -10px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar.asking .dock { --item: clamp(18px, (var(--width) - 176px) / 3, 30px); container-type: inline-size; }
+@container (max-width: 219px) {
+  .arcadia.aqua .margin-sidebar .bar.asking .bar-button.dock-item { width: 20px; min-width: 20px; }
+  .aqua .bar.asking .dock-line { display: none; }
+}
+/* A private window has nothing for the Dock: only a narrow strip of the desktop is left under the window. */
+.arcadia.aqua[m-private-window] { --k-foot: 8px; }

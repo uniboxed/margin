@@ -1,0 +1,50 @@
+/* The sidebar: the map's paper, edge to edge, under the sign that runs across the window. */
+:where(.crowd) .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; color: var(--fg); font: 500 14px/20px var(--k-font); }
+.arcadia:where(.crowd)[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.arcadia.crowd.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar { padding-top: var(--k-strip); }
+:where(.crowd) .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+:where(.crowd) .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+:where(.crowd) .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+:where(.crowd) .downloads-slot { flex: none; margin: 0 8px; }
+
+/* The sign: black, its words white, a band of the space's line along its foot. */
+.arcadia.crowd .margin-sidebar > .strip { --fg: #ffffff; --ink: #ffffff; --icon: #ffffff; --muted: #b4bac3; --hover: rgb(255 255 255 / 16%); --press: rgb(255 255 255 / 28%); color-scheme: dark; color: #ffffff; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 4px no-repeat, var(--t-sign); }
+.arcadia.crowd.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { gap: 0; padding: 0 8px 4px 6px; }
+:where(.crowd) .strip .clock { flex: none; order: 7; margin: 0 14px 0 10px; font: 600 17px/24px var(--k-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 760px) { :where(.crowd) .strip .clock { display: none; } }
+/* (A window as wide as the sidebar, beside another app's: the sign in three rows, as the one out over the page.) */
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --k-strip: 120px; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex-wrap: wrap; align-content: flex-start; padding: 6px 6px 0; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { order: 0; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 1; height: 32px; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 2; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .space-title { order: 3; flex: 0 0 100%; width: 100%; max-width: none; margin: 0; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 4; flex: 0 0 100%; width: 100%; max-width: none; margin: 4px 0 0; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .strip .clock { display: none; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .strip .keep-open { order: 0; }
+
+/* Hidden, and out over the page: a map of its own, unfolded, with the sign at its head. */
+.arcadia:where(.crowd):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); overflow: hidden;
+  border-radius: var(--panel-radius); background: var(--ground); --t-edge-out: light-dark(rgb(20 23 27 / 40%), #4a515b); outline: 1px solid var(--t-edge-out); box-shadow: var(--k-shadow);
+  transform: translateX(calc(-100% - var(--panel-x) - 30px)); visibility: hidden;
+  transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
+}
+.arcadia.crowd.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--t-edge-out), var(--panel-shade); } /* (On a card, with room given round the page.) */
+.arcadia:where(.crowd)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); transform: translateX(calc(100% + var(--panel-x) + 30px)); }
+.arcadia:where(.crowd)[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: none; }
+.arcadia.crowd[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { flex: none; display: block; padding: 6px 6px 10px; }
+.arcadia:where(.crowd).m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :where(.crowd) .margin-sidebar { transition: none !important; } }
+
+/* The edge toward the page is the handle: the line's color in it under the pointer. */
+:where(.crowd) .resizer { position: absolute; z-index: 2; top: 0; bottom: 0; right: -5px; width: 8px; cursor: col-resize; touch-action: none; }
+:where(.crowd) .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; right: 3px; width: 3px; background: var(--accent); opacity: 0; }
+:where(.crowd) .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.arcadia:where(.crowd)[data-side="right"] .resizer { right: auto; left: -5px; }
+.arcadia:where(.crowd)[data-side="right"] .resizer::after { right: auto; left: 3px; }
+.arcadia:where(.crowd):is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+/* A space being made: its form (create-space.css) in the list's place. */
+.arcadia:where(.crowd).creating .margin-sidebar .space-pane { display: none; }

@@ -52,10 +52,9 @@ pub fn connect(path: &str) -> Option<(Box<dyn Read + Send>, Box<dyn Write + Send
 }
 
 pub fn browser_and_pid() -> (String, u32) {
-    match margin_windows::process::ancestor_not_named(std::process::id(), &["cmd.exe"], 3) {
-        Some((pid, name)) => (if name.to_lowercase().contains("msedge") { "edge" } else { "chrome" }.to_string(), pid),
-        None => ("chrome".to_string(), 0),
-    }
+    let (pid, name) =
+        margin_windows::process::ancestor_not_named(std::process::id(), &["cmd.exe"], 3).unwrap_or_default();
+    (margin_browsers::of_program(&name).id.to_owned(), pid)
 }
 
 pub fn launch_app() -> bool {

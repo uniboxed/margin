@@ -1,0 +1,50 @@
+/* By itself, the sidebar is a window: its title bar over the three buttons. */
+.gray .margin-sidebar .top { position: relative; flex: none; display: grid; grid-template: 22px auto / repeat(3, 34px) minmax(0, 1fr); align-items: center; row-gap: 6px; margin: 3px -3px 6px; background: linear-gradient(var(--navy), var(--navy)) no-repeat 0 0 / 100% 22px; }
+.gray .margin-sidebar .top > .spacer { position: absolute; inset: 0 90px auto 0; height: 22px; }
+.arcadia.gray[m-page-toolbar] .margin-sidebar .top { row-gap: 0; }
+.gray :is(.look-caption, .look-drag) { display: none; }
+.gray .side-caption { grid-area: 1 / 1 / 2 / -1; overflow: hidden; padding: 0 92px 0 6px; color: var(--navy-words); font: 700 12px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+/* The window's three buttons at the title bar's end: the first two touch, the last stands off by two points. */
+.arcadia.gray .window-controls { position: absolute; z-index: 1; top: 2px; right: 2px; display: flex; width: auto; min-width: 0; height: 18px; margin: 0; padding: 0; }
+.gray .window-controls > .g-x::after { inset: -2px 0; }
+.gray .window-controls > .g-x:last-child { margin-left: 2px; }
+.gray .window-controls > .g-x:last-child::after { inset: -2px -2px -2px -1px; }
+.gray .window-controls > .g-x svg { width: 11px; height: 9px; }
+.gray .window-controls > .g-x:last-child svg { width: 10px; }
+.gray .window-controls[data-full] .grow, .gray .window-controls:not([data-full]) .shrink { display: none; }
+/* Another window in front: the title bar goes gray, its buttons stay. */
+.gray .margin-sidebar .top:not([data-front]) { --navy: light-dark(#737373, #4c4c50); --navy-words: light-dark(#ffffff, #d6d6da); }
+.gray .margin-sidebar .top :is(.nav, .keep-open) { position: relative; display: grid; place-items: center; padding: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
+.arcadia.gray .margin-sidebar .top .keep-open::before { content: none; }
+.gray .margin-sidebar .top :is(.nav, .keep-open):hover { background: var(--lit); }
+.gray .margin-sidebar .top :is(.nav, .keep-open):active { box-shadow: var(--pressed); }
+.gray .margin-sidebar .top :is(.nav, .keep-open):active > svg { translate: 1px 1px; }
+.gray .margin-sidebar .top :is(.nav, .keep-open):focus-visible { outline: 1px dotted var(--words); outline-offset: -5px; }
+.gray .margin-sidebar .top .nav { grid-row: 2; justify-self: start; width: 32px; height: 28px; }
+.gray .margin-sidebar .top .back { margin-left: 3px; }
+.gray .margin-sidebar .top .forward { margin-left: 3px; }
+.gray .margin-sidebar .top .reload { margin-left: 3px; }
+.gray .margin-sidebar .top .keep-open { grid-area: 1 / 4 / 2 / 5; z-index: 1; justify-self: end; width: 20px; height: 18px; margin-right: 66px; }
+.gray .margin-sidebar .top .keep-open:focus-visible { outline-offset: -3px; }
+/* At the left it takes the icon's place in the title bar: the corner it has in the toolbar, so a second press meets it. */
+.gray:not([data-side="right"]) .margin-sidebar .top .keep-open { grid-column: 1; justify-self: start; margin: 0 0 0 3px; }
+.gray:not([data-side="right"]) .side-caption { padding: 0 70px 0 28px; }
+.gray:not([data-side="right"]) .margin-sidebar .top > .spacer { inset: 0 66px auto 26px; }
+.arcadia.gray .margin-sidebar .top svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.arcadia.gray .margin-sidebar .top .nav:not(.loading) > .nav-stop, .arcadia.gray .margin-sidebar .top .nav.loading > .nav-reload { display: none; }
+.arcadia.gray[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
+.gray .cap-icon { flex: none; width: 16px; height: 16px; object-fit: contain; }
+.gray .cap-words { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Across the window: its title bar, and the toolbar under it (looks/bar.css lays them out). */
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top { background: linear-gradient(var(--navy), var(--navy)) no-repeat 3px 3px / calc(100% - 6px) 22px; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .side-caption { display: none; }
+.arcadia.look-bar.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .window-controls { position: absolute; grid-area: auto; top: 5px; right: 5px; margin: 0; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .look-caption { justify-self: start; align-self: start; align-items: center; gap: 5px; max-width: calc(100% - 80px); height: 22px; margin-top: 3px; padding-left: 7px; color: var(--navy-words); font: 700 12px/22px var(--k-font); pointer-events: none; }
+.arcadia.look-bar.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top :is(.nav, .keep-open) { width: 32px; height: 30px; margin: 0; }
+.arcadia.look-bar.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top :is(.nav, .keep-open):focus-visible { outline-offset: -5px; }
+.arcadia.look-bar.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .back { grid-column: 2; }
+.arcadia.look-bar.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .forward { grid-column: 3; }
+.arcadia.look-bar.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .reload { grid-column: 4; }
+.arcadia.look-bar.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .keep-open { margin-left: var(--k-pad); }
+.arcadia.look-bar.gray[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .keep-open { margin: 0 var(--k-pad) 0 0; }
+.arcadia.gray.creating .margin-sidebar .top .nav { display: none; }

@@ -1,0 +1,19 @@
+margin-dots.woff2   Margin Dots: names, numbers, titles. Drawn dot by dot for
+this theme on 2026-12-28, five dots by seven, its accents put together by
+scripts/dots-drawings.ts. margin-dots.txt holds the drawings. Nothing of it was
+downloaded, and no letter of another face was traced or copied.
+Licence: CC0 1.0 (public domain dedication), see LICENSE-MarginDots.txt
+
+Hanken Grotesk: rows and longer words. Fetched once from Google Fonts on
+2026-12-28 (the CSS API with a Safari user agent, which serves woff2 per
+subset). Margin never fetches it at run time: the runtime makes FontFace
+objects from these bytes.
+
+CSS: https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&display=swap
+
+hanken-grotesk-latin-ext.woff2   https://fonts.gstatic.com/s/hankengrotesk/v12/ieVn2YZDLWuGJpnzaiwFXS9tYtpT59CxCis4UvI.woff2
+hanken-grotesk-latin.woff2       https://fonts.gstatic.com/s/hankengrotesk/v12/ieVn2YZDLWuGJpnzaiwFXS9tYtpd59CxCis4.woff2
+
+Licence (SIL Open Font License 1.1), from the google/fonts repository:
+OFL-HankenGrotesk.txt   https://raw.githubusercontent.com/google/fonts/main/ofl/hankengrotesk/OFL.txt
+Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)

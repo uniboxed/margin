@@ -1,0 +1,21 @@
+<!-- The spaces as drives, and the frame's last line: the Library at its left, + at its right. -->
+<m-if test="window.isPrivate">
+  <!-- (A private window has no spaces: the frame's last line alone.) -->
+  <div class="line line-bottom"><i class="ln"></i><i class="nav-room"></i><i class="ln short"></i></div>
+  <m-else><div class="sect sect-spaces"><span class="sect-name">Spaces</span><i class="ln1"></i></div></m-else>
+</m-if>
+<nav class="spaces" aria-label="Spaces" m-fit="items">
+  <m-for each="spaces" as="s">
+    <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-style:--i="{{s.index}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face" aria-hidden="true"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ123456789</i></i><span class="colon">:</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+  </m-for>
+  <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true" m-style:--i="{{spaces.length}}"><span class="chip-face"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ123456789</i></i><span class="colon">:</span></span></span></m-if>
+</nav>
+<div class="line line-bottom" m-class:asking="{{ask}}">
+  <button class="bar-button archive sg" data-help="Library" aria-label="Library" m-action="library.open">
+    <i>[</i><b>≡</b><span class="archive-word">Library</span><i>]</i>
+    <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
+  </button>
+  <m-if test="ask"><button class="bar-button sg ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><i>[</i><b>?</b><i>]</i><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
+  <i class="ln"></i><i class="nav-room"></i><i class="ln short"></i>
+  <button class="bar-button add sg" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><i>[</i><b>+</b><i>]</i></button>
+</div>

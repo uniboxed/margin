@@ -4,7 +4,7 @@
 tests answer every step, none skipped and none known otherwise. They were recorded from the rules' TypeScript copy
 (app/shared/library/library.ts over extension/state/model.ts, as Margin.app ran them in JavaScriptCore until step 4's
 switch, a bare `JSContext`, but for addresses: the `url` steps are the browsers' answers, library.ts in Node with its
-`URL`; Tirth's answer 11, 2026-11-23). That copy and its recorder went in the retirement's step f: **the files are
+`URL`; answer 11, 2026-11-23). That copy and its recorder went in the retirement's step f: **the files are
 edited by hand now, only with a rule changed on purpose**, in the same commit as margin-core's change, and Rust is
 their only reader.
 
@@ -19,6 +19,7 @@ their only reader.
     the browsers parse them, numbers, payload keys.
   - `survey.json`: the throw survey: every action with each payload field as each wrong JSON type, the steps that
     threw.
+  - The others (`"from": "hand"`, `space-backgrounds.json`): written by hand, each with the rule it came with.
 - `throws.json`: every place an action throws (a TypeError on a payload value of the wrong type, caught by `perform`
   as `failed: <the engine's words>`), with JavaScriptCore's words (`jsc`, the core's), Node's (`node`), where it is
   and a payload that does it.
@@ -33,7 +34,7 @@ their only reader.
 ## A case file
 
 ```json
-{ "about": "…", "from": "recorded | generated | survey | edges",
+{ "about": "…", "from": "recorded | generated | survey | edges | hand",
   "cases": [
     { "about": "library.test.ts: library: spaces are created, …",
       "values": { "spaces": { "a": { "name": "A", … } }, "tabs": { … } },
@@ -50,7 +51,7 @@ their only reader.
 
 - `values`: the library's live values (collection → id → value) before the first step, **each collection's ids in
   code-point order**: the order margin-core's store reads them in (`DataSet`'s `BTreeMap`), and the order library.ts was
-  given them when recorded (the "first of several equal" picks, step 4 part 4, Tirth's answer 10). One exception JS
+  given them when recorded (the "first of several equal" picks, step 4 part 4, answer 10). One exception JS
   can't follow: an object's integer-like keys (`windows`' `"7"`, `"12"`) iterate first in ascending number order; no
   rule's outcome depends on the windows' order.
 - Steps run in order. After a `perform` or an `import`, its **expected** `changes` are merged into the values before the
@@ -67,13 +68,14 @@ their only reader.
   - `target`: `targetOf(raw)` (null: not a target); reads no values.
 - Flags on a step:
   - `"url": true`: **the browsers' answer**: the step answers otherwise where addresses aren't parsed. Its `expect` is
-    library.ts's in Node with `URL` (WHATWG, as Safari, Chrome and Edge parse addresses: Tirth's answer 11, the core's
+    library.ts's in Node with `URL` (WHATWG, as Safari, Chrome and Edge parse addresses: answer 11, the core's
     `js::RULES_PARSE_URLS`), and the steps after it start from its changes. JavaScriptCore, a bare JSContext with no
     `URL` (`normalizeUrl` gives the address back, no link rule matches), answers it as Node does with `URL` taken away,
     which the recorder checked. Every other step is JavaScriptCore's answer.
   - `"cut": true`: library.ts's answer held half an emoji (`slice(0, max)` through a surrogate pair); the vector has the
-    broken half dropped (Tirth's answer 3). Today's Mac refuses the whole answer (`JSONSerialization` can't read half a
-    pair: the action fails with `perform: no answer`, a snapshot comes back empty).
+    broken half dropped (answer 3), as the core does (none today). library.ts's Mac refused the whole answer
+    (`JSONSerialization` can't read half a pair: the action failed with `perform: no answer`, a snapshot came back
+    empty).
   - `"engine": "jsc"`: Node's answer differs; this is JavaScriptCore's (none today).
 
 ## Comparing

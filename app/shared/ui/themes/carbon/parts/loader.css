@@ -1,0 +1,40 @@
+/* A ring of 88, ten thick in Carbon's own, a third of it lit and going round once in 690 ms, even. */
+:where(.carbon) .opening { display: grid; justify-items: center; gap: 24px; box-sizing: border-box; width: 100%; padding: 0 24px; font-family: var(--k-font); }
+:where(.carbon) .opening-mark { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+:where(.carbon) .opening-mark::before, :where(.carbon) .opening-mark::after { content: none; }
+:where(.carbon) .opening-ring { position: absolute; inset: 0; width: 88px; height: 88px; fill: none; stroke: var(--c-edge); stroke-width: 6; animation: carbon-ring 690ms linear infinite; }
+:where(.carbon) .opening-ring .arc { stroke: var(--c-line); stroke-dasharray: 30 100; }
+:where(.carbon) .opening-icon { position: relative; display: block; width: 32px; height: 32px; border-radius: 0; object-fit: contain; }
+:where(.carbon) .opening-label { max-width: min(480px, 100%); color: var(--load-fg, var(--c-text)); font: 400 20px/28px var(--k-font); text-align: center; text-wrap: balance; opacity: 1; }
+.arcadia:where(.carbon):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.arcadia:where(.carbon):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-ring { display: none; }
+/* (Margin puts the button, and what there is to say, under the page's middle.) */
+.arcadia:where(.carbon):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { gap: 16px; padding-bottom: 32px; }
+.arcadia:where(.carbon):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { height: 32px; }
+/* Margin starting, a page put off, a split's pane: the same ring, drawn as a border. */
+.arcadia.carbon > m-startup { background: var(--c-bg); color: var(--c-text); font: 400 20px/28px var(--k-font); }
+.arcadia.carbon > m-startup > [m-startup-spin] { display: none; }
+.arcadia.carbon > m-startup::before { content: none; }
+.arcadia.carbon > m-startup::after { grid-area: 1 / 1; }
+.arcadia.carbon[m-starting][m-page-state="empty"] .page-loader::before { content: none; }
+.arcadia.carbon > m-startup::after, .arcadia.carbon[m-starting][m-page-state="empty"] .page-loader::after, .arcadia.carbon m-pane-loader > m-pane-spinner { content: ""; flex: none; box-sizing: border-box; width: 48px; height: 48px; border: 4px solid var(--c-edge); border-top-color: var(--c-line); border-radius: 50%; background: none; -webkit-mask: none; mask: none; animation: carbon-ring 690ms linear infinite; }
+.arcadia.carbon > m-startup [m-startup-action] { height: 48px; padding: 0 64px 0 16px; border: 0; border-radius: 0; background: var(--c-fill); color: #ffffff; font: 400 14px/18px var(--k-font); text-align: left; }
+.arcadia.carbon > m-startup [m-startup-action]:hover { background: var(--c-fillh); }
+.arcadia.carbon > m-startup [m-startup-action="skip"] { background: var(--c-second); }
+.arcadia.carbon > m-startup [m-startup-action="skip"]:hover { background: var(--c-secondh); }
+.arcadia.carbon > m-startup [m-startup-action]:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px #ffffff; }
+.arcadia.carbon > m-startup > :is([m-startup-stuck], [m-startup-keys]) { top: calc(50% + 48px); font: 400 14px/20px var(--k-font); }
+.arcadia.carbon > m-startup:has(> [m-startup-keys]) > [m-startup-stuck] { top: calc(50% + 104px); }
+.arcadia.carbon > m-startup:has(> [m-startup-stuck])::after { animation: none; }
+.arcadia.carbon > m-page-picture { background: var(--c-bg); }
+.arcadia.carbon > m-page-picture > [m-picture-label] { border-radius: 0; background: #393939; color: #ffffff; font: 400 14px/18px var(--k-font); }
+.arcadia.carbon m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" auto "label" auto "spin" auto / minmax(0, auto); place-content: center; justify-items: center; gap: 16px; background: var(--c-bg); color: var(--c-text); }
+.arcadia.carbon m-pane > m-pane-loader::before { content: none; }
+.arcadia.carbon m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 32px; height: 32px; }
+.arcadia.carbon m-pane-loader > m-pane-spinner { grid-area: spin; }
+.arcadia.carbon m-pane-loader > m-pane-label, .arcadia.carbon m-pane-loader[m-with-icon] > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 32px); opacity: 1; font: 400 16px/22px var(--k-font); text-align: center; }
+.arcadia.carbon > m-page-restore > [m-restore-detail] { color: var(--c-text2); font: 400 14px/20px var(--k-font); opacity: 1; }
+.arcadia.carbon m-pane-unopened { background: var(--c-bg); color: var(--c-text); font: 400 16px/22px var(--k-font); }
+.arcadia.carbon m-pane-unopened > :is(m-pane-label, m-pane-detail) { opacity: 1; }
+.arcadia.carbon m-pane-unopened > m-pane-detail { color: var(--c-text2); font: 400 14px/20px var(--k-font); }
+@media (prefers-reduced-motion: reduce) { :where(.carbon) .opening-ring, .arcadia.carbon > m-startup::after, .arcadia.carbon[m-starting][m-page-state="empty"] .page-loader::after, .arcadia.carbon m-pane-loader > m-pane-spinner { animation: none !important; } }

@@ -204,6 +204,15 @@ fn a_windows_state_is_the_snapshot_with_its_open_items_as_tabs() {
         "{got}"
     );
     assert!(got.ends_with(&format!(",{tail}}}")) && !got.contains(r#""t-b":{"#));
+    // Chrome's or Edge's says its browser (its toolbar's controls are that one's); Safari's is the one unsaid.
+    let of = |browser: &str| {
+        let tab = json!({ "url": "https://a/", "title": "A", "spaceId": "a", "target": { "kind": "web", "browser": browser, "profile": null } });
+        let values = json!({ "spaces": { "a": { "name": "A", "order": 0 } }, "tabs": { "t-a": tab } });
+        let s = crate::library::state::state_of(values.as_object().unwrap(), &CodePointOrder);
+        let text = Parts::of(&s, false).state_text(&s, Some((4, &[row("t-a", 3, 0, [true, false, false, false])])), "");
+        serde_json::from_str::<Value>(&text).unwrap()["openTabs"]["tabs"]["3"]["browser"].clone()
+    };
+    assert_eq!([of("chrome"), of("edge"), of("safari")], [json!("chrome"), json!("edge"), Value::Null]);
     // The last kept tab open, the first, every one, two in the middle: the commas right.
     for open in [vec!["t-d"], vec!["t-a"], vec!["t-a", "t-b", "t-c", "t-d"], vec!["t-b", "t-c"]] {
         let rows: Vec<LiveRow> = open
@@ -293,4 +302,12 @@ fn a_space_s_background_in_the_text_and_the_values() {
     assert_eq!(stored["spaces"]["a"]["background"], parsed["spaces"][0]["background"], "stored as drawn");
     let none = json!({ "spaces": { "a": { "name": "A", "order": 0, "background": { "colors": [] } } } });
     assert!(!snapshot(none.as_object().unwrap(), &CodePointOrder).contains("background"), "none: no key");
+    // A color picked for a background it isn't shown with any more: said, and kept, there and in a theme it has left.
+    let left = json!([{ "theme": "luna", "color": "#f7c7d3", "painted": true }]);
+    let painted = json!({ "spaces": { "a": { "name": "A", "emoji": "", "color": "#f7c7d3", "order": 0, "painted": true, "backgrounds": left } } });
+    let text = snapshot(painted.as_object().unwrap(), &CodePointOrder);
+    assert!(text.contains(r##""color":"#f7c7d3","browser":"safari","profile":null,"painted":true}"##), "{text}");
+    let s = state_of(painted.as_object().unwrap(), &CodePointOrder);
+    let stored = crate::library::values::values_of(&s, &serde_json::Map::new());
+    assert_eq!((&stored["spaces"]["a"]["painted"], &stored["spaces"]["a"]["backgrounds"]), (&json!(true), &left));
 }

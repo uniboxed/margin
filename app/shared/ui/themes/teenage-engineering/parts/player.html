@@ -1,0 +1,47 @@
+    <!-- The tape deck: a strip of glass with a reel that turns while something plays, its name beside it; the keys over it. -->
+    <m-if test="media">
+      <div class="mini-player" m-class:paused="{{media.paused}}">
+        <div class="mini-deck">
+          <m-for each="mediaDeck" as="track">
+            <div class="mini-card" data-media-id="{{track.id}}" m-class:paused="{{track.paused}}">
+              <button class="mini-info" title="{{track.title}}" aria-label="Jump to playing media" m-action="media.focus">
+                <span class="te-reel" aria-hidden="true"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13.5"></circle><circle cx="15" cy="15" r="4.5"></circle><path d="M15 10.5V3.6M18.9 17.25l6 3.45M11.1 17.25l-6 3.45"></path></svg></span>
+                <span class="mini-text">
+                  <span class="mini-title">{{track.title}}</span>
+                  <m-if test="track.subtitle"><span class="mini-sub">{{track.subtitle}}</span></m-if>
+                </span>
+              </button>
+              <button class="mini-dismiss" data-help="Hide player" aria-label="Hide player" m-action="media.dismiss"><!-- icon: close --><svg class="line-icon"></svg></button>
+              <div class="mini-controls">
+                <span class="mini-source" aria-hidden="true">
+                  <m-if test="track.artwork">
+                    <img class="mini-art" alt="" m-icon="{{track.artwork}}">
+                    <m-else>
+                      <m-if test="track.icon">
+                        <img class="mini-art small" alt="" m-icon="{{track.icon}}">
+                        <m-else><span class="mini-art letter" m-style:--letter="{{track.color}}">{{track.letter}}</span></m-else>
+                      </m-if>
+                    </m-else>
+                  </m-if>
+                </span>
+                <m-if test="track.canPrev">
+                  <button class="mini-btn" aria-label="Previous track" m-action="media.prev"><!-- icon: prev --><svg class="fill-icon"></svg></button>
+                  <m-else><button class="mini-btn" disabled aria-label="Previous track"><!-- icon: prev --><svg class="fill-icon"></svg></button></m-else>
+                </m-if>
+                <button class="mini-btn mini-play" aria-label="Play or pause" m-action="media.toggle">
+                  <m-if test="track.playing">
+                    <!-- icon: pause --><svg class="fill-icon"></svg>
+                    <m-else><!-- icon: play --><svg class="fill-icon"></svg></m-else>
+                  </m-if>
+                </button>
+                <m-if test="track.canNext">
+                  <button class="mini-btn" aria-label="Next track" m-action="media.next"><!-- icon: next --><svg class="fill-icon"></svg></button>
+                  <m-else><button class="mini-btn" disabled aria-label="Next track"><!-- icon: next --><svg class="fill-icon"></svg></button></m-else>
+                </m-if>
+                <button class="mini-btn mini-volume" data-help="{{track.sound}}" aria-label="{{track.sound}}" m-class:muted="{{track.muted}}" m-action="media.mute"><!-- icon: sound+mute --><svg class="fill-icon"></svg></button>
+              </div>
+            </div>
+          </m-for>
+        </div>
+      </div>
+    </m-if>

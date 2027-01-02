@@ -1,0 +1,33 @@
+/* Margin's toolbar over the page: the browser's own bar: round buttons, the site in a pill as long as there's room. */
+.one-ui m-page-toolbar { --m-toolbar-background: var(--m-tab-color, light-dark(#ffffff, #1b1c20)); --m-toolbar-color: var(--m-tab-ink, var(--k-fg)); border-bottom-color: color-mix(in srgb, var(--m-toolbar-color) 9%, transparent); font-family: var(--k-font); }
+.one-ui m-page-toolbar button { width: 30px; height: 30px; border-radius: 15px; }
+.arcadia.one-ui m-page-toolbar button svg { width: 19px; height: 19px; }
+.one-ui m-page-toolbar .m-tool-url { width: auto; padding: 0 16px; border-radius: 15px; background: color-mix(in srgb, currentColor 7%, transparent); font-size: 14px; font-weight: 600; }
+.one-ui[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: 26px; }
+.one-ui m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; }
+.one-ui m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.one-ui m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.one-ui m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; transform: scale(.7); }
+.one-ui m-page-toolbar button:enabled:hover:not(:where([aria-expanded=true], [aria-busy=true])) { background: color-mix(in srgb, currentColor 9%, transparent); }
+.one-ui m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 13%, transparent); }
+.one-ui m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 18%, transparent); }
+.one-ui m-page-toolbar button.m-tool-url:enabled:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+.one-ui m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.one-ui m-page-toolbar button:disabled { opacity: .42; }
+.one-ui m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.one-ui m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .one-ui m-page-toolbar button { transition: opacity 150ms ease-out; } }
+/* A site in Developer Mode: the accent's fill, its address in code. */
+.one-ui m-page-toolbar[m-developer] { --m-toolbar-background: var(--fill); --m-toolbar-color: #ffffff; gap: 0; padding: 0 6px 0 4px; }
+.one-ui m-page-toolbar[m-developer] .m-tool-url { gap: 8px; padding: 0 6px 0 12px; background: none; box-shadow: none; font: 500 12px/1 ui-monospace, "SF Mono", Menlo, monospace; }
+.one-ui m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.one-ui m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 12px; }
+@container (max-width: 680px) { .one-ui m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; } }
+.arcadia.one-ui[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
+/* The bar over a browser's own window. */
+.one-ui m-chrome { font: 500 14.5px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.one-ui m-chrome-bar { justify-content: center; gap: 9px; padding: 0 14px; border-bottom: 1px solid var(--k-line); border-radius: var(--card-radius) var(--card-radius) 0 0; background: light-dark(#ffffff, #1b1c20); color: var(--k-surface-fg); font-family: var(--k-font); }
+.one-ui m-chrome-title { font-weight: 700; }
+.one-ui m-chrome-host { color: var(--k-surface-muted); opacity: 1; font-size: 13px; }
+.arcadia.one-ui[m-background] m-chrome-bar { background: light-dark(#ffffff, #1b1c20); }
+/* (As wide as Copy, which hangs off its left: the address itself is in the middle.) */
+.arcadia.one-ui[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -30px; }

@@ -1,0 +1,27 @@
+/* A bar of 4 on a track of the rule's gray, along the header's foot, over the page. */
+.arcadia:where(.carbon).look-strip .loader, :where(.carbon) .loader { position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: 4px; overflow: hidden; border-radius: 0; background: var(--c-sel); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 110ms var(--c-std), visibility 0s linear 110ms; }
+.arcadia.carbon.look-strip[data-sidebar] .loader { top: 0; }
+.arcadia.carbon.loading .loader { opacity: 1; visibility: visible; transition: opacity 110ms var(--c-std); }
+:where(.carbon) .loader-bar { position: absolute; inset: 0; width: 25%; border-radius: 0; background: var(--c-line); }
+.arcadia.carbon.loading .loader-bar { animation: carbon-load 1.4s linear infinite; }
+@keyframes carbon-load { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+/* The trackpad's gestures: a cell of the header over the page; its foot fills in the accent as the fingers go, all of it once
+   letting go would do it. */
+:where(.carbon) .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 0; background: #393939; box-shadow: var(--c-lift); color: #ffffff; pointer-events: none; opacity: min(1, calc(var(--g) * 3)); will-change: transform, opacity; }
+:where(.carbon) .gesture::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c-fill); transform-origin: 0 100%; transform: scale(var(--g), 0.0833); }
+:where(.carbon) .gesture svg.k-i { width: 20px; height: 20px; opacity: 1; }
+:where(.carbon) .gesture.pull { top: var(--gesture-top, 0px); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 48px)); }
+:where(.carbon) .gesture.pull svg { transform: rotate(calc(var(--g) * 300deg)); }
+:where(.carbon) .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+:where(.carbon) .gesture.swipe.back { left: var(--gesture-left, 0px); transform: translate(calc((var(--g) - 1) * 48px), -50%); }
+:where(.carbon) .gesture.swipe.forward { right: var(--gesture-right, 0px); transform: translate(calc((1 - var(--g)) * 48px), -50%); }
+:where(.carbon) .gesture.swipe.forward svg { scale: -1 1; }
+:where(.carbon) .gesture.armed::before { transform: none; }
+:where(.carbon) .gesture.done { opacity: 0; transition: opacity 150ms var(--c-out) 160ms; }
+:where(.carbon) .gesture.pull.done svg { animation: carbon-ring 690ms linear infinite; }
+:where(.carbon) .gesture.leaving { transition: opacity 110ms var(--c-out); }
+@media (prefers-reduced-motion: no-preference) { :where(.carbon) .gesture::before { transition: transform 70ms linear; } }
+@media (prefers-reduced-motion: reduce) {
+  .arcadia.carbon.loading .loader-bar { width: 100%; animation: none; }
+  :where(.carbon) .gesture, :where(.carbon) .gesture svg { animation: none !important; transition: none; }
+}

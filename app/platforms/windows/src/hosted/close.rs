@@ -174,6 +174,8 @@ impl Closing {
                 }
                 CloseStep::GiveBack(_) => os.give_back(&self.host),
                 CloseStep::Bring => self.answer = Some(true),
+                // (No Spaces: its window is where the person is, revealed where it is.)
+                CloseStep::BringToReveal => self.answer = Some(true),
                 // (Revealed after a press: that press stands, never another. An app's prompt from it is up (only hidden
                 // under Margin's window until the reveal), and Paint's own prompt goes at the next close as it came at
                 // the first (seen on the PC): a press once more would take away what the person is to answer.)

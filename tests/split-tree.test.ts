@@ -3,7 +3,7 @@
 // changed and settled are margin-core's library's (tests/fixtures/library, its Rust tests).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { areaShares, besideLeaf, canonical, leavesOf, MAX_SPLIT_PANES, pathOf, presetTree, storedOf, storedTree, treeOf, turned, type SplitNode } from '../extension/shared/split-tree.ts';
+import { besideLeaf, canonical, leavesOf, MAX_SPLIT_PANES, pathOf, storedTree, treeOf, turned, type SplitNode } from '../extension/shared/split-tree.ts';
 
 test('split tree: canonical form: a node of one kid is that kid, a node running its parent\'s way merges into it', () => {
   assert.deepEqual(canonical({ axis: 'horizontal', kids: ['a'], ratios: [1] }), 'a');
@@ -12,15 +12,6 @@ test('split tree: canonical form: a node of one kid is that kid, a node running 
   assert.deepEqual(canonical({ axis: 'horizontal', kids: ['a', { axis: 'vertical', kids: ['b'], ratios: [1] }], ratios: [3, 1] }),
     { axis: 'horizontal', kids: ['a', 'b'], ratios: [0.75, 0.25] });
   assert.equal(canonical({ axis: 'vertical', kids: [], ratios: [] }), null);
-});
-
-test('split tree: stored as before when flat; nested, its tree with each pane\'s share of the area as its ratio', () => {
-  assert.deepEqual(storedOf({ axis: 'horizontal', kids: ['a', 'b'], ratios: [0.6, 0.4] }), { axis: 'horizontal', panes: ['a', 'b'], ratios: [0.6, 0.4] });
-  const nested: SplitNode = { axis: 'horizontal', kids: ['a', { axis: 'vertical', kids: ['b', 'c'], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] };
-  assert.deepEqual(storedOf(nested), { axis: 'horizontal', panes: ['a', 'b', 'c'], ratios: [0.5, 0.25, 0.25], tree: nested });
-  assert.deepEqual(areaShares(nested), [0.5, 0.25, 0.25]);
-  assert.deepEqual(leavesOf(nested), ['a', 'b', 'c']);
-  assert.equal(storedOf('a'), null, 'one pane: no split');
 });
 
 test('split tree: a stored tree read only when it\'s one for the split\'s panes', () => {
@@ -56,19 +47,4 @@ test('split tree: turned: every node the other way; a path: whole numbers 0 or m
   assert.deepEqual(pathOf([]), []);
   for (const bad of [[-1], [0.5], ['1'], 3, null, {}]) assert.equal(pathOf(bad), null, JSON.stringify(bad));
   assert.equal(MAX_SPLIT_PANES, 16);
-});
-
-// ---- step 4: layouts ----------------------------------------------------------------------------------------------
-
-test('split tree: layouts: columns, rows, a grid, a main pane beside the rest stacked', () => {
-  const four = ['a', 'b', 'c', 'd'];
-  assert.deepEqual(presetTree(four, 'columns'), { axis: 'horizontal', kids: four, ratios: [0.25, 0.25, 0.25, 0.25] });
-  assert.deepEqual(presetTree(four, 'rows'), { axis: 'vertical', kids: four, ratios: [0.25, 0.25, 0.25, 0.25] });
-  assert.deepEqual(presetTree(four, 'grid'), { axis: 'vertical', kids: [{ axis: 'horizontal', kids: ['a', 'b'], ratios: [0.5, 0.5] }, { axis: 'horizontal', kids: ['c', 'd'], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] });
-  assert.deepEqual(presetTree(['a', 'b', 'c'], 'grid'), { axis: 'vertical', kids: [{ axis: 'horizontal', kids: ['a', 'b'], ratios: [0.5, 0.5] }, 'c'], ratios: [0.5, 0.5] }, 'the last row what\'s left');
-  assert.deepEqual(presetTree(['a', 'b'], 'grid'), { axis: 'horizontal', kids: ['a', 'b'], ratios: [0.5, 0.5] }, 'two: one row');
-  assert.deepEqual(presetTree(four, 'main', 'c'), { axis: 'horizontal', kids: ['c', { axis: 'vertical', kids: ['a', 'b', 'd'], ratios: [0.3333, 0.3333, 0.3333] }], ratios: [0.6, 0.4] });
-  assert.deepEqual(presetTree(['a', 'b'], 'main'), { axis: 'horizontal', kids: ['a', 'b'], ratios: [0.6, 0.4] }, 'no main named: the first');
-  assert.equal(presetTree(['a'], 'columns'), null);
-  assert.equal(presetTree(four, 'diagonal'), null);
 });

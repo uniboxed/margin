@@ -1,6 +1,8 @@
 # Phase 6: Pixel, Neubrutalism, and user themes
 
-Plan, 2026-11-06, on `feat/pixel-user-themes` (from `feat/margin-app`). `PLAN.md` §3, §4, §9 and §10 say what Phase 6 is. This file says how, checked against the code as it is today. Nothing in it is built yet.
+Plan, 2026-11-06, on `feat/pixel-user-themes` (from `feat/margin-app`). `PLAN.md` §3, §4, §9 and §10 say what Phase 6 is. This file says how, checked against the code of that day.
+
+**History.** The plan as it was written. Themes from a file came of it; on 2026-12-27 Neubrutalism was taken out and Pixel became a look on Arcadia's window. `app/shared/ui/themes/README.md` says how a theme works, `docs/THEME-STORE.md` where themes are added and shared.
 
 ## Sources
 
@@ -147,7 +149,7 @@ Today nothing reads either: `scripts/build.ts` copies the built-in folders as th
 
 ### Import, step by step
 
-1. **Settings › Theme › Import Theme…** (a button field, `settings.run themeImport`). In Margin.app the host turns it into `perform theme.import`. The overlay can't open a picker: it's a non-activating panel over another app's window, with a policy that allows nothing.
+1. **Import Theme…**, under the theme store’s cards (`ui/theme-store/acts.ts` `themeImport`; over a browser, in Settings). In Margin.app the host turns it into `perform theme.import`. The overlay can't open a picker: it's a non-activating panel over another app's window, with a policy that allows nothing.
 2. **The app shows `NSOpenPanel`** (new `app/platforms/macos/shell/ShellThemes.swift`): folders and `.margintheme` files, one at a time. It activates Margin.app and gives the panel `.fullScreenAuxiliary` and `.moveToActiveSpace`, so it opens over full-screen Safari. Cancelled: nothing happens.
 3. **The app reads what was chosen, with caps before reading:**
    - A folder: regular files only, symlinks refused (and anything that resolves outside the folder), two levels deep at most, at most 70 files, paths matching the package's path rule, each file and the whole within `PACKAGE_LIMITS` (checked from file sizes first).
@@ -159,7 +161,7 @@ Today nothing reads either: `scripts/build.ts` copies the built-in folders as th
    - `sanitizeTheme`;
    - the id isn't a built-in's.
    A refusal shows Margin's words and the first reasons. What was removed is listed by count and kind ("3 rules removed from theme.css: url() to a file outside the package").
-5. **Preview.** The overlay draws the imported theme over the live window, with the window's real state, and its layout goes to the extension, so pages fit it. A bar of Margin's own sits over it: "Previewing “Name” 1.0.0 by Author. Use this theme? [Use Theme] [Cancel]", with "Replaces version 0.9.0" when the id is installed. The bar is in the top layer (`popover="manual"`), in its own closed shadow root, so the theme's stylesheet (adopted by the overlay's document) can't style it, and no z-index can cover it. The name and author are bound text, with bidi controls stripped. Escape cancels. Without an answer in 30 s it cancels by itself, so a theme that hides everything can't trap anyone. Cancel puts the theme from before back.
+5. **Preview.** The overlay draws the imported theme over the live window, with the window's real state, and its layout goes to the extension, so pages fit it. A bar of Margin's own sits over it: "Previewing “Name” 1.0.0 by Author. Use this theme? [Use Theme] [Cancel]", with "Replaces version 0.9.0" when the id is installed. The bar is in the top layer (`popover="manual"`), in its own closed shadow root, so the theme's stylesheet (adopted by the overlay's document) can't style it, and no z-index can cover it. The name and author are bound text, with bidi controls stripped. Escape cancels, unless it closes something open (the command bar, a menu). 30 s after the last click or key in the window it cancels by itself, the last ten counted down, so a theme that hides everything can't trap anyone. Cancel puts the theme from before back.
 6. **Use Theme:** `perform theme.save { value }`. The app checks the value's shape, the id rule and the size again, stores it, writes the index, sends the index to every linked copy (`data.changes userThemes`) and to every overlay (`{ type: 'themes', list }`), then sets `settings.theme` for that profile (`updateSettings` to its copy). Other profiles keep their theme until chosen there.
 
 ### Removal
@@ -189,7 +191,7 @@ Arcadia, Neubrutalism and Pixel each already draw `isInfo`, `isButton`, `isGroup
 
 ### The guide (for `app/shared/ui/themes/README.md`, written with the import commit)
 
-> **Making and importing a theme.** Start from a copy of `neubrutalism/` (it uses everything). Keep the folder's layout: `theme.json`, `theme.html` and `theme.css` at the top, fonts in `fonts/`, images in `images/`, licences as `.txt` or `.md`. Give it your own `id` (lower-case letters, digits and dashes) and bump `version` when you change it. Fonts: woff2 only, with their licence; no font services. To share it, zip the folder and name the file `something.margintheme` (`npm run theme:pack my-theme/` does it). In Margin: Settings › Theme › Import Theme…, pick the folder or the file, look at the preview, and choose Use Theme. Importing the same `id` again replaces it. If Margin can't draw your theme, it uses Arcadia and says so; Settings shows why. Margin checks every theme when it's imported and every time it loads; the rules are under "Security rules" below.
+> **Making and importing a theme.** Start from a copy of `neubrutalism/` (it uses everything). Keep the folder's layout: `theme.json`, `theme.html` and `theme.css` at the top, fonts in `fonts/`, images in `images/`, licences as `.txt` or `.md`. Give it your own `id` (lower-case letters, digits and dashes) and bump `version` when you change it. Fonts: woff2 only, with their licence; no font services. To share it, zip the folder and name the file `something.margintheme` (`npm run theme:pack my-theme/` does it). In Margin: Themes (in the command bar) › Import Theme…, pick the folder or the file, look at the preview, and choose Use Theme. Importing the same `id` again replaces it. If Margin can't draw your theme, it uses Arcadia and says so; Settings shows why. Margin checks every theme when it's imported and every time it loads; the rules are under "Security rules" below.
 
 ## 4. The security suite
 

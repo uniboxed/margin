@@ -89,7 +89,7 @@ fn a_pick_into_another_split_holds_the_screen_before_its_row_is_drawn_and_lets_g
 
 #[test]
 fn a_split_picked_with_a_window_to_open_covers_its_panes_never_the_page_areas_loader() {
-    // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split
+    // (2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split
     // view." Split C's app isn't open: its split drawn at once, each pane its own loader.)
     let (s, world, _lib) = two_splits(false);
     world.holds_screen.set(true);
@@ -223,7 +223,7 @@ fn a_split_picked_over_while_its_tab_was_asked_never_lays_its_windows_out() {
 // ---- a row's close (screen.rs `close_hold`, fix/close-next-hold): the next item decided as a pick, before its row goes ----
 
 /// x1 (an app, window mode or not) shown alone in window 1, split C (a Safari page | an app) and split B in the library,
-/// every window there already but C's app's (`c_hosted`). Tirth's screen, 2026-12-01 01:49:35: Calculator shown alone,
+/// every window there already but C's app's (`c_hosted`). Seen on 2026-12-01: Calculator shown alone,
 /// closed from its row, the library's next a split of hosted windows.
 fn x_shown(c_hosted: bool) -> (Session, Rc<World>, Rc<TestLibrary>) {
     let (s, world, lib) = two_splits(c_hosted);
@@ -393,6 +393,8 @@ fn a_pane_kept_unopened_counts_as_laid_out_its_split_focused_again_is_the_same_l
     assert_eq!(at(&acts(&world), "holdScreen"), None, "the same panes laid out");
     assert!(!s.core().pick_facts(1, "m1", false).relaid);
     assert!(s.core().pick_facts(1, "m1", true).relaid, "an edit of its arrangement still is");
+    world.no_boxes.set(true);
+    assert!(s.core().pick_facts(1, "m1", false).relaid, "no box to say so (Windows): laid out again, loaders in it");
 }
 
 #[test]

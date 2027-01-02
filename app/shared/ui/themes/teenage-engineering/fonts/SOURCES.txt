@@ -1,0 +1,36 @@
+Inter Tight: every word of the theme (weights 100 to 900 in one file; the look
+uses 300 to 600). The nearest free face to the light neutral grotesque the
+theme is after. Fetched once from Google Fonts on 2026-12-29 (the CSS API with
+a Safari user agent, which serves woff2 per subset). Margin never fetches it
+at run time: the runtime makes FontFace objects from these bytes.
+
+CSS: https://fonts.googleapis.com/css2?family=Inter+Tight:wght@100..900&display=block
+
+inter-tight-latin-ext.woff2   https://fonts.gstatic.com/s/intertight/v9/NGSwv5HMAFg6IuGlBNMjxLsJ8ahuQ2e8Smg.woff2
+inter-tight-latin.woff2       https://fonts.gstatic.com/s/intertight/v9/NGSwv5HMAFg6IuGlBNMjxLsH8ahuQ2e8.woff2
+
+Licence (SIL Open Font License 1.1), from the google/fonts repository:
+OFL-InterTight.txt   https://raw.githubusercontent.com/google/fonts/main/ofl/intertight/OFL.txt
+Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)
+
+Jura: the small square letters on the displays, the numbers printed on keys.
+Fetched the same way on 2026-12-29.
+
+CSS: https://fonts.googleapis.com/css2?family=Jura:wght@300..700&display=block
+
+jura-latin-ext.woff2   https://fonts.gstatic.com/s/jura/v34/z7NbdRfiaC4VXcpJUQZA3JzsTQ.woff2
+jura-latin.woff2       https://fonts.gstatic.com/s/jura/v34/z7NbdRfiaC4VXcRJUQZA3Jw.woff2
+
+Licence (SIL Open Font License 1.1), from the google/fonts repository:
+OFL-Jura.txt   https://raw.githubusercontent.com/google/fonts/main/ofl/jura/OFL.txt
+Copyright 2019 The Jura Project Authors (https://github.com/ossobuffo/jura)
+
+DSEG7 Classic Bold: figures in seven segments (the clock, the counters). As
+released, unchanged, version 0.46, fetched on 2026-12-29. Only its figures, colon,
+hyphen and point are used (theme.json's unicodeRange); letters beside them are Jura's.
+
+dseg7-classic-bold.woff2   https://github.com/keshikan/DSEG/releases/download/v0.46/fonts-DSEG_v046.zip
+
+Licence (SIL Open Font License 1.1), from the same release: OFL-DSEG.txt
+Copyright (c) 2017, keshikan (http://www.keshikan.net), with Reserved Font
+Name "DSEG"

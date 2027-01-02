@@ -1,0 +1,9 @@
+/* A taskbar across the window's bottom. */
+.arcadia.shape { --k-foot: 44px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { grid-template-columns: 32px auto minmax(0, 1fr) 32px; column-gap: 8px; padding: 0 8px; background: var(--k-surface); box-shadow: 0 -1px var(--k-surface-line); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { min-width: calc(var(--width) - 88px); justify-content: flex-start; }
+.shape .open-page { justify-self: start; max-width: min(100%, 320px); padding: 5px 12px; overflow: hidden; border-radius: var(--k-r); background: var(--k-select); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.shape .open-page:empty { display: none; }
+
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking { grid-template-columns: 32px auto minmax(0, 1fr) 32px 32px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking .ask { grid-column: 4; }

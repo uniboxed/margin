@@ -1,0 +1,43 @@
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- part: top -->
+
+    <!-- part: address -->
+
+    <!-- The spaces, right under the search: where it looks. One extension's icon each, in the space's color; the one in front on
+         a slab. Under the pointer, after a moment, its name and its key; too many to fit (m-crowded): small bars, each its
+         icon under the pointer. -->
+    <nav class="spaces" aria-label="Spaces" m-fit="items">
+      <m-for each="spaces" as="s">
+        <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+      </m-for>
+      <!-- (Create a Space: the one being made, in front.) -->
+      <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
+    </nav>
+
+    <!-- part: favorites -->
+
+    <!-- part: create-space -->
+
+    <!-- The space's part (its name, the editor, the list): what a sideways swipe moves. -->
+    <div class="space-pane">
+      <!-- part: title -->
+
+      <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+
+      <!-- part: rows -->
+    </div>
+
+    <!-- part: player -->
+
+    <!-- part: update -->
+
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+
+    <!-- part: bottom -->
+
+    <!-- Resize handle: the sidebar's edge by the page, its right (its left with the sidebar on the right) (160–500 px,
+         the sidebarWidth setting). -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

@@ -1,0 +1,13 @@
+/* A strip on the page's box. `order` puts each thing where you like; the window's buttons at its far end. */
+.arcadia.shape { --k-lid: 40px; }
+/* (The window's buttons are in it, and it stays while the Library is open: the Library needs none of its own.) */
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed], [m-bar-away]) { --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
+.shape .list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar { padding-top: calc(var(--k-top) + 8px); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .lid { background: var(--k-surface); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .lid .nav { order: 1; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .lid .spacer { order: 2; min-width: 24px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .lid .address-bar { order: 3; flex: 0 1 280px; height: 28px; --pill: var(--k-behind); --pill-hover: var(--k-press); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .lid .address-tools { top: 0; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .lid .window-controls { order: 9; }
+.shape .lid-title { order: 1; flex: 0 1 auto; min-width: 0; padding: 0 8px; overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }

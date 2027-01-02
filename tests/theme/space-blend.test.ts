@@ -1,19 +1,20 @@
-// A space sliding in (the themes README, "A space sliding in") in Neubrutalism, Pixel, Liquid Glass and Material, as
+// A space sliding in (the themes README, "A space sliding in") in the theme kit's example, as
 // Arcadia's own test checks it there (arcadia.test.ts): in real engines, Playwright's WebKit and Chromium, headless,
 // every network request refused. Held part of the way (the fingers resting), each case checked as drawn: the ground
 // round the page card goes from this space's toward the one coming in as far as it's come (its colour, the theme's
 // default for none, its own light or dark), and lands on the one it slid toward; to a background from none the ground
 // gives way to it, from one to none it comes in over it; the copy of the space coming in is in its own light or dark
-// from the start. And the copies of a theme's light and dark the copy uses (Pixel's, Material's) are the root's own.
+// from the start. And the copies of a theme's light and dark the copy uses are the root's own.
 // `npm run test:theme`.
-// (Tirth, 2026-12-08: the ground changed sliding from Arcadia to Neubrutalism, never between the other themes: only
+// (2026-12-08: the ground changed sliding from Arcadia to Neubrutalism, never between the other themes: only
 // Arcadia drew the slide's colours.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -27,11 +28,8 @@ const script = harnessScript();
 // the ground's colour, Liquid Glass's glass), and the sidebar's own panel when it's beside the page (null: none, on the
 // window's ground).
 const THEMES = [
-  { id: 'neubrutalism', dir: NEO, side: '.column', grip: '.space-name', name: '.space-name', float: '.sidebar', panel: null },
-  { id: 'pixel', dir: PIXEL, side: '.column', grip: '.space-name', name: '.space-name', float: '.sidebar', panel: null },
-  { id: 'liquid-glass', dir: GLASS, side: '.column', grip: '.space-name', name: '.space-name', float: null, panel: '.panel' },
-  { id: 'material', dir: MATERIAL, side: '.margin-sidebar', grip: '.space-title .title', name: null, float: '.margin-sidebar', panel: null },
-] as const;
+  { id: 'my-theme', dir: EXAMPLE, side: '.column', grip: '.space-name', name: '.space-name', float: '.sidebar', panel: null },
+] as { id: string, dir: string, side: string, grip: string, name: string | null, float: string | null, panel: string | null }[];
 
 for (const theme of THEMES) {
   for (const [name, engine] of ENGINES) {
@@ -102,7 +100,7 @@ for (const theme of THEMES) {
       const groundNow = async () => { await still('.page'); return rgba((await read()).ground); };
       // What the docked sidebar draws of its own (itself and what holds it, up to the root): a fill there lies over the
       // card's spread, the ground, painted twice where the ground is see-through (a slide to or from a background), the
-      // sidebar a different colour from the card's other edges (Tirth, 2026-12-10, Material). Each one drawing, named.
+      // sidebar a different colour from the card's other edges (2026-12-10, Material). Each one drawing, named.
       const ownFill = () => ev((side) => {
         const root = (window as any).__rt.runtime.view.rootElement() as HTMLElement;
         const out: string[] = [];
@@ -181,7 +179,7 @@ for (const theme of THEMES) {
         await ev(() => T.unmountRuntime());
       });
 
-      // (Tirth, 2026-12-09: swiping in Neubrutalism, the rows cut short of the window's edge and the page card, an empty
+      // (2026-12-09: swiping in Neubrutalism, the rows cut short of the window's edge and the page card, an empty
       // strip each side: the slide was cut at its column's edges, inside the sidebar's slot.)
       await t.test('the slide shown across the sidebar\'s whole slot: out to the window\'s edge and the page card, or its own panel', async () => {
         // Where the moving part is cut, left and right (its clip-path's inset, else its overflow's padding box), and
@@ -198,14 +196,14 @@ for (const theme of THEMES) {
           return { cut, want };
         }, [theme.side, theme.panel, theme.float, out] as const);
         const near = (a: number[] | null, b: number[]) => !!a && Math.abs(a[0] - b[0]) <= 0.5 && Math.abs(a[1] - b[1]) <= 0.5;
-        // (Tirth, 2026-12-09, after: the space coming in drawn right against this one, its tab count against this
+        // (2026-12-09, after: the space coming in drawn right against this one, its tab count against this
         // one's name, its Clear button against this one's.) Each space its own page: the copy coming in a whole slot
         // further on, part for part, and at least 16 px clear of this space's parts.
         const apart = () => ev((side) => {
           const all = [...document.querySelectorAll(`${side} [data-swipe-pane], ${side} .space-pane, ${side} .swipes`)] as HTMLElement[];
           const own = all.filter((n) => !n.classList.contains('m-swipe-ghost')).map((n) => n.getBoundingClientRect());
           const copy = all.filter((n) => n.classList.contains('m-swipe-ghost')).map((n) => n.getBoundingClientRect());
-          // (And each copy laid out as its part: the same box, the same room inside it. Tirth, 2026-12-09, after: the
+          // (And each copy laid out as its part: the same box, the same room inside it. 2026-12-09, after: the
           // copy's Clear button nearer the page card than this space's, then jumping back as it landed: a padded
           // part, sized by its content box, drawn wider by its padding.)
           const ownEl = all.filter((n) => !n.classList.contains('m-swipe-ghost')), copyEl = all.filter((n) => n.classList.contains('m-swipe-ghost'));
@@ -240,7 +238,7 @@ for (const theme of THEMES) {
           const { front, next } = await mount({ sidebarPinnedOpen: false });
           await ev(() => T.rtSetUi({ sidebar: 'peek' }));
           await ev((s) => T.rtChange('setBackground', s, { colors: [], intensity: 0.5, appearance: 'dark' }), next);
-          await page.waitForFunction((f) => getComputedStyle(document.querySelector(f)!).visibility === 'visible', theme.float);
+          await page.waitForFunction((f) => getComputedStyle(document.querySelector(f)!).visibility === 'visible', theme.float!);
           const from = await panelNow();
           const at = await hold(0.5);
           const mid = await rgba(at.panel!), p = parseFloat(at.p);
@@ -259,33 +257,20 @@ for (const theme of THEMES) {
 }
 
 // The copy's light and dark (.m-swipe-ghost) where a theme keeps its dark in a media query: the root's own, value for value.
-test('Pixel and Material: the copy of a space sliding in, the same light and dark as the root\'s own', () => {
+test('the example: the copy of a space sliding in, the same light and dark as the root\'s own', () => {
   const decls = (block: string) => new Map([...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().replace(/\s+/g, ' ')]));
   const blockIn = (css: string) => (start: string, from = 0) => { const i = css.indexOf(start, from); assert.ok(i >= 0, start); const open = css.indexOf('{', i); return css.slice(open + 1, css.indexOf('}', open)); };
   const same = (copy: Map<string, string>, of: Map<string, string>, what: string, min: number) => {
     assert.ok(copy.size >= min, `${what}: ${copy.size}`);
     for (const [k, v] of copy) assert.equal(v, of.get(k), `${what} ${k}`);
   };
-  const pixel = readFileSync(new URL('../../app/shared/ui/themes/pixel/theme.css', import.meta.url), 'utf8');
-  const px = blockIn(pixel);
-  const pxLight = decls(px('.pixel {\n')), pxDark = decls(px('@media (prefers-color-scheme: dark) {\n  .pixel {'));
-  const pxGhostLight = decls(px('.pixel[m-space-blend-appearance="light"] .m-swipe-ghost, .pixel[m-space-blend-past][m-space-blend-appearance="light"] .sidebar {'));
-  const pxGhostDark = decls(px('.pixel[m-space-blend-appearance="dark"] .m-swipe-ghost, .pixel[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar {'));
-  same(pxGhostLight, pxLight, 'Pixel light', 25);
-  same(pxGhostDark, pxDark, 'Pixel dark', 25);
-  for (const k of pxDark.keys()) if (!['--ground', '--dots'].includes(k)) assert.ok(pxGhostDark.has(k), `Pixel's copy's dark has ${k}`);
-  for (const k of pxLight.keys()) if (pxDark.has(k) && !['--ground', '--dots'].includes(k)) assert.ok(pxGhostLight.has(k), `Pixel's copy's light has ${k}`);
-
-  const material = readFileSync(new URL('../../app/shared/ui/themes/material/theme.css', import.meta.url), 'utf8');
-  const m3 = blockIn(material);
-  const media = material.indexOf('@media (prefers-color-scheme: dark) {\n  .m3 {');
-  const mDark = decls(m3('.m3 {', media));
-  const sup = material.indexOf('@supports (color: oklch(from red l c h)) {\n  .m3, ');
-  const mSupDark = decls(m3('.m3 {', material.indexOf('@media (prefers-color-scheme: dark)', sup)));
-  const GD = '.m3[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar {';
-  const first = material.indexOf(GD), second = material.indexOf(GD, first + 1);
-  assert.ok(first > 0 && second > first, 'Material\'s dark copies');
-  same(decls(m3(GD, first)), mDark, 'Material dark', 20);
-  same(decls(m3(GD, second)), mSupDark, 'Material dark (relative colours)', 7);
-  for (const k of mDark.keys()) assert.ok(decls(m3(GD, first)).has(k), `Material's copy's dark has ${k}`);
+  const css = readFileSync(join(EXAMPLE, 'theme.css'), 'utf8');
+  const px = blockIn(css);
+  const pxLight = decls(px('.my-theme {\n')), pxDark = decls(px('@media (prefers-color-scheme: dark) {\n  .my-theme {'));
+  const pxGhostLight = decls(px('.my-theme[m-space-blend-appearance="light"] .m-swipe-ghost, .my-theme[m-space-blend-past][m-space-blend-appearance="light"] .sidebar {'));
+  const pxGhostDark = decls(px('.my-theme[m-space-blend-appearance="dark"] .m-swipe-ghost, .my-theme[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar {'));
+  same(pxGhostLight, pxLight, 'light', 25);
+  same(pxGhostDark, pxDark, 'dark', 25);
+  for (const k of pxDark.keys()) if (!['--ground', '--dots'].includes(k)) assert.ok(pxGhostDark.has(k), `the copy's dark has ${k}`);
+  for (const k of pxLight.keys()) if (pxDark.has(k) && !['--ground', '--dots'].includes(k)) assert.ok(pxGhostLight.has(k), `the copy's light has ${k}`);
 });

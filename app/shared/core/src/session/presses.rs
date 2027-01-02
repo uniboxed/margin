@@ -6,6 +6,7 @@
 //!
 //! The engine does what's asked (`activateShown`, `focus`); the platform says which visible host is under a point.
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::{Core, Field};
@@ -16,7 +17,7 @@ impl Core {
         if self.hosting() != Some(w) || !self.ports.engine_shows() {
             return;
         }
-        self.engine_now("activateShown", json!({ "at": null }));
+        self.engine_now(EngineOp::ActivateShown, json!({ "at": null }));
     }
 
     /// A press in `w`'s page area while a host is shown there, at `at` (top left; None: unknown) over the visible host
@@ -34,7 +35,7 @@ impl Core {
             return self.pressed_host(w, id, false);
         }
         let at = at.map(|(x, y)| json!([x, y])).unwrap_or(Value::Null);
-        self.engine_now("activateShown", json!({ "at": at }));
+        self.engine_now(EngineOp::ActivateShown, json!({ "at": at }));
     }
 
     /// A card open in `w`: a press on the page area around its content: the card closed, nothing else.
@@ -63,7 +64,7 @@ impl Core {
         let Some(c) = self.rc() else { return };
         let id = id.to_string();
         self.exec.spawn_now(async move {
-            let answer = c.engine("focus", json!({ "host": id, "fronted": fronted })).await;
+            let answer = c.engine(EngineOp::Focus, json!({ "host": id, "fronted": fronted })).await;
             if answer.get("focused").and_then(Value::as_bool) != Some(true) {
                 return;
             }
@@ -76,7 +77,7 @@ impl Core {
     }
 
     /// An engine operation started now, not waited for.
-    fn engine_now(&self, op: &'static str, args: Value) {
+    fn engine_now(&self, op: EngineOp, args: Value) {
         let Some(c) = self.rc() else { return };
         self.exec.spawn_now(async move {
             c.engine(op, args).await;

@@ -1,0 +1,10 @@
+/* The list on a sheet of its own, the wall showing all round it: what's written on the wall elsewhere is on paper here. */
+.arcadia.blank .list {
+  margin: 4px 3px 10px; padding: 9px 9px 0; border-radius: var(--k-r-card); background: var(--b-panel); box-shadow: var(--b-panel-edge); color: var(--k-surface-fg); --m-swipe-bleed: 0px;
+  --k-fg: var(--k-surface-fg); --k-muted: var(--k-surface-muted); --faint: var(--k-surface-muted); --k-line: var(--k-surface-line); --k-field-fg: var(--k-surface-fg);
+  --b-lit: var(--k-accent); --b-on-lit: var(--k-on-accent); --b-lit-ink: var(--b-accent-ink); --b-ground: var(--k-surface); --accent: var(--k-accent); --on-accent: var(--k-on-accent);
+  --k-hover: color-mix(in srgb, var(--k-surface-fg) 7%, transparent); --k-press: color-mix(in srgb, var(--k-surface-fg) 13%, transparent); --k-behind: color-mix(in srgb, var(--k-surface-fg) 6%, transparent);
+  --k-active: var(--b-p1); --k-active-fg: var(--k-surface-fg); --k-field: color-mix(in srgb, var(--k-surface-fg) 6%, transparent); --k-field-hover: color-mix(in srgb, var(--k-surface-fg) 10%, transparent);
+}
+@media (max-height: 480px) { .arcadia.blank .list { margin-block: 0 4px; padding-top: 6px; } }
+.arcadia.blank .margin-sidebar .new-tab-row { color: var(--k-surface-muted); }

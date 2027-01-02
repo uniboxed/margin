@@ -1,0 +1,34 @@
+<!-- create-space: a form of Carbon's: a heading in Plex's light, fields with their labels over them and a line under them, colors on
+     the grid, two buttons across the sidebar's foot. And the pull past the last space (m-pull…): a cell that fills with the accent. -->
+    <m-if test="newSpace">
+      <section class="new-space" data-swipe-pane aria-label="Create a Space">
+        <h2 class="ns-title">Create a Space</h2>
+        <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
+        <span class="ns-over" aria-hidden="true">Icon and name</span>
+        <div class="ns-field ns-name">
+          <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus" viewBox="0 0 16 16"></svg></span>
+          <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Name this space" aria-label="Space name" autocomplete="off" spellcheck="false">
+        </div>
+        <m-if test="newSpace.hasProfiles">
+          <span class="ns-over" aria-hidden="true">{{newSpace.placeName}}</span>
+          <div class="ns-field ns-profile">
+            <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon ns-chevron" viewBox="0 0 16 16"></svg></button>
+          </div>
+        </m-if>
+        <span class="ns-over" aria-hidden="true">Color</span>
+        <div class="ns-field ns-colors" role="radiogroup" aria-label="Space color">
+          <m-for each="newSpace.colors" as="c">
+            <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+          </m-for>
+        </div>
+        <div class="ns-actions">
+          <button class="ns-create" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create Space</button>
+          <button class="ns-cancel" m-action="newSpace.cancel">Cancel</button>
+        </div>
+      </section>
+    </m-if>
+    <div class="pull-new" aria-hidden="true">
+      <span class="pull-button">
+        <svg viewBox="0 0 48 48"><rect class="pull-dot" width="48" height="48"></rect><rect class="pull-ring" y="44" width="48" height="4"></rect><path class="pull-plus" d="M24 17v14M17 24h14"></path></svg>
+      </span>
+    </div>

@@ -1,0 +1,88 @@
+{
+ "title": {
+  "[aria-expanded]": "the pins are folded by their own header, Pinned, in the list (rows.css)",
+  "prefers-reduced-motion": "it is there at once and gone at once, so nothing moves to be made still",
+  "[data-sidebar]": "the same docked, hidden or out over the page",
+  "[m-bar-away]": "the same with the toolbar hidden"
+ },
+ "sidebar": {
+  "[m-space-blend-appearance]": "it has no ground of its own: its windows are opaque in their own colors (light-dark), the desktop under them is the page card's spread, which follows the blend",
+  "[m-background]": "its windows are opaque in their own colors whatever is behind them; the weave of the desktop goes by --k-ground",
+  "[m-space-blend-background]": "as with a background: only the desktop is painted, and it follows the blend",
+  "[m-scrolling]": "the scroll bar has its own 16 points beside the rows, so nothing lies over the edge that is dragged"
+ },
+ "top": {
+  "prefers-reduced-motion": "it is there at once and gone at once, so nothing moves to be made still",
+  ":focus-visible": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",
+  "[m-library-swipe]": "the list's bar and its boxes stay where they are as the Library comes in under them (sidebar.css)"
+ },
+ "favorites": {
+  ".app": "an app's picture is as large as a site's: every icon stands on the same 32 points",
+  "[data-sidebar]": "the same docked, hidden or out over the page",
+  "[m-bar-away]": "the same with the toolbar hidden"
+ },
+ "create-space": {
+  ".ready": "a button that can't be pressed yet is drawn so by its aria-disabled, as every other"
+ },
+ "rows": {
+  "[m-scrolling]": "the scroll bar is there all the time, as Mac OS 9's was",
+  "[m-changed]": "a folder is open at once, so nothing plays that would have to skip its first drawing"
+ },
+ "player": {
+  ":active": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",
+  ":disabled": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them"
+ },
+ "update": {
+  "prefers-reduced-motion": "it is there at once and gone at once, so nothing moves to be made still"
+ },
+ "bottom": {
+  "[m-list-more]": "the bottom edge is the desktop, not a bar the list goes on under",
+  "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"
+ },
+ "palette": {
+  "[aria-disabled]": "a command that can't run is drawn by its class, .disabled",
+  ".dark-ink": "what's chosen is the highlight color whatever the space's, so its words never have to turn"
+ },
+ "space-editor": {
+  ":disabled": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them"
+ },
+ "notice": {
+  ":hover": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",
+  ":active": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",
+  ".danger": "its buttons are all alike, as Mac OS 9's were"
+ },
+ "prompt": {
+  ":hover": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",
+  ".primary": "the ring is on the button Return presses, the one with the keys, whichever that is",
+  ":active": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",
+  ".danger": "the red frame and the caution sign say it, as in Mac OS 9; its buttons are all alike"
+ },
+ "launcher": {
+  ".open": "Settings under the field is a box of its own, open or not"
+ },
+ "settings-form": {
+  ".stacked": "a list to type in stands in its column as every other field",
+  ".ready": "its check mark says it"
+ },
+ "toast": {
+  ":hover": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",
+  ":active": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",
+  ":focus-visible": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them"
+ },
+ "preview": {
+  ":active": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them"
+ },
+ "page-toolbar": {
+  "[m-background]": "a strip of the page's own window, opaque in the theme's colors"
+ },
+ "site-panel": {
+  "[m-pointed]": "a palette has no arrow to the button that opened it",
+  "prefers-reduced-motion": "it is there at once and gone at once, so nothing moves to be made still"
+ },
+ "library": {
+  "[aria-checked]": "the space's editor on a card has its own rules (space-editor.css), as in the list",
+  "[m-background]": "its window is opaque in its own colors; between the spaces' windows the desktop shows, by --ground",
+  "[m-changed]": "its pictures are still, so none has to skip its first drawing",
+  "[m-page-slides]": "it has one hard shadow point, whether the page slides or makes room"
+ }
+}

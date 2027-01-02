@@ -1,0 +1,5 @@
+@layer margin-start {
+  .ui-window { background: var(--k-page); font: 500 14.5px/1.42 var(--k-font); }
+  .ui-list { border: 0; border-radius: 22px; }
+  .ui-button { min-height: 38px; border-radius: 22px; padding-inline: 20px; }
+}

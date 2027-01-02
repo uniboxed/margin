@@ -1,0 +1,168 @@
+/* The list: words, one under another, from the sidebar's edge to its other. No icons, no boxes; the one in front is in the
+   accent. (The rows' own ::before and ::after are its hit area where rows have room between them; here they have none.) */
+.metro .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.metro .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 2px 0 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* (The room under it is in the list, not the box's own: in a low window the box goes down to nothing, instead of lying over the bar as it slides.) */
+.metro .margin-sidebar .tabs-section::after { content: ""; display: block; height: 96px; }
+.metro .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; }
+.metro .margin-sidebar .pins:is(:not(.expanded), :not(.has)) { display: none; }
+.metro .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: var(--k-row); padding: 0 var(--pad); background: var(--row, none); color: var(--fg); font-size: var(--k-size); font-weight: 300; line-height: 1.4; text-transform: lowercase; outline: none; }
+/* (A step in is a folder's square and its gap: what's in it stands under its name.) */
+.metro .margin-sidebar .pin.nested { padding-left: calc(var(--pad) + min(var(--depth, 1) * 34px, 40%)); }
+.metro .margin-sidebar .folder { padding-left: calc(var(--pad) + min(var(--depth, 0) * 34px, 40%)); }
+.metro .margin-sidebar .tab.child-tab { padding-left: calc(var(--pad) + min(var(--tab-depth, 1) * 17px, 40%)); }
+.metro .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: none; color: var(--accent-ink); font-weight: 400; }
+/* (On a space's own colors the accent isn't read: the one in front is the heavy one.) */
+:is(.metro[m-background] .margin-sidebar .space-pane:not(.m-swipe-ghost), .metro[m-space-blend-background] .margin-sidebar .m-swipe-ghost) :is(.tab, .pin, .new-tab-row, .split-row).active { font-weight: 600; }
+.metro .margin-sidebar :is(.tab, .pin, .new-tab-row).active:hover { --row: var(--hover); }
+.metro .margin-sidebar :is(.tab, .pin).behind { --row: var(--behind); }
+.metro .margin-sidebar :is(.tab, .pin).away { opacity: .6; }
+.metro .margin-sidebar :is(.tab, .pin).asleep { color: var(--muted); }
+.metro .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--fg); }
+/* Several picked: a bar of the accent at the edge, as the phone's check boxes came in there. */
+.metro .margin-sidebar :is(.tab, .pin)[m-selected] { --row: color-mix(in srgb, var(--accent) 22%, transparent); outline: 2px solid var(--fill); outline-offset: -2px; box-shadow: inset 6px 0 0 var(--fill); }
+@media (prefers-contrast: more) {
+  .metro .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid currentColor; outline-offset: -2px; }
+  .metro .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 2px solid currentColor; outline-offset: -2px; }
+}
+/* A press tips the word away, a little. */
+@media (prefers-reduced-motion: no-preference) {
+  .metro .margin-sidebar :is(.tab, .pin, .new-tab-row) { transform-origin: 30% 50%; transition: transform 240ms var(--metro-out); }
+  .metro .margin-sidebar :is(.tab, .pin, .new-tab-row).m-pressed { transform: perspective(420px) rotateY(5deg) scale(.985); transition-duration: 60ms; }
+  .metro .margin-sidebar .pin[m-changed]:not(.open) { animation: metro-put-back 260ms var(--metro-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metro .margin-sidebar :is(.tab, .pin, .new-tab-row) { transition: none; transform: none; }
+}
+@keyframes metro-put-back { from { transform: perspective(420px) rotateY(-16deg); opacity: .3; } }
+
+/* Loading: the phone's dots, running at the row's end. */
+.metro .margin-sidebar :is(.tab, .pin).busy:not(.m-drag-ghost)::after { content: ""; position: absolute; right: calc(var(--pad) + 24px); top: calc(50% - 1px); width: 3px; height: 3px; background: var(--accent-ink); box-shadow: 6px 0 0 var(--accent-ink), 12px 0 0 var(--accent-ink), 18px 0 0 var(--accent-ink), 24px 0 0 var(--accent-ink); pointer-events: none; }
+.metro .margin-sidebar :is(.tab, .pin).busy > .title { margin-right: 34px; }
+.metro .margin-sidebar :is(.tab, .pin).busy:is(:hover, :focus-visible)::after { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro .margin-sidebar :is(.tab, .pin).busy:not(.m-drag-ghost)::after { animation: metro-row-dots 1.7s cubic-bezier(.1, .8, .9, .2) infinite; }
+}
+@keyframes metro-row-dots { 0% { transform: translateX(-26px); opacity: 0; } 25%, 75% { opacity: 1; } 100% { transform: translateX(14px); opacity: 0; } }
+
+/* What's done with a row, over its end. */
+.metro .margin-sidebar :is(.row-sound, .icon, .pin-home) { flex: none; display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border-radius: 0; background: none; color: inherit; }
+.metro .margin-sidebar :is(.row-sound, .icon, .pin-home):hover { background: var(--press); }
+.metro .margin-sidebar :is(.row-sound, .icon, .pin-home):active { background: var(--fill); color: #fff; }
+.metro .margin-sidebar :is(.row-sound, .icon, .pin-home):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.metro .margin-sidebar :is(.row-sound, .icon, .pin-home) svg.k-i { width: 18px; height: 18px; opacity: 1; }
+.metro .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 28px) / 2); right: calc(var(--pad) - 4px); visibility: hidden; }
+.metro .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
+.metro .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.metro .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(var(--pad) + 22px); }
+.metro .margin-sidebar .row-sound:not(.muted) .k-off, .metro .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
+.metro .margin-sidebar .row-sound.muted { color: var(--muted); }
+.metro .margin-sidebar .row-sound.muted:active { color: #fff; }
+.metro .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .row-sound, .pin-home) { visibility: hidden; }
+.metro .margin-sidebar :is(.tab, .pin) > .title.m-renaming { margin-right: -22px; }
+.metro .margin-sidebar .split-pane-btn > .title.m-renaming { margin-right: 0; }
+/* The way back to a pin's own page; under the pointer the row says where it goes. */
+.metro .margin-sidebar .pin-home { color: var(--accent-ink); }
+.metro .margin-sidebar .pin-hint { position: absolute; left: var(--pad); right: calc(var(--pad) + 26px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 400; color: var(--muted); visibility: hidden; pointer-events: none; }
+.metro .margin-sidebar .nested > .pin-hint { left: calc(var(--pad) + min(var(--depth, 1) * 34px, 40%)); }
+.metro .margin-sidebar .pin-hint .apart, .metro[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.metro[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.metro .margin-sidebar .pin.drifted:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.metro .margin-sidebar .pin.drifted:has(> .pin-home:is(:hover, :focus-visible)) > .title { visibility: hidden; }
+
+/* A folder: a jump list's square and its name. */
+.metro .margin-sidebar .folder { gap: 10px; font-weight: 400; }
+.metro .margin-sidebar .folder-icon { --k-icon: 24px; --k-mark: 18px; position: relative; flex: none; display: grid; place-items: center; background: var(--fill); color: #fff; }
+.metro .margin-sidebar .folder:not(.open) .fold-front, .metro .margin-sidebar .folder.open .fold-back, .metro .margin-sidebar .folder-icon:has(.folder-mark) i { display: none; }
+.metro .margin-sidebar .folder .folder-icon svg.k-i.k-i { opacity: 1; }
+.metro .margin-sidebar .folder.open .folder-icon { background: none; box-shadow: inset 0 0 0 2px var(--fill); color: var(--accent-ink); }
+.metro .margin-sidebar .folder-icon .folder-mark { position: static; font: 400 14px/1.714 var(--k-font); color: inherit; }
+.metro .margin-sidebar .folder.m-drop-into { background: var(--fill); color: #fff; }
+.metro .margin-sidebar .folder.m-drop-into .folder-icon { background: #fff; box-shadow: none; color: var(--fill); }
+@media (prefers-reduced-motion: no-preference) {
+  .metro .margin-sidebar .folder[m-changed] .folder-icon { animation: metro-flip 260ms var(--metro-out); }
+}
+@keyframes metro-flip { from { transform: perspective(160px) rotateX(80deg); } }
+
+/* Today's: a small word, and "clear" at its end. */
+.metro .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 4px var(--pad) 0; color: var(--muted); font-size: 14px; }
+.metro .margin-sidebar .clear { display: none; height: 24px; margin-right: -6px; padding: 0 6px; color: var(--accent-ink); font-size: 14px; line-height: 1.714; }
+.metro .margin-sidebar:hover .clear, .metro.m-dragging .margin-sidebar .clear, .metro .margin-sidebar .clear:focus-visible { display: block; }
+.metro.m-dragging .margin-sidebar .clear { pointer-events: none; }
+.metro .margin-sidebar .clear:hover { background: var(--hover); }
+.metro .margin-sidebar .clear:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.metro .margin-sidebar .new-tab-row { justify-content: flex-start; color: var(--muted); }
+.metro .margin-sidebar .new-tab-row:hover { color: var(--fg); }
+.metro .margin-sidebar .new-tab-row .plus { display: grid; place-items: center; width: 24px; height: 28px; }
+.metro .margin-sidebar .new-tab-row > .title { flex: 1; }
+.metro .margin-sidebar .new-tab-row .plus svg.k-i { width: 18px; height: 18px; opacity: 1; }
+
+/* A split. */
+.metro .margin-sidebar .split-row { position: relative; flex: none; display: flex; align-items: stretch; height: var(--k-row); padding: 0 calc(var(--pad) - 6px); background: var(--row, none); font-size: 17px; font-weight: 300; line-height: 1.647; text-transform: lowercase; }
+.metro .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; padding: 0 6px; container-type: inline-size; color: var(--fg); outline: none; }
+.metro .margin-sidebar .split-pane-btn:hover { background: var(--hover); }
+.metro .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -1px; top: 8px; bottom: 7px; width: 2px; background: var(--k-line); pointer-events: none; }
+.metro .margin-sidebar .split-row.active { font-weight: 400; }
+.metro .margin-sidebar .split-row.active .split-pane-btn { color: var(--muted); }
+.metro .margin-sidebar .split-row.active .split-pane-btn.active { color: var(--accent-ink); }
+.metro .margin-sidebar .split-pane-btn.asleep { color: var(--muted); }
+.metro .margin-sidebar .split-row .split-pane-btn:not(.active):hover { color: var(--fg); }
+.metro .margin-sidebar .split-row .split-pane-btn:not(.active):active { color: var(--accent-ink); }
+.metro .margin-sidebar .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--fg); }
+.metro .margin-sidebar .split-pane-btn > .avatar { display: none; width: 18px; height: 18px; margin: 0; border-radius: 0; }
+.metro .margin-sidebar .private-row > .avatar { flex: none; width: 20px; height: 20px; margin: 0 6px 0 0; border-radius: 0; }
+.metro .margin-sidebar .split-pane-btn > .icon { right: 2px; }
+.metro .margin-sidebar .split-pane-btn > .apart, .metro[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
+.metro[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+.metro .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.metro .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
+/* (Too narrow for a word: its icon.) */
+@container (max-width: 58px) {
+  .metro .margin-sidebar .split-pane-btn > .title { display: none; }
+  .metro .margin-sidebar .split-pane-btn > .avatar { display: inline-flex; margin-inline: auto; }
+  .metro .margin-sidebar .split-row.active .split-pane-btn.active > .avatar { box-shadow: 0 0 0 4px var(--fill); background: var(--fill); }
+  .metro .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .metro .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+  /* (Playing: the speaker beside the icon, the × still in the icon's place.) */
+  .metro .margin-sidebar .split-pane-btn:has(> .row-sound) { padding: 0 2px; }
+  .metro .margin-sidebar .split-pane-btn > .row-sound { width: 20px; margin-right: auto; }
+  .metro .margin-sidebar .split-pane-btn > .avatar:has(~ .row-sound) { margin-right: 2px; }
+  .metro .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: calc(50% - 24px); }
+}
+
+/* A row under way, and where it would go: a stroke across the list. */
+.metro .m-drag-ghost:is(.tab, .pin, .folder, .split-row):not(.active), .metro .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { opacity: 1; background: var(--fill); color: #fff; transition: none; will-change: transform; }
+.metro .m-drag-ghost.split-row .split-pane-btn { color: #fff; }
+.metro.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.m-drag-ghost, .m-drop-into) { background: none; }
+.metro.m-dragging .margin-sidebar .split-row .split-pane-btn { background: none; }
+.metro.m-dragging .margin-sidebar .icon, .metro .margin-sidebar .m-drag-ghost .icon { visibility: hidden; }
+.metro.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--pad); }
+.metro .margin-sidebar .m-drop-before::before, .metro .margin-sidebar .m-drop-after::after, .metro .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; width: auto; height: 4px; background: var(--fill); box-shadow: none; opacity: 1; transform: none; animation: none; pointer-events: none; }
+.metro .margin-sidebar .m-drop-before::before { top: -2px; bottom: auto; }
+.metro .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
+.metro .margin-sidebar .m-drop-after::after, .metro .margin-sidebar .pins.m-drop-end::after { top: auto; bottom: -2px; }
+.metro .margin-sidebar .tabs.m-drop-into { box-shadow: inset 0 0 0 3px var(--fill); }
+.metro .margin-sidebar .drop-hint { display: none; }
+.metro.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: var(--k-row); margin: 0 var(--pad); border: 2px dashed var(--accent-ink); }
+.metro.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--accent-ink); font-size: 15px; line-height: calc(var(--k-row) - 4px); text-align: center; text-transform: lowercase; }
+
+/* Back to the tab in front, once it's out of sight. */
+.metro .margin-sidebar .scroll-jump { position: absolute; z-index: 3; right: calc(-1 * var(--pad)); display: grid; place-items: center; width: 40px; height: 32px; padding: 0; background: var(--fill); color: #fff; }
+.metro .scroll-jump.up { top: 0; }
+.metro .scroll-jump.down { bottom: 0; }
+.metro .margin-sidebar .scroll-jump:hover { background: color-mix(in srgb, var(--fill) 86%, #000); }
+.metro .margin-sidebar .scroll-jump:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.metro .margin-sidebar .scroll-jump svg.k-i { width: 20px; height: 20px; opacity: 1; }
+.metro .scroll-jump[hidden], .metro.m-dragging .scroll-jump, .metro .m-swipe-ghost .scroll-jump { display: none; }
+/* The list's place: a thin stroke that goes a moment after the last scroll. */
+.metro .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(2px - var(--pad)); width: 3px; pointer-events: none; }
+.metro .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 3px; height: var(--m-scroller-size, 0px); background: var(--ink); opacity: 0; transition: opacity 200ms linear; }
+.metro .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .45; transition-duration: 60ms; }
+.metro .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+
+/* Before the first words are known. */
+.metro[m-starting] .tabs::after { content: ""; flex: none; width: 128px; height: 12px; margin: 12px var(--pad) 80px; background: var(--press); box-shadow: 0 36px 0 var(--press), 0 72px 0 var(--press); }
+@media (prefers-reduced-motion: no-preference) {
+  .metro[m-starting] .tabs::after { animation: metro-wait 900ms ease-in-out infinite alternate; }
+}
+@keyframes metro-wait { to { opacity: .4; } }

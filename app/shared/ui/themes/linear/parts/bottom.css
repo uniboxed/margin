@@ -1,0 +1,52 @@
+/* The foot: the Library, the spaces in the middle, "+". Small quiet buttons; the space that's open on a slab. */
+.linear .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 216px) * .0833, 4px); --b: 28px; position: relative; flex: none; display: grid; grid-template-columns: var(--b) minmax(0, 1fr) var(--b); column-gap: 4px; align-items: center; height: 44px; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
+/* (From five spaces on the buttons and the row's ends give way first: seven are 20px wide each in a sidebar of 200.) */
+.linear .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --b: clamp(24px, (var(--width) - 200px) / 4 + 24px, 28px); column-gap: 2px; padding: 0 clamp(4px, (var(--width) - 200px) / 4 + 4px, var(--pad)); }
+.linear .margin-sidebar .bar.asking { grid-template-columns: var(--b) minmax(0, 1fr) var(--b) var(--b); }
+.linear .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --b: clamp(20px, (var(--width) - 200px) / 5 + 20px, 28px); column-gap: 0; padding-inline: clamp(0px, (var(--width) - 200px) / 8, var(--pad)); }
+.linear[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--k-line); }
+.linear .margin-sidebar .bar .bar-button { position: relative; justify-self: center; display: grid; place-items: center; width: var(--b); height: 28px; margin: 0; padding: 0; border-radius: 7px; background: none; color: var(--muted); isolation: auto; }
+.linear .margin-sidebar .bar .bar-button::before { content: none; }
+.linear .margin-sidebar .bar .bar-button:hover, .linear .margin-sidebar .bar .bar-button[aria-expanded="true"] { background: var(--hover); color: var(--fg); }
+.linear .margin-sidebar .bar .bar-button:active { background: var(--press); }
+.linear .margin-sidebar .bar .bar-button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.linear .margin-sidebar .bar .bar-button svg.k-i { width: 16px; height: 16px; opacity: 1; transform: none; transition: none; pointer-events: none; }
+.linear .margin-sidebar .spaces { justify-self: center; display: flex; align-items: center; gap: calc(var(--n) * .5); min-width: 0; max-width: 100%; height: 28px; }
+.linear .margin-sidebar .chip { flex: 0 1 28px; display: grid; width: 28px; min-width: 20px; height: 28px; padding: 0; border-radius: 7px; color: var(--muted); font-size: 13px; line-height: 1; }
+.linear .margin-sidebar .chip:hover { background: var(--hover); }
+.linear .margin-sidebar .chip:active { background: var(--press); }
+.linear .margin-sidebar .chip.active { background: var(--active); }
+.linear .margin-sidebar .chip:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.linear .margin-sidebar .chip.m-drop-into { outline: 2px solid var(--ring); outline-offset: -1px; }
+.linear .margin-sidebar .chip-face { position: relative; display: grid; place-items: center; min-width: 0; pointer-events: none; }
+.linear .margin-sidebar .chip-face::after { content: ""; position: absolute; left: calc(50% - 5px); top: calc(50% - 5px); box-sizing: border-box; width: 10px; height: 10px; border-radius: 3px; background: var(--chip-color); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 65%, transparent); opacity: 0; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+.linear .margin-sidebar .chip-icon { display: block; color: var(--fg); font-size: 13px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px, 0 0 1px; }
+@container (max-width: 224px) { .linear .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 12px; } }
+.linear .margin-sidebar .chip:not(.active, :hover) .chip-icon { opacity: .9; }
+.linear .margin-sidebar .chip.iconless .chip-icon { display: none; }
+.linear .margin-sidebar .chip.iconless .chip-face::after { opacity: .8; }
+.linear .margin-sidebar .chip.iconless:is(.active, :hover) .chip-face::after { opacity: 1; }
+/* No room for every icon: the one in front, the others as small squares in their colors. */
+.linear .margin-sidebar .spaces[m-crowded] { justify-self: stretch; justify-content: center; gap: 0; }
+.linear .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 12px; width: auto; min-width: 0; max-width: 24px; }
+.linear .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 26px; max-width: none; }
+.linear .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
+.linear .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { left: 50%; top: 50%; width: min(6px, 100% - 1.5px); height: auto; aspect-ratio: 1; border-radius: 30%; translate: -50% -50%; opacity: .8; }
+.linear .margin-sidebar .spaces .chip.making { flex: 0 0 28px; pointer-events: none; }
+.linear .margin-sidebar .chip.making .chip-face::after { left: calc(50% - 6px); top: calc(50% - 6px); width: 12px; height: 12px; border: 1.5px dashed var(--fg); border-radius: 50%; background: none; box-shadow: none; opacity: .8; }
+/* A space's tip: over the foot, its name and its keys. */
+.linear .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% - 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(100% - 16px); height: 28px; padding: 0 5px 0 9px; border-radius: 7px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--k-shadow); font-size: 12px; font-weight: 450; line-height: 1; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
+.linear .margin-sidebar .chip-tip:not(:has(.tip-keys)) { padding-right: 9px; }
+.linear .margin-sidebar .tip-name { min-width: 0; overflow: hidden; line-height: 16px; text-overflow: ellipsis; }
+.linear .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 120px; overflow: hidden; color: var(--k-surface-muted); line-height: 16px; text-overflow: ellipsis; }
+@container (width < 170px) { .linear .margin-sidebar .tip-profile { display: none; } }
+.linear .margin-sidebar .tip-keys { display: flex; gap: 2px; }
+.linear .margin-sidebar .tip-key { display: grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; background: var(--ln-key); color: var(--k-surface-muted); box-shadow: inset 0 0 0 1px var(--k-surface-line); font-size: 11px; }
+.linear .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 300ms; }
+.arcadia.linear[m-starting] .spaces { visibility: hidden; }
+/* Something coming in: a line under the Library, as long as how much has come. */
+.linear .receiving { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 2px; overflow: hidden; border-radius: 1px; background: var(--press); }
+.linear .receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform: scaleX(var(--received, 0)); transform-origin: 0 0; }
+.linear .receiving.unsure::before { transform: none; opacity: .6; }
+@media (prefers-reduced-motion: no-preference) { .linear .receiving::before { transition: transform 450ms linear; } .linear .margin-sidebar .chip-face::after { transition: opacity var(--quick) var(--quad); } }

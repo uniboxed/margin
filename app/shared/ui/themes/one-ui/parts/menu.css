@@ -1,0 +1,50 @@
+/* Menus: One UI's pop-up, very round, a line high enough for a finger, its sign before the words. "+" is the quick panel: round
+   buttons, their names under them. */
+.one-ui .menu-slot:focus { outline: none; }
+.one-ui .tab-menu { box-sizing: border-box; min-width: min(224px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 8px 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 26px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 500 14.5px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.one-ui .tab-menu.child { position: absolute; width: max-content; }
+.one-ui m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
+.one-ui m-menu[m-stacked] { visibility: hidden; }
+.one-ui m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.one-ui .tab-menu .menu-item { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; height: 38px; padding: 0 20px; outline: none; font-size: 14.5px; font-weight: 500; text-align: left; white-space: nowrap; }
+.one-ui .tab-menu .menu-item > * { pointer-events: none; }
+.one-ui .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.one-ui .tab-menu .menu-icon { flex: none; display: grid; place-items: center; width: 20px; }
+.one-ui .tab-menu .menu-icon:empty { display: none; }
+.arcadia.one-ui .tab-menu .menu-icon svg { width: 20px; height: 20px; }
+.one-ui .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; box-sizing: border-box; width: 7px; height: 7px; margin: 0 1px 0 4px; border: solid currentColor; border-width: 2px 2px 0 0; border-radius: 1.5px; opacity: .5; transform: rotate(45deg); }
+.one-ui .tab-menu .menu-item[data-icon=return] { font-weight: 700; }
+.one-ui .tab-menu .menu-keys { flex: none; margin-left: 8px; color: var(--k-surface-muted); font-size: 13px; }
+.one-ui .tab-menu .menu-item.inert { opacity: .46; }
+.one-ui m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .one-ui m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .one-ui m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-select); }
+.one-ui m-menu[m-keyboard] .tab-menu .menu-item:focus-visible { box-shadow: inset 3px 0 var(--ring); }
+.one-ui m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: light-dark(#dfe0e8, #474852); }
+.one-ui .tab-menu .menu-item.danger { color: var(--red); }
+.one-ui .tab-menu .menu-item.danger .menu-keys { color: inherit; }
+.one-ui .tab-menu .menu-item.confirming { background: var(--red); color: light-dark(#ffffff, #1b1c20); font-weight: 700; }
+.one-ui m-menu:not([m-keyboard]) .tab-menu .menu-item.confirming:hover, .one-ui m-menu[m-keyboard] .tab-menu .menu-item.confirming:focus { background: var(--red); }
+.one-ui .menu-separator { height: 1px; margin: 7px 20px; background: var(--k-surface-line); }
+
+.one-ui m-menu[m-creation] .tab-menu { display: grid; grid-template-columns: repeat(3, 84px); gap: 4px 2px; justify-content: center; width: auto; min-width: 0; margin: 6px 0; padding: 14px 10px 12px; border-radius: 30px; }
+.one-ui m-menu[m-creation] .menu-separator { display: none; }
+.one-ui m-menu[m-creation] .tab-menu .menu-item { flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; height: auto; min-height: 84px; padding: 6px 2px 4px; border-radius: 18px; font-size: 12.5px; font-weight: 600; line-height: 16px; text-align: center; white-space: normal; }
+.one-ui m-menu[m-creation] .menu-icon { width: 48px; height: 48px; border-radius: 24px; background: var(--wash); color: var(--key); }
+.one-ui m-menu[m-creation] .tab-menu .menu-icon:empty { display: grid; }
+.arcadia.one-ui m-menu[m-creation] .tab-menu .menu-icon svg { width: 24px; height: 24px; }
+.one-ui m-menu[m-creation] .tab-menu .menu-label { flex: none; max-width: 100%; }
+.one-ui m-menu[m-creation] .menu-keys { display: none; }
+.one-ui m-menu[m-creation]:not([m-keyboard]) .menu-item:hover:not(.inert), .one-ui m-menu[m-creation][m-keyboard] .menu-item:focus { background: none; }
+.one-ui m-menu[m-creation] .menu-item:hover:not(.inert) .menu-icon, .one-ui m-menu[m-creation][m-keyboard] .menu-item:focus .menu-icon { background: var(--fill); color: #ffffff; }
+.one-ui m-menu[m-creation][m-keyboard] .tab-menu .menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+
+@media (max-height: 700px) { .one-ui m-menu:not([m-creation]) .tab-menu .menu-item { height: 33px; } .one-ui m-menu:not([m-creation]) .menu-separator { margin: 5px 20px; } }
+@media (max-height: 560px) { .one-ui m-menu:not([m-creation]) .tab-menu .menu-item { height: 28px; font-size: 13.5px; } .one-ui m-menu:not([m-creation]) .menu-separator { margin: 3px 20px; } }
+@media (prefers-contrast: more) { .one-ui .tab-menu { outline: 1.5px solid currentColor; } .one-ui .tab-menu .menu-keys { color: inherit; } }
+.one-ui m-menu .tab-menu { transform-origin: 28px 0; animation: one-ui-pop 220ms var(--out); }
+.one-ui m-menu .tab-menu.child { transform-origin: 0 24px; }
+.one-ui m-menu[m-creation] .tab-menu { transform-origin: 50% 100%; }
+.one-ui m-menu[m-closing] .tab-menu { animation: one-ui-gone 110ms linear both; }
+.one-ui m-menu[m-closing] { --m-exit: 1; }
+@keyframes one-ui-pop { from { opacity: 0; transform: scale(.88); } }
+@keyframes one-ui-gone { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .one-ui m-menu .tab-menu { animation: none !important; } }

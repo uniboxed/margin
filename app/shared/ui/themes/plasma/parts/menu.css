@@ -1,0 +1,33 @@
+/* Every row its icon, its keys at the end; the chosen one pale blue with an outline, solid for the moment it's pressed. */
+.plasma .menu-slot:focus { outline: none; }
+.plasma .tab-menu { min-width: min(220px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); box-sizing: border-box; padding: 4px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 5px; background: var(--pop); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%), var(--shine); font-family: var(--k-font); -webkit-font-smoothing: antialiased; }
+.plasma .tab-menu.child { position: absolute; width: max-content; }
+.plasma m-menu:not([m-stacked]) .child .menu-item[data-icon="return"], .plasma m-menu:not([m-stacked]) .child .menu-item[data-icon="return"] + .menu-separator { display: none; }
+.plasma m-menu[m-stacked] { visibility: hidden; }
+.plasma m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.plasma .tab-menu .menu-item { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 7px 0 8px; border-radius: 5px; font-size: 13px; line-height: 18px; text-align: left; white-space: nowrap; outline: none; }
+.plasma .tab-menu .menu-item > * { pointer-events: none; }
+.plasma .menu-icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
+.arcadia.plasma .tab-menu .menu-icon svg.k-i { width: 18px; height: 18px; }
+.plasma .menu-icon:empty { display: none; }
+.plasma .tab-menu:has(.menu-icon svg) .menu-icon:empty { display: block; }
+.plasma .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.plasma .menu-keys { flex: none; margin-left: 16px; color: var(--k-muted); }
+.plasma .menu-more { display: none; flex: none; width: 16px; height: 16px; margin-left: 12px; fill: none; stroke: currentColor; }
+.plasma .menu-item[data-icon^="group-"] .menu-more { display: block; }
+.plasma .menu-item[data-icon="return"] { color: var(--k-muted); }
+.plasma .menu-item.danger { color: var(--red); }
+.plasma .menu-item.confirming { background: color-mix(in srgb, #da4453 22%, transparent); font-weight: 700; }
+.plasma .menu-item.inert { opacity: .5; }
+.plasma .menu-separator { height: 1px; margin: 4px 3px; background: var(--k-line); }
+.plasma m-menu .menu-item[aria-expanded="true"]:not([m-hover-away]), .plasma m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .plasma m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--wash); box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma m-menu:not([m-keyboard]) .menu-item:hover .menu-keys, .plasma m-menu[m-keyboard] .menu-item:focus .menu-keys { color: inherit; }
+.plasma m-menu:not([m-keyboard]) .tab-menu .menu-item.danger:hover, .plasma m-menu[m-keyboard] .tab-menu .menu-item.danger:focus { background: color-mix(in srgb, #da4453 18%, transparent); box-shadow: inset 0 0 0 1px #da4453; }
+.arcadia.plasma m-menu .tab-menu .menu-item:enabled:active:not(.inert, .danger) { background: var(--accent); color: var(--on-blue); }
+/* New's list is a menu like any other, on the button it hangs from. */
+.plasma m-menu[m-creation] .tab-menu { position: relative; width: 244px; }
+@media (max-height: 365px) { .plasma m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); } }
+.plasma m-menu[m-closing] .tab-menu { animation: plasma-out 100ms linear both; }
+@keyframes plasma-out { to { opacity: 0; } }
+@media (prefers-contrast: more) { .plasma .tab-menu { box-shadow: 0 0 0 1.5px var(--k-fg); } }
+@media (prefers-reduced-motion: reduce) { .plasma m-menu .tab-menu { animation: none !important; } }

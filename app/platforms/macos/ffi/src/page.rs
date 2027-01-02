@@ -9,16 +9,14 @@
 //! `margin_page_*` rules are on no object (any thread: the pane click tap reads a slot on its own). Null pointers and
 //! bad input do no harm.
 
-use std::ffi::c_void;
-
 use margin_core::geometry::{Point, Rect};
 use margin_core::host::layout::Placement;
 use margin_core::page::fill::{self, Rgba};
-use margin_core::page::front::{FrontCounts, FrontOp, Mechanism};
+use margin_core::page::front::Mechanism;
 use margin_core::page::holes::{self, Piece};
 use margin_core::page::press::{self, PressWay};
 use margin_core::page::{Ground, GroundHole, HostedSaid, Pace, Page, PageState, Settled, Shown, area};
-use margin_core::passthrough::{CatchBuf, CatchRef, Cg, Edges, PassThrough, Push, SlotInsets, SlotRef, Want, WantMode};
+use margin_core::passthrough::{CatchBuf, CatchRef, Cg, Edges, PassThrough, Pointer, Push, SlotInsets, SlotRef};
 use margin_core::protocol::MAX_PANES;
 
 use crate::session::MarginBytes;
@@ -218,15 +216,6 @@ unsafe fn put<T>(out: *mut T, v: T) {
     }
 }
 
-fn want(mode: u8, edges: u8, zone: f64) -> Want {
-    let mode = match mode {
-        0 => WantMode::None,
-        1 => WantMode::Edges,
-        _ => WantMode::All,
-    };
-    Want { mode, edges, zone }
-}
-
 /// A new page (free it with `margin_page_free`).
 #[unsafe(no_mangle)]
 pub extern "C" fn margin_page_new() -> *mut MarginPage {
@@ -297,19 +286,6 @@ pub unsafe extern "C" fn margin_page_set_buttons(
     p.page.pointer.set_buttons(unsafe { controls.as_ref() }.map(|c| (*c).into()), full_screen);
 }
 
-/// Which positions its page wants: `mode` 0 none, 1 within `zone` of `edges` (bits: 1 left, 2 right, 4 top, 8
-/// bottom), 2 (or any other) every one.
-///
-/// # Safety
-/// `page` null or a live page (one thread at a time).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_set_want(page: *mut MarginPage, mode: u8, edges: u8, zone: f64) {
-    // SAFETY: the contract above.
-    if let Some(p) = unsafe { page.as_mut() } {
-        p.page.pointer.set_want(want(mode, edges, zone));
-    }
-}
-
 /// A pointer event at `at` (the window server's coordinates, top left; `buttons_down` a button held) over a window
 /// whose content is at `content`, at `now` (seconds, monotonic): what it decided into `out`.
 ///
@@ -327,14 +303,58 @@ pub unsafe extern "C" fn margin_page_pointer(
     // SAFETY: the contract above.
     let Some(p) = (unsafe { page.as_mut() }) else { return };
     let d = p.page.pointer.moved(at.into(), content.into(), buttons_down, now);
+    // SAFETY: the contract above.
+    unsafe { put(out, pointer_out(d)) };
+}
+
+fn pointer_out(d: Pointer) -> MarginPointer {
     let (push, local) = match d.push {
         Push::None => (0, Point::default()),
         Push::At(l) => (1, l),
         Push::Left(l) => (2, l),
     };
-    let r = MarginPointer { pass: d.pass, inside: d.inside, push, x: local.x, y: local.y };
+    MarginPointer { pass: d.pass, inside: d.inside, push, x: local.x, y: local.y }
+}
+
+/// The pointer looked at with no event of its own (core `PagePointer::look`): as `margin_page_pointer`, `push` whenever
+/// it isn't where the page was last told.
+///
+/// # Safety
+/// `page` null or a live page (one thread at a time); `out` null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_pointer_look(
+    page: *mut MarginPage,
+    at: MarginPoint,
+    content: MarginRect,
+    buttons_down: bool,
+    now: f64,
+    out: *mut MarginPointer,
+) {
     // SAFETY: the contract above.
-    unsafe { put(out, r) };
+    let Some(p) = (unsafe { page.as_mut() }) else { return };
+    let d = p.page.pointer.look(at.into(), content.into(), buttons_down, now);
+    // SAFETY: the contract above.
+    unsafe { put(out, pointer_out(d)) };
+}
+
+/// The pointer isn't over the window any more, wherever it is (core `PagePointer::gone`): whether the page is told.
+///
+/// # Safety
+/// `page` null or a live page (one thread at a time).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_pointer_gone(page: *mut MarginPage) -> bool {
+    // SAFETY: the contract above.
+    unsafe { page.as_mut() }.is_some_and(|p| p.page.pointer.gone())
+}
+
+/// Whether the page follows the pointer everywhere: a sidebar is out over it (core `PagePointer::follows`).
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_pointer_follows(page: *const MarginPage) -> bool {
+    // SAFETY: the contract above.
+    unsafe { page.as_ref() }.is_some_and(|p| p.page.pointer.follows())
 }
 
 /// The slot changed under a still pointer at `at` with no button held: its way decided again (true: through).
@@ -462,22 +482,6 @@ const _: () = assert!(
         && PressWay::Routed as u8 == 3
 );
 
-/// What the overlay does now (true: lets the pointer through): `ignoring` while a button is held, else the slot's
-/// answer.
-///
-/// # Safety
-/// `slot` null or a readable view, its rects as long as said.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_pass_decide(
-    at: MarginPoint,
-    slot: *const MarginSlotView,
-    buttons_down: bool,
-    ignoring: bool,
-) -> bool {
-    // SAFETY: the contract above.
-    PassThrough::decides::<Cg>(at.into(), unsafe { self::slot(slot) }, buttons_down, ignoring)
-}
-
 /// The slot's rect for a frame (top left) and a layout; the page's `hits` (in the frame) on the screen into
 /// `hits_out` (room for `hits_len`).
 ///
@@ -558,13 +562,6 @@ pub unsafe extern "C" fn margin_pass_catch_contains(
 ) -> bool {
     // SAFETY: the contract above.
     unsafe { self::region(region) }.is_some_and(|r| r.contains::<Cg>(p.into(), width, height))
-}
-
-/// Whether a position (in the window's content, top left; the content `width` × `height`) is wanted: `mode`, `edges`
-/// and `zone` as `margin_page_set_want`'s.
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_pass_wants(mode: u8, edges: u8, zone: f64, p: MarginPoint, width: f64, height: f64) -> bool {
-    want(mode, edges, zone).wants(p.into(), width, height)
 }
 
 // ---- the page (margin-core's page::Page: docs/CORE-REFACTOR.md step 3 part 11 and part 7's page area) ----
@@ -681,35 +678,10 @@ pub struct MarginSettled {
     pub shown: bool,
 }
 
-/// What was done to keep it in front, counted.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MarginFrontCounts {
-    pub level_sets: u64,
-    pub front_orders: u64,
-    pub yield_orders: u64,
-    pub front_restores: u64,
-    pub level_probes: u64,
-    pub level_backs: u64,
-}
-
-impl From<FrontCounts> for MarginFrontCounts {
-    fn from(c: FrontCounts) -> Self {
-        MarginFrontCounts {
-            level_sets: c.level_sets,
-            front_orders: c.front_orders,
-            yield_orders: c.yield_orders,
-            front_restores: c.front_restores,
-            level_probes: c.level_probes,
-            level_backs: c.level_backs,
-        }
-    }
-}
-
-/// What the page holds, read at once: its state (0 empty, 1 loading, 2 shown, 3 elsewhere, 4 minimized, 5 outside), hosting, the hosted
+/// What the page holds, read at once: its state (0 empty, 1 loading, 2 shown, 3 elsewhere, 4 minimized, 5 outside, 6 failed), hosting, the hosted
 /// window and its bounds, the hole and how many holes, the visible hosts, whether it follows a drag, its start's look,
 /// whether an engine's slow step or a show is under way, the ground's colour, how it's kept in front (0 level, 1
-/// order), what it lets in front and covers, the grace's deadline, and the counts.
+/// order), what it lets in front and covers, and the grace's deadline.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MarginPageRead {
@@ -736,7 +708,6 @@ pub struct MarginPageRead {
     pub covering: i64,
     pub has_grace: bool,
     pub grace_until: f64,
-    pub counts: MarginFrontCounts,
 }
 
 /// `keepFront`'s asks, in this order: `level` 0 none, 1 normal, 2 raised; ordered right above `above`; ordered right
@@ -751,24 +722,6 @@ pub struct MarginKeepFront {
     pub below: i64,
 }
 
-/// One step of a read at rest: `kind` 1 the normal level, 2 the raised level, 3 ordered right above `arg`; said: 4
-/// the hosted window above it (`arg` its mechanism, 0 level, 1 order), 5 in front by its level, 6 by its order instead
-/// (`arg` the ms between the misses), 7 by its level again.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MarginFrontOp {
-    pub kind: u8,
-    pub arg: i64,
-}
-
-/// A read at rest's steps, in order.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MarginFrontOps {
-    pub ops: [MarginFrontOp; 8],
-    pub len: u8,
-}
-
 /// A split's panes on the screen: its id and each pane's item (texts in the caller's buffer) and box.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -778,9 +731,6 @@ pub struct MarginPagePanes {
     pub items: [MarginText; MAX_PANES],
     pub rects: [MarginRect; MAX_PANES],
 }
-
-/// The caller's clock, read where the decision reads it.
-pub type MarginClock = Option<unsafe extern "C" fn(ctx: *mut c_void) -> f64>;
 
 /// # Safety
 /// `ptr` null or `len` readable bytes.
@@ -793,14 +743,6 @@ unsafe fn opt_text<'a>(ptr: *const u8, len: usize, has: bool) -> Option<&'a str>
     }
     // SAFETY: the caller's contract.
     std::str::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len) }).ok()
-}
-
-fn clock(ctx: *mut c_void, now: MarginClock) -> impl FnMut() -> f64 {
-    move || match now {
-        // SAFETY: the caller's clock, with its own context.
-        Some(f) => unsafe { f(ctx) },
-        None => 0.0,
-    }
 }
 
 fn mechanism(m: Mechanism) -> u8 {
@@ -1023,7 +965,19 @@ pub unsafe extern "C" fn margin_page_panes(
     need as isize
 }
 
-/// Hosting another app's window in its page area, or not: 0 no change; bit 1 changed, bit 2 several hosts were
+/// Permit placement from a measured windowed layout for a shell that can host on a desktop.
+///
+/// # Safety
+/// Null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_set_hosts_windowed(page: *mut MarginPage, on: bool) {
+    // SAFETY: the contract above.
+    if let Some(p) = unsafe { page.as_mut() } {
+        p.page.set_hosts_windowed(on);
+    }
+}
+
+/// Hosting another app's window in its page area, or not: 0 no change; bit 1 changed, 2 several hosts were
 /// visible (none now).
 ///
 /// # Safety
@@ -1036,17 +990,6 @@ pub unsafe extern "C" fn margin_page_set_hosting(page: *mut MarginPage, on: bool
         None => 0,
         Some(had) => 1 | (u8::from(had) << 1),
     }
-}
-
-/// Whether the hosted window lies in a tile of Margin's Space (the engine's word, with each window it says).
-///
-/// # Safety
-/// `page` null or a live page.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_set_hosted_tile(page: *mut MarginPage, on: bool) {
-    // SAFETY: the contract above.
-    let Some(p) = (unsafe { page.as_mut() }) else { return };
-    p.page.set_hosted_tile(on);
 }
 
 /// Whether the page area may pass the window's edge, when it differs from what the page was last told (`pageSlides`):
@@ -1127,16 +1070,6 @@ pub unsafe extern "C" fn margin_page_set_copy_slow(page: *mut MarginPage, on: bo
     p.page.set_copy_slow(on)
 }
 
-/// The loader says the browser's copy is slow (`Page::copy_slow`).
-///
-/// # Safety
-/// `page` null or a live page.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_copy_slow(page: *const MarginPage) -> bool {
-    // SAFETY: the contract above.
-    unsafe { page.as_ref() }.is_some_and(|p| p.page.copy_slow())
-}
-
 /// Its card while its item is in another Margin window or parked (none: no card). False: nothing new.
 ///
 /// # Safety
@@ -1181,11 +1114,11 @@ pub unsafe extern "C" fn margin_page_set_minimized(
     p.page.set_minimized(label, app, restorable)
 }
 
-/// Its card while its item's app is open outside Margin with a window of the person's (none: no card). False: nothing
-/// new.
+/// Its card while its item's app is open outside Margin with a window of the person's (none: no card), and what the quit
+/// asked of it waits for (none: not asked). False: nothing new.
 ///
 /// # Safety
-/// As `margin_page_set_loading`.
+/// As `margin_page_set_loading`; `why` null or as long as said.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn margin_page_set_outside(
     page: *mut MarginPage,
@@ -1195,12 +1128,41 @@ pub unsafe extern "C" fn margin_page_set_outside(
     app: *const u8,
     app_len: usize,
     has_app: bool,
+    why: *const u8,
+    why_len: usize,
+    has_why: bool,
 ) -> bool {
     // SAFETY: the contract above.
     let Some(p) = (unsafe { page.as_mut() }) else { return false };
     // SAFETY: the contract above.
     let (label, app) = unsafe { (opt_text(label, label_len, has_label), opt_text(app, app_len, has_app)) };
-    p.page.set_outside(label, app)
+    // SAFETY: the contract above.
+    p.page.set_outside(label, app, unsafe { opt_text(why, why_len, has_why) })
+}
+
+/// Its card for an item that couldn't be shown (none: no card), and why (none: no reason to tell). False: nothing new.
+///
+/// # Safety
+/// As `margin_page_set_loading`; `why` null or as long as said.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_set_failed(
+    page: *mut MarginPage,
+    label: *const u8,
+    label_len: usize,
+    has_label: bool,
+    app: *const u8,
+    app_len: usize,
+    has_app: bool,
+    why: *const u8,
+    why_len: usize,
+    has_why: bool,
+) -> bool {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_mut() }) else { return false };
+    // SAFETY: the contract above.
+    let (label, app) = unsafe { (opt_text(label, label_len, has_label), opt_text(app, app_len, has_app)) };
+    // SAFETY: the contract above.
+    p.page.set_failed(label, app, unsafe { opt_text(why, why_len, has_why) })
 }
 
 /// What holds Margin's start up (none: nothing). False: nothing new.
@@ -1467,6 +1429,7 @@ pub unsafe extern "C" fn margin_page_read(page: *const MarginPage, out: *mut Mar
             PageState::Elsewhere => 3,
             PageState::Minimized => 4,
             PageState::Outside => 5,
+            PageState::Failed => 6,
         },
         hosting: p.hosting(),
         has_hosted: p.hosted().is_some(),
@@ -1490,7 +1453,6 @@ pub unsafe extern "C" fn margin_page_read(page: *const MarginPage, out: *mut Mar
         covering: f.covering.unwrap_or(0),
         has_grace: p.grace_until().is_some(),
         grace_until: p.grace_until().unwrap_or(0.0),
-        counts: f.counts.into(),
     };
     // SAFETY: the contract above.
     unsafe { put(out, r) };
@@ -1594,34 +1556,15 @@ pub unsafe extern "C" fn margin_page_set_covering(page: *mut MarginPage, has: bo
     unsafe { page.as_mut() }.is_some_and(|p| p.page.front.set_covering(has.then_some(number)))
 }
 
-/// The current Space changed, at `now`.
+/// `keepFront` (the caller checked its window is open and on the current Space): the window's level now `level`.
 ///
 /// # Safety
-/// `page` null or a live page.
+/// `page` null or a live page; `out` writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_space_changed(page: *mut MarginPage, now: f64) {
-    // SAFETY: the contract above.
-    if let Some(p) = unsafe { page.as_mut() } {
-        p.page.front.space_changed(now);
-    }
-}
-
-/// `keepFront` (the caller checked its window is open and on the current Space): the window's level now `level`, the
-/// clock read at each change.
-///
-/// # Safety
-/// `page` null or a live page; `now` null or a function taking `ctx`; `out` writable.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_keep_front(
-    page: *mut MarginPage,
-    level: i64,
-    ctx: *mut c_void,
-    now: MarginClock,
-    out: *mut MarginKeepFront,
-) {
+pub unsafe extern "C" fn margin_page_keep_front(page: *mut MarginPage, level: i64, out: *mut MarginKeepFront) {
     // SAFETY: the contract above.
     let Some(p) = (unsafe { page.as_mut() }) else { return };
-    let k = p.page.keep_front(level, &mut clock(ctx, now));
+    let k = p.page.keep_front(level);
     let o = MarginKeepFront {
         level: match k.level {
             None => 0,
@@ -1633,55 +1576,6 @@ pub unsafe extern "C" fn margin_page_keep_front(
         has_below: k.below.is_some(),
         below: k.below.unwrap_or(0),
     };
-    // SAFETY: the contract above.
-    unsafe { put(out, o) };
-}
-
-/// Whether the poll's read of `hosted` is this window's to look at (in full screen, nothing let in front, its hosted
-/// window or a visible host's).
-///
-/// # Safety
-/// `page` null or a live page.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_front_reads(page: *const MarginPage, hosted: i64) -> bool {
-    // SAFETY: the contract above.
-    unsafe { page.as_ref() }.is_some_and(|p| p.page.front_reads(hosted))
-}
-
-/// The poll's read at rest of this window (its `layer`, `above` the hosted window `hosted`; its window level now
-/// `level`), the clock read once: the steps, in order.
-///
-/// # Safety
-/// `page` null or a live page; `now` null or a function taking `ctx`; `out` writable.
-#[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn margin_page_front_read(
-    page: *mut MarginPage,
-    hosted: i64,
-    layer: i64,
-    above: bool,
-    level: i64,
-    ctx: *mut c_void,
-    now: MarginClock,
-    out: *mut MarginFrontOps,
-) {
-    // SAFETY: the contract above.
-    let Some(p) = (unsafe { page.as_mut() }) else { return };
-    let ops = p.page.front_read(hosted, layer, above, level, &mut clock(ctx, now));
-    let mut o = MarginFrontOps::default();
-    for op in ops.iter() {
-        let (kind, arg) = match op {
-            FrontOp::Level(false) => (1, 0),
-            FrontOp::Level(true) => (2, 0),
-            FrontOp::Above(w) => (3, w),
-            FrontOp::Wrong(m) => (4, i64::from(mechanism(m))),
-            FrontOp::Held => (5, 0),
-            FrontOp::FellBack(ms) => (6, ms),
-            FrontOp::Back => (7, 0),
-        };
-        o.ops[usize::from(o.len)] = MarginFrontOp { kind, arg };
-        o.len += 1;
-    }
     // SAFETY: the contract above.
     unsafe { put(out, o) };
 }
@@ -1705,22 +1599,6 @@ pub unsafe extern "C" fn margin_page_rect(
     // SAFETY: the contract above.
     unsafe { put(out, r.into()) };
     true
-}
-
-/// In full screen and narrower than its display (null: none) by more than 2 pt: laid out as a split's half for a
-/// moment by a tile change in its Space.
-///
-/// # Safety
-/// `display` null or readable.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_narrowed(
-    full_screen: bool,
-    content: MarginRect,
-    display: *const MarginRect,
-) -> bool {
-    // SAFETY: the contract above.
-    let display: Option<Rect> = unsafe { display.as_ref() }.map(|d| (*d).into());
-    area::narrowed(full_screen, &content.into(), display.as_ref())
 }
 
 /// Whether a layout measured at `width` × `height` was measured at the content's size (within a point each way).
@@ -1818,7 +1696,8 @@ pub unsafe extern "C" fn margin_page_ground_holes(
 /// An op's route (page/said.rs `Said`): `kind` 0 nothing, 1 ready, 2 layout (`flag` taken, `flag2` a split's panes
 /// changed), 3 the card's rect (`has_rect`: `rect`, in the window), 4 hits (`flag`: all; the rects: `rects` of them,
 /// `margin_page_said_rects`), 5 chrome (`has_rect`: the controls' `rect`; the drag regions as the hits'), 6 focus
-/// (`flag`), 7 counts (`a` spaces, `b` items), 8 the pointer's wants (kept), 9 full screen, 10 resizing (`flag` on,
+/// (`flag`), 7 counts (`a` spaces, `b` items; `flag` there's a toolbar to show or hide, `flag2` it's shown), 8 the pointer's wants (kept; `flag`: something of
+/// Margin's is open over the page), 9 full screen, 10 resizing (`flag` on,
 /// `flag2` a divider, `has_rect`: the size its follow keeps, `rect`'s), 11 the haptic tick (`flag`: a level's change, else the alignment), 12 unused (a cut pane's slide,
 /// removed 2026-11-28), 13 a request of the source (`text`: `{ name, arg }`'s JSON), 14 a log line (`flag` a warning; `text`).
 /// `text` is allocated (free it with `margin_buffer_free`), null when there's none.
@@ -1896,9 +1775,11 @@ pub unsafe extern "C" fn margin_page_said(
             (out.flag, out.flag2) = (l.taken, l.panes_changed);
             2
         }
-        Said::PeekRect(r) => {
-            if let Some(r) = r {
-                (out.has_rect, out.rect) = (true, r.into());
+        Said::PeekRect { rect, radius, above } => {
+            // (`a`: its corners' radius, `b`: what's Margin's right above it, both in hundredths of a point; -1: not said.)
+            out.b = above.map_or(-1, |a| (a * 100.0).round() as i64);
+            if let Some(r) = rect {
+                (out.has_rect, out.rect, out.a) = (true, r.into(), (radius * 100.0).round() as i64);
             }
             3
         }
@@ -1917,11 +1798,15 @@ pub unsafe extern "C" fn margin_page_said(
             (out.flag, out.flag2) = (on, was);
             6
         }
-        Said::Counts { spaces, items } => {
+        Said::Counts { spaces, items, toolbar } => {
             (out.a, out.b) = (spaces, items);
+            (out.flag, out.flag2) = (toolbar.is_some(), toolbar == Some(true));
             7
         }
-        Said::Want => 8,
+        Said::Want { over } => {
+            out.flag = over;
+            8
+        }
         Said::FullScreen => 9,
         Said::Resizing { on, divider, keep } => {
             (out.flag, out.flag2) = (on, divider);
@@ -1993,6 +1878,12 @@ pub struct MarginHelloFacts {
     pub hosted_frames: MarginBytes,
     pub theme: MarginBytes,
     pub pane_unopened: MarginBytes,
+    pub outside_activates: bool,
+    pub pane_tiles: bool,
+    /// Whether a page's own title bar can be drawn over (margin-core features.rs `BareCards`).
+    pub covers_title: bool,
+    /// Whether Margin's window can be a window too (margin-core features.rs `WindowLook`).
+    pub window_look: bool,
 }
 
 /// The page's hello: its JSON text (freed with `margin_buffer_free`); null for a null page or facts.
@@ -2012,9 +1903,11 @@ pub unsafe extern "C" fn margin_page_hello(
     if out_len.is_null() {
         return std::ptr::null_mut();
     }
+    let features = crate::features::with(f.covers_title, f.window_look);
     let facts = margin_core::page::hello::HelloFacts {
         window_id: f.window_id,
-        os: "mac",
+        os: margin_core::shortcuts::Os::MacOs,
+        features: &features,
         browser: f.browser.text().unwrap_or(""),
         mode: f.mode.text().unwrap_or(""),
         state: f.state.text().unwrap_or("null"),
@@ -2031,6 +1924,8 @@ pub unsafe extern "C" fn margin_page_hello(
         hosted_frames: f.hosted_frames.text().unwrap_or("[]"),
         theme: f.theme.text(),
         pane_unopened: f.pane_unopened.text().unwrap_or(""),
+        outside_activates: f.outside_activates,
+        pane_tiles: f.pane_tiles,
     };
     let text = p.page.hello(&facts).into_bytes().into_boxed_slice();
     // SAFETY: writable (the contract).
@@ -2144,8 +2039,8 @@ fn bytes_out(text: String, out_len: *mut usize) -> *mut u8 {
 }
 
 /// One of the page's plain pushes as the core builds them (margin-core page/push.rs), its bytes freed with
-/// `margin_buffer_free`: `kind` 0 pageHosted (`on`), 1 pageSlides (`on`), 2 pointer (`x`, `y`), 3 pointerLeft, 4 hoverAt
-/// (`x` NaN: none), 5 pressOutside; else null.
+/// `margin_buffer_free`: `kind` 0 pageHosted (`on`), 1 pageSlides (`on`), 2 pointer (`x`, `y`; `on` a button held), 3
+/// pointerLeft (the same), 4 hoverAt (`x` NaN: none), 5 pressOutside; else null.
 ///
 /// # Safety
 /// `out_len` writable.
@@ -2155,8 +2050,8 @@ pub unsafe extern "C" fn margin_page_push_message(kind: u8, on: bool, x: f64, y:
     let text = match kind {
         0 => push::page_hosted(on),
         1 => push::page_slides(on),
-        2 => push::pointer(x, y),
-        3 => push::pointer_left(x, y),
+        2 => push::pointer(x, y, on),
+        3 => push::pointer_left(x, y, on),
         4 => push::hover_at((!x.is_nan()).then_some((x, y))),
         5 => push::press_outside(),
         _ => return std::ptr::null_mut(),
@@ -2203,43 +2098,4 @@ pub unsafe extern "C" fn margin_page_margin_page_message(page: *const u8, len: u
     // SAFETY: writable (the contract).
     unsafe { *out_len = text.len() };
     Box::into_raw(text) as *mut u8
-}
-
-/// The positions a page wants, read from its `pointerWant` body's JSON as the Mac reads it (page/said.rs
-/// `pointer_want`): its mode (0 none, 1 edges, 2 all), its edges' bits, its zone.
-///
-/// # Safety
-/// `body` null or `len` readable bytes; the outs writable.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_pointer_want(
-    body: *const u8,
-    len: usize,
-    mode: *mut u8,
-    bits: *mut u8,
-    zone: *mut f64,
-) {
-    let o = if body.is_null() {
-        None
-    } else {
-        // SAFETY: the contract above.
-        serde_json::from_slice::<serde_json::Value>(unsafe { std::slice::from_raw_parts(body, len) }).ok()
-    };
-    let empty = margin_core::json::Object::new();
-    let want = margin_core::page::said::pointer_want(o.as_ref().and_then(|v| v.as_object()).unwrap_or(&empty)).want();
-    // SAFETY: writable (the contract).
-    unsafe {
-        if let Some(m) = mode.as_mut() {
-            *m = match want.mode {
-                WantMode::None => 0,
-                WantMode::Edges => 1,
-                WantMode::All => 2,
-            };
-        }
-        if let Some(b) = bits.as_mut() {
-            *b = want.edges;
-        }
-        if let Some(z) = zone.as_mut() {
-            *z = want.zone;
-        }
-    }
 }

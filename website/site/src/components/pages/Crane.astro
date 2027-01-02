@@ -1,0 +1,11 @@
+---
+// Each fold: the paper's shapes, light side and shaded side.
+const L = '#ef6a5a', S = '#cf4a3e', B = '#f9c9bf';
+const folds = [
+  [['100,12 188,100 100,188 12,100', L]], [['12,64 188,64 100,152', L], ['100,64 188,64 100,152', S]], [['56,54 144,54 56,142', L]],
+  [['100,20 158,92 100,186 42,92', S], ['100,20 100,186 42,92', L]], [['100,14 130,96 100,190 70,96', S], ['100,14 100,190 70,96', L], ['100,66 116,96 100,120 84,96', B]],
+  [['112,126 178,52 134,138', S], ['178,52 192,74 166,66', L], ['88,126 14,70 70,140', S], ['70,126 134,126 102,164', L], ['96,142 126,24 128,128', B], ['106,146 58,22 76,128', L]],
+];
+const say = ['Start with a square', 'Corner to corner', 'And once more', 'Open it flat', 'Fold in the sides', 'Pull the wings down'];
+---
+<div class="folds"><h2>Paper crane</h2><p class="s">One square of paper, no glue</p><ol>{folds.map((f, i) => <li><svg viewBox="0 0 200 200" aria-hidden="true">{f.map(([p, c]) => <polygon points={p} fill={c}/>)}</svg><b>{say[i]}</b></li>)}</ol></div>

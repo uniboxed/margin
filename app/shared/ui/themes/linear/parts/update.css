@@ -1,0 +1,23 @@
+/* A new version: a small card at the list's foot, one line until it's pointed at. */
+.linear .release-slot { position: relative; z-index: 5; flex: none; height: 32px; margin: 2px 0 6px; }
+.linear .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; border-radius: 8px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); font-size: 12px; font-weight: 510; }
+.linear .release-title { display: block; padding: 0 9px; overflow: hidden; line-height: 32px; white-space: nowrap; text-overflow: ellipsis; }
+.linear .ln-new { width: 14px; height: 14px; margin: -2px 8px 0 0; vertical-align: middle; fill: none; stroke: var(--ln-green); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.linear .release-controls { display: none; gap: 6px; padding: 2px 8px 8px; }
+.linear .release-card:is(:hover, :focus-within) { box-shadow: var(--k-shadow); }
+.linear .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.linear .release-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.linear .release-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; height: 28px; padding: 0 8px; overflow: hidden; border-radius: 14px; background: var(--ln-key); box-shadow: inset 0 0 0 1px var(--k-surface-line); font-size: 12px; font-weight: 510; white-space: nowrap; }
+.linear .release-controls .restart { background: var(--ln-invert); box-shadow: none; color: var(--ln-on-invert); }
+.linear .release-controls .restart:hover { background: var(--ln-invert-hover); }
+.linear .release-controls .restart:active { background: var(--ln-invert-press); }
+.linear .release-controls button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.linear .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.linear .release-controls .notes { width: 28px; padding: 0; }
+.linear .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 5px; }
+.linear .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.linear .release-controls .notes:hover, .linear .release-close:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.linear .release-controls .notes:active, .linear .release-close:active { background: color-mix(in srgb, currentColor 18%, transparent); }
+.linear .release-close:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) { .linear .release-controls { animation: linear-fade 100ms var(--quad); } }

@@ -1,0 +1,18 @@
+/* A heading: the regular weight, muted, no line (Dolphin's Places). */
+.plasma .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 7px; height: var(--k-row); padding: 0 4px 0 8px; border-radius: 5px; color: var(--k-muted); font-size: 13px; line-height: 18px; }
+.plasma .margin-sidebar .space-title .emoji { flex: none; width: 18px; font-size: 13px; line-height: 18px; text-align: center; color: var(--k-muted); text-shadow: 0 0 1px var(--k-fg), 0 0 1px var(--k-fg); }
+.plasma .margin-sidebar .space-title .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.plasma .margin-sidebar .space-title.iconless .emoji { display: grid; place-items: center; height: 18px; }
+.plasma .margin-sidebar .space-title.iconless .emoji::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.plasma .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: none; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 5px; color: var(--k-fg); outline: none; }
+.plasma .margin-sidebar .space-title .title-chevron { width: 24px; margin: 0 -3px; }
+.plasma .margin-sidebar .space-title:hover :is(.title-chevron, .title-more), .plasma .margin-sidebar .space-title > .title-chevron[aria-expanded="false"], .plasma .margin-sidebar .space-title:has(:focus-visible) :is(.title-chevron, .title-more) { display: grid; }
+.plasma .margin-sidebar .space-title:is(:hover, :has(> [aria-expanded="false"]), :has(:focus-visible)) .emoji, .plasma .margin-sidebar .space-title.iconless:hover .emoji { display: none; }
+.plasma .margin-sidebar .space-title :is(.title-chevron, .title-more):hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--hov-line); }
+.plasma .margin-sidebar .space-title :is(.title-chevron, .title-more):active { background: var(--prs); }
+.plasma .margin-sidebar .space-title :is(.title-chevron, .title-more):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.plasma .margin-sidebar .space-title svg.k-i { width: 16px; height: 16px; }
+.plasma .margin-sidebar .title-chevron[aria-expanded="false"] .line-icon { transform: rotate(-90deg); }
+.plasma .margin-sidebar .space-title .m-renaming ~ .title-more { visibility: hidden; }
+.arcadia.plasma[m-starting] .space-title .emoji { height: 16px; border-radius: 5px; background: var(--task); }
+.arcadia.plasma[m-starting] .space-title .title { flex: none; width: 76px; height: 8px; border-radius: 4px; background: var(--task); }

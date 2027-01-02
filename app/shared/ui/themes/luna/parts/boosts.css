@@ -1,0 +1,36 @@
+/* The Boost editor and its gallery: a tool window: its close red at the right, sunken wells, a grid of letters. */
+@layer margin-boosts {
+  .ui-window { border-radius: 8px 8px 0 0; background: var(--x-face); }
+  .ui-bar { flex-wrap: nowrap; height: 28px; min-height: 28px; gap: 4px; padding: 0 3px 1px 8px; }
+  .ui-title { justify-content: flex-start; min-height: 0; padding: 0; border: 0; background: none; text-align: left; font: 700 14px/27px var(--caption-font); text-shadow: var(--x-etch); }
+  .ui-title:is(:hover, :active) { background: none; color: #fff; }
+  .browse svg { width: 11px; height: 11px; opacity: 1; }
+  .ui-close { order: 5; width: 22px; min-height: 22px; }
+  .dismiss svg { width: 11px; height: 11px; padding: 0; border-radius: 0; background: none; }
+  .dismiss path { stroke: currentColor; }
+  .reset { order: 4; width: 24px; height: 22px; min-height: 22px; padding: 0; border-color: transparent; }
+  .reset:enabled:is(:hover, :active) { border-color: #fff; background: var(--x-blue); }
+  header > button:not(.browse, .dismiss, .reset) { order: 4; height: 22px; min-height: 22px; text-shadow: none; }
+  .ui-list { background: none; }
+  .editor section { gap: 10px; padding: 12px 12px 10px; }
+  .editor article { border: 1px solid; border-color: light-dark(#716f64, #0b1020) light-dark(#fff, #6d7fb4) light-dark(#fff, #6d7fb4) light-dark(#716f64, #0b1020); border-radius: 0; box-shadow: none; }
+  .well { height: 32px; min-height: 32px; padding: 0; border-radius: 3px; }
+  .tray { gap: 6px; }
+  .samples { gap: 0; padding: 3px; border: 1px solid var(--x-field-edge); border-radius: 0; background: var(--x-field); box-shadow: none; }
+  .samples button { min-height: 26px; color: var(--x-ink); }
+  .tones { padding: 0; border: 0; background: none; }
+  .field select { width: 100%; height: 24px; min-height: 24px; padding: 1px 25px 2px 6px; border: 1px solid var(--x-field-edge); background: var(--x-list); font-size: 12px; opacity: 1; }
+  label:has(> input[type="checkbox"]) { min-height: 24px; }
+  .tools { gap: 6px; }
+  .tools button { flex: 1; min-height: 24px; padding: 2px 3px 3px; font-size: 12px; }
+  .ui-foot { padding: 8px 10px; background: var(--x-face); }
+  .editor .ui-foot button { min-height: 26px; }
+  aside { padding: 11px 12px; }
+  aside nav, .editor nav { padding: 0; border: 0; background: none; box-shadow: none; }
+  aside nav button[aria-pressed="true"] { box-shadow: var(--x-btn-on); }
+  .gallery { gap: 8px; }
+  .gallery button { padding: 8px; border: 1px solid var(--x-soft); background: var(--x-paper); box-shadow: none; font-weight: 400; }
+  .gallery button:hover { outline: 0; border-color: light-dark(#316ac5, #9dbcff); background: light-dark(#dfe8f8, #33426f); }
+  aside > div:last-child button:not(.gallery button) { box-sizing: border-box; min-height: 24px; padding: 2px 11px 3px; border: 1px solid var(--x-btn-edge); border-radius: 3px; background: var(--x-btn); font: 400 12px/1.3 var(--k-font); }
+  aside > div:last-child button:not(.gallery button):enabled:hover:not(:active) { box-shadow: var(--x-btn-hot); }
+}

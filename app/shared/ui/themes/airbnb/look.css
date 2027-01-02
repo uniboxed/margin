@@ -1,0 +1,311 @@
+/* Airbnb: its 2025 look, of small 3D things that move, a round search and soft white space, on Arcadia's window
+   (looks/base.css, looks/across.css). A header across the window holds the search pill and the window's buttons; the sidebar
+   under it is its app: the spaces as category tabs with a 3D thing each, favorites as little cards, tabs as list rows, and a
+   tab bar at the bottom. What each surface is modelled on, and the sizes: DESIGN.md. The parts: parts/. The things are
+   Margin's own, drawn by scripts/airbnb-things.ts. */
+.arcadia.airbnb {
+  --space-default: #ff385c;
+  --k-font: Figtree, system-ui, sans-serif;
+  /* Its colours, the site's own words for them (light, dark). */
+  --a-paper: light-dark(#ffffff, #111111);
+  --a-raised: light-dark(#ffffff, #191919);
+  --a-soft: light-dark(#f7f7f7, #1f1f1f);
+  --a-fill: light-dark(#f2f2f2, #2c2c2c);
+  --a-fill-over: light-dark(#ebebeb, #3f3f3f);
+  --a-fill-press: light-dark(#dddddd, #515151);
+  --a-ink: light-dark(#222222, #f7f7f7);
+  --a-gray: light-dark(#6c6c6c, #a6a6a6);
+  --a-line: light-dark(#dddddd, #3f3f3f);
+  --a-hair: light-dark(#ebebeb, #2c2c2c);
+  --a-edge: light-dark(#8c8c8c, #7a7a7a);
+  --a-red: #da1249;
+  --a-red-ink: light-dark(#d30c43, #ff7892);
+  --a-error: light-dark(#c13515, #ff8f75);
+  --a-on-error: light-dark(#ffffff, #2b0a03);
+  --a-good: light-dark(#038026, #4ac473);
+  --a-main: linear-gradient(to right, #e61e4d 0%, #e31c5f 50%, #d70466 100%);
+  --a-black: light-dark(#222222, #f7f7f7);
+  --a-black-over: light-dark(#3f3f3f, #dddddd);
+  --a-on-black: light-dark(#ffffff, #222222);
+  --a-ring: var(--a-ink);
+  /* What floats, by how high. */
+  --a-lift-pill: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 12px rgb(0 0 0 / 5%);
+  --a-lift-1: 0 0 0 1px light-dark(rgb(0 0 0 / 2%), #313131), 0 2px 6px rgb(0 0 0 / 4%), 0 4px 8px rgb(0 0 0 / 10%);
+  --a-lift-2: 0 0 0 1px light-dark(rgb(0 0 0 / 2%), #313131), 0 8px 24px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 60%));
+  --a-lift-3: 0 0 0 1px light-dark(rgb(0 0 0 / 2%), #313131), 0 4px 8px rgb(0 0 0 / 8%), 0 12px 30px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 70%));
+  --a-lift-menu: 0 0 0 1px light-dark(rgb(0 0 0 / 8%), #313131), 0 2px 16px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 60%));
+  --k-tint: 0%;
+  --k-base-light: #ffffff;
+  --k-base-dark: #111111;
+  --k-own: 0%;
+  --k-accent: light-dark(#da1249, #ff7892);
+  --k-fg: var(--a-ink);
+  --k-muted: var(--a-gray);
+  /* (Under the pointer, on what is raised.) */
+  --k-hover: light-dark(#f7f7f7, #272727);
+  --k-press: var(--a-fill-over);
+  --k-active: var(--a-soft);
+  --k-behind: var(--a-soft);
+  --k-line: var(--a-line);
+  --k-field: var(--a-raised);
+  --k-field-hover: var(--a-raised);
+  --k-surface: var(--a-raised);
+  --k-surface-fg: var(--a-ink);
+  --k-surface-muted: var(--a-gray);
+  --k-surface-line: var(--a-hair);
+  --k-select: var(--a-fill);
+  --k-select-fg: var(--a-ink);
+  --k-page: var(--a-paper);
+  --k-page-card: var(--a-raised);
+  --k-shadow: var(--a-lift-3);
+  --k-row: 30px;
+  --row-two: max(calc(var(--k-row) + 8px), calc(var(--k-size) * 2.4));
+  --k-gap: 1px;
+  --k-row-pad: 6px;
+  --k-r: 10px;
+  --k-r-field: 24px;
+  --k-r-card: 20px;
+  --k-size: 14px;
+  --k-weight: 500;
+  --k-active-weight: 600;
+  --k-icon: 18px;
+  --k-icon-gap: 10px;
+  --k-mark: 20px;
+  --k-mark-s: 16px;
+  --k-mark-menu: 20px;
+  --k-tile: 40px;
+  --k-tile-gap: 8px;
+  --pad: 16px;
+  --k-strip: 64px;
+  --k-page-top: 12px;
+  --frame-radius: 16px;
+  --float-inset: 8px;
+  --float-radius: 24px;
+  --nav: 52px;
+  --tight: clamp(0px, (236px - var(--width, 280px)) * 99, 900px);
+  /* The switch: black when it's on, a tick in its white knob. */
+  --k-switch: 48px;
+  --k-switch-h: 32px;
+  --k-off: light-dark(#8c8c8c, #6c6c6c);
+  --k-off-edge: none;
+  --k-on: var(--a-black);
+  --k-knob: 28px;
+  --k-knob-h: 28px;
+  --k-knob-in: 2px;
+  --k-knob-off: #ffffff;
+  --k-knob-lit: var(--a-on-black);
+  --k-knob-on: 1;
+  --k-knob-shadow: none;
+  /* Its motion: the site's own curves, and a spring for what's pressed. */
+  --a-move: cubic-bezier(0.2, 0, 0, 1);
+  --a-in: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --a-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+@media (prefers-contrast: more) {
+  .arcadia.airbnb { --a-gray: light-dark(#3f3f3f, #dddddd); --a-line: light-dark(#6c6c6c, #a6a6a6); --a-hair: light-dark(#8c8c8c, #7a7a7a); --a-edge: light-dark(#222222, #f7f7f7); }
+}
+
+/* Over a space's own colors: full black, or full white, so all of it is read as easily. */
+.arcadia.airbnb[m-background]:not([m-space-blend-past]) .margin-sidebar, .arcadia.airbnb[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia.airbnb[m-space-blend-past][m-space-blend-background] .margin-sidebar { --a-ink: light-dark(#000000, #ffffff); --a-secondary: color-mix(in srgb, var(--a-ink) 94%, transparent); }
+.arcadia.airbnb[m-background][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost { --a-ink: light-dark(#222222, #f7f7f7); --a-secondary: initial; }
+/* The sidebar ends over its tab bar. */
+.arcadia.airbnb .margin-sidebar { padding-bottom: var(--nav); }
+.arcadia.airbnb.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--k-surface-line), var(--panel-shade); } /* (The card's own line goes round them both.) */
+.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --nav: 44px; }
+
+/* The 3D things. Each is a strip of 18 drawings, first and last the same: at rest the first; once, when it's pointed at or
+   chosen, all of them. What isn't one of ours (a space's own sign) is drawn as it is, and hops. */
+.airbnb .air-thing { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); position: relative; display: block; flex: none; box-sizing: border-box; width: var(--size, 44px); height: var(--size, 44px); overflow: hidden; pointer-events: none; }
+.airbnb .air-thing > b { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--size, 44px) * 0.62); font-style: normal; line-height: 1; }
+@keyframes airbnb-turn { to { transform: translateX(-94.4444%); } }
+@keyframes airbnb-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-9%) rotate(-7deg); } 62% { transform: translateY(2%) rotate(5deg); } }
+
+/* Which thing a sign is: a space keeps the sign it was given, drawn as ours; a space with none has one by its place. */
+.airbnb .air-thing:is([data-thing="door"], [data-thing="🏠"], [data-thing="🏡"], [data-thing="🏘️"], [data-thing="🏘"], [data-thing="🚪"], [data-thing="⌂"], [data-thing="🏢"], [data-thing="🛖"], [data-thing="🏚️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/door.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="suitcase"], [data-thing="🧳"], [data-thing="💼"], [data-thing="■"], [data-thing="□"], [data-thing="🏨"], [data-thing="👜"], [data-thing="👝"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/suitcase.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="books"], [data-thing="📚"], [data-thing="📖"], [data-thing="📕"], [data-thing="📗"], [data-thing="📘"], [data-thing="📙"], [data-thing="📓"], [data-thing="🎓"], [data-thing="📝"], [data-thing="✏️"], [data-thing="🏫"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/books.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="lamp"], [data-thing="💡"], [data-thing="🛋️"], [data-thing="🛋"], [data-thing="🔦"], [data-thing="🕯️"], [data-thing="🌙"], [data-thing="🌛"], [data-thing="😴"], [data-thing="🛏️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/lamp.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="plane"], [data-thing="✈️"], [data-thing="✈"], [data-thing="🛫"], [data-thing="🛬"], [data-thing="🚀"], [data-thing="🌍"], [data-thing="🌎"], [data-thing="🌏"], [data-thing="🗺️"], [data-thing="🌐"], [data-thing="✉️"], [data-thing="📨"], [data-thing="📬"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/plane.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="headphones"], [data-thing="🎧"], [data-thing="🎵"], [data-thing="🎶"], [data-thing="🎼"], [data-thing="♪"], [data-thing="♫"], [data-thing="🎹"], [data-thing="🎤"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/headphones.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="kettle"], [data-thing="☕"], [data-thing="☕️"], [data-thing="🍵"], [data-thing="🫖"], [data-thing="🍳"], [data-thing="🥘"], [data-thing="🍲"], [data-thing="🍽️"], [data-thing="🍴"], [data-thing="🍜"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/kettle.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="plant"], [data-thing="🌱"], [data-thing="🌿"], [data-thing="🪴"], [data-thing="🌵"], [data-thing="☘️"], [data-thing="🍀"], [data-thing="🍃"], [data-thing="🌳"], [data-thing="🌲"], [data-thing="🌴"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/plant.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="camera"], [data-thing="📷"], [data-thing="📸"], [data-thing="🎥"], [data-thing="🎬"], [data-thing="📹"], [data-thing="🎞️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/camera.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="bag"], [data-thing="🛍️"], [data-thing="🛍"], [data-thing="🛒"], [data-thing="👗"], [data-thing="👕"], [data-thing="💳"], [data-thing="🏷️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/bag.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="parcel"], [data-thing="📦"], [data-thing="🎁"], [data-thing="📮"], [data-thing="🚚"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/parcel.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="drawer"], [data-thing="🗄️"], [data-thing="🗄"], [data-thing="🗃️"], [data-thing="🗂️"], [data-thing="📁"], [data-thing="📂"], [data-thing="🧾"], [data-thing="📋"], [data-thing="📊"], [data-thing="📈"], [data-thing="💰"], [data-thing="💵"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/drawer.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="easel"], [data-thing="🎨"], [data-thing="🖼️"], [data-thing="🖼"], [data-thing="🖌️"], [data-thing="✍️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/easel.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="signpost"], [data-thing="🪧"], [data-thing="🚏"], [data-thing="📍"], [data-thing="🧭️"], [data-thing="🚩"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/signpost.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="radio"], [data-thing="📻"], [data-thing="📺"], [data-thing="🎙️"], [data-thing="🎙"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/radio.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="roller"], [data-thing="🖍️"], [data-thing="🧹"], [data-thing="🧽"], [data-thing="🪣"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/roller.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="key"], [data-thing="🔑"], [data-thing="🗝️"], [data-thing="🗝"], [data-thing="🔐"], [data-thing="🔒"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/key.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="kite"], [data-thing="🪁"], [data-thing="◆"], [data-thing="◇"], [data-thing="♦"], [data-thing="♦️"], [data-thing="⬥"], [data-thing="🔷"], [data-thing="🔶"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/kite.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="ball"], [data-thing="🏐"], [data-thing="⚽"], [data-thing="⚽️"], [data-thing="🏀"], [data-thing="🎾"], [data-thing="🏈"], [data-thing="⚾"], [data-thing="●"], [data-thing="○"], [data-thing="⬤"], [data-thing="🔴"], [data-thing="🟠"], [data-thing="🟡"], [data-thing="🟢"], [data-thing="🔵"], [data-thing="🟣"], [data-thing="🏖️"], [data-thing="🏃"], [data-thing="🏋️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/ball.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="tent"], [data-thing="⛺"], [data-thing="⛺️"], [data-thing="🏕️"], [data-thing="🏕"], [data-thing="▲"], [data-thing="△"], [data-thing="🔺"], [data-thing="⛰️"], [data-thing="🏔️"], [data-thing="🥾"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/tent.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="heart"], [data-thing="❤️"], [data-thing="❤"], [data-thing="♥"], [data-thing="♥️"], [data-thing="♡"], [data-thing="💖"], [data-thing="💕"], [data-thing="💗"], [data-thing="💘"], [data-thing="🩷"], [data-thing="🧡"], [data-thing="💛"], [data-thing="💚"], [data-thing="💙"], [data-thing="💜"], [data-thing="👨‍👩‍👧"], [data-thing="👨‍👩‍👧‍👦"], [data-thing="👪"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/heart.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="star"], [data-thing="⭐"], [data-thing="⭐️"], [data-thing="★"], [data-thing="☆"], [data-thing="🌟"], [data-thing="✨"], [data-thing="💫"], [data-thing="🎉"], [data-thing="🎂"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/star.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="compass"], [data-thing="🧭"], [data-thing="🔎"], [data-thing="🔍"], [data-thing="🔭"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/compass.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="cog"], [data-thing="⚙️"], [data-thing="⚙"], [data-thing="🛠️"], [data-thing="🛠"], [data-thing="🔧"], [data-thing="🔨"], [data-thing="🧰"], [data-thing="🔩"], [data-thing="🧪"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/cog.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="laptop"], [data-thing="💻"], [data-thing="🖥️"], [data-thing="🖥"], [data-thing="⌨️"], [data-thing="👩‍💻"], [data-thing="👨‍💻"], [data-thing="🧑‍💻"], [data-thing="🤖"], [data-thing="🎮"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/laptop.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="bell"], [data-thing="🔔"], [data-thing="🛎️"], [data-thing="🛎"], [data-thing="⏰"], [data-thing="📣"], [data-thing="📢"], [data-thing="📅"], [data-thing="🗓️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/bell.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+
+/* Large, a still drawing of its own: it comes in with a small bounce where it's shown, and hops where it's pointed at. */
+.airbnb .air-thing.air-large[data-thing="ball"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/ball-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="cog"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/cog-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="compass"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/compass-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="door"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/door-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="drawer"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/drawer-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="easel"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: var(--pic-easel) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="kettle"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/kettle-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="key"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/key-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="kite"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/kite-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="lamp"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/lamp-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="parcel"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: var(--pic-parcel) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="plane"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/plane-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="plant"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/plant-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="radio"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: var(--pic-radio) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="roller"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: var(--pic-roller) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="signpost"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: var(--pic-signpost) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="suitcase"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/suitcase-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large[data-thing="tent"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/tent-large.webp) 50% / contain no-repeat; }
+.airbnb .air-thing.air-large { overflow: visible; }
+
+/* How things come and go: what opens grows from where it was asked for, a sheet comes up and settles, a thing pops. */
+@keyframes airbnb-open { from { opacity: 0; transform: scale(.94); } }
+@keyframes airbnb-gone { to { opacity: 0; } }
+@keyframes airbnb-fade { from { opacity: 0; } }
+@keyframes airbnb-drop { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes airbnb-sheet { 0% { opacity: 0; transform: translateY(36px); } 18% { opacity: 1; transform: translateY(17px); } 36% { transform: translateY(5px); } 54% { transform: translateY(-1.5px); } 74% { transform: translateY(-.8px); } 100% { transform: none; } }
+@keyframes airbnb-pop { 0% { opacity: 0; transform: scale(.7) rotate(-8deg); } 22% { opacity: 1; transform: scale(.92) rotate(-1deg); } 42% { transform: scale(1.06) rotate(3deg); } 64% { transform: scale(.985) rotate(-1deg); } 100% { transform: none; } }
+
+/* What Margin draws itself (themes/README.md): the same black buttons, hairlines and white cards. */
+.arcadia.airbnb {
+  /* (a space with no sign of its own, by its place) */
+  --thing-1: url(images/door.webp);
+  --thing-2: url(images/suitcase.webp);
+  --thing-3: url(images/plant.webp);
+  --thing-4: url(images/camera.webp);
+  --thing-5: url(images/lamp.webp);
+  --thing-6: url(images/ball.webp);
+  --thing-7: url(images/kettle.webp);
+  --thing-8: url(images/tent.webp);
+  --pic-easel: url(images/easel-large.webp);
+  --pic-signpost: url(images/signpost-large.webp);
+  --pic-radio: url(images/radio-large.webp);
+  --pic-parcel: url(images/parcel-large.webp);
+  --pic-roller: url(images/roller-large.webp);
+  --own-paper: var(--a-raised);
+  --own-ink: var(--a-ink);
+  --own-line: var(--a-hair);
+  --own-surface: light-dark(#f7f7f7, #2c2c2c);
+  --own-key: var(--a-black);
+  --own-on-key: var(--a-on-black);
+  --own-lift: var(--a-lift-1);
+  --own-r: 16px;
+  --own-edge: 1px solid var(--a-hair);
+  --own-font: var(--k-font);
+  --own-button: var(--a-fill);
+  --own-on-button: var(--a-ink);
+  --own-main: var(--a-black);
+  --own-on-main: var(--a-on-black);
+  --own-button-r: 8px;
+  --own-button-edge: 0;
+  --own-bar: var(--a-raised);
+  --own-on-bar: var(--a-ink);
+  --drop: conic-gradient(from -45deg at 50% 100%, var(--a-ink) 90deg, transparent 0) no-repeat right 14px center / 10px 5px;
+}
+@layer margin-controls {
+  ::selection { background: light-dark(#ffd1da, #7a1f38); color: light-dark(#222222, #f7f7f7); }
+  input,
+textarea { caret-color: var(--a-red-ink); }
+  select { appearance: none; height: 40px; padding: 0 34px 0 14px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--drop), var(--a-raised); color: var(--a-ink); }
+  select:hover { border-color: var(--a-ink); background: var(--drop), var(--a-raised); }
+  input[type="checkbox"] { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1px solid var(--a-edge); border-radius: 4px; background: none; }
+  input[type="checkbox"]:checked { border-color: var(--a-black); background: var(--a-black); }
+  input[type="checkbox"]::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid transparent; border-width: 0 2px 2px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(42deg); }
+  input[type="checkbox"]:checked::after { border-color: var(--a-on-black); transform: rotate(42deg); }
+  input[type="range"] { appearance: none; height: 32px; background: linear-gradient(var(--a-line), var(--a-line)) no-repeat 50% / 100% 2px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 32px; height: 32px; border: 1px solid var(--a-line); border-radius: 50%; background: light-dark(#ffffff, #f7f7f7); box-shadow: 0 2px 6px rgb(0 0 0 / 14%); }
+}
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 24px; background: var(--a-raised); color: var(--a-ink); box-shadow: var(--a-lift-3); }
+  .ui-bar { align-items: center; min-height: 56px; padding: 0 10px 0 20px; border: 0; border-bottom: 1px solid var(--a-hair); background: none; color: var(--a-ink); }
+  .ui-title { flex: 1; min-width: 0; font: 600 16px/20px var(--k-font); letter-spacing: 0; }
+  .ui-close { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--a-ink); }
+  .ui-close:hover { background: var(--a-fill); }
+  .ui-heading { color: var(--a-ink); font-size: 14px; font-weight: 600; opacity: 1; }
+  .ui-button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--a-fill); color: var(--a-ink); font-weight: 600; box-shadow: none; }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--a-fill-over); color: var(--a-ink); }
+  .ui-main { background: var(--a-black); color: var(--a-on-black); }
+  .ui-main:enabled:hover { background: var(--a-black-over); color: var(--a-on-black); }
+  .ui-danger { background: none; box-shadow: inset 0 0 0 1px var(--a-error); color: var(--a-error); }
+  .ui-danger:enabled:hover { background: var(--a-error); color: var(--a-on-error); }
+  .ui-tool { border-radius: 50%; color: var(--a-ink); }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--a-fill); color: var(--a-ink); }
+  .ui-button:enabled:active,
+.ui-tool:enabled:active { transform: scale(0.97); }
+  .ui-link { color: var(--a-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .ui-link:hover { color: var(--a-gray); }
+  /* A run of choices: a gray pill, the one chosen a white one on it. */
+  .ui-tabs { gap: 0; padding: 4px; border-radius: 24px; background: var(--a-fill); }
+  .ui-tab { border-radius: 20px; background: none; color: var(--a-ink); font-weight: 500; }
+  .ui-tab:hover:not(.ui-on) { background: var(--a-fill-over); color: var(--a-ink); }
+  .ui-tab.ui-on { border-radius: 20px; background: light-dark(#ffffff, #111111); color: var(--a-ink); box-shadow: 0 1px 4px rgb(0 0 0 / 16%); font-weight: 600; }
+  .ui-field { min-height: 48px; padding: 0 16px; border: 1px solid var(--a-edge); border-radius: 12px; background: var(--a-raised); color: var(--a-ink); }
+  .ui-field:hover { background: var(--a-raised); }
+  .ui-field::placeholder { color: var(--a-gray); opacity: 1; }
+  .ui-button:focus-visible,
+.ui-tool:focus-visible,
+.ui-tab:focus-visible,
+.ui-close:focus-visible,
+.ui-row:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+  .ui-field:focus-visible { outline: 2px solid var(--a-ring); outline-offset: -2px; }
+  /* (Over the one after it, which lies close.) */
+  .ui-row:focus-visible,
+.ui-tab:focus-visible { position: relative; z-index: 1; }
+  .ui-button:disabled,
+.ui-tool:disabled { opacity: 0.45; }
+  .ui-card { border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--a-line); background: var(--a-raised); color: var(--a-ink); }
+  .ui-note { color: var(--a-gray); opacity: 1; }
+  .ui-foot { border: 0; border-top: 1px solid var(--a-hair); }
+}
+@layer margin-picker {
+  :host { gap: 14px; width: 332px; padding: 0 20px 20px; }
+  .ui-bar { display: flex; margin: 0 -20px; padding: 0 12px 0 20px; }
+  .ui-close svg { width: 18px; height: 18px; }
+  .ui-list { border-radius: 16px; background: radial-gradient(circle, var(--a-line) 1px, transparent 1.35px) 0 0 / 11px 11px, light-dark(#f7f7f7, #111111); }
+  .appearance { gap: 0; }
+  .appearance button { width: 46px; height: 32px; box-shadow: none; }
+  .appearance button.ui-on { box-shadow: 0 1px 4px rgb(0 0 0 / 16%); }
+  .pm { gap: 4px; }
+  .pm button { width: 32px; height: 32px; margin-top: 4px; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--a-edge); color: var(--a-ink); }
+  .pm button:enabled:hover { background: none; box-shadow: inset 0 0 0 1px var(--a-ink); }
+  .wheel, .own { top: 4px; height: 32px; padding: 0 6px; border-radius: 16px; background: none; box-shadow: inset 0 0 0 1px var(--a-line); color: var(--a-ink); font-weight: 600; }
+  .wheel:hover, .own:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--a-ink); }
+  .picture { gap: 8px; padding: 0; }
+  .picture .thumb { width: 52px; height: 36px; border-radius: 10px; box-shadow: none; }
+  .fits { height: 36px; }
+  .slider { height: 48px; border-radius: 24px; background: none; }
+  .slider path { stroke: var(--a-line); stroke-width: 3; }
+  .slider [m-lit] { stroke: var(--a-black); opacity: 1; }
+  .slider [m-dim] { opacity: 1; }
+  [m-thumb] { width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: light-dark(#ffffff, #f7f7f7); box-shadow: 0 0 0 1px var(--a-line), 0 2px 6px rgb(0 0 0 / 16%); }
+  [m-dot] { background: var(--a-black); }
+  [m-dot]:not([m-on]) { background: var(--a-gray); opacity: 0.4; }
+  [m-face] { box-shadow: none; background-color: var(--a-fill); }
+  [m-shade] { display: none; }
+  [m-pointer] { background: var(--a-black); box-shadow: none; }
+  .controls { gap: 16px; }
+  .foot { justify-content: space-between; margin: 0 -20px -20px; padding: 14px 20px; border-top: 1px solid var(--a-hair); }
+  .foot .all { margin-left: -10px; padding: 0 10px; background: none; color: var(--a-ink); text-decoration: underline; text-underline-offset: 2px; }
+  .foot .all:hover { background: var(--k-hover); }
+  .foot .done { min-width: 88px; min-height: 40px; }
+}
+@layer margin-try-bar {
+  :host { gap: 8px; padding: 10px 10px 10px 22px; border-radius: 32px; background: light-dark(#ffffff, #2c2c2c); box-shadow: 0 0 0 1px rgb(0 0 0 / 6%), 0 8px 28px rgb(0 0 0 / 22%); color: light-dark(#222222, #f7f7f7); font: 500 14px/1.35 var(--k-font); }
+  .ui-title { font: inherit; }
+  .ui-button { height: 40px; padding: 0 16px; border-radius: 20px; font: 600 14px/1 var(--k-font); }
+  .ui-button:first-of-type { background: none; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .ui-main { background: var(--a-main); color: #ffffff; }
+}
+.airbnb .card-edge { box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%)); }

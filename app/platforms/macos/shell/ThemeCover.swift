@@ -149,7 +149,7 @@ final class ThemeCover {
     // CGWindowListCreateImage (public, its Swift name withdrawn from the SDK since macOS 14: looked up by name). An app's
     // own window needs no Screen Recording permission.
     private typealias WindowImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-    private static let windowImage: WindowImage? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage").map { unsafeBitCast($0, to: WindowImage.self) }
+    private static let windowImage: WindowImage? = PublicOnly.on ? nil : dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage").map { unsafeBitCast($0, to: WindowImage.self) }
 
     // The window server's picture of the web view's window as on screen, at its backing scale, cut to the web view's
     // frame in it (its see-through parts kept). Nil: none, or not the window's size (WebKit's snapshot instead).
@@ -405,12 +405,12 @@ final class ThemeCover {
 
     // WebKit's next presentation update of the web view (its private call; without it, the next display frame's). Its
     // window not on screen: at once (nothing of it is seen, and a hidden page may draw nothing for a long while).
-    private static func afterPresentation(_ webView: WKWebView, _ then: @escaping @MainActor () -> Void) {
+    static func afterPresentation(_ webView: WKWebView, _ then: @escaping @MainActor () -> Void) {
         let selector = NSSelectorFromString("_doAfterNextPresentationUpdate:")
         guard webView.window?.occlusionState.contains(.visible) == true else {
             return DispatchQueue.main.async { MainActor.assumeIsolated { then() } }
         }
-        if webView.responds(to: selector) {
+        if !PublicOnly.on, webView.responds(to: selector) {
             let block: @convention(block) () -> Void = { MainActor.assumeIsolated { then() } }
             webView.perform(selector, with: block)
         } else {

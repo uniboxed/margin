@@ -1,0 +1,29 @@
+<m-if test="newSpace">
+  <section class="new-space" data-swipe-pane aria-label="Create a Space">
+    <h2 class="ns-title">Create a Space</h2>
+    <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
+    <div class="ns-field ns-name">
+      <span class="ns-icon-box"><i>[</i><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><b class="ns-plus" aria-hidden="true">+</b><i>]</i></span>
+      <span class="typed"><input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false"><i class="cursor" aria-hidden="true"></i></span>
+    </div>
+    <m-if test="newSpace.hasProfiles">
+      <div class="ns-profile">
+        <span class="ns-label">{{newSpace.placeName}}</span>
+        <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span><b class="ns-chevron" aria-hidden="true">↓</b></button>
+      </div>
+    </m-if>
+    <div class="ns-colors" role="radiogroup" aria-label="Space color">
+      <m-for each="newSpace.colors" as="c">
+        <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-attr:data-paper="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+      </m-for>
+    </div>
+    <div class="ns-actions">
+      <button class="ns-create btn" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create Space</button>
+      <button class="ns-cancel btn" m-action="newSpace.cancel">Cancel</button>
+    </div>
+  </section>
+</m-if>
+
+<!-- A pull past the last space: a yellow + comes out of the frame's side, and turns to the front's color once letting go
+     makes a space. -->
+<div class="pull-new" aria-hidden="true"><span class="pull-button">+</span></div>

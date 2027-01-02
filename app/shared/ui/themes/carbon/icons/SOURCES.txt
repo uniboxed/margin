@@ -1,0 +1,4 @@
+Icons (icons.svg), drawn for Margin on 2026-12-28, each on a grid of 16 by 16: one thin line with square ends and sharp
+corners, its small marks squares. None is copied from Carbon's own set.
+
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

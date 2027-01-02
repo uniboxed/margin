@@ -1,0 +1,7 @@
+---
+const songs = [['Low tide', '4:10'], ['Harbor lights', '3:42'], ['The long way round', '5:05'], ['Salt', '2:58'], ['Your brother’s van', '3:30'], ['Someone else’s summer', '4:44'], ['Low tide, again', '6:20']];
+---
+<div class="app music"><aside><div class="tools"></div><h4>Library</h4><ul><li>Songs</li><li class="now">Albums</li><li>Lists</li></ul><h4>Lists</h4><ul><li>For the van</li><li>Rain</li><li>Loud</li></ul></aside>
+  <section><div class="tools"><svg class="fill" width="104" height="22" viewBox="0 0 104 22" aria-hidden="true"><path d="M24 4.500v13L14 11zM12 4.500h2.500v13H12zM44 3v16h4.500V3zM53 3v16h4.500V3zM80 4.500v13l10-6.500zM89.500 4.500H92v13h-2.500z"/></svg><div class="play"><b>Low tide</b><span>The Low Tides</span><i><u></u></i></div><span class="far"></span></div>
+    <div class="album"><svg viewBox="0 0 300 300" aria-hidden="true"><rect width="300" height="300" rx="16" fill="#123a4c"/><circle cx="206" cy="104" r="52" fill="#ffb44a"/><path d="M0 190q37-22 75 0t75 0 75 0 75 0v110H0z" fill="#1f7a8c"/><path d="M0 228q37-22 75 0t75 0 75 0 75 0v72H0z" fill="#0d2b39"/></svg><div><h2>Salt Water</h2><p>The Low Tides</p><p class="s">7 songs, 30 minutes</p></div></div>
+    <ol>{songs.map(([n, t], i) => <li class={i ? '' : 'now'}><span>{i + 1}</span><b>{n}</b><span>{t}</span></li>)}</ol></section></div>

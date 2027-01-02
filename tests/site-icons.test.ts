@@ -65,14 +65,18 @@ test('an icon link: the page\'s own host over http or https; another host https 
 
 // What iconData keeps (ported from icons-titles' "each kind of site icon is kept"). Node has no OffscreenCanvas, so the
 // shrink to 32 × 32 falls back to the original bytes when they're small enough; the shrink itself is the browsers'.
-test('an icon\'s data: a data: image kept within its cap, a larger one refused', async () => {
+test('an icon\'s data: a data: image kept within its cap, a larger one shrunk as a fetched one is, or refused', async () => {
   fetched = [];
   answer = () => new Response('', { status: 404 });
   const small = `data:image/png;base64,${'A'.repeat(1000)}`;
   assert.equal(await iconData('https://d1.test', small), small, 'kept as it is');
   const big = `data:image/png;base64,${'A'.repeat(Math.ceil(I.MAX_STORED * 1.4) + 10)}`;
-  assert.equal(await iconData('https://d2.test', big), null, 'over the cap: refused (and no /favicon.ico either)');
-  assert.deepEqual(fetched, ['https://d2.test/favicon.ico'], 'a data: URL is never fetched');
+  assert.equal(await iconData('https://d2.test', big), null, 'over the cap, and no image: refused (and no /favicon.ico either)');
+  assert.deepEqual(fetched, [big, 'https://d2.test/favicon.ico'], 'its bytes read, to be shrunk');
+  fetched = [];
+  const huge = `data:image/png;base64,${'A'.repeat(Math.ceil(I.MAX_DOWNLOAD * 1.4) + 10)}`;
+  assert.equal(await iconData('https://d3.test', huge), null, 'over what is ever downloaded: not read at all');
+  assert.deepEqual(fetched, ['https://d3.test/favicon.ico']);
 });
 
 test('an SVG icon is kept as it is (never shrunk to a bitmap)', async () => {

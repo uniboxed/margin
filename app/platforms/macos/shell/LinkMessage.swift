@@ -70,8 +70,9 @@ enum LinkMessage {
     struct Hello: Equatable {
         let epoch: String
         let profile: String // the browser profile this copy runs in (one link per profile)
-        let browser: String // "safari", "chrome", "edge"
+        let browser: String // its id (app/engines/browsers)
         let ext: String? // the extension's version
+        var build: Int? = nil
         let owner: Bool // the copy in charge of the state in its profile
         let instanceId: String?
         let origin: String? // the copy whose ids the state has
@@ -79,6 +80,10 @@ enum LinkMessage {
         let pid: Int? // the browser's process, if the copy knows it (Chrome's relay helper does)
         // What the copy says of a time its link was off (its socket guard, background/link.ts), for the log.
         var socketsOff: String? = nil
+        // Whether the person lets the copy into its browser's private windows; nil: it doesn't say.
+        var privateAccess: Bool? = nil
+        // The oldest Margin the copy works with, where it needs a newer one than 0.2.0 (ShellUpdates.met).
+        var needsApp: String? = nil
 
         // The link's key: one link per browser profile.
         var key: String { "\(browser):\(profile)" }
@@ -89,6 +94,9 @@ enum LinkMessage {
             self.init(epoch: epoch, profile: profile, browser: browser, ext: h["ext"] as? String, owner: h["owner"] as? Bool == true,
                       instanceId: h["instanceId"] as? String, origin: h["origin"] as? String, since: num(h["since"]), pid: int(h["pid"]),
                       socketsOff: h["socketsOff"] as? String)
+            build = int(h["build"])
+            privateAccess = h["privateAccess"] as? Bool
+            needsApp = h["needsApp"] as? String
         }
 
         init(epoch: String, profile: String, browser: String, ext: String?, owner: Bool, instanceId: String?, origin: String?, since: Double?, pid: Int?, socketsOff: String? = nil) {
@@ -216,80 +224,5 @@ enum AppMessage {
     // The message's text as the core writes it now; nil if it isn't JSON or would be over 1 MB (the tests').
     func encode() -> String? {
         (LinkCore.protocolCall(["type": "encode", "message": core, "at": (Date().timeIntervalSince1970 * 1000).rounded()]) as? JSONObject)?["text"] as? String
-    }
-}
-
-// ---- Requests to a copy about its windows, and their answers (docs/PROTOCOL.md): the core's (protocol.rs) ----
-
-// A window request to a copy with a deadline (the hosted Safari window into full screen or out of it:
-// HostedSession.safariFullScreen), as a `req`'s type and payload. `notAfter` is milliseconds since 1970 (the app and
-// its copies read the same clock): a copy that gets the request after it makes no windows call and answers
-// { refused: 'late' }.
-enum HandoffRequest {
-    enum State: String { case fullscreen, normal }
-
-    // A window to full screen and focused, or to normal without taking focus. Answered as soon as Safari took the ask
-    // (`land: false`): what the window did is read from the window server (HostEngine), never from Safari's word.
-    case setWindowState(windowId: Int, state: State, focused: Bool = false, notAfter: Double)
-
-    private var built: JSONObject {
-        switch self {
-        case .setWindowState(let id, let state, let focused, let notAfter):
-            return LinkCore.protocolCall(["type": "setWindowState", "windowId": id, "state": state.rawValue, "focused": focused, "notAfter": notAfter, "land": false]) as? JSONObject ?? [:]
-        }
-    }
-
-    var type: String { built["type"] as? String ?? "setWindowState" }
-    var payload: JSONObject { built["payload"] as? JSONObject ?? [:] }
-}
-
-// What a windows call answered (setWindowState, closeWindow: the reply's `result`), as the core read it.
-// `busy` and `refused` mean the copy made no windows call: nothing changed, and a `busy` is evidence
-// that an earlier call for that window is stuck (behind a hung tab).
-enum WindowCallAnswer: Equatable {
-    case asked(windowId: Int, state: String) // setWindowState with `land: false`: Safari took the ask (no word on the state)
-    case landed(windowId: Int, state: String, at: Double) // setWindowState: Safari says the window is in that state (landedAt)
-    case timedOut(windowId: Int, state: String) // setWindowState: asked, not in that state within 3 s
-    case busy // another windows call for that window was still pending
-    case refused(why: String, pastMs: Double?) // `late`: it came past its notAfter (by pastMs)
-    case done(state: String?) // closeWindow's answer (nothing)
-
-    init(_ result: JSONObject) {
-        let a = LinkCore.protocolCall(["type": "windowCall", "result": result]) as? JSONObject ?? [:]
-        let id = int(a["windowId"]) ?? 0
-        let state = a["state"] as? String ?? ""
-        switch a["answer"] as? String {
-        case "asked": self = .asked(windowId: id, state: state)
-        case "landed": self = .landed(windowId: id, state: state, at: num(a["at"]) ?? 0)
-        case "timedOut": self = .timedOut(windowId: id, state: state)
-        case "busy": self = .busy
-        case "refused": self = .refused(why: a["why"] as? String ?? "", pastMs: num(a["pastMs"]))
-        default: self = .done(state: a["state"] as? String)
-        }
-    }
-
-    // Whether the copy called Safari for it.
-    var called: Bool {
-        switch self {
-        case .busy, .refused: false
-        case .asked, .landed, .timedOut, .done: true
-        }
-    }
-}
-
-// What newWindow answered: the new window, and its bounds as Safari gave them (points from the top left of
-// the main display, as the windows list has them), as the core read it. An older copy sends no bounds.
-struct SpaceWindowAnswer: Equatable {
-    let windowId: Int
-    let bounds: CGRect?
-
-    init?(_ result: JSONObject) {
-        guard let a = LinkCore.protocolCall(["type": "spaceWindow", "result": result]) as? JSONObject, let windowId = int(a["windowId"]) else { return nil }
-        self.windowId = windowId
-        if let b = a["bounds"] as? JSONObject, let x = num(b["x"]), let y = num(b["y"]), let w = num(b["width"]), let h = num(b["height"]) {
-            bounds = CGRect(x: x, y: y, width: w, height: h)
-        } else {
-            bounds = nil
-        }
     }
 }

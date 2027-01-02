@@ -1,0 +1,40 @@
+/* Settings: a game's Options. Its categories in a window of commands, the one chosen in the window beside it, each with its
+   name on a plate over the frame. */
+.pixel .settings-page { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: clamp(228px, 28%, 240px) minmax(0, 1fr); gap: 0; background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px, var(--bg); color: var(--fg); font: 15px/20px var(--k-font); }
+.pixel .settings-nav { position: relative; box-sizing: border-box; max-height: 100%; padding: 20px 0 28px 24px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
+.pixel :is(.settings-title, .pane-title) { position: relative; z-index: 1; width: fit-content; max-width: calc(100% - 20px); box-sizing: border-box; height: 32px; margin: 0 0 -14px 12px; padding: 0 10px; overflow: hidden; background: var(--plate); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); color: #fff; font: 400 20px/31px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.pixel .settings-title { background: light-dark(#2b2340, #5a549a); }
+.pixel .px-options { margin: 0 2px 0 0; padding: 24px 6px 10px; background: var(--card); box-shadow: var(--edge), inset 0 0 0 2px var(--card), inset 0 0 0 4px var(--inner); }
+.pixel .settings-categories { margin: 0; padding: 0; list-style: none; }
+.pixel .settings-search { display: flex; align-items: center; gap: 6px; height: 30px; margin: 0 2px 8px; padding: 0 6px; background: var(--slot); box-shadow: inset 0 4px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); cursor: text; }
+.pixel .settings-search svg.k-i { flex: none; width: 18px; height: 18px; }
+.pixel .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; caret-color: var(--accent); font: inherit; }
+.pixel .settings-search input::placeholder { color: var(--muted); opacity: 1; }
+.pixel .settings-search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.pixel .settings-category { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 8px 0 22px; border: 0; border-radius: 0; background: none; color: var(--fg); font: inherit; text-align: left; cursor: default; }
+.pixel .settings-category::before { content: ""; position: absolute; left: 8px; top: 10px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
+.pixel .settings-category:hover { background: var(--k-hover); }
+.pixel .settings-category:hover::before { visibility: inherit; opacity: .38; }
+.pixel .settings-category.selected { background: var(--k-active); }
+.pixel .settings-category.selected::before { visibility: inherit; opacity: 1; }
+.pixel .settings-category:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pixel .category-icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
+.pixel .category-icon svg.k-i { width: 18px; height: 18px; }
+.pixel .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .settings-pane { padding: 20px 24px 40px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
+.pixel .settings-pane > * { max-width: 680px; margin-inline: auto; }
+.pixel .settings-pane .pane-title { max-width: min(660px, 100% - 20px); margin-left: max(12px, 50% - 328px); }
+.pixel .beta { display: inline-block; padding: 0 5px; background: color-mix(in srgb, currentColor 12%, transparent); font: inherit; line-height: 18px; vertical-align: baseline; }
+.pixel .pane-help { position: relative; box-sizing: border-box; margin: 0 auto 24px; padding: 26px 34px 12px 18px; background: var(--card); box-shadow: var(--edge), inset 0 0 0 2px var(--card), inset 0 0 0 4px var(--inner); }
+.pixel .pane-help:empty { height: 28px; padding: 0; }
+.pixel .settings-pane .settings-slot { display: block; }
+/* A small window: the categories in columns over what's chosen. */
+@container (max-width: 600px) {
+  .pixel .settings-page { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .pixel .settings-nav { padding: 14px 18px 4px; }
+  .pixel .px-options { padding: 22px 8px 8px; }
+  .pixel .settings-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+  .pixel .settings-category { height: 28px; }
+  .pixel .settings-category::before { top: 7px; }
+  .pixel .settings-pane { padding: 14px 18px 32px; }
+}

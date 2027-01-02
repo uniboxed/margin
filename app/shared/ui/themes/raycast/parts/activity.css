@@ -1,0 +1,33 @@
+/* Media, Downloads and the pages visited: one list in sections, in the Library or in a window of its own. */
+@layer margin-activity {
+  .ui-list { padding: 0 0 10px; }
+  .ui-heading { height: auto; margin: 0; padding: 12px 9px 4px; background: none; color: var(--k-surface-muted); font: 500 11.500px/16px var(--k-font); }
+  .ui-card { border: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--own-line); }
+  .ui-card:focus-visible { outline: 0; box-shadow: var(--focus); }
+  .ui-row { gap: 11px; min-height: 46px; padding: 5px 9px; border: 0; border-radius: 9px; font: 500 13px/18px var(--k-font); }
+  .ui-row strong { font-weight: 500; }
+  .ui-row small { margin: 0; font: 400 11.500px/15px var(--k-font); }
+  .ui-row:hover { background: var(--k-select); }
+  .ui-row:active { background: var(--k-press); }
+  .ui-row:focus-visible { outline: 0; box-shadow: inset var(--focus); }
+  .row, .visit { border: 0; border-radius: 9px; }
+  b { width: 28px; height: 28px; border-radius: 8px; background: var(--k-select); font-size: 14px; font-weight: 500; }
+  .bar { height: 2px; border-radius: 1px; background: var(--k-select); }
+  .bar i { border-radius: 1px; background: var(--accent); }
+  .ui-foot { border: 0; }
+  .empty svg { width: 52px; height: 52px; margin: 0 0 16px; padding: 13px; border-radius: 14px; background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #63636c; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 24%); color: #ffffff; opacity: 1; }
+  .empty strong, .note strong { font: 600 14px/20px var(--k-font); }
+  dialog:not(.docked) .ui-bar { height: auto; padding: 13px 14px 9px 18px; }
+  dialog:not(.docked) .ui-list { padding-inline: 8px; }
+  /* (The list a little wider than the field each way, as the archive's.) */
+  dialog.docked { overflow: visible; }
+  .docked .ui-window { width: calc(100% + 16px); max-width: none; margin: 0 -8px; background: none; box-shadow: none; }
+  .docked .ui-list { padding: 0 0 12px; scrollbar-width: none; }
+  .docked .ui-heading { height: 32px; margin: 0; padding: 7px 9px 0; }
+  .docked .grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); padding: 0 8px 8px; }
+  .docked .ui-row { gap: 9px; min-height: 46px; padding: 0 9px 0 7px; font: 500 13px/18px var(--k-font); }
+  .docked .ui-row:is(:focus-visible, :hover) small { color: color-mix(in srgb, var(--k-surface-fg) 20%, var(--k-surface-muted)); }
+  .docked .ui-row b { width: 24px; height: 24px; border-radius: 7px; background: var(--k-select); }
+  .docked .ui-foot, .docked nav { gap: 2px; padding: 8px; }
+  .docked .ui-tab { padding: 0 8px; white-space: nowrap; }
+}

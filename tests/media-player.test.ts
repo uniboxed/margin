@@ -61,6 +61,9 @@ test('mini player: Margin.app\'s sources (a list, by the UI\'s numbers): the one
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media }, now: 2000 });
   assert.equal(vm.media?.tabId, 5, 'the tab in front (3) skipped; playing (5, 6) before paused (4); the newest first');
   assert.equal(vm.media?.artwork, PNG);
+  // Under the pointer (or the keys) they stay as they were drawn: one paused there is played again at the same spot.
+  const order = (mediaOrder: string[] | null) => buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, theme: { id: 'arcadia' }, media, mediaOrder } as never, now: 2000 }).mediaDeck.map((m) => m.tabId);
+  assert.deepEqual([order(null), order(['tab:4', 'tab:5']), order(['tab:9'])], [[5, 6, 4], [4, 5, 6], [5, 6, 4]], 'one that starts meanwhile after them');
   const only6 = buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media: [src(6, { artwork: 'https://x.example/a.jpg' })] }, now: 2000 });
   assert.equal(only6.media?.artwork, null, 'an address never reaches the theme: only a data URL');
   const paused = buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media: [src(4, { playing: false, pausedAt: 1000 })] }, now: 1000 + PAUSE_GRACE_MS });
@@ -68,6 +71,9 @@ test('mini player: Margin.app\'s sources (a list, by the UI\'s numbers): the one
   assert.equal(buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media: [src(4, { playing: false, pausedAt: 1000 })] }, now: 1001 + PAUSE_GRACE_MS }).media, null, '…gone after');
   assert.equal(PAUSE_GRACE_MS, 30_000);
   assert.equal(selectBackgroundMedia([src(3)], { activeTabId: 3 }), null);
+  // Every page in sight, a split's panes, not only the one with the focus.
+  assert.equal(selectBackgroundMedia([src(3)], { activeTabId: 2, activeTabIds: [2, 3] }), null);
+  assert.equal(selectBackgroundMedia([src(3)], { activeTabIds: [2] })?.tabId, 3);
 });
 
 test('mini player: the copy\'s sources: a report pushed for its tab\'s window with its item; paused, 30 s on one timer, then gone; nothing scheduled while nothing is paused', () => {
@@ -126,6 +132,23 @@ test('mini player: a tab closed or its page left goes at once; its mute and Safa
   const before = pushed.length;
   hub.tellAll();
   assert.equal(pushed.length, before + 1);
+});
+
+test('mini player: a tab in another window (an item\'s, made anew with its browser\'s toolbar): told there with its item, then its old window has none', () => {
+  const pushes: any[] = [];
+  const hub = createMediaHub({ push: (w, m) => { pushes.push([w, m.sources.map((x) => [x.tabId, x.itemId, x.playing])]); }, itemOf: () => 'i1', artwork: async () => null });
+  hub.report({ id: 1, windowId: 10, url: 'https://a.example/', title: 'A' }, { playing: true });
+  pushes.length = 0;
+  hub.moved(1, 11);
+  assert.deepEqual(pushes, [[11, [[1, 'i1', true]]], [10, []]]);
+  // There already, a tab that plays nothing, no window said: nothing.
+  hub.moved(1, 11);
+  hub.moved(2, 12);
+  hub.moved(1, undefined);
+  assert.equal(pushes.length, 2);
+  // Its mute since is said for the window it's in.
+  hub.muted(1, true);
+  assert.equal(pushes.at(-1)![0], 11);
 });
 
 test('mini player: artwork from an address is read in the background, never waited for, kept per address (the last 16)', async () => {

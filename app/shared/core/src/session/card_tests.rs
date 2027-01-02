@@ -128,6 +128,43 @@ fn a_pages_click_answered_at_once_then_the_card_laid_out_at_its_rect_the_page_to
     assert_eq!(s.core().card_url("s-default").as_deref(), Some("https://docs.example.org/guide"));
 }
 
+// The engine couldn't show the card (its window not placed: the real Mac 2026-12-18 23:43, three links clicked and lost,
+// the screen left on Safari's): its page opened as a new tab of its space instead, shown in the window, never dropped.
+#[test]
+fn a_card_the_engine_couldnt_show_opens_its_page_as_a_tab_of_its_space() {
+    let (s, world, lib) = hosted();
+    let msg = json!({ "id": "peek-1", "url": "https://docs.example.org/guide", "notAfter": later() });
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": msg }));
+    let mut failing = |c: &Command| match c {
+        Command::Engine { op, args } if op == "setLayout" => {
+            let mut rows = vec![json!(["safari:s-default", { "shown": "safari:s-default", "placed": true }, "shown"])];
+            if json::array(args.get("extras")).is_some_and(|e| !e.is_empty()) {
+                rows.push(json!(["safari:s-default#card", { "failed": "windowMode", "why": "Could not safely place this app in Margin." }, "failed"]));
+            }
+            json!({ "results": rows })
+        }
+        c => super::requests_tests::usual(c),
+    };
+    pump(&s, &world, out, &mut failing);
+    let done = s.done();
+    let item = done
+        .iter()
+        .find_map(|l| l.strip_prefix("Preview: its page opened as item ")?.strip_suffix(" instead").map(str::to_string))
+        .unwrap_or_else(|| panic!("its page an item: {done:?}"));
+    let made = lib.lib.item("tabs", &item).expect("the library's");
+    assert_eq!(
+        (made["url"].clone(), made["spaceId"].clone()),
+        (json!("https://docs.example.org/guide"), json!("home"))
+    );
+    assert!(s.core().card("s-default").is_none(), "no card left");
+    assert!(
+        done.contains(&"Preview: the card wasn't shown (refused or failed: see the layout's line)".to_string()),
+        "{done:?}"
+    );
+    assert!(done.contains(&format!("{item}: shown in Safari window 90")), "shown in main's window: {done:?}");
+    assert!(!pushes(&acts(&world)).iter().any(|p| p["type"] == json!("toast")), "no toast: it opened");
+}
+
 #[test]
 fn refusals_said_in_the_swifts_words_and_answered_no() {
     let (s, world, _) = hosted();
@@ -255,7 +292,11 @@ fn split_the_preview_beside_its_opener_in_one_edit() {
     assert_eq!(lib.lib.live("tabs").len(), 1);
     lib.put("spaces", "home", json!({ "name": "Home", "profile": "" }));
     assert_eq!(ask(), true, "{:?}", s.done());
-    assert!(s.core().open_card_in(1).is_none());
+    assert!(
+        s.core().card("s-default").is_none(),
+        "gone for good, not hidden for its opener's next pick: {:?}",
+        s.done()
+    );
     let groups = lib.lib.live("splits");
     let panes = groups.values().next().unwrap()["panes"].as_array().unwrap();
     assert_eq!(panes[0], "t-b1");
@@ -559,7 +600,15 @@ fn an_edge_cards_expand_falls_back_to_a_popup_around_its_tab_then_its_address() 
     pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
     let out = peek(&s, "expand", json!({ "window": 1 }));
     let item = s.core().requested_in(1).unwrap();
-    let seen = pump(&s, &world, out, &mut edge_laid_out(&world, false, true));
+    // (The item's own popup, 96, made by its copy as the engine opens it.)
+    let mut answers = edge_laid_out(&world, false, true);
+    let seen = pump(&s, &world, out, &mut |c| {
+        if matches!(c, Command::Engine { op, .. } if op == "open") {
+            s.core().edit(Field::SafariWindows, |st| st.item_windows.insert(item.clone(), ("p-e1".into(), 96)));
+        }
+        answers(c)
+    });
+    assert_eq!((s.core().shown_in(1).as_ref(), s.core().card_item(1)), (Some(&item), None), "{:?}", s.done());
     let promotes: Vec<Value> = seen
         .iter()
         .filter_map(|c| match c {
@@ -580,7 +629,7 @@ fn an_edge_cards_expand_falls_back_to_a_popup_around_its_tab_then_its_address() 
     );
     assert_eq!(s.core().safari_window("p-e1", Role::Card), Some(95), "still the card's");
 
-    let out = edge_click(&s, 91);
+    let out = edge_click(&s, 96);
     pump(&s, &world, out, &mut edge_laid_out(&world, false, false));
     let out = peek(&s, "expand", json!({ "window": 1 }));
     let seen = pump(&s, &world, out, &mut edge_laid_out(&world, false, false));
@@ -649,7 +698,7 @@ fn a_web_addresss_host_as_foundation_says_it() {
     assert_eq!(card_item("p"), "card:p");
 }
 
-// ---- a link from another app while Margin is in front (links.rs `open_link_from`; Tirth, 2026-12-05) ----
+// ---- a link from another app while Margin is in front (links.rs `open_link_from`; 2026-12-05) ----
 
 fn outside_link(s: &Session, world: &World, url: &str, front: &str) -> Vec<Command> {
     let args = json!({ "url": url, "window": null, "front": front, "area": { "x": 0, "y": 33, "width": 1512, "height": 949 } });
@@ -693,6 +742,38 @@ fn an_outside_link_a_rule_sends_elsewhere_opens_in_the_card_its_expand_into_the_
     let seen = outside_link(&s, &world, "https://github.com/uniboxed/margin", "margin");
     assert_eq!(way(&seen), json!("card"));
     assert_eq!(s.core().card("s-default").and_then(|c| c.space).as_deref(), Some("work"));
+}
+
+// A space of another browser's with no profile named, as one is until the person picks it: the browser's first linked copy,
+// never Safari (it was started for one, 2026-12-27); that browser not linked: an item, which starts it.
+#[test]
+fn an_outside_link_in_a_space_of_another_browsers_opens_there_never_in_safari() {
+    for (linked, named) in [(true, Value::Null), (true, json!("p-e1")), (false, Value::Null)] {
+        let (s, world, lib) = edge_hosted();
+        s.input(&json!({ "type": "options", "options": { "anyBrowserProfile": true } }));
+        s.core().edit(Field::SafariWindows, |st| st.web_browsers.clear());
+        lib.put("spaces", "home", json!({ "name": "Home", "profile": named, "browser": "edge" }));
+        if !linked {
+            world.profiles.borrow_mut().clear();
+        }
+        let args = json!({ "url": "https://docs.example.org/from-mail", "window": null, "front": "margin" });
+        let out = s.input(&json!({ "type": "call", "id": 7, "flow": "openLink", "args": args }));
+        let seen = pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+        assert_eq!(way(&seen), json!(if linked { "card" } else { "item" }), "{:?}", s.done());
+        assert!(s.core().card("s-default").is_none() && s.core().card("default").is_none(), "Safari left alone");
+        assert_eq!(s.core().card("p-e1").is_some_and(|c| c.open), linked);
+
+        // Quick Tab's choice, the same.
+        let (s, world, lib) = edge_hosted();
+        s.input(&json!({ "type": "options", "options": { "anyBrowserProfile": true } }));
+        lib.put("spaces", "home", json!({ "name": "Home", "profile": named, "browser": "edge" }));
+        if !linked {
+            world.profiles.borrow_mut().clear();
+        }
+        s.core().little_arc_go(Some(1), "https://docs.example.org/quick", Some("home"));
+        assert_eq!(s.core().card("p-e1").is_some_and(|c| c.open), linked);
+        assert!(s.core().card("s-default").is_none() && s.core().card("default").is_none());
+    }
 }
 
 #[test]
@@ -827,4 +908,133 @@ fn hidden_with_its_opener_it_comes_back_as_a_card_does_not_out_of_its_link() {
     s.core().card_leaving(1, Some("b2"));
     let c = s.core().card("s-default").expect("kept");
     assert!(!c.open && c.from.is_none() && !c.growing);
+}
+
+/// `hosted`, its page in a split with an app, `a2`.
+fn hosted_beside() -> (Session, Rc<World>, Rc<TestLibrary>) {
+    let (s, world, lib) = hosted();
+    let app = json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" }, "title": "", "spaceId": "home" });
+    lib.put("tabs", "a2", app);
+    lib.put("splits", "sp", json!({ "panes": ["b1", "a2"] }));
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("b1".into(), Rect::new(260.0, 8.0, 618.0, 933.0)), ("a2".into(), Rect::new(886.0, 8.0, 618.0, 933.0))],
+    ));
+    (s, world, lib)
+}
+
+#[test]
+fn hidden_with_its_split_it_comes_back_over_it_with_either_pane_picked() {
+    for pick in ["b1", "a2"] {
+        let (s, world, _) = hosted_beside();
+        let show = || {
+            let request = json!({ "type": "showSplit", "splitId": "sp", "item": pick, "windowId": 1 });
+            s.input(&json!({ "type": "library", "request": request }))
+        };
+        let mut answers = super::layouts_tests::laid_out(&[]);
+        pump(&s, &world, show(), &mut answers);
+        let msg = json!({ "id": "g-9", "url": "https://docs.example.org/guide", "notAfter": later() });
+        let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": msg }));
+        pump(&s, &world, out, &mut answers);
+        assert_eq!(s.core().card("s-default").map(|c| (c.open, c.opener)), Some((true, "b1".into())));
+        // (Another item in front, then the split again: the card came back over a page alone only.)
+        s.core().card_leaving(1, Some("x"));
+        assert!(!s.core().card("s-default").expect("kept").open);
+        s.core().edit(Field::Shown, |st| st.shown.insert(1, "x".into()));
+        pump(&s, &world, show(), &mut answers);
+        assert!(s.core().card("s-default").expect("kept").open, "back over the split, {pick} picked: {:?}", s.done());
+    }
+}
+
+// (It came straight back over both panes, with the keys, at every pick of the other one.)
+#[test]
+fn over_a_split_in_front_the_other_pane_picked_puts_it_away_and_its_own_brings_it_back() {
+    let (s, world, _) = hosted_beside();
+    let pick = |item: &str| {
+        let request = json!({ "type": "showSplit", "splitId": "sp", "item": item, "windowId": 1 });
+        pump(
+            &s,
+            &world,
+            s.input(&json!({ "type": "library", "request": request })),
+            &mut super::layouts_tests::laid_out(&[]),
+        );
+        (s.core().card("s-default").map(|c| c.open), s.core().shown_in(1))
+    };
+    pick("b1");
+    let msg = json!({ "id": "g-9", "url": "https://docs.example.org/guide", "notAfter": later() });
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": msg }));
+    pump(&s, &world, out, &mut super::layouts_tests::laid_out(&[]));
+    assert_eq!(s.core().card("s-default").map(|c| c.open), Some(true));
+    assert_eq!(pick("a2"), (Some(false), Some("a2".into())), "the other pane: away");
+    assert_eq!(pick("a2"), (Some(false), Some("a2".into())), "... and stays away");
+    assert_eq!(pick("b1"), (Some(true), Some("b1".into())), "its opener again: back over it");
+    assert_eq!(pick("b1"), (Some(false), Some("b1".into())), "its opener picked with it up: away");
+}
+
+// (Panes swapped, side by side or stacked, from a row's menu: the card went for good unless its own page was the one in use.)
+#[test]
+fn over_a_split_arranged_anew_it_comes_back_whichever_pane_is_in_use() {
+    for used in ["b1", "a2"] {
+        let (s, world, _) = hosted_beside();
+        let mut answers = super::layouts_tests::laid_out(&[]);
+        let mut show = |item: Option<&str>| {
+            let mut request = json!({ "type": "showSplit", "splitId": "sp", "windowId": 1 });
+            if let Some(item) = item {
+                request["item"] = json!(item);
+            }
+            pump(&s, &world, s.input(&json!({ "type": "library", "request": request })), &mut answers);
+            (s.core().card("s-default").map(|c| c.open), s.core().shown_in(1))
+        };
+        show(Some("b1"));
+        let msg = json!({ "id": "g-9", "url": "https://docs.example.org/guide", "notAfter": later() });
+        let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": msg }));
+        pump(&s, &world, out, &mut super::layouts_tests::laid_out(&[]));
+        s.core().card_leaving(1, Some("x"));
+        s.core().edit(Field::Shown, |st| st.shown.insert(1, "x".into()));
+        assert_eq!(
+            show(Some(used)),
+            (Some(true), Some(used.into())),
+            "{used}: the split in front again, the card with it"
+        );
+        assert_eq!(show(None), (Some(true), Some(used.into())), "{used}: its panes swapped: the card over it still");
+        // (Twice, the second before the first is laid out: the pane moved by its keys.)
+        let edit = json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "windowId": 1 } });
+        let first = s.input(&edit);
+        s.input(&edit);
+        pump(&s, &world, first, &mut answers);
+        assert_eq!(s.core().card("s-default").map(|c| c.open), Some(true), "{used}: twice in a row: over it still");
+    }
+}
+
+#[test]
+fn over_a_split_that_loses_another_pane_it_comes_back() {
+    let (s, world, lib) = hosted_beside();
+    let app = json!({ "target": { "kind": "app", "bundleId": "com.c", "name": "C" }, "title": "", "spaceId": "home" });
+    lib.put("tabs", "c3", app);
+    lib.put("splits", "sp", json!({ "panes": ["b1", "a2", "c3"] }));
+    let panes = |names: &[&str]| {
+        let boxes = names.iter().enumerate();
+        let boxes =
+            boxes.map(|(i, n)| (n.to_string(), Rect::new(260.0 + 412.0 * i as f64, 8.0, 404.0, 933.0))).collect();
+        *world.panes.borrow_mut() = Some(("sp".into(), boxes));
+    };
+    panes(&["b1", "a2", "c3"]);
+    let mut answers = super::layouts_tests::laid_out(&[]);
+    let show =
+        json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "b1", "windowId": 1 } });
+    pump(&s, &world, s.input(&show), &mut answers);
+    let msg = json!({ "id": "g-9", "url": "https://docs.example.org/guide", "notAfter": later() });
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": msg }));
+    pump(&s, &world, out, &mut answers);
+    // (The pane in use isn't the card's opener.)
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "a2".into()));
+    assert_eq!(s.core().layouts_with("c3"), [1], "all three laid out: {:?}", s.done());
+    assert_eq!(s.core().card("s-default").map(|c| (c.open, c.opener)), Some((true, "b1".into())));
+    lib.put("splits", "sp", json!({ "panes": ["b1", "a2"] }));
+    panes(&["b1", "a2"]);
+    let close =
+        json!({ "type": "library", "request": { "type": "closeTab", "item": "c3", "next": null, "windowId": 1 } });
+    pump(&s, &world, s.input(&close), &mut answers);
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a2"), "the pane in use stays so");
+    assert_eq!(s.core().card("s-default").map(|c| c.open), Some(true), "the card over the split still: {:?}", s.done());
 }

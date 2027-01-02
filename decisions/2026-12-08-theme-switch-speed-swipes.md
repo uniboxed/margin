@@ -1,13 +1,13 @@
 # A theme switch's picture from the window server; one swipe, one space; only the last theme of a fast swipe drawn (`fix/theme-switch-speed-swipes`, 2026-12-08)
 
-Follows `decisions/2026-12-08-theme-switch-memory.md` (the picture is Margin.app's own cover), after Tirth tried it the
+Follows `decisions/2026-12-08-theme-switch-memory.md` (the picture is Margin.app's own cover), after it was tried the
 same evening.
 
-**What he saw.**
+**What was seen.**
 1. The switch was a bit slower than before.
 2. One swipe sometimes went on, slowly, to a second space.
 3. A fast swipe through several spaces showed each theme in between.
-4. He asked for no transition when the first and last spaces share a theme, and for memory to stay low.
+4. Also asked for: no transition when the first and last spaces share a theme, and memory that stays low.
 
 **1. Slower: WebKit's snapshot.** Margin.app's log had "theme cover: up in 44–154 ms (3024×1898)" each switch, and
 "theme … drawn in 70–202 ms" against 30–100 ms before. `WKWebView.takeSnapshot` has the page's own process paint the page

@@ -1,0 +1,8 @@
+/* What a button does: a small speech bubble's card, its keys as key caps. */
+.duolingo m-tool-hint { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: min(300px, 100vw - 12px); min-height: 34px; padding: 4px 11px; border: 2px solid var(--swan); border-bottom-width: 3px; border-radius: 11px; background: var(--snow); box-shadow: none; color: var(--k-fg); font: 800 14px/19px var(--k-font); text-align: left; overflow-wrap: anywhere; }
+.duolingo m-tool-hint kbd { flex: none; display: grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; margin: 0; padding: 0 5px; border: 2px solid var(--swan); border-radius: 7px; background: var(--polar); color: var(--k-muted); font: 800 12px/16px var(--k-font); white-space: nowrap; opacity: 1; }
+.duolingo m-tool-hint kbd + kbd { margin-left: -5px; }
+.duolingo m-tool-hint kbd:last-child { margin-right: -5px; }
+@media (prefers-reduced-motion: no-preference) { .duolingo m-tool-hint { animation: duolingo-in 80ms linear; } }
+/* A row's: its name alone, heavier. */
+.duolingo m-tool-hint[m-kind="row"] { font-weight: 800; }

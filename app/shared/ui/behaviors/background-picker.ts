@@ -7,7 +7,9 @@
 //   (its key colour as the space's colour with it), drawn ahead until the state has it;
 // - ⌘Z goes back a saved step (each saved again); Escape puts back what the space had when the panel opened and
 //   closes; Done, a press outside it, another space shown or the space gone close it, what's saved kept;
-// - Use for All Spaces saves it to every space (one request each);
+// - Use for All Spaces saves it to every space (one request each; with no colour picked, the space's own colour, so the
+//   others look as this one does): one step for ⌘Z, and its button takes it back while nothing else changed; Escape puts
+//   back what every space had;
 // - a picture (M2.9 step 7, where the host serves them: Margin.app): its file picker asked for (`backgroundChoose`), or
 //   a file dropped on the picker sent (`backgroundAdd`, its bytes), and the id that comes back saved as any edit is
 //   (⌘Z takes it back); a refusal's words shown in the picker. One at a time; one that comes after the picker closed
@@ -31,11 +33,13 @@ import { backgroundFrom, setPicture, stateOf } from '../picker/model.ts';
 import { droppedProblem, readBase64 } from '../picker/picture.ts';
 import type { PictureRequests } from '../picker/picture.ts';
 import { WORDS } from '../picker/words.ts';
+import { colorIsPaint } from '../space-theme.ts';
 import { createPickerPanel } from '../picker/panel.ts';
 import type { PanelEvents } from '../picker/panel.ts';
 import type { TickFeedback } from '../picker/feedback.ts';
 import { createPickerPart, themeHasPicker } from '../picker/part.ts';
 import type { PickerState } from '../picker/model.ts';
+import { keptByWindow } from './kept.ts';
 
 // What the panel (Margin's own) and a theme's part (its `background-picker`, M2.9 step 5b) both give this.
 type Picker = {
@@ -45,6 +49,17 @@ type Picker = {
 };
 
 const same = (a: SpaceBackground | null, b: SpaceBackground | null) => JSON.stringify(a) === JSON.stringify(b);
+/** A space's colour, and whether it's only one picked for a background (`painted`: ui/space-theme.ts). */
+type Color = { color: string | null, painted: boolean };
+/** What a space had: its background, and its own colour. */
+type Had = Color & { background: SpaceBackground | null };
+/** One step back: what the panel's space had saved, and what the others had (Use for All Spaces). `group`: the undo of
+ *  the library's it's part of (ui/behaviors/undo.ts), so ⌘Z puts back what was done here once the panel is closed too:
+ *  Use for All Spaces by itself, else all there was before or after it. A step taken back here leaves none. */
+type Step = { saved: SpaceBackground | null, others?: Map<string, Had>, group: string };
+/** An open waiting for its space to be shown, over the change to that space's own theme too. */
+type Wanted = { spaceId: string, point: { x: number, y: number }, until: number };
+const waiting = keptByWindow<Wanted>();
 
 export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
   /** Its ticks: a haptic or a click at each detent (ui/picker/feedback.ts). */
@@ -52,10 +67,8 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
   /** The system's materials asked for (true) or given back (false); resolves once the page has the answer. */
   materials?: (on: boolean) => Promise<unknown>,
 } = {}) {
-  // (`color`: the space's own colour as it opened, put back with the background it had: Escape, ⌘Z to the start.)
-  let open: { spaceId: string, panel: Picker, origin: SpaceBackground | null, color: string | null, saved: SpaceBackground | null, undo: (SpaceBackground | null)[] } | null = null;
-  // Asked for a space not shown: switched to first, opened once it's shown (3 s at most).
-  let wanted: { spaceId: string, info: { point?: { x: number, y: number }, element?: Element } | null, until: number } | null = null;
+  // (`origin`: the space as it opened, its colour put back with the background it had: Escape, ⌘Z to the start.)
+  let open: { spaceId: string, panel: Picker, origin: Had, saved: SpaceBackground | null, undo: Step[], group: string } | null = null;
   // Each open and close is a turn: an open waiting for the materials makes its panel only if it's still the last turn.
   let turn = 0;
   // The space an open is waiting for the materials for (no panel yet), or null.
@@ -82,16 +95,37 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
     return answer;
   }
 
-  const stored = (spaceId: string): SpaceBackground | null => backgroundOf((rt.state?.spaces?.find((s) => s.id === spaceId) as { background?: unknown } | undefined)?.background) ?? null;
-
-  /** Saved, with the space's colour (`color`: its key colour, or what the space had); the panel's own space drawn ahead
-   *  until the state has it (one is: the others aren't shown here). */
-  function save(spaceId: string, bg: SpaceBackground | null, color: string | null, { ahead = true } = {}) {
-    if (ahead) rt.previewBackground(spaceId, bg, { held: false });
-    rt.dispatch('space.setBackground', { space: spaceId, background: bg, color }, 'behavior');
+  /** What a space has now. (Its colour only where the action takes it, `#rgb` or `#rrggbb`: another would have every save
+   *  refused.) */
+  function hadBy(spaceId: string): Had {
+    const space = rt.state?.spaces?.find((s) => s.id === spaceId) as { background?: unknown, color?: unknown, painted?: unknown } | undefined;
+    const color = space?.color, background = backgroundOf(space?.background) ?? null;
+    return { background, color: typeof color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : null, painted: space?.painted === true };
   }
-  /** The space's colour with a background: what it had as the panel opened, with that background back; else the key colour. */
-  const colorWith = (bg: SpaceBackground | null) => (open && same(bg, open.origin) ? open.color : bg?.colors[0] ?? open?.color ?? null);
+
+  /** Saved, with the space's colour (its key colour, or what the space had); the panel's own space drawn ahead until the
+   *  state has it (one is: the others aren't shown here). */
+  function save(spaceId: string, bg: SpaceBackground | null, { color, painted }: Color, group: string, { ahead = true, words = '' } = {}) {
+    if (ahead) rt.previewBackground(spaceId, bg, { held: false });
+    rt.dispatch('space.setBackground', { space: spaceId, background: bg, color, painted }, 'behavior', { undo: { group, ...(words ? { words } : {}) } });
+  }
+  /** The space's colour with a background: its key colour; with none of its own, what the space had as the panel opened
+   *  (`painted` where that was a background's: the theme's own ground isn't drawn in it). */
+  function colorWith(bg: SpaceBackground | null): Color {
+    const { origin } = open!;
+    if (same(bg, origin.background)) return origin;
+    return bg?.colors.length ? { color: bg.colors[0], painted: false } : { color: origin.color, painted: colorIsPaint(origin) };
+  }
+
+  const newGroup = () => `colors:${Date.now()}:${++groups}`;
+  let groups = 0;
+  /** A step taken back: the other spaces as they were (those still there), then the panel's own. */
+  function takeBack(step: Step) {
+    if (!open) return;
+    for (const [id, had] of step.others ?? []) if (hasSpace(id)) save(id, had.background, had, step.group, { ahead: false });
+    if (!same(open.saved, step.saved)) save(open.spaceId, step.saved, colorWith(step.saved), step.group);
+    open.saved = step.saved;
+  }
 
   /** The panel (or an open still waiting) ended; the materials given back unless another open follows (`keep`). What
    *  it drew and hadn't saved yet (a burst at rest's wait, a drag cut off) is saved first, however it closes (Escape
@@ -116,20 +150,20 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
 
   function show(spaceId: string, info: { point?: { x: number, y: number }, element?: Element } | null) {
     end({ keep: true });
-    wanted = null;
+    waiting.set(rt.host, null);
     if (!hasSpace(spaceId)) { void hold(false); return false; }
-    // (A space not shown: its background isn't drawn here, so it's switched to first, as Arc does, and opened then.)
+    // (Asked from a menu: where it was; from a theme's button: beside it; else near the window's top left.)
+    const box = info?.element?.getBoundingClientRect?.();
+    const point = info?.point ?? (box ? { x: box.right + 8, y: box.top } : { x: 24, y: 56 });
+    // (A space not shown: its background isn't drawn here, so it's switched to first, and opened then.)
     if (rt.vm?.space?.id !== spaceId) {
       void hold(false);
-      wanted = { spaceId, info, until: Date.now() + 3000 };
+      waiting.set(rt.host, { spaceId, point, until: Date.now() + 3000 });
       rt.dispatch('space.switch', spaceId, 'behavior');
       return true;
     }
     // (Opened by the person's click: the ticks' audio made ready while that gesture counts.)
     feedback?.prime();
-    // (Asked from a menu: where it was; from a theme's button: beside it; else near the window's top left.)
-    const box = info?.element?.getBoundingClientRect?.();
-    const point = info?.point ?? (box ? { x: box.right + 8, y: box.top } : { x: 24, y: 56 });
     // (A theme's own picker is the theme's look: no glass asked for.)
     const themed = themeHasPicker(rt);
     const glass = !!materials && !themed && !settingsShown() && !moreContrast();
@@ -190,46 +224,52 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
   }
 
   function makePanel(spaceId: string, point: { x: number, y: number }, themed: boolean) {
-    const origin = stored(spaceId);
-    const color = (rt.state?.spaces?.find((s) => s.id === spaceId) as { color?: unknown } | undefined)?.color;
+    const origin = hadBy(spaceId);
     const events: PanelEvents = {
       preview: (s) => rt.previewBackground(spaceId, backgroundFrom(s), { held: true }),
       commit: (s) => {
         if (!open) return;
         const bg = backgroundFrom(s);
         if (same(bg, open.saved)) { rt.previewBackground(spaceId, bg, { held: false }); return; }
-        open.undo.push(open.saved);
+        open.undo.push({ saved: open.saved, group: open.group });
         open.saved = bg;
-        save(spaceId, bg, colorWith(bg));
+        save(spaceId, bg, colorWith(bg), open.group);
       },
       undo: () => {
-        if (!open || !open.undo.length) return;
-        const bg = open.undo.pop()!;
-        open.saved = bg;
-        open.panel.set(stateOf(bg));
-        save(spaceId, bg, colorWith(bg));
+        const step = open?.undo.pop();
+        if (!open || !step) return;
+        open.panel.set(stateOf(step.saved, open.origin.color));
+        open.group = step.group;
+        takeBack(step);
       },
       escape: () => {
         if (!open) return;
-        if (!same(open.saved, open.origin)) save(spaceId, open.origin, open.color);
-        open.saved = open.origin;
+        // (Each undo of the library's by its first step, the last one first.)
+        for (const step of open.undo.filter((x, i, all) => all.findIndex((y) => y.group === x.group) === i).reverse()) takeBack(step);
         close();
       },
       done: () => { close(); },
       all: (s) => {
-        if (!open) return;
-        const bg = backgroundFrom(s);
-        if (!same(bg, open.saved)) { open.undo.push(open.saved); open.saved = bg; }
-        for (const sp of rt.state?.spaces ?? []) save(sp.id, bg, sp.id === spaceId ? colorWith(bg) : bg?.colors[0] ?? null, { ahead: sp.id === spaceId });
+        if (!open) return false;
+        const bg = backgroundFrom(s), mine = colorWith(bg);
+        const others = new Map<string, Had>((rt.state?.spaces ?? []).filter((sp) => sp.id !== spaceId).map((sp) => [sp.id, hadBy(sp.id)]));
+        const changes = !same(bg, open.saved) || [...others.values()].some((had) => !same(had.background, bg) || had.color !== mine.color || had.painted !== mine.painted);
+        if (!changes) return false;
+        const group = newGroup(), words = 'Colors used in all spaces';
+        open.undo.push({ saved: open.saved, others, group });
+        open.group = newGroup();
+        open.saved = bg;
+        save(spaceId, bg, mine, group, { words });
+        for (const id of others.keys()) save(id, bg, mine, group, { ahead: false, words });
+        return true;
       },
       tick: (kind) => { feedback?.tick(kind); },
     };
     const pictures = picturesFor(spaceId);
     const panel: Picker = themed
-      ? createPickerPart({ rt, spaceId, state: stateOf(origin), point, events, pictures })
-      : createPickerPanel({ doc: rt.doc, container: rt.container, state: stateOf(origin), point, events, scale: () => rt.scale?.() || 1, pictures });
-    // (Only a colour the action takes, `#rgb` or `#rrggbb`: another would have every save refused.)
-    open = { spaceId, panel, origin, color: typeof color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : null, saved: origin, undo: [] };
+      ? createPickerPart({ rt, spaceId, state: stateOf(origin.background, origin.color), point, events, pictures })
+      : createPickerPanel({ rt, state: stateOf(origin.background, origin.color), point, events, scale: () => rt.scale?.() || 1, pictures });
+    open = { spaceId, panel, origin, saved: origin.background, undo: [], group: newGroup() };
     rt.panelChanged();
   }
 
@@ -256,7 +296,7 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
     /** Its parts, for the tests. */
     parts: () => open?.panel.parts() ?? null,
     /** A theme's button in its own picker (`picker.run`, the item checked first): what that item does. Only a button in
-     *  the picker (a theme's button elsewhere can't, say, Use for All Spaces, which no undo takes back). */
+     *  the picker (a theme's button elsewhere can't, say, Use for All Spaces). */
     run(id: string, info?: { element?: Element } | null) {
       if (!open || (info?.element && !open.panel.owns(info.element))) return false;
       return open.panel.run?.(id) ?? false;
@@ -265,9 +305,11 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
      *  while the materials are held for it: closed too. */
     afterRender(vm: ViewModel) {
       // (Switched to the space it was asked for: opened now.)
+      const wanted = waiting.get(rt.host);
       if (wanted && !open && !waitingFor) {
-        if (Date.now() > wanted.until || !hasSpace(wanted.spaceId)) wanted = null;
-        else if (vm.space?.id === wanted.spaceId) { const w = wanted; wanted = null; show(w.spaceId, w.info); return; }
+        if (Date.now() > wanted.until || !hasSpace(wanted.spaceId)) waiting.set(rt.host, null);
+        // (Its own theme still to come: that one's runtime opens it.)
+        else if (vm.space?.id === wanted.spaceId && !rt.themeWaits()) { show(wanted.spaceId, { point: wanted.point }); return; }
       }
       const id = open?.spaceId ?? waitingFor;
       if (id && (vm.space?.id !== id || !hasSpace(id))) close();

@@ -1,0 +1,20 @@
+.arcadia:where(.carbon) .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: rgb(22 22 22 / 50%); }
+.arcadia:where(.carbon) .prompt { display: flex; flex-direction: column; box-sizing: border-box; width: min(480px, 100vw - 32px); max-height: calc(100vh - 32px); padding: 16px 0 0; overflow: auto; overscroll-behavior: none; border: 0; border-radius: 0; outline: none; background: var(--c-layer); box-shadow: var(--c-lift); color: var(--c-text); font: 400 14px/20px var(--k-font); text-align: left; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.arcadia:where(.carbon) .prompt-title { padding: 0 16px; font-size: 20px; font-weight: 400; line-height: 28px; text-wrap: balance; }
+.arcadia:where(.carbon) .prompt-text { margin-top: 8px; padding: 0 20% 0 16px; color: var(--c-text); text-wrap: pretty; }
+.arcadia:where(.carbon) .prompt-text:empty { display: none; }
+.arcadia:where(.carbon) .prompt-actions { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 48px; background: var(--c-layer); }
+.arcadia:where(.carbon) .prompt button { flex: 1 1 160px; box-sizing: border-box; min-height: 64px; padding: 15px 48px 24px 16px; border: 0; border-radius: 0; background: var(--c-second); color: #ffffff; font: 400 14px/18px var(--k-font); text-align: left; }
+.arcadia:where(.carbon) .prompt button:hover { background: var(--c-secondh); }
+.arcadia:where(.carbon) .prompt button:active { background: var(--c-secondp); }
+.arcadia:where(.carbon) .prompt button.primary { order: 1; background: var(--c-fill); }
+.arcadia:where(.carbon) .prompt button.primary:hover { background: var(--c-fillh); }
+.arcadia:where(.carbon) .prompt button.primary:active { background: var(--c-fillp); }
+.arcadia:where(.carbon) .prompt button.danger { order: 1; background: var(--c-red); }
+.arcadia:where(.carbon) .prompt button.danger:hover { background: var(--c-redh); }
+.arcadia:where(.carbon) .prompt button.danger:active { background: var(--c-redp); }
+.arcadia:where(.carbon) .prompt button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px #ffffff; }
+/* (A single answer: at the end, half the width, as Carbon's passive modal.) */
+.arcadia:where(.carbon) .prompt-actions button:only-child { flex: 0 0 50%; margin-left: auto; }
+@keyframes carbon-modal { from { opacity: 0; transform: translateY(-24px); } }
+@media (prefers-reduced-motion: no-preference) { .arcadia:where(.carbon) .prompt-layer { animation: carbon-fade 240ms var(--c-in); } .arcadia:where(.carbon) .prompt { animation: carbon-modal 240ms var(--c-in); } }

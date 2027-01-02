@@ -1,0 +1,28 @@
+/* The space's own panel, under its header: fields sunk in the stripes, the colours as drops of gel. */
+.aqua :is(.margin-sidebar, .lib-card) .editor { flex: none; display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 10px; border-radius: 0; background: var(--stripes), var(--body); box-shadow: inset 0 -1px var(--edge); color: var(--k-fg); font: 400 12px/16px var(--k-font); }
+.aqua :is(.margin-sidebar, .lib-card) .editor .row { display: flex; align-items: center; gap: 8px; }
+.aqua :is(.margin-sidebar, .lib-card) .editor input { min-width: 0; height: 24px; padding: 0 7px; border: 0; border-radius: 0; outline: none; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12.5px/16px var(--k-font); }
+.aqua :is(.margin-sidebar, .lib-card) .editor input:focus { box-shadow: var(--well), var(--glow); }
+.aqua :is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 30px; padding: 0; text-align: center; font-size: 14px; caret-color: transparent; cursor: default; }
+.aqua :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: light-dark(#eaf2fe, #2b3038); }
+.aqua :is(.margin-sidebar, .lib-card) .editor .emoji::placeholder { color: var(--k-muted); font-size: 11px; }
+.aqua :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
+.aqua :is(.margin-sidebar, .lib-card) .swatches { display: flex; flex-wrap: wrap; gap: 2px; }
+.aqua :is(.margin-sidebar, .lib-card) .swatch { position: relative; flex: none; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: none; }
+.aqua :is(.margin-sidebar, .lib-card) .swatch::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 60%), transparent), var(--chip-color); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%); }
+.aqua :is(.margin-sidebar, .lib-card) .swatch:hover::before { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%), 0 0 0 2px var(--body), 0 0 0 3.5px var(--ring-lit); }
+.aqua :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"]::before { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%), 0 0 0 2px var(--body), 0 0 0 4px var(--sel); }
+.aqua :is(.margin-sidebar, .lib-card) .swatch:focus-visible { outline: 0; box-shadow: var(--glow); }
+.aqua :is(.margin-sidebar, .lib-card) :is(.theme-choice, .editor .actions button) { min-width: 0; height: 24px; padding: 0 12px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); white-space: nowrap; }
+.aqua :is(.margin-sidebar, .lib-card) .theme-choice { align-self: stretch; }
+/* (The browser's profile is a pop-up menu: its end blue with the two triangles.) */
+.aqua :is(.margin-sidebar, .lib-card) .editor .theme-choice.profile-choice { padding: 0 26px 0 11px; overflow: hidden; border-radius: 6px; background: var(--popup); text-align: left; text-overflow: ellipsis; }
+.aqua :is(.margin-sidebar, .lib-card) .editor .actions { flex-wrap: wrap; gap: 6px; }
+.aqua :is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+.aqua :is(.margin-sidebar, .lib-card) .editor .actions .delete { color: light-dark(#a51d17, #ffffff); }
+.aqua :is(.margin-sidebar, .lib-card) .editor .delete.confirming { font-weight: 700; }
+.aqua :is(.margin-sidebar, .lib-card) .editor .delete:disabled { color: var(--gel-words); opacity: .45; }
+.aqua :is(.margin-sidebar, .lib-card) :is(.theme-choice, .editor .actions button):enabled:hover { --gel: var(--gel-lit); --popup: var(--popup-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua :is(.margin-sidebar, .lib-card) .editor .actions .delete:enabled:hover:not(:active) { filter: none; }
+.aqua :is(.margin-sidebar, .lib-card) :is(.theme-choice, .editor .actions button):enabled:is(:active, [aria-expanded="true"]) { filter: brightness(.82); }
+.aqua :is(.margin-sidebar, .lib-card) :is(.theme-choice, .editor .actions button):focus-visible { outline: 0; box-shadow: var(--glow); }

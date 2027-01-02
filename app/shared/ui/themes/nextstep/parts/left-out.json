@@ -1,0 +1,82 @@
+{
+  "top": {
+    "class=\"keep-open\"": "The key that keeps the sidebar open is on the viewer's own title bar (parts/title.html)",
+    "prefers-reduced-motion": "Its keys go in and out in one frame: nothing moves",
+    "[m-library-swipe]": "The window's buttons are on the page's bar, which stays with the Library open (looks/across.css)",
+    "[data-side]": "The three keys are in the same order on either side; the toggle isn't among them",
+    "[data-sidebar]": "The three keys are the same docked and out over the page"
+  },
+  "address": {
+    "prefers-reduced-motion": "Nothing in it moves or fades"
+  },
+  "favorites": {
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "title": {
+    "shows {{space.emoji}}": "The shelf right under it shows the space's picture on its white plate; the bar has the name alone, as this system's bars had",
+    "prefers-reduced-motion": "Nothing in it moves or fades",
+    ".iconless": "It has no picture to leave out",
+    "[data-sidebar]": "The viewer's bar is the same docked and out over the page",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "rows": {
+    "[m-scrolling]": "The scroller is the viewer's (parts/sidebar.css): always there, on the left",
+    "[m-changed]": "A row or a folder changes in one frame, as everything in this look does"
+  },
+  "player": {
+    "shows {{mediaDeck[].icon}}": "The CD Player's well shows the cover where there is one; the tab's row and the Dock have the site's picture",
+    "m-icon=\"{{mediaDeck[].icon}}\"": "The CD Player's well shows the cover where there is one; the tab's row and the Dock have the site's picture",
+    "shows {{mediaDeck[].color}}": "The CD Player's well shows light on black, words only: no letter on a colour",
+    "shows {{mediaDeck[].letter}}": "The CD Player's well shows light on black, words only: no letter on a colour",
+    "prefers-reduced-motion": "Its keys go in and out in one frame: nothing moves"
+  },
+  "bottom": {
+    "[m-list-more]": "The shelf is over the list, which is a sunken well with an edge of its own",
+    "prefers-reduced-motion": "Nothing in it moves or fades",
+    "prefers-color-scheme": "The Library is a cell of the main menu, with no light of its own in dark"
+  },
+  "palette": {
+    ".dark-ink": "the chosen row is white with black words whatever the space's colour"
+  },
+  "menu": {
+    "prefers-contrast": "its words are black on gray with black lines already",
+    "prefers-reduced-motion": "nothing in it moves, so there is nothing to still"
+  },
+  "prompt": {
+    "prefers-reduced-motion": "nothing in it moves, so there is nothing to still"
+  },
+  "toast": {
+    "prefers-reduced-motion": "nothing in it moves, so there is nothing to still"
+  },
+  "tooltips": {
+    "prefers-reduced-motion": "nothing in it moves, so there is nothing to still"
+  },
+  "library": {
+    "[aria-checked]": "The space's colours are in the Space Inspector (parts/space-editor.css), which has its own rules for them",
+    "prefers-reduced-motion": "Nothing in it moves by itself"
+  },
+  "update": {
+    "prefers-reduced-motion": "Its keys are there at once: nothing in it moves"
+  },
+  "folder-card": {
+    "prefers-reduced-motion": "It's there at once and gone at once: nothing in it moves"
+  },
+  "create-space": {
+    ":focus-visible": "Its field, keys and wells are the kit's (look.css), which has their focus"
+  },
+  "space-editor": {
+    ":disabled": "Its keys are the kit's (look.css), which has a key that can't be pressed"
+  },
+  "split": {
+    "prefers-reduced-motion": "Nothing in it moves or fades"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "Its keys go in and out in one frame: nothing moves"
+  },
+  "site-panel": {
+    "prefers-reduced-motion": "It's there at once and gone at once: nothing in it moves"
+  },
+  "sidebar": {
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  }
+}

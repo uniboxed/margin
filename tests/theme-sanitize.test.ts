@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizeTemplate, sanitizeCss, sanitizeDeclarations, checkCssValue, checkIconUrl,
+  sanitizeTemplate, sanitizeCss, sanitizeDeclarations, checkCssValue, checkIconUrl, iconFailed,
   tokenizeCss, parseInterpolation, isBundledPath, LIMITS, VISUAL_EFFECTS,
 } from '../app/shared/ui/sanitize.ts';
 import { ACTIONS, checkAction, contextFromState, isAction } from '../app/shared/ui/actions.ts';
@@ -17,9 +17,9 @@ import { MockState, pngIcon } from './theme/view-model.ts';
 
 const leaks = (text: string) => /evil\.test|javascript:|vbscript:|expression\(/i.test(text);
 
-// --- Built-in themes pass the same rules as anyone's -------------------------
+// --- The theme kit's example passes the rules (skills/margin-theme/; the built-in themes: ui-theme.test.ts) ----------
 
-test('Neubrutalism passes the sanitizer with nothing removed', () => {
+test('the example passes the sanitizer with nothing removed', () => {
   const t = readTheme();
   const r = sanitizeTheme({ ...t, files: Object.keys(t.files) });
   assert.deepEqual(r.errors, []);
@@ -32,13 +32,13 @@ test('Neubrutalism passes the sanitizer with nothing removed', () => {
   assert.ok(!/@import|url\(/.test(r.css), 'no imports or URLs in the theme');
 });
 
-test('Neubrutalism bundles its fonts as woff2 with the OFL text, and the template names no font service', () => {
+test('the example bundles its fonts as woff2 with the OFL text, and the template names no font service', () => {
   const t = readTheme();
-  for (const f of ['fonts/archivo-black-latin.woff2', 'fonts/space-grotesk-latin.woff2']) {
+  for (const f of ['fonts/press-start-2p-latin.woff2', 'fonts/pixelify-sans-latin.woff2']) {
     assert.ok(t.files[f], f);
     assert.equal(t.files[f].subarray(0, 4).toString('latin1'), 'wOF2', `${f} is woff2`);
   }
-  for (const f of ['fonts/OFL-ArchivoBlack.txt', 'fonts/OFL-SpaceGrotesk.txt']) assert.match(t.files[f].toString(), /SIL Open Font License, Version 1\.1/);
+  for (const f of ['fonts/OFL-PressStart2P.txt', 'fonts/OFL-PixelifySans.txt']) assert.match(t.files[f].toString(), /SIL Open Font License, Version 1\.1/);
   assert.doesNotMatch(t.html + t.css + t.manifest, /fonts\.googleapis|fonts\.gstatic|https?:\/\//);
 });
 
@@ -79,6 +79,15 @@ test('m-empty: "never" kept on any element, every other value removed and report
     const r = sanitizeTemplate(wrap(`<div m-empty="${value}">x</div>`));
     assert.deepEqual(r.removed.map((x) => [x.kind, x.name]), [['attribute', '<div> m-empty']], value);
     assert.match(r.removed[0].reason, /unknown m-empty value/, value);
+  }
+});
+
+test('m-clock: on an empty <time> only, one of its kinds', () => {
+  assert.deepEqual(sanitizeTemplate(wrap('<time m-clock="time"></time><time m-clock="weekday-short"></time>')).removed, []);
+  for (const [html, name, why] of [['<span m-clock="time"></span>', '<span> m-clock', /only on <time>/], ['<time m-clock="seconds"></time>', '<time> m-clock', /unknown m-clock value/]] as const) {
+    const r = sanitizeTemplate(wrap(html));
+    assert.deepEqual(r.removed.map((x) => x.name), [name]);
+    assert.match(r.removed[0].reason, why);
   }
 });
 
@@ -309,6 +318,16 @@ test('css: kept rules come out equivalent, with bundled and data: URLs, and comm
   assert.match(r.css, /@layer base, theme;/);
 });
 
+test('css: keep selector lists intact, including forgiving :is() lists', () => {
+  // An invalid choice in :is() is ignored. Moving it into the outer list would lose the whole rule.
+  for (const selector of ['.a, .list > :is(.tab, .pin):not(.busy):hover::before', '.list :is(.tab,.1)', '.x :is(.a,.b) :is(.c,.d)',
+    '.list :is(.tab,m-pane)', '.list :is(.tab,.pin.open)', '.list :is(.a .b,.c .d)', '.list .tab:is(.a,.b)', ':is(.a,.b) .tab',
+    '.list :is(.a,.b):not(.c) .tab', '.x:not(.y :is(.a,.b))', '.x:has(> :is(.a,.b)):hover', '.list :where(.a,.b)', '.x[data-a=":is(.b,.c)"]']) {
+    const css = `${selector}{top:0;}`, r = sanitizeCss(css);
+    assert.deepEqual([r.css, r.errors, r.removed], [css, [], []]);
+  }
+});
+
 test('css tokenizer: escapes are decoded where CSS decodes them, so u\\72l( is a url token', () => {
   const kinds = (s: string) => tokenizeCss(s).filter((t) => t.t !== 'ws').map((t) => `${t.t}:${t.v ?? ''}`);
   assert.deepEqual(kinds('u\\72l(x)'), ['url:x']);
@@ -336,7 +355,7 @@ test('style attributes go through the same CSS rules', () => {
 });
 
 test('-apple-visual-effect: the system\'s materials by name, one keyword from the list and nothing else', () => {
-  assert.deepEqual([...VISUAL_EFFECTS], ['none', '-apple-system-glass-material', '-apple-system-glass-material-subdued', '-apple-system-blur-material',
+  assert.deepEqual([...VISUAL_EFFECTS], ['none', '-apple-system-glass-material', '-apple-system-glass-material-clear', '-apple-system-glass-material-subdued', '-apple-system-blur-material',
     '-apple-system-blur-material-thin', '-apple-system-blur-material-ultra-thin', '-apple-system-blur-material-thick', '-apple-system-blur-material-chrome',
     '-apple-system-vibrancy-label', '-apple-system-vibrancy-fill'], 'the list is exactly these');
   for (const value of VISUAL_EFFECTS) {
@@ -358,13 +377,13 @@ test('-apple-visual-effect: the system\'s materials by name, one keyword from th
   assert.equal(sanitizeDeclarations('-Apple-Visual-Effect: none').css, '', 'any case');
   // Refused: a material not on the list, a variable (it could hold one), two values, a wide keyword, a string, nothing,
   // a name split by a comment.
-  for (const bad of ['-apple-system-glass-material-clear', '-apple-system-hosted-material', 'var(--material)', '-apple-system-glass-material -apple-system-blur-material',
+  for (const bad of ['-apple-system-glass-material-media-controls', '-apple-system-hosted-material', 'var(--material)', '-apple-system-glass-material -apple-system-blur-material',
     'inherit', '"-apple-system-glass-material"', '', '-apple-system-glass-material/**/-subdued', '-apple-system-glass-material !important !important', 'env(material)']) {
     const r = sanitizeCss(`.a{color:red;-apple-visual-effect:${bad}}`);
     assert.equal(r.css, '.a{color:red;}', bad);
     assert.deepEqual(r.removed.map((x) => [x.kind, x.reason]), [['css-declaration', 'not one of the materials Margin knows']], bad);
   }
-  assert.equal(sanitizeDeclarations('-apple-visual-effect: -apple-system-glass-material-clear; color: red').css, 'color:red;');
+  assert.equal(sanitizeDeclarations('-apple-visual-effect: -apple-system-glass-material-media-controls; color: red').css, 'color:red;');
 });
 
 test('theme.json: systemMaterials is a plain yes or no, read before the theme loads', () => {
@@ -394,6 +413,21 @@ test('icon values: base64 data: images only', () => {
   for (const bad of ['https://evil.test/i.png', 'javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'data:text/html;base64,PGI+', 'data:image/png;base64,@@', null, 3]) assert.equal(checkIconUrl(bad), false, String(bad));
 });
 
+test('an icon the page couldn\'t draw is no icon from then on; a picture\'s length, another address or a flood of them changes nothing', () => {
+  const icon = pngIcon([1, 2, 3]), other = pngIcon([3, 2, 1]);
+  assert.equal(iconFailed(icon), true, 'news: draw again');
+  assert.equal(iconFailed(icon), false, 'known by now');
+  assert.equal(checkIconUrl(icon), false);
+  assert.equal(checkIconUrl(other), true, 'another icon is still one');
+  for (const bad of ['https://evil.test/i.png', '', null, undefined, 3]) assert.equal(iconFailed(bad), false, String(bad));
+  const long = `data:image/png;base64,${'A'.repeat(64_000)}`;
+  assert.equal(iconFailed(long), false);
+  assert.equal(checkIconUrl(long), true, 'too long to keep: left as it is');
+  let kept = 0;
+  for (let i = 0; i < 1000; i++) if (iconFailed(`data:image/png;base64,${btoa(String(i))}`)) kept++;
+  assert.ok(kept > 100 && kept < 400, `only so many are kept (${kept})`);
+});
+
 test('theme.json: fields checked, unknown ones removed, fonts must be bundled woff2', () => {
   const r = checkManifest(JSON.stringify({ format: 2, id: 'x', name: 'X', version: '1.0.0', script: 'alert(1)', fonts: [{ family: 'A', file: 'fonts/a.woff2' }, { family: 'B', file: 'https://evil.test/b.woff2' }, { family: 'C"; src:url(x)', file: 'fonts/a.woff2' }] }), { files: ['fonts/a.woff2'] });
   assert.deepEqual(r.errors, []);
@@ -413,44 +447,68 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const step3 = ['notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more'];
   const step4 = ['settings.run'];
   // Margin.app's Settings tab (2026-11-20): its categories' sidebar.
-  const settingsTab = ['settings.category'];
+  const settingsTab = ['settings.category', 'settings.show'];
   // A theme per space (2026-11-20): the editor's theme, a space's menu's and Settings' Theme.
   const spaceThemes = ['editor.theme', 'space.setTheme'];
-  // Track 2 M2.1 (Arc QoL): copy URL, duplicate, mute, unload/sleep, reopen last archived (a toast goes by itself: no close).
-  const arcQol = ['tab.copyUrl', 'pin.copyUrl', 'tab.duplicate', 'tab.mute', 'tab.unload', 'archive.restoreLast'];
+  // The first start, and bringing things from another browser (2026-12-29).
+  const firstStart = ['setup.open', 'import.open'];
+  // A space's icon picked, its browser profile, its deleting asked about (2026-12-28).
+  const spaceEdits = ['space.icon', 'editor.profile', 'space.setProfile', 'space.askDelete'];
+  // Track 2 M2.1: copy URL, duplicate, mute, unload/sleep, reopen last archived (a toast goes by itself: no close).
+  const rowExtras = ['tab.ask', 'tab.copyUrl', 'pin.copyUrl', 'tab.duplicate', 'tab.mute', 'tab.unload', 'archive.restoreLast'];
   // Track 2 M2.2 (Sticky Pins, Inline Rename, Nested Folders).
-  const arcM22 = ['tab.rename', 'tab.setTitle', 'pin.reset', 'pin.rename', 'pin.setTitle', 'folder.newIn', 'folder.nest'];
+  const names = ['tab.rename', 'tab.setTitle', 'pin.reset', 'pin.rename', 'pin.setTitle', 'folder.newIn', 'folder.nest'];
   // Track 2 M2.3 (Favorites Grid).
-  const arcM23 = ['favorite.open', 'favorite.add', 'favorite.addPin', 'favorite.remove', 'favorite.reset', 'favorite.rename', 'favorite.setTitle', 'favorite.move', 'favorite.copyUrl'];
+  const favorites = ['favorite.open', 'favorite.add', 'favorite.addPin', 'favorite.remove', 'favorite.reset', 'favorite.rename', 'favorite.setTitle', 'favorite.move', 'favorite.copyUrl'];
   // Track 2 M2.4 (Mini Player).
-  const arcM24 = ['media.toggle', 'media.prev', 'media.next', 'media.mute', 'media.focus'];
+  const media = ['media.toggle', 'media.prev', 'media.next', 'media.mute', 'media.focus', 'media.dismiss'];
   // Track 2 M2.5 (The preview card and Quick Tab).
-  const arcM25 = ['preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'quickTab.open'];
+  const previews = ['preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'quickTab.open'];
   // Track 2 M2.6 (Link Rules).
-  const arcM26 = ['linkRules.addHost', 'linkRules.remove', 'linkRules.toggle'];
+  const rules = ['linkRules.addHost', 'linkRules.remove', 'linkRules.toggle'];
   // Track 2 M2.7 (Universal Split View).
-  const arcM27 = ['split.add', 'split.open', 'split.focus', 'split.breakOut', 'split.closePane', 'split.swap', 'split.toggleAxis',
+  const splits = ['split.add', 'split.open', 'split.focus', 'split.breakOut', 'split.closePane', 'split.swap', 'split.toggleAxis',
     // (feat/split, docs/PEEK-SPLIT.md §4: split.add's README name, a pane out with the rest shown, a divider let go.)
     'split.addPane', 'split.remove', 'split.resize'];
   // Track 2 M2.9 (Space backgrounds, docs/SPACE-BACKGROUNDS.md §4, §5b): Edit Theme Color opened, its value saved,
   // a theme's own picker's items.
-  const arcM29 = ['space.editBackground', 'space.setBackground', 'picker.run'];
-  // Track 2 M2.10 (Arc's sidebar, docs/ARC-SIDEBAR.md): Arc's "+" New Split, as Margin.app's ⌃⇧= makes one.
-  const arcM210 = ['activity.media', 'activity.downloads', 'boost.gallery', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'boost.open', 'preview.split', 'folder.copyLinks', 'folder.easel', 'pins.toggle', 'split.new', 'folder.icon', 'folder.setIcon', 'preview.openIn', 'easel.new', 'easel.open'];
+  const backgrounds = ['space.editBackground', 'space.setBackground', 'picker.run'];
+  // Track 2 M2.10 (docs/SIDEBAR.md): the "+" menu's New Split, as Margin.app's ⌃⇧= makes one.
+  const later = ['activity.media', 'activity.downloads', 'boost.gallery', 'tab.keepOpen', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'boost.open', 'preview.split', 'preview.reload', 'folder.copyLinks', 'folder.easel', 'pins.toggle', 'split.new', 'folder.icon', 'folder.setIcon', 'preview.openIn', 'easel.new', 'easel.open', 'pin.separate', 'split.separate'];
   // The flexible split view (docs/FLEX-SPLIT.md step 2): a sidebar row dropped on the page.
   const flexSplit = ['split.drop', 'split.swapPanes', 'split.arrange'];
-  // M2.10, the ends of the spaces (docs/ARC-SIDEBAR.md): Arc's Library and its Create a Space.
-  const arcEnds = ['library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile'];
-  // The command bar's New Window (docs/ARC-COMMAND-BAR.md step 6): a Margin window of its own, as ⌘N.
+  // M2.10, the ends of the spaces (docs/SIDEBAR.md): the Library and Create a Space.
+  const spaceEnds = ['library.open', 'library.close', 'library.section', 'library.searchHistory', 'archive.remove', 'archive.clear', 'space.menu', 'space.move', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile'];
+  // The theme store, a page of Margin's own (docs/THEME-STORE.md).
+  const themeStore = ['themes.open'];
+  // A split's pane's site controls, from its menu where its toolbar has no room for their button.
+  const narrowPane = ['site.controls'];
+  // Ask's panel over the page, the theme's controls and the list of its changes in it (behaviors/ask.ts).
+  const askPanel = ['ask.toggle', 'theme.edit', 'theme.changes'];
+  // The command bar's New Window (docs/COMMAND-BAR.md §6): a Margin window of its own, as ⌘N.
   const commandBar = ['window.new'];
-  // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion".
-  const history = ['palette.forget'];
+  // Margin's own history (docs/COMMAND-BAR.md §7): a history row's ✕, "Delete Suggestion"; View History's list.
+  const history = ['palette.forget', 'activity.history'];
+  // The hint beside the command bar's field, clicked: what Tab does.
+  const scope = ['palette.scope'];
   // Picture in picture (docs/PICTURE-IN-PICTURE.md): the command bar's, for the item in front.
   const pip = ['pip.open'];
+  // Reload's button while the page loads: Stop.
+  const stop = ['nav.stop', 'nav.reloadOrStop'];
   // Margin's own bar over a quick window (ui/quick-bar.ts, docs/LINK-ROUTING.md): its window's buttons, its field, Open
   // in ⟨space⟩ and its menu.
+  // The window's own buttons, each theme's (themes README "The window's buttons"): the list's `window.minimise` kept.
+  const windowButtons = ['window.minimize'];
   const quickBar = ['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...commandBar, ...history, ...pip, ...quickBar].sort());
+  // Undo (2026-12-28): the last change of the library, the toast's button; pins, folders and favorites dropped anywhere they can go.
+  const undo = ['undo', 'toast.run', 'pin.toTabs', 'pin.moveToSpace', 'folder.moveToSpace', 'favorite.addAt', 'favorite.addPinAt', 'favorite.pinAt', 'favorite.toTabs', 'split.addPin', 'split.addFavorite', 'pin.toTabsAt', 'favorite.toTabsAt', 'split.dropPin', 'split.dropFavorite'];
+  // Show Toolbar and Hide Toolbar (2026-12-30, ui/toolbar-shown.ts), in the theme in front.
+  const toolbar = ['toolbar.toggle'];
+  // A browser's private window (⇧⌘N, 2026-12-29): its row's two, and what the menus open one with.
+  const privates = ['private.new', 'private.show', 'private.close', 'private.tab', 'private.pin', 'private.favorite', 'private.archived', 'private.preview'];
+  // A new version of Margin that's ready (2026-12-31, ui/updates.ts): the sidebar's card for it.
+  const updates = ['update.restart', 'update.notes', 'update.hide'];
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...updates, ...toolbar, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...firstStart, ...spaceEdits, ...rowExtras, ...names, ...favorites, ...media, ...previews, ...rules, ...splits, ...backgrounds, ...later, ...flexSplit, ...spaceEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

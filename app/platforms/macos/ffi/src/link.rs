@@ -13,22 +13,18 @@
 //!   the bytes' call, and the answer says only what it did (`state`: its keys, the windows when they changed, the
 //!   mirror's flags), never the values again; a value is read when the app needs it (`margin_link_state_value`: its
 //!   JSON's bytes as kept). A resync is the core's too (logged, sent, retried at the answer's `deadline`).
-//! - The builders and readers of the Mac's window requests (`setWindowState` with `land: false`, what a windows call
-//!   answered, what `newWindow` answered): `margin_link_protocol`, with no object.
+//! - A message as read, one the app sends as written, and the link's numbers: `margin_link_protocol`, with no object.
 //!
 //! Nothing here panics on what it's given: a bad request is `{"error": …}`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::c_void;
 
-use margin_core::hosted_browser::{Ask, State};
 use margin_core::json::{self, Object};
 use margin_core::link::{Level, LinkError, Timing};
 use margin_core::link_hub::{HubOut, LinkHub, StateApplied, Which};
 use margin_core::mirror::Outcome;
-use margin_core::protocol::{
-    AppMessage, LinkMessage, MAX_APP_MESSAGE, SpaceWindowAnswer, VERSION, WindowCallAnswer, number,
-};
+use margin_core::protocol::{AppMessage, LinkMessage, MAX_APP_MESSAGE, VERSION, number};
 use margin_core::socket::SocketLink;
 use serde_json::{Value, json};
 
@@ -135,6 +131,7 @@ impl MarginLink {
                 HubOut::Answer { conn, id, answer: Err(e) } => {
                     json!({ "do": "answer", "conn": conn, "id": id, "error": error_name(e) })
                 }
+                HubOut::Newer { browser } => json!({ "do": "newer", "browser": browser }),
                 HubOut::Refused { name, why } => json!({ "do": "refused", "name": name, "why": why }),
                 HubOut::Log { level, text } => json!({ "do": "log", "warn": level == Level::Warn, "text": text }),
             };
@@ -484,10 +481,7 @@ pub unsafe extern "C" fn margin_link_state_value(
     Box::into_raw(boxed) as *mut u8
 }
 
-/// The Mac's window requests and their answers read (no object): `setWindowState` (windowId, state, focused,
-/// notAfter, land) → `{ type, payload }`; `windowCall` (result) → `{ answer, windowId?, state?, at?, why?, pastMs?,
-/// called }`; `spaceWindow` (result) → `{ windowId, bounds }` or null; `message` (text) → the message as read, or
-/// null; `encode` (message, at) → `{ text }` (null: not one the app sends, or over 1 MB); `constants` → the link's
+/// The protocol's messages (no object): `message` (text) → the message as read, or null; `encode` (message, at) → `{ text }` (null: not one the app sends, or over 1 MB); `constants` → the link's
 /// numbers.
 ///
 /// # Safety
@@ -498,58 +492,7 @@ pub unsafe extern "C" fn margin_link_protocol(request: *const u8, len: usize, ou
         return answer(&json!({ "error": "bad request: not JSON" }), out_len);
     };
     let Some(o) = req.as_object() else { return answer(&json!({ "error": "bad request: not an object" }), out_len) };
-    let empty = Object::new();
-    let result = json::object(o.get("result")).unwrap_or(&empty);
     let out = match json::string(o.get("type")).unwrap_or("") {
-        "setWindowState" => {
-            let state = match json::string(o.get("state")) {
-                Some("fullscreen") => State::Fullscreen,
-                Some("normal") => State::Normal,
-                _ => return answer(&json!({ "error": "bad request: a state is fullscreen or normal" }), out_len),
-            };
-            let (Some(window_id), Some(not_after)) = (json::int(o.get("windowId")), f(o, "notAfter")) else {
-                return answer(&json!({ "error": "bad request: a window and a notAfter" }), out_len);
-            };
-            // (hosted_browser's: the same request the Windows shell sends, checked as the copy checks it.)
-            let request = Ask::SetWindowState {
-                window_id,
-                state,
-                focused: json::flag(o.get("focused")) == Some(true),
-                not_after: Some(not_after),
-                land: json::flag(o.get("land")) != Some(false),
-            };
-            match request.payload() {
-                Ok(payload) => json!({ "type": request.kind(), "payload": payload }),
-                Err(why) => json!({ "error": format!("refused: {why:?}") }),
-            }
-        }
-        "windowCall" => {
-            let a = WindowCallAnswer::from_result(result);
-            let called = a.called();
-            match a {
-                WindowCallAnswer::Asked { window_id, state } => {
-                    json!({ "answer": "asked", "windowId": window_id, "state": state, "called": called })
-                }
-                WindowCallAnswer::Landed { window_id, state, at } => {
-                    json!({ "answer": "landed", "windowId": window_id, "state": state, "at": at, "called": called })
-                }
-                WindowCallAnswer::TimedOut { window_id, state } => {
-                    json!({ "answer": "timedOut", "windowId": window_id, "state": state, "called": called })
-                }
-                WindowCallAnswer::Busy => json!({ "answer": "busy", "called": called }),
-                WindowCallAnswer::Refused { why, past_ms } => {
-                    json!({ "answer": "refused", "why": why, "pastMs": past_ms, "called": called })
-                }
-                WindowCallAnswer::Done { state } => json!({ "answer": "done", "state": state, "called": called }),
-            }
-        }
-        "spaceWindow" => match SpaceWindowAnswer::from_result(result) {
-            Some(a) => json!({
-                "windowId": a.window_id,
-                "bounds": a.bounds.map(|b| json!({ "x": b.x, "y": b.y, "width": b.width, "height": b.height })),
-            }),
-            None => Value::Null,
-        },
         "message" => match LinkMessage::decode(json::string(o.get("text")).unwrap_or("")) {
             Some(m) => Value::Object(wire(&m)),
             None => Value::Null,
@@ -763,36 +706,7 @@ mod tests {
     }
 
     #[test]
-    fn the_window_requests_and_answers() {
-        assert_eq!(
-            protocol(
-                json!({"type":"setWindowState","windowId":90,"state":"fullscreen","focused":true,"notAfter":1_800_000_002_000.4,"land":false})
-            ),
-            json!({"type":"setWindowState","payload":{"windowId":90,"state":"fullscreen","notAfter":1_800_000_002_000_i64,"land":false,"focused":true}})
-        );
-        assert!(
-            protocol(json!({"type":"setWindowState","windowId":90,"state":"odd","notAfter":1}))["error"].is_string()
-        );
-        assert_eq!(
-            protocol(json!({"type":"windowCall","result":{"windowId":4,"state":"fullscreen","asked":true}})),
-            json!({"answer":"asked","windowId":4,"state":"fullscreen","called":true})
-        );
-        assert_eq!(protocol(json!({"type":"windowCall","result":{"busy":1}}))["called"], false);
-        assert_eq!(protocol(json!({"type":"windowCall","result":{"refused":"late","pastMs":3}}))["pastMs"], 3.0);
-        assert_eq!(protocol(json!({"type":"windowCall"}))["answer"], "done");
-        assert_eq!(
-            protocol(
-                json!({"type":"spaceWindow","result":{"windowId":5,"bounds":{"left":1,"top":2,"width":3,"height":4}}})
-            ),
-            json!({"windowId":5,"bounds":{"x":1.0,"y":2.0,"width":3.0,"height":4.0}})
-        );
-        assert_eq!(
-            protocol(
-                json!({"type":"spaceWindow","result":{"windowId":5,"bounds":{"left":1,"top":2,"width":0,"height":4}}})
-            )["bounds"],
-            Value::Null
-        );
-        assert_eq!(protocol(json!({"type":"spaceWindow","result":{"state":"normal"}})), Value::Null);
+    fn the_protocols_messages_and_numbers() {
         assert_eq!(protocol(json!({"type":"constants"})), json!({"version":2,"maxAppMessage":1_000_000}));
         assert_eq!(protocol(json!({"type":"message","text":"{\"k\":\"tock\"}"})), json!({"k":"tock"}));
         assert_eq!(protocol(json!({"type":"message","text":"{"})), Value::Null);

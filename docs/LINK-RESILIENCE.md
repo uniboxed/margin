@@ -1,11 +1,11 @@
 # Link resilience: a slow Safari never leaves Margin stuck (design)
 
-Tirth, 2026-11-24, after two probes on his Mac: no new permission (Accessibility stays Margin's only one), no relay
+Decided 2026-11-24, after two probes on a real Mac: no new permission (Accessibility stays Margin's only one), no relay
 through pages or Margin's own page (paths A and B dropped), so: **resilience, a start-up that never sticks, and a
-WebKit bug report**. "Yes please do it properly. make no mistakes." This is the design only; nothing here is built
-yet. Line numbers are at `fix/waker-quit` (94bd90ab).
+WebKit bug report**. This is the design as it was written before it was built; what holds today is in
+`docs/PROTOCOL.md` ("Requests" and "Transport (Safari)"). Names and line numbers are at `fix/waker-quit` (94bd90ab).
 
-## Summary (for Tirth)
+## Summary
 
 Safari sometimes runs Margin's extension in slow motion: right after the Mac starts, or when the Mac is very busy,
 the extension's own timers and its connection to Margin.app can run 7 to 30 seconds late, while the events Safari
@@ -190,10 +190,13 @@ platform.
 ### Rules (margin-core `session/start.rs`)
 
 1. **Gate only on what the first thing shown needs.** `resume_last` computes the need from `last_item_of`:
-   - a web item of profile P: wait for P only;
+   - a page of Safari's, of profile P: wait for P only;
+   - a page of a browser with a window per item (Chrome, Edge, Brave, Firefox): no wait at the start screen. Its own show
+     starts that browser and waits for its copy, behind the loader (2026-12-28,
+     decisions/2026-12-28-the-last-page-of-any-browser-at-a-start.md);
    - an app, Margin's own page, or no item (the launcher): no wait at all. The window shows at once.
    The browser's preparation still runs, out of sight, but nothing waits for it.
-2. **Prepare the profile that's needed.** `prepare_browser` prepares the last item's profile when it's a web item,
+2. **Prepare the profile that's needed.** `prepare_browser` prepares the last item's profile when it's a page of Safari's,
    else the space's profile (as today). The window made ready is then the one the first show uses.
 3. **Other profiles link lazily**, on first use through `show_web` → `host` → `ensure_linked_for` (already so). The
    start screen never waits for them.
@@ -238,6 +241,11 @@ the quit's start and the next look. That makes it the quit only, not an evidence
 To pin it, a unit test: a quit started between two looks gives no second press (in `hosted-tests.swift` beside 94bd90ab's).
 
 ## 4. The WebKit bug report (ready to file, not filed)
+
+**Still so in Safari 27.3 (2026-12-20), worked around there:** the background's activity again went to a throttler with
+no process, and its page's process ran at priority 4. Safari 27.3's `offscreen` document takes its own activity on the
+extension's process, which is the background page's, so Margin keeps one open
+(decisions/2026-12-20-offscreen-keeps-the-link-awake.md).
 
 **Title:** Web extension background page loses its "Web Extension background content" foreground activity at its
 first navigation, then runs as a background process (timers and WebSocket events delayed by seconds)
@@ -378,7 +386,7 @@ reports) and acks late.
 switch parts, and the split/card parts that ask the copy (`hostShow` with `role: 'card'`, `hostPromotePeek`). Run
 whole once before merging, as the gate says.
 
-**Measurements, before and after** (the same build otherwise, the installed app, his real Safari):
+**Measurements, before and after** (the same build otherwise, the installed app, a real Safari):
 - **Start-up:** from launch to the first item shown (`hosted: … shown` after `Margin.app opened`), and to "browser
   prepared in". Cold after boot and warm, 3 runs each.
 - **A switch:** `host: … switched in` and the `hostShow` round trip, median and p95 over 40 switches on a quiet Mac.

@@ -1,7 +1,7 @@
-// How a branch gets into main (Tirth, 2026-12-01 and 2026-12-03: every change through a pull request, CI the gate):
+// How a branch gets into main (2026-12-01 and 2026-12-03: every change through a pull request, CI the gate):
 // through its pull request and main's merge queue, once its one required check, `CI result`, is green
-// (.github/workflows/ci.yml: every job the change reaches passed). The Mac jobs run on our own Mac's runner (margin-ci,
-// DECISIONS.md "The Mac jobs on our own Mac"); what a change reaches decides which run (scripts/ci-plan.mts).
+// (.github/workflows/ci.yml: every job the change reaches passed). The Mac jobs run on our own Mac's runner
+// (DECISIONS.md "The Mac jobs on our own Mac"); what a change reaches decides which run (scripts/ci-plan.mts).
 //
 // Said here: whether the change reaches the Mac at all (`mac`), and why. A Windows-only or documentation change runs no
 // Mac job and waits for none; anything else (the shared core, the extension, the Mac app, the UI, the build, the tests,

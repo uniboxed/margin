@@ -1,6 +1,9 @@
 //! Margin's OS-neutral shell logic (docs/windows/BRIEF.md, "The plan"): everything of Margin.app that doesn't touch
 //! the OS, ported from app/platforms/macos/shell/ and tested on any OS. Each module names the Swift file it follows.
 
+// The browsers Margin works with, one table (app/engines/browsers).
+pub use margin_browsers as browsers;
+
 pub mod geometry;
 pub mod json;
 pub mod system;
@@ -48,3 +51,17 @@ pub mod page;
 // The library's edit rules (library.ts over model.ts, docs/CORE-REFACTOR.md step 4): the JavaScript semantics they
 // rely on first (`library::js`).
 pub mod library;
+
+// Bringing a person's things from another browser: its files' bytes in, a plan, the library's changes out, and the way
+// back.
+pub mod bring;
+
+// The Brief (docs/BRIEF.md): what happened across the person's work, grouped into efforts; its data and rules (step 1:
+// no AI, no UI).
+pub mod brief;
+
+// Ask Margin: the chat as a machine (what happened in, what to do out), the steps an AI may ask for, one wire per AI.
+pub mod chat;
+
+// Margin's own updates: versions, channels, when to look and what to say (each app does the rest).
+pub mod updates;

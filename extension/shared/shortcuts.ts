@@ -15,6 +15,12 @@ function parse(text: unknown) {
   return { ctrl: mods.has('Ctrl'), alt: mods.has('Alt'), shift: mods.has('Shift'), meta: mods.has('Meta'), code };
 }
 
+// A combination Settings takes: with ⌘, ⌥ or ⌃. (⇧ alone with a key is typing.)
+function isShortcut(text: unknown) {
+  const s = parse(text);
+  return !!s && (s.ctrl || s.alt || s.meta);
+}
+
 function matches(event: KeyboardEvent, text: unknown) {
   const s = parse(text);
   return !!s && event.code === s.code && event.ctrlKey === s.ctrl && event.altKey === s.alt
@@ -30,11 +36,14 @@ function fromEvent(event: KeyboardEvent) {
 }
 
 const SYMBOLS: Record<string, string> = { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' };
+export const KEYS: Record<string, string> = {
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: '↩', Backquote: '`', Minus: '-', Equal: '=',
+  BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',
+};
 function format(text: unknown) {
   const s = parse(text);
   if (!s) return '';
-  const ARROWS: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
-  const key = ARROWS[s.code] ?? s.code.replace(/^Key|^Digit/, '').replace(/^Slash$/, '/').replace(/^Period$/, '.').replace(/^Equal$/, '=').replace(/^Minus$/, '-');
+  const key = KEYS[s.code] ?? s.code.replace(/^Key|^Digit/, '');
   return MODIFIERS.filter((m) => (s as Record<string, unknown>)[m.toLowerCase()]).map((m) => SYMBOLS[m]).join('') + key;
 }
 
@@ -90,4 +99,9 @@ function commandKeys(): Record<string, string> {
   }
 }
 
-export { parse, matches, fromEvent, format, NAVIGATION, ACTIONS, navigationFor, commandKeysFrom, commandKeys };
+const isModifier = (event: KeyboardEvent) => MOD_CODES.test(event.code);
+const isKey = (code: string) => KEY_CODES.test(code);
+// The modifiers held down, as their symbols (a shortcut field shows them while it records).
+const held = (event: KeyboardEvent) => [event.ctrlKey && '⌃', event.altKey && '⌥', event.shiftKey && '⇧', event.metaKey && '⌘'].filter(Boolean).join('');
+
+export { parse, isShortcut, isModifier, isKey, held, matches, fromEvent, format, NAVIGATION, ACTIONS, navigationFor, commandKeysFrom, commandKeys };

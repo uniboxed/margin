@@ -1,0 +1,29 @@
+---
+// What's new, release by release. The words are in data/releases.js; the world beside them turns as they're read (scripts/changelog.js).
+import Page from '../layouts/Page.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Clip from '../components/Clip.astro';
+import { RELEASES } from '../data/releases.js';
+import '../styles/changelog.css';
+const day = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), id = r => 'v' + r.id.replaceAll('.', '-');
+---
+<Page path="/changelog/" title="What’s new in Margin" description="Every release of Margin, in plain words: what’s new, and what isn’t there yet.">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <Header home="/" here="/changelog/" />
+  <main class="log">
+    <h1 class="sr">What’s new in Margin</h1>
+    {RELEASES.map(r => <article class="release" id={id(r)}>
+      <div class="when"><h2>{r.name}</h2><p>{r.date ? <time datetime={r.date}>{day(r.date)}</time> : r.link ? null : 'Not out yet'}</p>
+        <nav aria-label="Releases">{RELEASES.map(o => <a href={'#' + id(o)} aria-current={o === r ? 'true' : undefined}>{o.name}</a>)}</nav></div>
+      <div class="notes">
+        <h3 class="title">{r.title}</h3><p class="line">{r.line}</p>
+        {r.shows?.map(s => <section class="show"><Clip name={s.clip} what={s.what} /><h4>{s.title}</h4><p>{s.text}</p></section>)}
+        {r.lists.map(([name, items]) => <section class="list"><h4>{name}</h4><ul>{items.map(([a, b]) => <li><b>{a}</b>{a === 'Ask' && <span class="beta">Beta</span>} {b}</li>)}</ul></section>)}
+        {r.link && <p class="all"><a href={r.link[1]}>{r.link[0]}</a></p>}
+      </div>
+    </article>)}
+  </main>
+  <Footer home="/" />
+  <script>import '../scripts/changelog.js';</script>
+</Page>

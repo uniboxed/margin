@@ -1,0 +1,158 @@
+/* The Library: the tablet's My Files. */
+.one-ui .library { --lib-split: 170px; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--ground); color: var(--fg); font: 500 14.5px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
+.arcadia.one-ui:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia.one-ui[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+.one-ui .lib-rail { position: absolute; left: 0; top: 0; bottom: 0; display: flex; flex-direction: column; box-sizing: border-box; width: var(--lib-split); padding: 16px 0 8px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.one-ui .lib-rail .lib-back { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 38px; margin-bottom: 14px; padding: 0 12px 0 6px; border-radius: 19px; color: var(--fg); font-size: 16px; font-weight: 700; text-align: left; }
+.arcadia.one-ui .lib-rail .lib-back svg.k-i { width: 22px; height: 22px; }
+.one-ui .lib-rail .lib-back:hover { background: var(--hover); }
+.one-ui .lib-rail .lib-back:active { background: var(--press); }
+.one-ui .u-places { flex: none; display: flex; flex-direction: column; padding: 5px; border-radius: 24px; background: var(--card); color: var(--k-fg); }
+.one-ui .lib-rail .lib-section { flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 6px 0 7px; border-radius: 19px; color: inherit; font-size: 13.5px; font-weight: 600; text-align: left; }
+.one-ui .lib-rail .lib-section:hover { background: var(--k-hover); }
+.one-ui .lib-rail .lib-section:active { background: var(--k-press); }
+.one-ui .lib-rail .lib-section.active { background: var(--wash); color: var(--key); font-weight: 700; }
+.one-ui .library [data-icon="easels"] { --c: #d9571f; }
+.one-ui .library [data-icon="routing"] { --c: #2b76e5; }
+.one-ui .library [data-icon="media"] { --c: #cf4589; }
+.one-ui .library [data-icon="downloads"] { --c: #1d8a4c; }
+.one-ui .library [data-icon="spaces"] { --c: #7a5ae6; }
+.one-ui .library [data-icon="boosts"] { --c: #b26a00; }
+.one-ui .library [data-icon="archive"] { --c: #69707f; }
+.arcadia.one-ui .library .u-sign svg.k-i { width: 19px; height: 19px; }
+.one-ui .lib-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .library :is(.lib-section, .lib-back, .lib-link, .lib-tool, .lib-filter, .lib-range, .lib-further, .lc-row, .lc-open, .lc-edit, .lc-more, .lc-clear):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.one-ui .lib-main { position: absolute; inset: 0 0 0 var(--lib-split); display: flex; flex-direction: column; min-width: 0; outline: none; color: var(--fg); }
+.one-ui .lib-head { flex: none; margin: 0; padding: 22px 14px 14px; overflow: hidden; font-size: 28px; font-weight: 600; line-height: 34px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .lib-top { flex: none; display: flex; gap: 8px; padding: 0 12px 4px; }
+.one-ui .lib-search { flex: 1; display: flex; align-items: center; gap: 9px; box-sizing: border-box; min-width: 0; height: 42px; padding: 0 14px; border-radius: 21px; background: var(--pill-bg); box-shadow: var(--pill-shade); color: var(--k-fg); }
+.one-ui .lib-search:hover { background: var(--k-surface); }
+.one-ui .lib-search:focus-within { box-shadow: inset 0 0 0 2px var(--ring), var(--pill-shade); }
+.arcadia.one-ui .library .lib-search svg.k-i { flex: none; width: 19px; height: 19px; color: var(--k-muted); }
+.one-ui .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; caret-color: var(--key); font: inherit; }
+.one-ui .lib-search input::placeholder { color: var(--k-muted); opacity: 1; }
+.one-ui .lib-filter { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 21px; background: var(--pill-bg); box-shadow: var(--pill-shade); color: var(--k-fg); font-size: 14px; font-weight: 700; }
+.one-ui .lib-filter .u-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.arcadia.one-ui .library .lib-filter svg.k-i { width: 20px; height: 20px; }
+.one-ui .lib-filter:hover { background: var(--k-field-hover); }
+.one-ui .lib-filter[aria-expanded="true"] { background: var(--wash); color: var(--key); }
+.one-ui .lib-filter.active { background: var(--fill); color: #ffffff; }
+.one-ui .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 10px; }
+.one-ui .lib-range { flex: 1 1 auto; height: 32px; padding: 0 4px; border-radius: 16px; background: var(--card); color: var(--k-fg); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.one-ui .lib-range:hover { background: var(--k-field-hover); }
+.one-ui .lib-range.active { background: var(--fill); color: #ffffff; font-weight: 700; }
+/* The list: each day a card, its name small over it (Margin draws only the rows in sight). */
+.one-ui .lib-list { flex: 1; min-height: 0; margin: 0 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 24px; }
+.one-ui .lib-day { display: flex; align-items: flex-end; box-sizing: border-box; height: 38px; margin: 0; padding: 0 16px 7px; color: var(--muted); font-size: 13.5px; font-weight: 700; line-height: 18px; }
+.one-ui .lib-row { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 62px; padding: 0 8px 0 0; background: var(--card); color: var(--k-fg); }
+.one-ui .lib-day + .lib-row { border-radius: 24px 24px 0 0; }
+.one-ui .lib-row:has(+ :is(.lib-day, m-spacer)) { border-radius: 0 0 24px 24px; }
+.one-ui .lib-day + .lib-row:has(+ :is(.lib-day, m-spacer)) { border-radius: 24px; }
+.one-ui .lib-row + .lib-row::before { content: ""; position: absolute; top: 0; left: 62px; right: 16px; height: 1px; background: var(--k-line); }
+.one-ui .lib-link { position: relative; flex: 1; display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-width: 0; height: 54px; margin: 0 0 0 6px; padding: 0 8px 0 10px; border-radius: 19px; color: inherit; }
+.one-ui .lib-link:hover { background: var(--k-hover); }
+.one-ui .lib-link:active { background: var(--k-press); }
+.one-ui .library .lib-row :is(.fav, .avatar) { flex: none; box-sizing: border-box; width: 32px; height: 32px; border-radius: 12px; object-fit: contain; }
+.one-ui .library .lib-row .fav:not(.app) { padding: 6px; background: var(--k-field); }
+.one-ui .library .lib-row .fav.app { width: 38px; height: 38px; margin: -3px; border-radius: 0; }
+.one-ui .library .avatar.letter { display: grid; place-items: center; font-size: 14px; }
+.one-ui .lib-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.one-ui :is(.lib-title, .lib-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .lib-title { font-weight: 600; line-height: 19px; }
+.one-ui .lib-sub { color: var(--k-muted); font-size: 12.5px; line-height: 16px; }
+.one-ui .lib-tools { position: relative; flex: none; display: none; }
+.one-ui .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.one-ui .lib-tool { display: grid; place-items: center; width: 32px; height: 36px; border-radius: 18px; color: inherit; }
+.one-ui .lib-tool:hover { background: var(--k-hover); }
+.one-ui .lib-tool:active { background: var(--k-press); }
+.arcadia.one-ui .library .lib-tool svg.k-i { width: 18px; height: 18px; }
+.one-ui .lib-note { margin: 0; padding: 14px 16px; color: var(--muted); font-size: 12.5px; line-height: 17px; text-align: center; }
+/* Nothing there: its sign large, in its color. */
+.one-ui .lib-empty { display: flex; flex-direction: column; align-items: center; margin: auto; padding: 0 18px 40px; text-align: center; }
+.arcadia.one-ui .library .lib-empty svg.li { box-sizing: border-box; width: 84px; height: 84px; margin-bottom: 20px; padding: 20px; border-radius: 32px; background: var(--fill); color: #ffffff; }
+.one-ui .lib-empty-title { font-size: 18px; font-weight: 700; line-height: 24px; }
+.one-ui .lib-empty-text { max-width: 280px; margin: 8px 0 0; font-size: 14.5px; line-height: 21px; text-wrap: balance; }
+.one-ui .lib-further { height: 42px; margin-top: 22px; padding: 0 26px; border-radius: 21px; background: var(--fill); color: #ffffff; font-size: 14.5px; font-weight: 700; }
+.one-ui .lib-further:hover { background: color-mix(in srgb, #000000 10%, var(--fill)); }
+.arcadia.one-ui .library svg.lib-x { width: 14px; height: 14px; margin: 0 3px; vertical-align: -2px; }
+/* In a tile as narrow as the sidebar: the places' signs alone. */
+.arcadia.one-ui[m-sidebar-fixed] .library { --lib-split: 62px; }
+.arcadia.one-ui[m-sidebar-fixed] .lib-label { display: none; }
+.arcadia.one-ui[m-sidebar-fixed] .lib-rail { padding: 6px 0 8px 10px; }
+.arcadia.one-ui[m-sidebar-fixed] .lib-rail .lib-back { margin-bottom: 8px; padding: 0 12px; }
+.arcadia.one-ui[m-sidebar-fixed] .lib-rail .lib-section { justify-content: center; padding: 0; }
+.arcadia.one-ui[m-sidebar-fixed] :is(.lib-filter, .lib-ranges) { display: none; }
+.arcadia.one-ui[m-sidebar-fixed] .lib-main { top: 40px; }
+.arcadia.one-ui[m-sidebar-fixed] .lib-head { padding: 8px 10px 14px; font-size: 24px; line-height: 30px; }
+.one-ui .library > .window-controls { display: none; }
+.arcadia.one-ui[m-sidebar-fixed] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 5px; right: 6px; }
+/* Its Spaces: the recent apps, over the page: a card for each, its sign and its name over it. */
+.arcadia.one-ui[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.one-ui.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; border-radius: 0 28px 28px 0; box-shadow: 0 10px 40px rgb(10 12 24 / 22%); }
+.arcadia.one-ui[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .library { border-radius: 0; box-shadow: none; }
+.arcadia.one-ui[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+.arcadia.one-ui { --lib-step: 280px; --lib-rest: 254px; }
+.one-ui .lib-spaces { flex: 1; display: flex; align-items: flex-start; gap: 22px; min-height: 0; padding: 4px 22px 10px; overflow-x: auto; overscroll-behavior: contain; }
+/* After the last, a new one. */
+.one-ui .lc-new { flex: none; }
+.arcadia.one-ui .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; margin-top: 2px; padding: 0; border: 0; border-radius: 20px; background: var(--hover); color: inherit; }
+.arcadia.one-ui .library .lc-add svg.k-i { width: 18px; height: 18px; }
+.arcadia.one-ui .library .lc-add:hover { background: var(--press); }
+.arcadia.one-ui .library .lc-add:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.one-ui .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 258px; min-height: 168px; max-height: 100%; color: var(--fg); }
+.one-ui .lc-head { flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; box-sizing: border-box; height: 48px; padding: 0 0 8px; cursor: grab; }
+.one-ui .lc-emoji { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 11px; background: var(--card); font-size: 16px; line-height: 1; }
+.one-ui .lib-card.iconless .lc-emoji { width: 16px; height: 16px; border-radius: 8px; background: var(--card-color, var(--fill)); font-size: 0; }
+.one-ui .lc-open { flex: 0 1 auto; display: flex; align-items: center; gap: 9px; box-sizing: border-box; min-width: 0; height: 38px; padding: 0 10px 0 5px; border-radius: 19px; color: inherit; }
+.one-ui .lc-open:hover { background: var(--hover); }
+.one-ui .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 15.5px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .lc-profile { flex: none; max-width: 84px; overflow: hidden; color: var(--muted); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.one-ui .library svg.lc-profile-icon { width: 14px; height: 14px; margin-right: 3px; vertical-align: -2.5px; }
+.one-ui :is(.lc-edit, .lc-more, .lc-move) { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 17px; color: inherit; }
+.arcadia.one-ui .library :is(.lc-edit, .lc-more, .lc-move) svg.k-i { width: 18px; height: 18px; }
+.one-ui :is(.lc-edit, .lc-more, .lc-move):hover { background: var(--hover); }
+.one-ui :is(.lc-edit, .lc-more):active { background: var(--press); }
+.one-ui .lc-move { cursor: grab; }
+.one-ui .lc-list { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 28px; background: var(--card); color: var(--k-fg); }
+.one-ui .lib-card.active .lc-list { box-shadow: inset 0 0 0 2.5px var(--card-color, var(--fill)); }
+.one-ui .lc-row { flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 40px; padding: 0 12px 0 calc(12px + min(var(--depth, 0) * 24px, 40%)); border-radius: 18px; color: inherit; }
+.one-ui a.lc-row:hover { background: var(--k-hover); }
+.one-ui .library .lc-row :is(.fav, .avatar) { flex: none; width: 22px; height: 22px; border-radius: 7px; object-fit: contain; }
+.one-ui .library .lc-row .fav.app { width: 26px; height: 26px; margin: -2px; border-radius: 0; }
+.one-ui .library .lc-row .avatar.letter { font-size: 12px; }
+.one-ui .lc-row .folder-icon { position: relative; flex: none; width: 22px; height: 22px; color: var(--key); }
+.one-ui .lc-row .folder-icon i { display: contents; }
+.arcadia.one-ui .library .folder-icon svg.k-i { position: absolute; inset: -3px; width: 28px; height: 28px; }
+.arcadia.one-ui .lc-folder:not(.open) .fold-front svg.k-i, .arcadia.one-ui .lc-folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.one-ui .lc-folder.open .fold-front svg.k-i { opacity: 1; }
+.one-ui .library .folder-mark { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; line-height: 1; }
+.arcadia.one-ui .library .folder-icon:has(.folder-mark) svg.k-i { opacity: 0; }
+.one-ui .library .folder-icon:has(.folder-mark)::before { content: ""; position: absolute; inset: 1px; border-radius: 7px; background: var(--k-field); }
+.one-ui .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 40px; margin: 6px 12px 0; border-top: 1px solid var(--k-line); }
+.one-ui .lc-split:first-child { margin-top: 0; border-top: 0; }
+.one-ui .lc-today { color: var(--k-muted); font-size: 13px; font-weight: 700; }
+.one-ui .lc-clear { height: 30px; margin-right: -8px; padding: 0 11px; border-radius: 15px; color: var(--key); font-size: 13px; font-weight: 700; }
+.one-ui .lc-clear:hover { background: var(--k-hover); }
+.one-ui .lc-foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; box-sizing: border-box; height: 44px; padding-top: 8px; }
+/* The sidebar at the right. */
+.arcadia.one-ui[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.one-ui[data-side="right"] .lib-rail { left: auto; right: 0; padding: 16px 12px 8px 0; }
+.arcadia.one-ui[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; }
+.arcadia.one-ui[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { border-radius: 28px 0 0 28px; }
+.arcadia.one-ui[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.one-ui .library[m-grounded] .lib-card { color: var(--fg); }
+/* Its space's own background, round as the list in it. */
+.arcadia.one-ui .library .lib-card[m-grounded] { overflow: hidden; border-radius: 30px; --fg: var(--m-fg); --muted: var(--m-fg-2); color: var(--m-fg); }
+.one-ui .lib-card[m-grounded] .lc-list { margin: 0 4px; border-radius: 26px; }
+.one-ui .lib-card[m-grounded] .lc-head { padding-top: 4px; height: 52px; }
+/* A card dragged among the others (Margin's drag): over them, and they make room. */
+.one-ui.m-drag-space, .one-ui.m-drag-space * { cursor: grabbing; }
+.one-ui.m-drag-space .lib-card.m-dragging { z-index: 1; }
+.one-ui.m-drag-space .lib-card.m-dragging .lc-list { box-shadow: var(--k-shadow); }
+@media (prefers-reduced-motion: no-preference) {
+  .one-ui .lib-section.active[m-changed] .u-sign { animation: one-ui-tap 320ms var(--spring); }
+  .one-ui.m-drag-space .lib-card:not(.m-dragging) { transition: transform 240ms var(--out); }
+}
+@keyframes one-ui-tap { from { transform: scale(.78); } }

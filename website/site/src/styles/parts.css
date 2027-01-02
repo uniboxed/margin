@@ -1,0 +1,26 @@
+/* The homepage's two parts after the window: how to make a look of one's own, and questions. Each is a window like Margin's over the sky, in the middle as the first one is, with its
+   words over it: a frame in a space's color, and white pages in it (the features' page is built the same way, styles/features.css). */
+.part{position:relative;padding:0 20px;--ink:#14171c;--soft:#4a515d;--paper:#fff;--round:24px}
+.says{position:relative;width:fit-content;max-width:100%;margin:auto;text-align:center;text-shadow:0 0 18px var(--g),0 0 5px var(--g)}.says:before{content:"";position:absolute;z-index:-1;inset:-60px -110px;background:radial-gradient(closest-side,color-mix(in srgb,var(--g) 78%,transparent) 40%,transparent);opacity:.9}
+.says h2{font-size:clamp(40px,3vw,60px)}.says p{font-size:clamp(18px,1.35vw,24px);line-height:1.4;margin-top:8px;text-wrap:balance}
+.frame{pointer-events:auto;margin:clamp(24px,2.4vw,40px) auto 0;padding:10px;border-radius:var(--round);background:var(--space);color:var(--ink);box-shadow:0 -20px 90px -30px #fff5,0 34px 80px -22px #000d}
+.frame :focus-visible{outline-color:var(--deep)}.frame .beta{color:var(--deep)}
+
+.make{padding-block:22vh 12vh;scroll-margin-top:-13vh}.make .frame{--space:#f6d9bd;--deep:#9a4a12;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:clamp(1080px,78vw,1500px)}
+.make article{background:var(--paper);border-radius:15px;padding:14px 14px 24px}.make .clip{border-radius:10px;box-shadow:0 0 0 1px #0f172a1f,0 22px 46px -26px #0f172a73;background:#e9edf4}.make .clip>:is(img,video){border-radius:10px;aspect-ratio:820/560}
+.make h3{font-size:clamp(25px,1.95vw,32px);line-height:1.12;margin:24px 12px 0}.make article p{font-size:clamp(18px,1.3vw,21px);line-height:1.45;color:var(--soft);margin:9px 12px 0;text-wrap:pretty}.make article .fine{font-size:16px;color:#6a717d}
+
+/* The questions are a sidebar of tabs: the open one is the white one. */
+.asks{padding-block:14vh 12vh;scroll-margin-top:-5vh}.asks .frame{--space:#dccff3;--deep:#6a3fae;max-width:clamp(780px,54vw,960px);padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+details{border-radius:14px;transition:background-color .2s}details:not([open]):hover{background:#ffffff66}details[open]{background:var(--paper);box-shadow:0 1px 3px #0b1a3324}
+summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr 18px;gap:20px;align-items:center;font-size:clamp(20px,1.5vw,23px);line-height:1.25;padding:14px 20px;border-radius:14px}summary::-webkit-details-marker{display:none}[open]>summary{font-weight:700}
+summary:after{content:"";width:10px;height:10px;border:solid var(--deep);border-width:0 2px 2px 0;rotate:45deg;translate:0 -3px;justify-self:center;transition:rotate .25s,translate .25s}[open]>summary:after{rotate:225deg;translate:0 3px}
+details::details-content{height:0;overflow:clip;transition:height .3s cubic-bezier(.2,.8,.2,1),content-visibility .3s allow-discrete}details[open]::details-content{height:auto}:root{interpolate-size:allow-keywords}
+.answer{padding:0 58px 20px 20px}.answer :is(p,li){font-size:clamp(18px,1.35vw,20px);line-height:1.5;color:var(--soft);text-wrap:pretty}.answer p+p,.answer ol+p{margin-top:14px}.answer a{color:var(--deep);font-weight:700;text-decoration:underline 1.5px;text-underline-offset:4px}
+.answer ol{margin:0;padding:0;list-style:none;counter-reset:n}.answer li{counter-increment:n;position:relative;padding:0 0 12px 32px}.answer li:before{content:counter(n);position:absolute;left:0;top:-1px;font-size:21px;font-weight:700;color:var(--deep)}.answer :is(b,em){color:var(--ink);font-weight:700;font-style:normal}.answer em{font-weight:500}.answer kbd{font:600 .74em/1 system-ui;color:var(--ink);background:color-mix(in srgb,var(--deep) 11%,#fff);padding:.3em .5em;border-radius:.42em;white-space:nowrap;position:relative;top:-.09em}
+.all{display:flex;align-items:center;gap:10px;margin-top:9px;padding:15px 20px 14px;border-radius:14px;font-size:clamp(18px,1.35vw,20px);font-weight:700;color:var(--deep);position:relative;transition:background-color .2s}.all:before{content:"";position:absolute;inset:-6px 8px auto;border-top:1.5px solid #14171c1f}.all:hover{background:#ffffff66}.all svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:translate .2s}.all:hover svg{translate:3px}
+
+@media (max-width:860px){.make .frame{grid-template-columns:minmax(0,1fr);max-width:620px}}
+@media (max-width:760px){.part{padding-inline:6px;--round:20px}.says{padding-inline:14px}.says h2{font-size:36px}.says p{font-size:17px}.frame{padding:6px}.make{padding-block:16vh 8vh;scroll-margin-top:-8vh}.make .frame{gap:6px}.make article{border-radius:14px;padding:8px 8px 20px}.make h3{font-size:25px;margin:18px 8px 0}.make article p{font-size:18.5px;margin-inline:8px}.make article .fine{font-size:16px}
+  .asks{padding-block:8vh 8vh;scroll-margin-top:-3vh}.asks .frame{padding:6px}summary{font-size:20px;padding:13px 14px;gap:14px}.answer{padding:0 20px 18px 14px}.answer :is(p,li){font-size:18.5px}.all{padding-inline:14px;font-size:18.5px}}
+@media (prefers-reduced-motion:reduce){summary:after,details,details::details-content,.all,.all svg{transition:none}}

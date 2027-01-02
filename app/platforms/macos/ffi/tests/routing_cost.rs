@@ -162,7 +162,7 @@ fn commit_nines_calls_cost() {
     let draw = per_call(100_000, || {
         let mut n = 0;
         // SAFETY: the live session, no tail.
-        let out = unsafe { margin_session_state(s, std::ptr::null(), 0, &mut n) };
+        let out = unsafe { margin_session_state(s, 0, std::ptr::null(), 0, &mut n) };
         rows = n;
         free(out, n);
     });
@@ -214,6 +214,10 @@ fn commit_nines_calls_cost() {
         hosted_frames: bytes("[]"),
         theme: MarginBytes { ptr: std::ptr::null(), len: 0 },
         pane_unopened: bytes("[]"),
+        outside_activates: false,
+        pane_tiles: false,
+        covers_title: true,
+        window_look: false,
     };
     let hello = per_call(5_000, || {
         let mut n = 0;

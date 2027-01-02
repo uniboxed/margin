@@ -1,0 +1,13 @@
+/* The files coming in, over the sidebar's foot: a small counter for each, its ticks lighting along it. */
+@layer margin-downloads {
+  ul { gap: 1px; padding: 0; background: var(--seam); box-shadow: var(--tile); }
+  .ui-card { border-radius: 0; background: var(--face); color: var(--k-fg); box-shadow: none; }
+  .ui-card:hover { background: var(--k-hover); }
+  .ui-title { font: 450 13px/18px var(--k-font); }
+  .ui-note { color: var(--k-muted); font: 500 11.5px/15px var(--tech); }
+  /* (Cut out of the ticks, so the light, stretched as far as the file is, keeps them whole.) */
+  .bar { width: round(down, 100%, 4px); height: 5px; border-radius: 0; background: light-dark(#a9a7a2, #55555a); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 4px); }
+  .bar i { border-radius: 0; background: var(--on); }
+  .ui-tool { width: 26px; height: 26px; border-radius: 4px; }
+  .ui-tool:hover { background: var(--key-hover); box-shadow: var(--up); }
+}

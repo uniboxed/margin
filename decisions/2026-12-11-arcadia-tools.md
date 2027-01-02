@@ -2,8 +2,6 @@
 
 This supersedes the four-level folder limit and the Easel formats and size limit in
 2026-12-11-arcadia-workspace.md. It also replaces the inactive Boost controls described in DECISIONS.md.
-The references are the installed Arc and Dia apps, [Arc's export options](https://resources.arc.net/hc/en-us/articles/25583851606039-How-Do-I-Export-My-Data-from-Arc)
-and [Dia's Peek changes](https://www.diabrowser.com/changelog/mac/1-61-0).
 
 - Margin owns the Boost editor and its presets. The extension gets the settings through the existing page
   settings channel. Only an active page in a window Margin draws gets a stylesheet, matched on the exact web
@@ -26,5 +24,5 @@ and [Dia's Peek changes](https://www.diabrowser.com/changelog/mac/1-61-0).
 
 The automated tests exercise the two browser engines, Rust and the Mac shell with a test browser. TESTING.md lists
 the remaining real-desktop checks, including native file panels and floating video. Windows is compile-checked
-only. Arc's shared boards, Boost Gallery, service-backed Dia chat, and the browser's downloads and media history
+only. Shared boards, a Boost gallery, a chat behind a service, and the browser's downloads and media history
 are outside this local implementation.

@@ -1,8 +1,9 @@
-//! An item whose app has only minimized windows (Tirth, 2026-12-03): not a failed open. Its Margin window's page card
+//! An item whose app has only minimized windows (2026-12-03): not a failed open. Its Margin window's page card
 //! says so (`PageState::Minimized`), with a click to bring it back when the engine says its window can be restored
 //! (`restorable`); that click (`minimized.restore`) asks the engine to restore it (`restore`) and shows the item again.
 //! The card goes as soon as the window shows anything, or closes.
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::Core;
@@ -12,6 +13,7 @@ impl Core {
     /// click restores, and whether its window can be brought back.
     pub(crate) fn show_minimized(&self, item: &str, w: i64, target: &Value, restorable: bool) {
         let Some((name, app)) = self.card_name(item) else { return };
+        self.leave_margin_page(w);
         self.minimized.borrow_mut().insert(w, (item.to_string(), target.clone()));
         self.ports.set_minimized(w, Some(&name), Some(&app), restorable);
         let way = if restorable { "a click brings it back" } else { "it can't be brought back here" };
@@ -29,7 +31,7 @@ impl Core {
     /// `window` (the card gone as that show begins). Its item gone meanwhile: the card goes, nothing asked.
     pub(crate) fn restore_minimized(&self, window: i64) {
         let Some((item, target)) = self.minimized.borrow().get(&window).cloned() else { return };
-        if self.item_value(&item).is_none() {
+        if !self.item_there(&item) {
             return self.clear_minimized(window);
         }
         self.note(format!("Margin's window {window}: {item}'s minimized window asked back"));
@@ -37,7 +39,7 @@ impl Core {
         self.ports.changed();
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
-            let r = c.engine("restore", json!({ "target": target })).await;
+            let r = c.engine(EngineOp::Restore, json!({ "target": target })).await;
             if r.get("restored").and_then(Value::as_bool) != Some(true) {
                 let why = r.get("why").and_then(Value::as_str).unwrap_or("not restored");
                 c.note(format!("{item}: its minimized window wasn't brought back: {why}"));

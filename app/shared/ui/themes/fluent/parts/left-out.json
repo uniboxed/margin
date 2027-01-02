@@ -1,0 +1,34 @@
+{
+  "library": {
+    "[aria-checked]": "the space editor's color squares, on its card too: space-editor.css has them",
+    "[m-changed]": "its signs don't move when a section is chosen, only the accent's line grows"
+  },
+  "top": {
+    "[m-library-swipe]": "the title bar stays as it is while the Library comes in under it"
+  },
+  "favorites": {
+    "[m-bar-away]": "they're on the taskbar, which stays with the toolbar hidden"
+  },
+  "bottom": {
+    "[m-list-more]": "the taskbar always has its hairline, with more rows above it or none",
+    "prefers-color-scheme": "its colors are written for light and dark at once, with light-dark()",
+    "class=\"chip-tip\"": "the spaces are in the title bar: sidebar.html has them and their tips"
+  },
+  "palette": {
+    ".dark-ink": "the chosen row is always the system's plate with its own ink, never the site's color"
+  },
+  "notice": {
+    ".primary": "its buttons are the button in look.css, which has this state for every dialog"
+  },
+  "prompt": {
+    ":focus-visible": "its buttons are the button in look.css, which has this state for every dialog",
+    ":active": "its buttons are the button in look.css, which has this state for every dialog"
+  },
+  "loader": {
+    "[m-startup-action]": "its buttons are the button in look.css, which has this state for every dialog",
+    ".with-icon": "the ring stands under the icon and is the same without one"
+  },
+  "site-panel": {
+    "[m-pointed]": "a flyout of the system's has no arrow: it stands under its button"
+  }
+}

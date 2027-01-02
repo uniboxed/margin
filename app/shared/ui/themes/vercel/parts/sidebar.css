@@ -1,0 +1,105 @@
+/* The sidebar's own box: a column of the grid, 1 px line at its page side, no ground of its own but the window's. */
+.vercel .margin-sidebar {
+  position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; width: var(--width); height: 100%;
+  padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased;
+}
+.arcadia.vercel[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.arcadia.vercel.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar { padding-top: var(--k-strip); }
+/* Hidden, or out over the page: a card of the same grid, 8 px in. */
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); box-shadow: var(--float);
+  transform: translateX(calc(-100% - var(--panel-x) - 24px)); visibility: hidden; transition: transform 200ms cubic-bezier(.175, .885, .32, 1), visibility 0s linear 200ms;
+}
+.arcadia.vercel[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.vercel[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 24px)); }
+.arcadia.vercel[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 200ms cubic-bezier(.175, .885, .32, 1); }
+.arcadia.vercel.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .arcadia.vercel .margin-sidebar { transition: none !important; } }
+/* Two spaces blended (a swipe between them): Margin draws the color under it. */
+.arcadia.vercel[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none;
+}
+
+/* The grid's lines while it's docked: one across the window under the bar, one down it at the sidebar's edge (through the bar too,
+   while the bar's first cell is as wide as the sidebar), and a cross where they meet. With the bar away, the one down it alone. */
+.vercel .v-lines { position: absolute; z-index: 5; inset: 0; container-type: inline-size; pointer-events: none; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .v-lines, .arcadia.vercel[m-bar-away] :is(.v-across, .v-cross) { display: none; }
+.vercel .v-lines i, .vercel .v-cross::before, .vercel .v-cross::after { content: ""; position: absolute; background: var(--rule); }
+.vercel .v-across { top: calc(var(--k-strip) - 1px); left: var(--k-x); width: 100vw; height: 1px; }
+.arcadia.vercel[data-side="right"] .v-across { left: calc(100% - 100vw); }
+.vercel .v-down { top: 0; bottom: 0; right: 0; width: 1px; }
+.vercel .v-cross { top: calc(var(--k-strip) - 1px); right: 0; width: 1px; height: 1px; --rule: var(--cross); }
+.vercel .v-cross::before { left: -8px; top: 0; width: 17px; height: 1px; }
+.vercel .v-cross::after { left: 0; top: -8px; width: 1px; height: 17px; }
+.arcadia.vercel[data-side="right"] :is(.v-down, .v-cross) { right: auto; left: 0; }
+/* (The Library has the column, at its own width: the line down goes with the sidebar's rows, but for its part in the bar.) */
+.arcadia.vercel:is(.library-open, [m-library-swipe]) .v-down { background: linear-gradient(var(--rule) var(--v-bar, var(--k-top)), color-mix(in srgb, var(--rule) calc(100% * max(0, 1 - var(--lib-p) / .55)), transparent) 0); }
+.arcadia.vercel:is(.library-open, [m-library-swipe]) .v-cross::after { height: 9px; }
+@container (max-width: 207px) {
+  .arcadia.vercel:not([data-side="right"]) .v-down { --v-bar: 0px; top: var(--k-top); }
+  .arcadia.vercel:not([data-side="right"]) .v-cross::after { top: 0; height: 9px; }
+}
+
+/* What a swipe moves. */
+.vercel .margin-sidebar .space-pane { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.vercel .margin-sidebar.m-swiping { overflow: clip; }
+.vercel .downloads-slot { flex: none; }
+.vercel .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.vercel .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.vercel.creating .margin-sidebar .space-pane { display: none; }
+
+/* The spaces: tabs on the line under them, the one in front in ink and underlined, a gray pill under the pointer. Their signs
+   alone: the name of the one in front is the first crumb. */
+.vercel .margin-sidebar .spaces { flex: none; display: flex; box-sizing: border-box; height: var(--tabs); margin: 0 calc(-1 * var(--pad)); padding: 0 6px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; box-shadow: inset 0 -1px 0 var(--rule); }
+.vercel .margin-sidebar .chip { flex: none; display: flex; align-items: center; min-width: 24px; height: 100%; padding: 0 2px; color: var(--muted); font-size: 14px; line-height: 20px; outline: none; }
+.vercel .margin-sidebar .chip-face { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; pointer-events: none; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+.vercel .margin-sidebar .chip-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 16px; color: var(--fg); font-size: 13px; line-height: 16px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.vercel .margin-sidebar .chip.iconless .chip-icon { width: 14px; height: 14px; margin: 0 2px; border-radius: 50%; background: linear-gradient(135deg, var(--chip-color, var(--main)), color-mix(in srgb, var(--chip-color, var(--main)) 45%, var(--fg))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 65%, transparent); }
+.vercel .margin-sidebar .chip.making .chip-icon { background: none; box-shadow: none; border: 1.5px dashed var(--muted); box-sizing: border-box; }
+.vercel .margin-sidebar .chip:hover { color: var(--fg); }
+.vercel .margin-sidebar .chip:hover .chip-face { background: var(--active); }
+.vercel .margin-sidebar .chip:active .chip-face { background: var(--press); }
+.vercel .margin-sidebar .chip.active { background: linear-gradient(var(--under), var(--under)) 50% 100% / calc(100% - 10px) 2px no-repeat; color: var(--fg); }
+.vercel .margin-sidebar .chip:focus-visible .chip-face { box-shadow: 0 0 0 2px var(--ring); }
+.vercel .margin-sidebar .chip.m-drop-into .chip-face { box-shadow: 0 0 0 2px var(--ring); background: var(--hover); }
+/* (Where more than fit, closer; still more, and the row scrolls.) */
+.vercel .margin-sidebar .spaces[m-crowded] .chip { padding: 0; }
+.vercel .margin-sidebar .spaces[m-crowded] .chip-face { min-width: 24px; padding: 0 3px; }
+.vercel .margin-sidebar .chip-tip { position: absolute; z-index: 6; left: var(--pad); right: var(--pad); margin: calc(var(--tabs) + 40px) auto 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: fit-content; max-width: calc(100% - 2 * var(--pad)); height: 32px; padding: 0 12px; border-radius: 6px; background: var(--own-ink); color: var(--own-paper); font-size: 13px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.vercel .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vercel .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 110px; overflow: hidden; opacity: .72; text-overflow: ellipsis; }
+.vercel .margin-sidebar .tip-keys { display: inline-flex; gap: 2px; font-family: var(--mono); font-size: 12px; opacity: .8; }
+.vercel .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+.arcadia.vercel.m-dragging .chip-tip { visibility: hidden; }
+
+/* The edge by the page, to drag: the grid's line in ink while it's under the pointer. */
+.vercel .resizer { position: absolute; z-index: 4; top: 0; right: -5px; width: 11px; height: 100%; cursor: col-resize; touch-action: none; }
+.arcadia.vercel.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .resizer { top: var(--k-strip); height: calc(100% - var(--k-strip)); }
+.vercel .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; right: 5px; width: 1px; background: var(--fg); opacity: 0; }
+.vercel .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.arcadia.vercel:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.arcadia.vercel[data-side="right"] .resizer { right: auto; left: -5px; }
+.arcadia.vercel[data-side="right"] .resizer::after { right: auto; left: 5px; }
+.arcadia.vercel.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { visibility: hidden; }
+/* (The Library comes in beside the page under the bar: the grid's lines stay.) */
+.arcadia.look.vercel:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .v-lines { opacity: var(--bars, 1); visibility: visible; }
+
+/* An empty space's page: the grid drawn out over it, a cross in its corners, a line of words and the one button in a cell. */
+.arcadia.vercel .v-empty { display: grid; place-items: center; box-sizing: border-box; background: var(--k-page); color: var(--k-surface-fg); --cell-w: min(400px, 100% - 32px); }
+.arcadia.vercel:not([m-page-state="empty"]) .v-empty, .arcadia.vercel[m-starting] .v-empty, .vercel m-launcher:has(> *) ~ .v-empty { display: none; }
+.vercel .v-grid { position: absolute; inset: 0; pointer-events: none; }
+.vercel .v-grid i { position: absolute; background: var(--k-line); }
+.vercel .v-grid i:nth-child(1), .vercel .v-grid i:nth-child(2) { top: 0; bottom: 0; width: 1px; left: calc(50% - var(--cell-w) / 2); }
+.vercel .v-grid i:nth-child(2) { left: calc(50% + var(--cell-w) / 2 - 1px); }
+.vercel .v-grid i:nth-child(3), .vercel .v-grid i:nth-child(4) { left: 0; right: 0; height: 1px; top: calc(50% - 100px); }
+.vercel .v-grid i:nth-child(4) { top: calc(50% + 99px); }
+.vercel .v-empty-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: var(--cell-w); height: 200px; padding: 24px; background: linear-gradient(var(--k-page-card), var(--k-page-card)) 1px 1px / calc(100% - 2px) calc(100% - 2px) no-repeat; text-align: center; font-size: 14px; line-height: 20px; }
+.vercel .v-empty-box::before, .vercel .v-empty-box::after { content: ""; position: absolute; width: 17px; height: 17px; background: linear-gradient(var(--cross), var(--cross)) 50% / 100% 1px no-repeat, linear-gradient(var(--cross), var(--cross)) 50% / 1px 100% no-repeat; }
+.vercel .v-empty-box::before { left: -8px; top: -8px; }
+.vercel .v-empty-box::after { right: -8px; bottom: -8px; }
+.vercel .v-empty-box strong { font-size: 16px; font-weight: 600; line-height: 24px; letter-spacing: -.32px; }
+.vercel .v-empty-box span { color: var(--k-surface-muted); }
+.vercel .v-empty-box .v-button { margin-top: 16px; }

@@ -1,0 +1,53 @@
+  <!-- Edit Theme Color: the Colors panel, a small window. Its tools are how light the space is, under them the wheel with
+       the colors' rings on it, the ready ones in a row of small wells, how strong and what grain on gel sliders. All is
+       changed as it's picked: Done, blue, or the red light closes it. -->
+  <template m-part="background-picker">
+    <div class="colors" role="dialog" m-attr:aria-label="{{picker.title}}" m-class:dropping="{{picker.picture.dropping}}">
+      <div class="colors-title"><span class="colors-lights"><button class="gem gem-red" tabindex="-1" m-attr:aria-label="{{picker.done.label}}" m-action="picker.run" m-arg="{{picker.done.id}}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.6 4.6 9.4 9.4M9.4 4.6 4.6 9.4"></path></svg></button><span class="gem" aria-hidden="true"></span><span class="gem" aria-hidden="true"></span></span><span class="colors-name">{{picker.title}}</span></div>
+      <div class="colors-tools" role="radiogroup" m-attr:aria-label="{{picker.appearanceLabel}}">
+        <m-for each="picker.appearances" as="a" key="id">
+          <button class="colors-tool" role="radio" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:title="{{a.label}}"><span class="look-art" aria-hidden="true"></span><span>{{a.short}}</span></button>
+        </m-for>
+      </div>
+      <div class="colors-body">
+        <div class="colors-wheel"><m-picker-field m-variant="wheel"></m-picker-field></div>
+        <div class="colors-count">
+          <button class="drop" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:title="{{picker.colors.add.label}}" m-attr:aria-label="{{picker.colors.add.label}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.500v7M2.500 6h7"></path></svg></button>
+          <button class="drop" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:title="{{picker.colors.remove.label}}" m-attr:aria-label="{{picker.colors.remove.label}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.500 6h7"></path></svg></button>
+          <button class="push colors-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
+          <m-if test="picker.colors.hasRule"><button class="push" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
+        </div>
+        <div class="colors-ready">
+          <button class="turn" m-action="picker.run" m-arg="{{picker.prev.id}}" m-attr:title="{{picker.prev.label}}" m-attr:aria-label="{{picker.prev.label}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2v8L3 6z"></path></svg></button>
+          <span class="wells" role="radiogroup" m-attr:aria-label="{{picker.presetsLabel}}"><m-for each="picker.presets" as="p" key="id">
+            <button class="ready" role="radio" m-action="picker.run" m-arg="{{p.id}}" m-style:--swatch="{{p.color}}" m-attr:aria-checked="{{p.selected}}" m-attr:title="{{p.label}}" m-attr:aria-label="{{p.label}}"></button>
+          </m-for></span>
+          <button class="turn" m-action="picker.run" m-arg="{{picker.next.id}}" m-attr:title="{{picker.next.label}}" m-attr:aria-label="{{picker.next.label}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2v8l5-4z"></path></svg></button>
+        </div>
+        <div class="colors-line"><span class="colors-word">{{picker.intensity.label}}</span><m-picker-slider m-value="intensity" m-variant="bar"></m-picker-slider><span class="colors-value">{{picker.intensity.text}}</span></div>
+        <div class="colors-line"><span class="colors-word">{{picker.texture.label}}</span><m-picker-slider m-value="amount" m-variant="bar"></m-picker-slider><span class="colors-value">{{picker.texture.amountText}}</span></div>
+        <div class="colors-line"><span class="colors-word"></span><span class="grain">
+          <button class="turn" m-action="picker.run" m-arg="{{picker.texture.prev.id}}" m-attr:title="{{picker.texture.prev.label}}" m-attr:aria-label="{{picker.texture.prev.label}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2v8L3 6z"></path></svg></button>
+          <span class="grain-name">{{picker.texture.name}}</span>
+          <button class="turn" m-action="picker.run" m-arg="{{picker.texture.next.id}}" m-attr:title="{{picker.texture.next.label}}" m-attr:aria-label="{{picker.texture.next.label}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2v8l5-4z"></path></svg></button>
+        </span></div>
+        <m-if test="picker.picture">
+          <div class="colors-picture" role="group" m-attr:aria-label="{{picker.picture.label}}">
+            <button class="push" m-action="picker.run" m-arg="{{picker.picture.choose.id}}">{{picker.picture.choose.label}}</button>
+            <m-if test="picker.picture.has"><button class="push" m-action="picker.run" m-arg="{{picker.picture.remove.id}}">{{picker.picture.remove.label}}</button></m-if>
+          </div>
+          <m-if test="picker.picture.has">
+            <div class="colors-fits" role="radiogroup" m-attr:aria-label="{{picker.picture.fitLabel}}">
+              <m-for each="picker.picture.fits" as="f" key="id"><button class="fit" role="radio" m-action="picker.run" m-arg="{{f.id}}" m-attr:aria-checked="{{f.selected}}">{{f.label}}</button></m-for>
+            </div>
+          </m-if>
+          <m-if test="picker.picture.hasNote"><span class="colors-note" role="status">{{picker.picture.note}}</span></m-if>
+        </m-if>
+      </div>
+      <div class="colors-foot">
+        <button class="push" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
+        <button class="push blue" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
+      </div>
+    </div>
+  </template>
+  <m-picker></m-picker>

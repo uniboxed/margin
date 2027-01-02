@@ -1,0 +1,64 @@
+/* A link's preview and Quick Tab: a dialog sheet over the page, with a header bar of its own: flat buttons, the site in the middle, one
+   suggested button. */
+.adwaita .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--k-corners); pointer-events: none; --preview-dim: light-dark(rgb(0 0 6 / 28%), rgb(0 0 6 / 56%)); }
+.adwaita .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; font: 14px/20px var(--k-font); pointer-events: none; }
+.adwaita .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; }
+.adwaita .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .adwaita .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.adwaita .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.adwaita :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 15px; }
+.adwaita .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: adwaita-fade 150ms var(--out) both; }
+.adwaita .preview-backdrop.closing .preview-dim { animation: adwaita-out 150ms ease-in both; }
+.adwaita .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 14px 2px rgb(0 0 6 / 6%), 0 0 5px 2px rgb(0 0 6 / 10%), 0 0 0 1px rgb(0 0 0 / 5%); pointer-events: none; animation: adwaita-preview-in 150ms var(--out) both; }
+.adwaita .preview-backdrop.closing .preview-card { animation: adwaita-preview-out 150ms ease-in both; }
+.adwaita .preview-bar { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 52px; padding: 0 9px; background: var(--sheet-bar); box-shadow: inset 0 -1px var(--shade); pointer-events: auto; }
+.adwaita .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: inherit; font: 700 14px/20px var(--k-font); }
+.adwaita .preview-btn:hover { background: var(--k-hover); }
+.adwaita .preview-btn:active { background: var(--k-press); }
+.adwaita .preview-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.adwaita .preview-btn svg.k-i { width: 16px; height: 16px; }
+.adwaita .preview-btn.primary { width: auto; padding: 0 17px; background: var(--fill); color: #ffffff; }
+.adwaita .preview-btn.primary:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+.adwaita .preview-btn.primary:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
+.adwaita .preview-btn.preview-close { width: 24px; height: 24px; margin: 0 5px; border-radius: 50%; background: var(--k-field); }
+.adwaita .preview-btn.preview-close:hover { background: var(--k-field-hover); }
+.arcadia.adwaita .preview-btn.preview-close svg.k-i { width: 11px; height: 11px; }
+.adwaita .preview-host { flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; font-weight: 700; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 34px; padding: 0 12px; border: 0; border-radius: 9px; outline: none; background: var(--k-field); color: inherit; font: inherit; }
+.adwaita .preview-field::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.adwaita .preview-field:focus { box-shadow: inset 0 0 0 2px var(--ring); }
+.adwaita .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.adwaita .preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; } /* (the cover, off the window that came) */
+.adwaita .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.adwaita .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 16px); top: calc(50% - 16px); box-sizing: border-box; width: 32px; height: 32px; border: 3px solid color-mix(in srgb, var(--k-surface-fg) 15%, transparent); border-top-color: var(--k-surface-fg); border-radius: 50%; animation: adwaita-spin 1.1s linear infinite; }
+.adwaita .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+/* Quick Tab: its entry alone, and what it finds under it in a boxed list. */
+.adwaita .preview-backdrop.quick-tab .preview-page { display: none; }
+.adwaita .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 52px; }
+.adwaita .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; background: light-dark(#fafafb, #36363a); }
+.adwaita .preview-backdrop.quick-tab .preview-bar { background: none; box-shadow: none; }
+.adwaita .quick-options { margin: 0 9px 9px; overflow-y: auto; scrollbar-width: none; border-radius: 12px; background: light-dark(#ffffff, rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 8%), transparent); pointer-events: auto; }
+.adwaita .quick-option { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 46px; padding: 0 14px; color: inherit; text-align: left; }
+.adwaita .quick-option + .quick-option { border-top: 1px solid light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%)); }
+.adwaita .quick-option:hover { background: var(--k-hover); }
+.adwaita .quick-option.chosen { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.adwaita .quick-option img, .adwaita .quick-letter { flex: none; width: 16px; height: 16px; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
+.adwaita .quick-letter { background: var(--k-field-hover); }
+.adwaita :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita :is(.quick-site, .quick-source) { color: var(--k-surface-muted); font-size: 12px; }
+.adwaita .quick-source { flex: none; margin-left: auto; }
+/* No header of its own (the app hides the window's): round buttons beside the card. */
+.adwaita .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+.adwaita .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.adwaita .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 9px; animation: adwaita-fade 150ms var(--out) both; }
+.arcadia.adwaita .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.adwaita .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.adwaita .preview-round { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: rgb(30 30 34 / 88%); color: #ffffff; pointer-events: auto; }
+.adwaita .preview-round:hover { background: rgb(64 64 70 / 94%); }
+.adwaita .preview-round:active { background: rgb(92 92 98 / 96%); }
+.adwaita .preview-round:focus-visible { outline: 2px solid #ffffff; outline-offset: -3px; }
+.arcadia.adwaita .preview-round svg.k-i { width: 16px; height: 16px; }
+@media (max-width: 530px) { .adwaita .preview-bar { gap: 2px; padding: 0 6px; } }
+@keyframes adwaita-preview-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes adwaita-preview-out { to { opacity: 0; } }
+@keyframes adwaita-preview-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .adwaita .preview-card { animation-name: adwaita-preview-fade-in; } .adwaita .preview-backdrop.closing .preview-card { animation-name: adwaita-preview-out; } .adwaita .preview-backdrop.ready .preview-page { transition: none; } .adwaita .preview-backdrop.loading .preview-page::after { animation: none; } }

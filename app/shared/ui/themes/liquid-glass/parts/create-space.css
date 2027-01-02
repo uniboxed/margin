@@ -1,0 +1,65 @@
+/* Create a Space, in the space's place: a heading, its fields as grouped rows, the two buttons stacked at the foot. */
+.liquid-glass .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 4px -4px 8px; padding: 0 4px; overflow: hidden auto; scrollbar-width: none; color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.liquid-glass .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.liquid-glass .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+/* Three spaces' drops of glass, one behind the other. */
+.liquid-glass .ns-art { flex: none; display: flex; justify-content: center; margin: 26px 0 18px; }
+.liquid-glass .ns-card { display: grid; place-items: center; width: 54px; height: 54px; margin: 0 -7px; border-radius: 17px; background: var(--glass); box-shadow: var(--glass-edge); font-size: 24px; line-height: 1; transform: rotate(-7deg) translateY(3px); }
+.liquid-glass .ns-card:nth-child(2) { z-index: 1; width: 62px; height: 62px; margin-top: -8px; border-radius: 20px; background: var(--k-surface); font-size: 28px; transform: none; }
+.liquid-glass .ns-card:last-child { transform: rotate(7deg) translateY(3px); }
+.liquid-glass .ns-title { flex: none; margin: 0; font: 700 20px/26px var(--k-font); letter-spacing: -.3px; text-align: center; }
+.liquid-glass .ns-text { flex: none; margin: 5px 8px 18px; color: var(--k-muted); text-align: center; text-wrap: balance; }
+.liquid-glass .ns-field { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 9px; min-height: 42px; margin-bottom: 8px; padding: 0 12px; border-radius: 15px; background: var(--k-field); box-shadow: var(--glass-edge); }
+.liquid-glass .ns-name { padding-left: 7px; }
+.liquid-glass .ns-name:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--k-hover); color: var(--k-muted); }
+.liquid-glass .ns-icon-box:hover { background: var(--k-press); color: var(--k-fg); }
+.arcadia.liquid-glass .margin-sidebar .ns-icon-box .ns-plus { width: 15px; height: 15px; pointer-events: none; }
+.liquid-glass .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 9px; outline: 0; background: transparent; color: var(--k-fg); font: 400 15px/28px var(--k-font); text-align: center; caret-color: transparent; cursor: default; }
+.liquid-glass .ns-emoji:focus { box-shadow: 0 0 0 2px var(--accent); }
+.liquid-glass .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.liquid-glass .ns-input { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-fg); font: 450 13px/18px var(--k-font); }
+.liquid-glass :is(.ns-input, .ns-emoji)::placeholder { color: var(--k-muted); }
+.arcadia.liquid-glass .margin-sidebar .ns-field svg.ns-row-icon { flex: none; width: 17px; height: 17px; color: var(--k-muted); }
+/* (The word goes in a sidebar too narrow for it and the profile's name.) */
+.liquid-glass .ns-label { flex: none; max-width: clamp(0px, (100% - 150px) * 999, 90px); overflow: hidden; white-space: nowrap; }
+.liquid-glass .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 28px; margin-left: auto; padding: 0 8px 0 11px; border-radius: 14px; background: var(--k-hover); color: inherit; font: 500 12px/16px var(--k-font); outline: 0; }
+.liquid-glass .ns-chip:hover { background: var(--k-press); }
+.liquid-glass .ns-chip:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.liquid-glass .margin-sidebar .ns-chip svg.k-i { flex: none; width: 13px; height: 13px; }
+.liquid-glass .ns-info { display: none; }
+.liquid-glass .ns-colors { flex-wrap: wrap; gap: 4px 0; padding: 7px 8px; }
+/* (Eight in a row where they fit, else four and four: the drops keep their size, the buttons share the width.) */
+.liquid-glass :is(.new-space, .editor) .swatch { flex: 0 0 clamp(12.5%, (196px - 100%) * 999, 25%); display: grid; place-items: center; height: 28px; padding: 0; border-radius: 14px; background: none; box-shadow: none; outline: 0; }
+.liquid-glass :is(.new-space, .editor) .swatch::before { content: ""; width: 20px; height: 20px; border-radius: 10px; background: radial-gradient(76% 46% at 50% 10%, rgb(255 255 255 / 50%), transparent), var(--chip-color); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / 22%); outline: 2px solid transparent; outline-offset: 2px; }
+.liquid-glass :is(.new-space, .editor) .swatch:hover::before { width: 22px; height: 22px; border-radius: 11px; }
+.liquid-glass :is(.new-space, .editor) .swatch[aria-checked="true"]::before { width: 18px; height: 18px; outline-color: var(--chip-color); }
+.liquid-glass :is(.new-space, .editor) .swatch:focus-visible::before { outline: 3px solid var(--accent); }
+.liquid-glass .ns-actions { flex: none; display: grid; gap: 8px; margin-top: auto; padding: 12px 0 2px; }
+.liquid-glass .ns-actions button { height: 36px; border-radius: 18px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--k-fg); font: 590 13px/18px var(--k-font); outline: 0; }
+.liquid-glass .ns-actions .ns-create { opacity: .6; }
+.liquid-glass .ns-actions .ns-create.ready { background: var(--blue); box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%); color: #ffffff; opacity: 1; }
+.liquid-glass .ns-actions .ns-cancel:hover { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--glass); }
+.liquid-glass .ns-actions .ns-create.ready:hover { background: color-mix(in srgb, var(--blue) 90%, #000000); }
+.liquid-glass .ns-actions button:active { transform: scale(.985); }
+.liquid-glass .ns-actions button:focus-visible { box-shadow: var(--focus); }
+/* A pull past the last space: a drop with a plus comes in from the edge, whole once letting go makes a space. */
+.liquid-glass .pull-new { display: none; position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
+.liquid-glass .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.liquid-glass .pull-glow { position: absolute; top: 20%; bottom: 20%; right: 8px; width: 60px; background: radial-gradient(100% 50% at 100% 50%, var(--space-shown), transparent); opacity: calc(var(--m-pull-progress, 0) * .5); }
+.liquid-glass .pull-button { position: absolute; top: calc(50% - 20px); right: -44px; width: 40px; height: 40px; border-radius: 20px; background: var(--k-surface); box-shadow: var(--rim), var(--glass-edge); color: var(--k-surface-fg); transform: translateX(calc(-1 * min(64px, var(--m-pull, 0px) * 2.4))); }
+.liquid-glass .pull-button svg { display: block; width: 40px; height: 40px; }
+.liquid-glass .pull-dot { fill: none; }
+.liquid-glass .pull-ring { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--m-pull-progress, 0)) * 100); transform: rotate(-90deg); transform-origin: 15px 15px; }
+.liquid-glass :is(.pull-plus, .pull-plus-armed) { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.liquid-glass .pull-plus-armed, .liquid-glass .margin-sidebar[m-pull-armed] .pull-plus { display: none; }
+.liquid-glass .margin-sidebar[m-pull-armed] .pull-plus-armed { display: inline; }
+.liquid-glass .margin-sidebar[m-pull-armed] .pull-button { background: var(--blue); color: #ffffff; }
+.liquid-glass .margin-sidebar[m-pull-armed] .pull-ring { stroke: none; }
+.liquid-glass .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 180ms ease-in; }
+.arcadia.liquid-glass[data-side="right"] .pull-glow { right: auto; left: 8px; transform: scaleX(-1); }
+.arcadia.liquid-glass[data-side="right"] .pull-button { right: auto; left: -44px; transform: translateX(min(64px, var(--m-pull, 0px) * 2.4)); }
+.arcadia.liquid-glass[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (max-height: 640px) { .liquid-glass .ns-art { margin: 10px 0; } }
+@media (prefers-reduced-motion: reduce) { .liquid-glass .pull-new *, .liquid-glass .ns-actions button { transition: none !important; } }

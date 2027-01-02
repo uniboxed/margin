@@ -6,15 +6,17 @@
     "#engine": {
       "margin-webkit": "./extension/engines/webkit/safari/engine.ts",
       "margin-chromium": "./extension/engines/chromium/engine.ts",
+      "margin-gecko": "./extension/engines/gecko/engine.ts",
       "default": "./extension/shared/any-engine.ts"
     },
     "#engine/capabilities": {
       "margin-webkit": "./extension/engines/webkit/safari/capabilities.ts",
       "margin-chromium": "./extension/engines/chromium/capabilities.ts",
+      "margin-gecko": "./extension/engines/gecko/capabilities.ts",
       "default": "./extension/shared/any-engine-capabilities.ts"
     }
   },
-  "description": "Not a browser. Not a sidebar. A new interface for the browser you already use, for Safari, Chrome and Edge",
+  "description": "Not a browser. Not a sidebar. A new interface for the browser you already use, for Safari, Chrome, Edge and Brave",
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
@@ -30,8 +32,10 @@
     "test:rust": "scripts/rust-test.sh",
     "test:theme": "node --test --test-concurrency=1 tests/theme/*.test.ts",
     "test:app": "node scripts/build.ts && tools/app-tests/run.sh",
+    "ai:try": "node scripts/ask-try.ts",
     "bench:theme": "node tests/theme/bench.ts",
     "icons": "node scripts/make-icons.ts",
+    "disk-picture": "node scripts/disk-picture.ts",
     "build": "node scripts/build.ts",
     "theme:pack": "node scripts/pack-theme.ts",
     "theme:check": "node scripts/check-theme.ts",
@@ -43,6 +47,7 @@
     "typecheck": "tsc -p . && tsc -p tsconfig.tests.json",
     "test:webkit": "node scripts/build.ts && tools/webkit-host/run.sh all",
     "test:screen": "tools/screen-tests/run.sh",
+    "test:updates": "node tools/update-tests/run.mts",
     "safari": "sh scripts/safari.sh",
     "log:app": "scripts/margin-log.sh"
   },

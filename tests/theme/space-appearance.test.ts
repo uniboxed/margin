@@ -1,6 +1,6 @@
-// A space's own light or dark set in Edit Theme Color before any colour is picked (2026-12-08, Tirth: "not able to
+// A space's own light or dark set in Edit Theme Color before any colour is picked (2026-12-08: "not able to
 // edit theme to light/dark mode"), in every built-in theme (in scope), WebKit and Chromium: Light or Dark pressed in
-// the theme's own picker (Neubrutalism, Pixel, Material) or Margin's panel (Arcadia, Liquid Glass) on a space with no
+// the theme's own picker (the kit's example) or Margin's panel (Arcadia) on a space with no
 // background is saved (`renameSpace` with a light or dark alone: the space's appearance, which Margin.app's web view
 // takes: margin-core `space_appearance`), draws no background (no `m-background`, the theme's own ground), and the
 // picker opened again shows it; Automatic then clears it. Before, a background with no colour and no picture read as
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
+import { harnessScript, themeDir, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -20,7 +20,7 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 const W = 1280, H = 800;
 const script = harnessScript();
 const THEMES = themesInScope([
-  ['arcadia', ARCADIA, []], ['material', MATERIAL, ['Google Sans Flex']], ['liquid-glass', GLASS, []], ['neubrutalism', NEO, []], ['pixel', PIXEL, []],
+  ['arcadia', ARCADIA, []], ['my-theme', EXAMPLE, []],
 ] as const);
 const LOOKS = ['auto', 'light', 'dark'] as const;
 
@@ -75,7 +75,8 @@ for (const [engineName, engine] of ENGINES) {
           assert.ok(dark, `${id}: Dark with no colour is saved (it was dropped: nothing sent)`);
           assert.deepEqual([dark.spaceId, dark.background.colors, dark.background.appearance], ['personal', [], 'dark']);
           await apply();
-          assert.deepEqual(await root(), { background: false, appearance: null }, 'no background drawn: the theme\'s own ground');
+          // (Liquid Glass's own ground is Margin's to draw, its silk (ui/ground-art.ts): in the light or dark asked for.)
+          assert.deepEqual(await root(), String(id) === 'liquid-glass' ? { background: true, appearance: 'dark' } : { background: false, appearance: null }, 'no background drawn: the theme\'s own ground');
           assert.deepEqual((await looks()).map((l: any) => l?.checked), [false, false, true], 'Dark shown in the picker');
 
           // (Opened again, what's saved kept (Escape would put back what it had): what the state has.)
@@ -95,5 +96,30 @@ for (const [engineName, engine] of ENGINES) {
     } finally {
       await browser.close();
     }
+  });
+
+  test(`a space's light or dark with no colour, or its theme's own, is the one the look for the app's windows has, in ${engineName}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: W, height: H }, colorScheme: 'light', reducedMotion: 'reduce' });
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      await page.addScriptTag({ content: script });
+      assert.equal((await page.evaluate(([p]) => T.loadBuiltin(p, 'ubuntu', []), [themeForPage(themeDir('ubuntu'))] as const)).ok, true);
+      await page.evaluate(() => { T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'fullscreen' }); });
+      await page.waitForFunction(() => T.rtLayouts().length > 0);
+      // (What's said of the space and its theme; the look then, and whether it's told again for it.)
+      const told = (background: object | null, scheme: string | null) => page.evaluate(([b, s]) => {
+        const { host, runtime } = (window as any).__rt, state = host.getState(), id = runtime.vm.space.id, before = runtime.ownLookKey();
+        host.platform = { ...host.platform, features: { ...host.platform?.features, themeScheme: true } };
+        host.setState({ ...state, settings: { ...state.settings, themes: s ? { ubuntu: { marginScheme: s } } : {} }, spaces: state.spaces.map((x: any) => (x.id === id ? { ...x, background: b, theme: 'ubuntu' } : x)) });
+        return new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done([runtime.ownLook()?.mode, runtime.ownLookKey() !== before]))); });
+      }, [background, scheme] as const);
+      assert.deepEqual(await told({ colors: [], appearance: 'dark' }, null), ['dark', true], 'a space\'s Dark, nothing drawn');
+      assert.deepEqual(await told({ colors: [], appearance: 'light' }, null), ['light', true]);
+      assert.deepEqual(await told(null, 'dark'), ['dark', true], 'its theme\'s own');
+      assert.deepEqual(await told({ colors: [], appearance: 'light' }, 'dark'), ['light', true], 'the space\'s over it');
+      assert.deepEqual(await told(null, null), [null, true], 'neither: as the Mac is');
+    } finally { await browser.close(); }
   });
 }

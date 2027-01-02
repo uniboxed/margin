@@ -1,24 +1,49 @@
-// The pointer over a page in a panel that's never key (picture in picture's, the quick window's bar): WebKit's own
-// :hover follows no move there (its window isn't key) and stays where a press left it, so Margin.app says where the
-// pointer is (the panel's points, top left; none: it left) and the element there and each of its ancestors carry
-// `m-hover`, the page's rules saying [m-hover] where they'd say :hover. Changed only where the element under it
-// changes. (Margin's own window has more, for a panel that is key at times: host/overlay.ts "the page's own hover".)
+// A caller with a native pointer source marks just the path to its latest
+// hit. WebKit's own :hover can be one frame late or stay on the last click
+// indefinitely while a hosted app has focus.
 export const HOVER_ATTR = 'm-hover';
+export function hoverSelector(windowHover?: boolean) {
+  return windowHover ? '[m-hover]' : ':hover';
+}
+
+/** The row whose menu is open: its hover look is kept while the pointer is on the menu (ui/behaviors/menus.ts). */
+export const MENU_ROW_ATTR = 'm-menu-row';
+
+export function hoverAttribute(name: string | null) {
+  return name === HOVER_ATTR || name === MENU_ROW_ATTR || name === 'm-hover-hint' || name === 'm-hover-away' || name === 'm-chosen';
+}
+
+/** Update the marked path, including the host above a shadow panel. */
+export function markHover(previous: Element[], at: Element | null, hostAtPoint?: Element | null): Element[] {
+  const chain: Element[] = [];
+  for (let el: Element | null = at; el; el = el.parentElement) chain.push(el);
+  if (hostAtPoint && !chain.includes(hostAtPoint)) {
+    for (let el: Element | null = hostAtPoint; el; el = el.parentElement) chain.push(el);
+  }
+  // Most moves share the entire path above a row. Walk back from the
+  // root, touching only the two short branches that changed.
+  let old = previous.length, fresh = chain.length;
+  while (old && fresh && previous[old - 1] === chain[fresh - 1]) { old--; fresh--; }
+  for (let i = 0; i < old; i++) if (!previous[i].hasAttribute(MENU_ROW_ATTR)) previous[i].removeAttribute(HOVER_ATTR);
+  for (let i = 0; i < fresh; i++) chain[i].setAttribute(HOVER_ATTR, '');
+  return chain;
+}
 
 /** A page's hover marks: `at(x, y)` the pointer there (none: it left). */
 export function hoverMarks(doc: Document) {
   let chain: Element[] = [];
+  let x = NaN, y = NaN;
+  function refresh() {
+    const at = Number.isFinite(x) && Number.isFinite(y) ? doc.elementFromPoint(x, y) : null;
+    if (at !== (chain[0] ?? null)) chain = markHover(chain, at);
+  }
   return {
-    at(x: unknown, y: unknown) {
-      const at = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? doc.elementFromPoint(x, y) : null;
-      if (at === (chain[0] ?? null)) return;
-      const next: Element[] = [];
-      for (let n: Element | null = at; n; n = n.parentElement) next.push(n);
-      const keep = new Set(next);
-      for (const n of chain) if (!keep.has(n)) n.removeAttribute(HOVER_ATTR);
-      for (const n of next) if (!n.hasAttribute(HOVER_ATTR)) n.setAttribute(HOVER_ATTR, '');
-      chain = next;
+    at(left?: unknown, top?: unknown) {
+      x = typeof left === 'number' ? left : NaN;
+      y = typeof top === 'number' ? top : NaN;
+      refresh();
     },
+    refresh,
     /** The elements marked, the one under the pointer first. */
     marked(): readonly Element[] { return chain; },
   };

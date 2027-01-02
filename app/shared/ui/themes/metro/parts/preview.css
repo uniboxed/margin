@@ -1,0 +1,70 @@
+/* A page looked at without going to it: a square card over the page, the bar over it the application bar's. */
+.metro .preview-slot { --preview-dim: light-dark(rgb(255 255 255 / 62%), rgb(0 0 0 / 62%)); position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; font-family: var(--k-font); }
+.metro .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.metro .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: default; pointer-events: none; }
+.metro .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .metro .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.metro .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.metro :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); }
+.metro .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 60px; }
+.metro .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+.metro .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; }
+.metro .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; box-shadow: 0 0 0 1px var(--k-line); pointer-events: none; }
+.metro .preview-bar { flex: none; display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 12px 0 8px; background: var(--chrome); color: var(--chrome-ink); pointer-events: auto; }
+.metro .preview-host { flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; font-weight: 300; line-height: 1.4; }
+.metro .preview-btn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1.25; cursor: default; }
+.metro .preview-btn:hover { background: var(--box-hover); }
+.metro .preview-btn:active { background: var(--chrome-ink); color: var(--chrome); }
+.metro .preview-btn:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: -2px; }
+.metro .preview-btn svg.k-i { width: 20px; height: 20px; }
+.metro .preview-btn.primary { width: auto; max-width: 45%; padding: 0 16px; overflow: hidden; background: var(--fill); color: #fff; text-transform: lowercase; white-space: nowrap; text-overflow: ellipsis; }
+.metro .preview-bar .preview-btn.primary:hover { background: color-mix(in srgb, var(--fill) 86%, #000); }
+.metro .preview-bar .preview-btn.primary:focus-visible { outline-offset: 2px; }
+.metro .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.metro .preview-backdrop.ready .preview-page { transition: background-color .1s linear; }
+.metro .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+/* (Closing over its page: that page's own color.) */
+.metro .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.metro .preview-backdrop.quick-tab .preview-page { display: none; }
+.metro .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 16px); top: 12px; width: 4px; height: 4px; background: var(--accent-ink); box-shadow: 8px 0 0 var(--accent-ink), 16px 0 0 var(--accent-ink), 24px 0 0 var(--accent-ink), 32px 0 0 var(--accent-ink); }
+.metro .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
+.metro .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+/* Beside the card: the application bar's round buttons. */
+.metro .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(16px - var(--m-bar-height, 0px)); display: grid; gap: 9px; }
+.metro .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.metro .preview-tools .preview-round { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 2px solid currentColor; border-radius: 50%; background: var(--chrome); color: var(--chrome-ink); pointer-events: auto; cursor: default; }
+.metro .preview-tools .preview-round:hover { background: color-mix(in srgb, var(--chrome) 88%, var(--chrome-ink)); }
+.metro .preview-tools .preview-round:active { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
+.metro .preview-tools .preview-round:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.metro .preview-round svg.k-i { width: 18px; height: 18px; }
+
+/* Quick Tab: the command bar's box, on a band of the accent. */
+.metro .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; box-shadow: none; }
+.metro .preview-backdrop.quick-tab .preview-bar { height: 72px; padding: 0 12px; background: var(--fill); color: #fff; }
+.metro .preview-field { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 12px; border: 0; border-radius: 0; outline: none; background: #fff; color: #000; caret-color: var(--fill); font: 300 22px/1.364 var(--k-font); }
+.metro .preview-field::placeholder { color: #666; opacity: 1; text-transform: lowercase; }
+.metro .preview-field:focus-visible { outline: none; }
+.metro .quick-options { padding: 0 0 10px; overflow-y: auto; background: var(--fill); color: #fff; pointer-events: auto; }
+.metro .quick-option { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 12px; border-radius: 0; color: inherit; font-size: 18px; font-weight: 300; line-height: 1.333; text-align: left; }
+.metro .quick-option:hover { background: rgb(0 0 0 / 14%); }
+.metro .quick-option.chosen { background: #fff; color: #000; }
+.metro .quick-option img, .metro .quick-letter { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 6px; border-radius: 0; background: #fff; color: #000; line-height: 1; }
+.metro :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.metro .quick-name { flex: 0 1 auto; }
+.metro .quick-site { flex: 0 100 auto; }
+.metro :is(.quick-site, .quick-source) { font-size: 14px; font-weight: 400; }
+.metro .quick-source { flex: none; margin-left: auto; }
+@media (max-width: 530px) { .metro .preview-bar { gap: 0; padding: 0 4px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .metro :is(.preview-dim, .preview-tools) { animation: metro-shown 150ms linear both; }
+  .metro .preview-card { animation: metro-preview-in 150ms var(--metro-out) both; }
+  .metro .preview-backdrop.closing .preview-dim { animation: metro-gone 150ms linear both; }
+  .metro .preview-backdrop.closing .preview-card { animation: metro-preview-out 150ms var(--metro-in) both; }
+  .metro .preview-backdrop.loading .preview-page::after { animation: metro-dots-all 2.2s cubic-bezier(.1, .8, .9, .2) infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metro .preview-card { animation: metro-preview-fade-in 150ms linear both; }
+  .metro .preview-backdrop.closing :is(.preview-card, .preview-dim) { animation: metro-gone 150ms linear both; }
+}
+@keyframes metro-preview-in { from { transform: translateY(18px); opacity: 0; } }
+@keyframes metro-preview-out { to { transform: translateY(18px); opacity: 0; } }
+@keyframes metro-preview-fade-in { from { opacity: 0; } }

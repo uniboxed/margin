@@ -1,13 +1,13 @@
 # Margin for Windows: the brief
 
 The Windows plan, what's done and what's next. Written 2026-11-09 when the Windows work was split off from the macOS
-work, and kept since as its brief; "Where it stands" is current as of 2026-12-01, the sections after it are mostly the
-2026-11-09 overlay design's history (the ones since replaced say so). Read this first, then
-`docs/HOSTED-WINDOWS-CHROMIUM.md` (the plan now), `CLAUDE.md`, `SPEC.md`'s Working rules, `docs/PROTOCOL.md`,
+work, and kept since as its brief; "Where it stands" is current as of 2026-12-31, the sections after it are mostly the
+2026-11-09 overlay design's history (the ones since replaced say so; many files they name are gone). Read this first, then
+`docs/HOSTED-WINDOWS-CHROMIUM.md` (the plan since), `CLAUDE.md`, `SPEC.md`'s Working rules, `docs/PROTOCOL.md`,
 `docs/BROWSER-WINDOWS.md` and `docs/DATA.md`; what only Windows can confirm is in `docs/windows/UNVERIFIED.md`, how to
 build and run it in `app/platforms/windows/README.md`.
 
-## Where it stands (2026-12-01)
+## Where it stands (2026-12-31)
 
 - **The design is the hosted one** (docs/HOSTED-WINDOWS-CHROMIUM.md, 2026-11-22), not the overlay design this brief
   first described: Margin's own window (WebView2, the same page as the Mac's) hosts other apps' windows in its page
@@ -16,24 +16,20 @@ build and run it in `app/platforms/windows/README.md`.
   margin.exe supplies Windows' reads and calls (docs/CORE-REFACTOR.md, docs/HOST-ENGINE-CORE.md).
 - **Run on a real Windows 11 PC since 2026-11-30**; Margin's default launch since 2026-12-02 (`margin.exe` with no
   arguments, `--hosted` the same; `--login` from the Run key at sign-in, its window shown once Margin is opened; the
-  overlay shell removed, 2026-12-02: overlay retirement's G and H). Seen there, each with its DECISIONS.md entry and its line in
-  `docs/windows/UNVERIFIED.md`: Margin's window driven by the core's session, its ground before the page draws, the
-  first launch making "Personal"; the installed apps listed and started by their AppsFolder ids; the hosting engine
-  (Character Map, Calculator, Paint hosted at the page area, the one before parked, followed when Margin's window
+  overlay shell removed). Seen there, each with its line in `docs/windows/UNVERIFIED.md`: Margin's window driven by the
+  core's session, its ground before the page draws, the first launch making "Personal"; the installed apps listed and
+  started by their AppsFolder ids; the hosting engine (Character Map, Calculator, Paint hosted at the page area, the one before parked, followed when Margin's window
   moves, resizes, minimizes or maximizes); a row's close and Margin's quit giving every window back and asking the apps
-  Margin started to quit; crash recovery from the marker; Margin's keys (Ctrl+T opens the palette); Alt+F4 asking
-  Margin's quit prompt.
-- **Next** (docs/HOSTED-WINDOWS-CHROMIUM.md §11, step 6 onward): the pointer (6b-3: the sidebar's reveal at the
-  window's edge, which also holds the theme's window controls, so they can't be pressed yet); the browsers' windows,
-  Chrome and Edge hosted (6c); a hosted app's own keys and the Alt+F4 guard over it (6d); splits and the preview card;
-  an app's own save prompt on close (Paint ignores `WM_CLOSE` while it isn't active: open in UNVERIFIED.md); the
-  budgets at rest (6f); then Chrome and Edge hosted on the Mac (7), the import per set (8), hosted by default on Windows
-  and the overlay path removed (9).
-- **Still to decide:** the keys' defaults (provisional, margin-core `shortcuts`); distribution on Windows. The crash watchdog
-  (§9 answer 3) is built since 2026-12-03 (watch.rs: a crash's windows given back the moment Margin ends).
-- **Unmerged work** (branches without a pull request as of 2026-12-01): `feat/hosted-asking` (an app's own dialog read
-  on close), `feat/core-quit-choice` and `research/host-caption`;
-  `research/windows-frame` stays unmerged on purpose, the record of the frame candidates not taken.
+  Margin started to quit; crash recovery from the marker, and at once by the watchdog (watch.rs); Margin's keys (Ctrl+T
+  opens the palette); Alt+F4 asking Margin's quit prompt; the sidebar's reveal at the window's edge; Edge's pages, splits and
+  the preview card; a second Margin window; links from other apps, handed over as Windows would; the budgets at rest. The
+  end-to-end checks (`app/platforms/windows/e2e/`) go through most of it on GitHub's Windows runner too.
+- **Not seen on a PC:** Chrome and Brave, and what else UNVERIFIED.md's checklist leaves to a person.
+- **Not on Windows yet:** Firefox's pages (`app/engines/browsers`), and every feature of margin-core's `page/features.rs` that
+  `app/platforms/windows/src/features.rs` doesn't name: Smart Intelligence, Ask, the theme store, picture in picture, private
+  windows, bringing things over from another browser, the set-up at a first start and more.
+- **Still to decide:** the keys' defaults (provisional, margin-core `shortcuts`); an installer.
+- **Unmerged on purpose:** `research/windows-frame`, the record of the frame candidates not taken.
 
 *As it stood on 2026-11-09 (history):* built and compile-checked for Windows (x64 and Arm64), the OS-neutral half
 tested on the Mac, nothing run on Windows yet; margin-core (`app/shared/core/`), margin-windows
@@ -46,7 +42,7 @@ and opening a profile with no window wait for the browsers' step (6c).
 
 Every copy links over its own WebSocket to `127.0.0.1`, on Windows as on the Mac: the welcome with the key, the hello,
 every message the same (docs/PROTOCOL.md, Transport). margin-core has the WebSocket server, sans IO
-(`websocket.rs`: RFC 6455 by hand, as LinkSocket.swift; `socket.rs`: ExtensionLink.swift's `SocketLink`, the upgrade's
+(`websocket.rs`: RFC 6455 by hand; `socket.rs`: ExtensionLink.swift's `SocketLink`, the upgrade's
 checks with their 403s, the token and key, their rotation, `wantLink` answered with the `link`), and margin.exe holds
 only the TCP sockets (`tcp.rs`: 127.0.0.1 only, Nagle off, each connection on its own threads, the listener made again
 on a new port when the Mac's would be).
@@ -77,12 +73,9 @@ the Mac either). Replaced: margin.exe's own relay mode (`relay.rs`, the pipe's 4
 
 ## What was asked
 
-> "let's do it in rust then. i would like you to create the architecture ready for all OS and write app for windows
-> for now. i will do the testing later. we will still focus on macos after that but i want to get started and get
-> windows upto the speed where macos is right now please … without causing any issues or errors or without losing any
-> features or anything please"
-
-Then: do it in its own worktree and session, so macOS work goes on in the main checkout.
+In Rust: an architecture ready for every OS, and the app for Windows first, brought up to where macOS is, with nothing
+broken or lost on the way. Testing on a real PC comes later. In its own worktree, so macOS work goes on in the main
+checkout.
 
 ## Decisions so far (2026-11-09)
 
@@ -106,7 +99,7 @@ Then: do it in its own worktree and session, so macOS work goes on in the main c
 
 ## What was found (an inventory of Margin.app, 2026-11-09)
 
-As found before the Chromium link was built. **Since then (2026-11-09):** Chrome and Edge link to Margin.app on the Mac
+As found before the Chromium link was built, with that day's file names. **Since then (2026-11-09):** Chrome and Edge link to Margin.app on the Mac
 through Margin's connector, and on Windows the same way (above); what follows of the Chromium link is history.
 
 **Chrome and Edge didn't link to Margin.app then, even on the Mac** (PLAN.md "Phase 5", not built then):
@@ -216,15 +209,14 @@ follows is the overlay design's plan as it was; its overlays (step 3) are the ol
 
 ## Rules for this work
 
-*Updated 2026-12-01.* The Windows work no longer lives on `feat/windows-shell` in its own worktree: branches are made
-from main as `type/short-description`, built and run on the Windows PC, and merged as `scripts/merge-gate.mts` says
-(CLAUDE.md): a change only under `app/platforms/windows/`, `docs/windows/` or documentation merges through its pull
-request once CI is green; anything that can reach the Mac (the shared core included) passes `npm run gate` on a Mac
-first. The rules below are the 2026-11-09 ones; where they say otherwise about the worktree or branch, this wins.
+The Windows work no longer lives on `feat/windows-shell` in its own worktree: branches are made
+from main as `type/short-description`, built and run on the Windows PC, and merged through a pull request once `CI result`
+is green (CLAUDE.md; `scripts/merge-gate.mts` says whether CI's Mac jobs run for it). The rules below are the 2026-11-09
+ones; where they say otherwise about the worktree, the branch or the gate, this wins.
 
 - `CLAUDE.md` and SPEC.md's Working rules apply: Conventional Commits, subject line only, no attribution of any kind;
   no assistant or tool names in branches, commits or PRs; commit with
-  the author name and address that `.mailmap` maps every commit to (`git -c user.name=… -c user.email=…`).
+  the author name and address the repo's commits have (`git -c user.name=… -c user.email=…`).
 - Work on `feat/windows-shell`, in its own worktree (`margin-windows`, beside the main checkout). Never touch `app/platforms/macos/shell/`,
   `app/platforms/macos/startup/`, `xcode/` or the Safari build; never run `npm run safari` from here.
 - A change to shared code (`extension/`, `app/shared/host/`) must keep the macOS bundles identical, or differ only by

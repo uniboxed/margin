@@ -43,6 +43,7 @@ pub struct MarginData {
 
 pub struct MarginLibrary {
     pub(crate) library: Library,
+    pub(crate) bring: std::cell::RefCell<margin_core::session::bring::Bring>,
 }
 
 /// An action's env (`Library.now` and `randomIds`): its time (ms) answered, its ids given back through
@@ -229,6 +230,10 @@ pub unsafe extern "C" fn margin_data_call(
     answer(&out, out_len)
 }
 
+/// The library's saves within this long after one are written as one: at most so much is lost if Margin crashes (a quit and
+/// sleep write what waits, `flush`).
+const LIBRARY_GATHERS: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// The library over the flat store at `root` (UTF-8 path); `background` and `wake` as [`margin_data_new`]'s; `env`,
 /// `now` and `changed` the Swift side's (each null: Library.swift's default, none observed); the person's sorter
 /// (collation.rs: JSC's default locale).
@@ -250,12 +255,12 @@ pub unsafe extern "C" fn margin_library_new(
     let Some(root) = text(root, len) else { return std::ptr::null_mut() };
     let ctx = Ctx(ctx);
     let store = match (background, wake) {
-        (true, Some(wake)) => DataStore::background(root, move || wake(ctx.ptr())),
+        (true, Some(wake)) => DataStore::background(root, move || wake(ctx.ptr())).gathering(LIBRARY_GATHERS),
         _ => DataStore::new(root),
     };
     let host = SwiftHost { ctx, env, now, changed };
     let library = Library::new(LibraryStore::new(store.flat()), Box::new(host), Box::new(SystemCollation::preferred()));
-    Box::into_raw(Box::new(MarginLibrary { library }))
+    Box::into_raw(Box::new(MarginLibrary { library, bring: Default::default() }))
 }
 
 /// # Safety
@@ -275,14 +280,15 @@ pub(crate) fn library<'a>(library: *const MarginLibrary) -> Option<&'a Library> 
 }
 
 /// One request → its answer, each with the log since (`log`): `values` (`{ values: { collection: { id: value } } }`;
-/// with `collection`, that one's `{ id: value }`),
-/// `apply` (`entries`, `at` ms: `{ changed, values }`, stored as given, no rule run, no observer), `written`, `rev`
+/// with `collection`, that one's `{ id: value }`), `themes` (`ids`, the installed imported themes),
+/// `apply` (`entries`, `at` ms: `{ changed, values }`, stored as given, no rule run, no observer), `written`, `flush` (every save on disk now), `rev`
 /// (`{ rev }`, the set's, or null); the rules: `perform` (`action`, `payload`: `{ ok, result, error?, changed,
 /// requests }`, its observers and the sink inside the call), `snapshot` (`{ snapshot }`, what the UI draws), `actions`,
 /// `item` (`collection`, `id`: `{ value }`, null: none), `requests` (the last 100), `imported`; Margin's own
 /// settings and site icons (session/app_settings.rs): `settings.drawn` (`extra`: laid over, never kept: `{ settings }`),
-/// `settings.tail` (`extra`: `{ tail }`, the state's tail text), `settings.perform` (`kind`, `payload`, `at`:
-/// `{ changed }`), `icons.merge` (`icons`, `at`: `{ taken }`), `settings.seeded` (`{ seeded }`).
+/// `settings.tail` (`extra`) and `icons.tail` (`{ tail }`, the state's tail text), `settings.perform` (`kind`, `payload`, `at`:
+/// `{ changed }`), `icons.merge` (`icons`, `at`: `{ taken }`), `settings.seeded` (`{ seeded }`), `settings.start` (once the
+/// seed ran and what Margin knows was handed over: the themes' changes brought into line, `{ changed }`).
 ///
 /// # Safety
 /// `library` from [`margin_library_new`], not freed; `request` points to `len` readable bytes; on its thread.
@@ -316,11 +322,35 @@ pub unsafe extern "C" fn margin_library_call(
             log = lib.written();
             json!({})
         }
+        "flush" => {
+            lib.flush();
+            log = lib.written();
+            json!({})
+        }
         "rev" => json!({ "rev": lib.stored_rev() }),
+        "themes" => {
+            if let Some(ids) = o.get("ids").and_then(Value::as_array) {
+                lib.set_themes(ids.iter().filter_map(Value::as_str));
+            }
+            json!({})
+        }
         "perform" => {
             let payload = o.get("payload").cloned().unwrap_or_else(|| Value::Object(Map::new()));
             lib.perform(s(o, "action"), &payload).to_json()
         }
+        "brief.digest" | "brief.source" => lib.local_brief(
+            o.get("window").and_then(Value::as_i64).unwrap_or_default(),
+            o.get("at").and_then(Value::as_f64).unwrap_or_default(),
+            &req,
+        ),
+        "brief.preview" => margin_core::brief::local::preview(
+            &lib.state(),
+            o.get("window").and_then(Value::as_i64).unwrap_or_default(),
+            o.get("at").and_then(Value::as_f64).unwrap_or_default(),
+            s(o, "space"),
+            s(o, "stamp"),
+            o.get("answer"),
+        ),
         "snapshot" => {
             // (The kept text as it is, not parsed and written again; the tests' and the start's: a draw is
             // margin_session_state.)
@@ -343,8 +373,9 @@ pub unsafe extern "C" fn margin_library_call(
         }
         "settings.tail" => {
             let extra = o.get("extra").and_then(Value::as_object).cloned().unwrap_or_default();
-            json!({ "tail": app_settings::tail(lib, &extra) })
+            json!({ "tail": app_settings::settings_tail(lib, &extra) })
         }
+        "icons.tail" => json!({ "tail": app_settings::icons_tail(lib) }),
         "settings.perform" => {
             let payload = o.get("payload").cloned().unwrap_or_else(|| Value::Object(Map::new()));
             let at = o.get("at").and_then(Value::as_f64).unwrap_or(0.0);
@@ -356,6 +387,7 @@ pub unsafe extern "C" fn margin_library_call(
             json!({ "taken": app_settings::merge_icons(lib, &icons, at) })
         }
         "settings.seeded" => json!({ "seeded": app_settings::is_seeded(lib) }),
+        "settings.start" => json!({ "changed": app_settings::start(lib) }),
         other => json!({ "error": format!("bad request: {other:?} isn't one") }),
     };
     log.extend(lib.take_log());
@@ -487,6 +519,28 @@ pub unsafe extern "C" fn margin_library_space_theme(
         unsafe { std::ptr::copy_nonoverlapping(theme.as_ptr(), buf, theme.len()) };
     }
     theme.len() as isize
+}
+
+/// The theme `id` is drawn with (`Library::base_of`: a theme made here is drawn with the built-in one it was made of; any
+/// other is itself), into `buf` as [`margin_library_space_theme`] gives a theme; -1: a null library, or `id` not text.
+///
+/// # Safety
+/// `library` null or from [`margin_library_new`], not freed; `id` points at `len` readable bytes; `buf` `cap` writable
+/// bytes (or null with `cap` 0).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_library_theme_base(
+    library: *const MarginLibrary,
+    id: *const u8,
+    len: usize,
+    buf: *mut u8,
+    cap: usize,
+) -> isize {
+    let Some(base) = self::library(library).zip(text(id, len)).map(|(l, id)| l.base_of(id)) else { return -1 };
+    if base.len() <= cap && !buf.is_null() {
+        // SAFETY: `cap` writable bytes (the contract).
+        unsafe { std::ptr::copy_nonoverlapping(base.as_ptr(), buf, base.len()) };
+    }
+    base.len() as isize
 }
 
 /// The appearance of the space a Margin window shows (M2.9 step 3: `Library::space_appearance`, the space found as its
@@ -663,7 +717,12 @@ mod tests {
             json!(1)
         );
         let tail = lib_call(l, json!({ "type": "settings.tail" }));
-        assert!(tail["tail"].as_str().is_some_and(|t| t.contains(r#""favicons":{"https://a.test""#)), "{tail}");
+        assert!(
+            tail["tail"].as_str().is_some_and(|t| t.starts_with(r#""settings":{"#) && !t.contains("favicons")),
+            "{tail}"
+        );
+        let tail = lib_call(l, json!({ "type": "icons.tail" }));
+        assert!(tail["tail"].as_str().is_some_and(|t| t.starts_with(r#""favicons":{"https://a.test""#)), "{tail}");
         // SAFETY: from their news, freed once.
         unsafe {
             margin_data_free(d);

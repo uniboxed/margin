@@ -1,0 +1,39 @@
+<!-- picker: a line's color: a sign with the lines' badges, its steps and its field. Every word is Margin's. -->
+  <template m-part="background-picker">
+    <div class="pick" role="dialog" m-attr:aria-label="{{picker.title}}">
+      <div class="pick-title"><h2>{{picker.title}}</h2><button class="pick-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button></div>
+      <div class="pick-tiles">
+        <m-for each="picker.presets" as="p"><button class="pick-tile" m-class:on="{{p.selected}}" m-attr:aria-pressed="{{p.selected}}" m-attr:title="{{p.label}}" m-attr:aria-label="{{p.label}}" m-style:--swatch="{{p.color}}" m-action="picker.run" m-arg="{{p.id}}"></button></m-for>
+        <button class="pick-step" m-attr:title="{{picker.prev.label}}" m-attr:aria-label="{{picker.prev.label}}" m-action="picker.run" m-arg="{{picker.prev.id}}"><!-- icon: chevron-left --><svg></svg></button>
+        <button class="pick-step" m-attr:title="{{picker.next.label}}" m-attr:aria-label="{{picker.next.label}}" m-action="picker.run" m-arg="{{picker.next.id}}"><!-- icon: chevron-right --><svg></svg></button>
+      </div>
+      <m-picker-field m-variant="cells" class="pick-field"></m-picker-field>
+      <div class="pick-row">
+        <span class="pick-words">{{picker.colors.countLabel}}</span>
+        <button class="pick-round" m-attr:title="{{picker.colors.remove.label}}" m-attr:aria-label="{{picker.colors.remove.label}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-action="picker.run" m-arg="{{picker.colors.remove.id}}"><!-- icon: minus --><svg></svg></button>
+        <button class="pick-round" m-attr:title="{{picker.colors.add.label}}" m-attr:aria-label="{{picker.colors.add.label}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-action="picker.run" m-arg="{{picker.colors.add.id}}"><!-- icon: plus --><svg></svg></button>
+        <m-if test="picker.colors.hasRule"><button class="t-b pick-box" m-attr:title="{{picker.colors.rule.label}}" m-attr:aria-label="{{picker.colors.rule.label}}" m-action="picker.run" m-arg="{{picker.colors.rule.id}}">{{picker.colors.rule.text}}</button></m-if>
+      </div>
+      <div class="pick-set"><span class="pick-label">{{picker.intensity.label}}</span><span class="pick-value">{{picker.intensity.text}}</span><m-picker-slider m-value="intensity" m-variant="bar" class="pick-slider"></m-picker-slider></div>
+      <div class="pick-pivot" role="radiogroup">
+        <m-for each="picker.appearances" as="a"><button role="radio" m-class:on="{{a.selected}}" m-attr:aria-checked="{{a.selected}}" m-attr:title="{{a.label}}" m-attr:aria-label="{{a.label}}" m-action="picker.run" m-arg="{{a.id}}">{{a.short}}</button></m-for>
+      </div>
+      <div class="pick-set"><span class="pick-label">{{picker.texture.label}}</span><span class="pick-value">{{picker.texture.text}}</span></div>
+      <div class="pick-row">
+        <button class="pick-round" m-attr:title="{{picker.texture.prev.label}}" m-attr:aria-label="{{picker.texture.prev.label}}" m-action="picker.run" m-arg="{{picker.texture.prev.id}}"><!-- icon: chevron-left --><svg></svg></button>
+        <m-picker-slider m-value="amount" m-variant="bar" class="pick-slider"></m-picker-slider>
+        <button class="pick-round" m-attr:title="{{picker.texture.next.label}}" m-attr:aria-label="{{picker.texture.next.label}}" m-action="picker.run" m-arg="{{picker.texture.next.id}}"><!-- icon: chevron-right --><svg></svg></button>
+      </div>
+      <m-if test="picker.picture"><div class="pick-row pick-picture" m-class:dropping="{{picker.picture.dropping}}">
+        <button class="t-b pick-box" m-action="picker.run" m-arg="{{picker.picture.choose.id}}">{{picker.picture.choose.label}}</button>
+        <m-if test="picker.picture.has"><button class="pick-round" m-attr:title="{{picker.picture.remove.label}}" m-attr:aria-label="{{picker.picture.remove.label}}" m-action="picker.run" m-arg="{{picker.picture.remove.id}}"><!-- icon: close --><svg></svg></button></m-if>
+      </div>
+      <m-if test="picker.picture.has"><div class="pick-pivot" role="radiogroup"><m-for each="picker.picture.fits" as="f"><button role="radio" m-class:on="{{f.selected}}" m-attr:aria-checked="{{f.selected}}" m-action="picker.run" m-arg="{{f.id}}">{{f.label}}</button></m-for></div></m-if>
+      <m-if test="picker.picture.hasNote"><p class="pick-note" role="status">{{picker.picture.note}}</p></m-if></m-if>
+      <div class="pick-row pick-end">
+        <button class="t-b pick-box" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
+        <button class="t-b pick-box primary" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
+      </div>
+    </div>
+  </template>
+  <m-picker></m-picker>

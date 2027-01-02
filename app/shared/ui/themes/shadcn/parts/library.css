@@ -1,0 +1,132 @@
+/* The Library: a nav, and beside it a heading, a search, tabs and a table. */
+.shadcn .library { --lib-split: 152px; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--fg); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
+.arcadia.shadcn:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
+.arcadia.shadcn:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia.shadcn[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+.shadcn .lib-rail { position: absolute; left: 0; top: 0; bottom: 0; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; width: var(--lib-split); padding: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.shadcn .lib-rail :is(.lib-section, .lib-back) { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--fg); }
+.shadcn .lib-rail .lib-back { margin-bottom: 8px; color: var(--muted); }
+.shadcn .lib-rail :is(.lib-section, .lib-back):hover { background: var(--hover); color: var(--fg); }
+.shadcn .lib-rail :is(.lib-section, .lib-back):active { background: var(--press); }
+.shadcn .lib-rail .lib-section.active { background: var(--active); font-weight: 500; }
+.shadcn .library :is(.lib-section, .lib-back, .lib-link, .lib-tool, .lib-filter, .lib-range, .lib-further, .lc-row, .lc-open, .lc-edit, .lc-more, .lc-clear):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.shadcn .library svg.k-i { flex: none; width: 16px; height: 16px; }
+.shadcn .lib-rail .lib-section:not(.active) svg { color: var(--muted); }
+.shadcn .lib-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .lib-main { position: absolute; inset: 0 0 0 var(--lib-split); display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--border); }
+.shadcn .lib-head { flex: none; margin: 0; padding: 14px 16px 10px; overflow: hidden; font-size: 16px; font-weight: 600; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .lib-top { flex: none; display: flex; gap: 8px; padding: 0 12px 12px 16px; }
+.shadcn .lib-search { flex: 1; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); box-shadow: var(--xs); color: var(--muted); }
+.shadcn .lib-search:focus-within { border-color: var(--ring); box-shadow: 0 0 0 3px var(--ring-soft); }
+.shadcn .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; }
+.shadcn .lib-search input::placeholder { color: var(--muted); opacity: 1; }
+.shadcn .lib-filter { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); box-shadow: var(--xs); color: var(--fg); }
+.shadcn .lib-filter:hover { background: var(--field-hover); }
+.shadcn .lib-filter[aria-expanded="true"] { background: var(--active); }
+.shadcn .lib-filter.active { border-color: transparent; background: var(--primary); color: var(--on-primary); }
+.shadcn .lib-ranges { flex: none; display: flex; flex-wrap: wrap; margin: 0 12px 12px 16px; padding: 3px; border-radius: 10px; background: var(--active); }
+.shadcn .lib-range { flex: 1 1 auto; height: 28px; padding: 0 6px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.shadcn .lib-range:hover { color: var(--fg); }
+.shadcn .lib-range.active { background: light-dark(#ffffff, rgb(255 255 255 / 12%)); color: var(--fg); box-shadow: 0 1px 3px rgb(0 0 0 / 10%); }
+/* The table: every row as high as its kind (Margin draws only those in sight). */
+.shadcn .lib-list { flex: 1; min-height: 0; padding: 0 0 12px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border); }
+.shadcn .lib-day { display: flex; align-items: flex-end; box-sizing: border-box; height: 36px; margin: 0; padding: 0 16px 6px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+.shadcn .lib-main { outline: none; }
+.shadcn .lib-row { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 52px; padding-right: 8px; border-bottom: 1px solid var(--border); }
+.shadcn .lib-link { flex: 1; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 8px 0 16px; }
+.shadcn .lib-row:hover { background: var(--hover); }
+.shadcn .lib-row:has(> .lib-link:active) { background: var(--press); }
+.shadcn .library :is(.lib-row, .lc-row) :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
+.shadcn .library :is(.lib-row, .lc-row) .fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+.shadcn .lib-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.shadcn :is(.lib-title, .lib-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .lib-title { font-weight: 500; line-height: 18px; }
+.shadcn .lib-sub { color: var(--muted); font-size: 12px; line-height: 16px; }
+.shadcn .lib-tools { flex: none; display: none; }
+.shadcn .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.shadcn .lib-tool { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--muted); }
+.shadcn .lib-tool:hover { background: var(--press); color: var(--fg); }
+.shadcn .lib-tool[aria-label="Delete"]:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.shadcn .lib-note { margin: 0; padding: 16px; color: var(--muted); font-size: 12px; line-height: 16px; text-align: center; }
+/* Nothing there. */
+.shadcn .lib-empty { display: flex; flex-direction: column; align-items: center; margin: auto; padding: 24px 24px 72px; text-align: center; }
+.shadcn .lib-media { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 16px; border-radius: 10px; background: var(--active); }
+.arcadia.shadcn .library .lib-media svg.k-i { width: 20px; height: 20px; }
+.shadcn .lib-empty-title { font-size: 16px; font-weight: 500; line-height: 24px; }
+.shadcn .lib-empty-text { max-width: 280px; margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; text-wrap: balance; }
+.shadcn .lib-further { height: 32px; margin-top: 16px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); box-shadow: var(--xs); color: var(--fg); font-size: 14px; font-weight: 500; }
+.shadcn .lib-further:hover { background: var(--field-hover); }
+.arcadia.shadcn .library svg.lib-x { width: 14px; height: 14px; margin: 0 2px; vertical-align: -2px; }
+/* Beside an app Margin has in the page's place: as wide as the sidebar, its nav icons alone. */
+.arcadia.shadcn[m-sidebar-fixed] .library { --lib-split: 49px; }
+.arcadia.shadcn[m-sidebar-fixed] .lib-label { display: none; }
+.arcadia.shadcn[m-sidebar-fixed] .lib-head { padding-inline: 12px; }
+.arcadia.shadcn[m-sidebar-fixed] .lib-top { padding: 0 8px 12px; }
+.arcadia.shadcn[m-sidebar-fixed] :is(.lib-day, .lib-row) { padding-left: 12px; }
+.arcadia.shadcn[m-sidebar-fixed] .lib-ranges { margin: 0 8px 12px; }
+.arcadia.shadcn[m-sidebar-fixed] :is(.lib-filter, .lib-ranges) { display: none; }
+/* Its Spaces: over the page, a card for each. */
+.arcadia.shadcn[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.shadcn.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 0 var(--border), 4px 0 12px rgb(0 0 0 / 8%); }
+.arcadia.shadcn[m-page-slides].library-wide:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .library { box-shadow: none; }
+.arcadia.shadcn[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+.arcadia.shadcn { --lib-step: 280px; --lib-rest: 217px; }
+.shadcn .lib-spaces { flex: 1; display: flex; align-items: flex-start; gap: 16px; min-height: 0; padding: 4px 16px 16px; overflow-x: auto; overscroll-behavior: contain; }
+/* After the last, a new one. */
+.shadcn .lc-new { flex: none; }
+.arcadia.shadcn .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; margin-top: 6px; padding: 0; border-radius: 8px; background: none; border: 1px solid var(--k-surface-line); color: inherit; }
+.arcadia.shadcn .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.shadcn .library .lc-add:hover { background: var(--soft); }
+.arcadia.shadcn .library .lc-add:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 264px; min-height: 168px; max-height: 100%; overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--xs); }
+.shadcn .lib-card[m-grounded] { --k-surface-fg: var(--m-fg); }
+.shadcn .lib-card[m-grounded] .lc-split { color: var(--m-fg-2); }
+.shadcn .lib-card.active { border-color: var(--ring); }
+.shadcn .lc-head { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 56px; padding: 0 8px; cursor: grab; border-bottom: 1px solid var(--k-surface-line); }
+.shadcn .lc-emoji { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--card-color, var(--soft)); color: #ffffff; font-size: 14px; }
+.shadcn .lib-card.iconless .lc-emoji { width: 12px; height: 12px; border-radius: 50%; font-size: 0; }
+.shadcn .lc-open { flex: 1; display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-width: 0; height: 40px; padding: 0 6px; border-radius: 8px; color: inherit; }
+.shadcn .lc-open:hover { background: var(--k-select); }
+.shadcn .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .lc-profile { flex: none; max-width: 80px; height: 20px; padding: 0 8px; overflow: hidden; border-radius: 10px; background: var(--soft); color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn :is(.lc-edit, .lc-more) { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--k-surface-muted); }
+.shadcn :is(.lc-edit, .lc-more):hover { background: var(--soft); color: inherit; }
+.shadcn .lc-list { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.shadcn .lc-row { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 32px; padding: 0 8px 0 calc(8px + min(var(--depth, 0) * 20px, 40%)); border-radius: 8px; }
+.shadcn a.lc-row:hover { background: var(--k-select); }
+.shadcn .lc-mark { flex: none; width: 16px; font-size: 14px; line-height: 16px; text-align: center; }
+.shadcn .lc-clear { display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; color: inherit; font: inherit; }
+.shadcn .lc-clear:hover { background: var(--k-select); color: var(--k-surface-fg); }
+.arcadia.shadcn .library .lc-clear svg.k-i { width: 12px; height: 12px; }
+/* (A folder whose pins are under it is drawn open.) */
+.shadcn .lc-row .folder-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.shadcn .lc-folder .folder-icon > svg { grid-area: 1 / 1; }
+.shadcn .lc-folder.open .lc-shut, .shadcn .lc-folder:not(.open) .lc-ajar { opacity: 0; }
+.shadcn .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 32px; margin-top: 4px; padding: 0 0 0 8px; color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+/* The sidebar at the right. */
+.arcadia.shadcn[data-side="right"] .library { inset: 0 0 0 auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.shadcn[data-side="right"] .lib-rail { left: auto; right: 0; }
+.arcadia.shadcn[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; border-left: 0; border-right: 1px solid var(--border); }
+.arcadia.shadcn[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.arcadia.shadcn[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -1px 0 0 var(--border), -4px 0 12px rgb(0 0 0 / 8%); }
+@media (prefers-reduced-motion: no-preference) { .shadcn .lib-section.active[m-changed] svg { animation: shadcn-in 160ms ease-out; } }
+/* (Under the window's own row on the right side too: the sidebar's button is in it.) */
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .library { top: var(--k-top); }
+/* (As wide as the window over a page that stays where it is: its shadow only beside it, and of the page's edge only what's in sight.) */
+.arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) { --k-corners: var(--frame-radius); }
+.arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .library { clip-path: inset(0 -20px); }
+.arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .card-edge { clip-path: inset(-1px -20px -20px calc(var(--lib-full) - var(--library-width))); }
+.arcadia.shadcn[data-side="right"].library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .card-edge { clip-path: inset(-1px calc(var(--lib-full) - var(--library-width)) -20px -20px); }
+/* With Margin's toolbar over the page the Library covers the sidebar's own row, and has the window's buttons in the very same
+   place: they stay as it comes in, its nav under them. */
+.shadcn .library > .window-controls { display: none; }
+.arcadia.shadcn[m-bar-away] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 8px; left: var(--pad); width: 84px; padding-right: 4px; }
+.arcadia.shadcn[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.shadcn[m-bar-away]:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+.arcadia.shadcn[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: max(8px, calc(var(--lib-split) - 92px)); }
+.arcadia.shadcn[m-bar-away] .library:has(> .window-controls:not(:empty)) .lib-rail { padding-top: 48px; }
+/* A card dragged among the others (Margin's drag): over them, and they make room. */
+.shadcn.m-drag-space, .shadcn.m-drag-space * { cursor: grabbing; }
+.shadcn.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 12%), 0 4px 6px -4px rgb(0 0 0 / 12%); }
+@media (prefers-reduced-motion: no-preference) { .shadcn.m-drag-space .lib-card:not(.m-dragging) { transition: transform 200ms cubic-bezier(.32, .72, 0, 1); } }

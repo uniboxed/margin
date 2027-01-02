@@ -18,19 +18,12 @@ const TIMING = {
   pollMs: 100,
   // …until the state lands, at most this long.
   landMs: 3000,
-  // A focus heard this soon after Margin's own windows call for the window (its start or its end) is
-  // Margin's, not the person's.
-  focusOwnMs: 1000,
 };
 
 // Windows with a windows call under way (setWindowState, closeWindow), and how many: the ones with a
 // `notAfter` are one at a time; one without may overlap.
 const pending: Map<number, number> = new Map();
 const NONE = { has: () => false };
-// When this copy last called Safari about each window for the app (start or end of the call).
-const ownCallAt: Map<number, number> = new Map();
-const touched = (windowId: number) => ownCallAt.set(windowId, Date.now());
-
 // A windows call for the app: refused (late, or busy with another for that window) or run, with the
 // window marked pending until Safari has answered. `what`: the request, for the log.
 export async function windowCall<T>(what: string, message: { windowId: number, notAfter?: number }, call: () => Promise<T>): Promise<T | { refused?: string, pastMs?: number, busy?: boolean }> {
@@ -42,14 +35,26 @@ export async function windowCall<T>(what: string, message: { windowId: number, n
     return refusal;
   }
   pending.set(windowId, (pending.get(windowId) ?? 0) + 1);
-  touched(windowId);
   try {
     return await call();
   } finally {
     const left = (pending.get(windowId) ?? 1) - 1;
     if (left > 0) pending.set(windowId, left);
     else pending.delete(windowId);
-    touched(windowId);
+  }
+}
+
+// A window closed: answered once it's gone, by the browser's answer or its word that it went. (Firefox begins to wait for
+// that word only after it has closed the window, so one that goes at once is answered at the next window's closing, 99 s
+// later on the real screen: its ext-windows.js `remove`, 162 and 163, 2026-12-26.)
+export async function closesWindow(id: number): Promise<void> {
+  let heard = (_id: number) => {};
+  const gone = new Promise<void>((done) => { heard = (w) => { if (w === id) done(); }; });
+  api.windows.onRemoved?.addListener(heard);
+  try {
+    await Promise.race([api.windows.remove(id), gone]);
+  } finally {
+    api.windows.onRemoved?.removeListener?.(heard);
   }
 }
 
@@ -92,16 +97,6 @@ async function stateLanded(windowId: number, state: string) {
     if (Date.now() >= until) return null;
     await new Promise<any>((resolve) => setTimeout(resolve, Math.min(TIMING.pollMs, Math.max(0, until - Date.now()))));
   }
-}
-
-// Whether Margin.app is moving the window now (a windows call under way, or one just made): tabs
-// don't follow it meanwhile (background/away.ts).
-export const handoffMoving = (windowId: number | null | undefined) => windowId != null
-  && (pending.has(windowId) || Date.now() - (ownCallAt.get(windowId) ?? -Infinity) < TIMING.focusOwnMs);
-
-// A window closed: nothing kept for it.
-export function windowClosed(windowId: number) {
-  ownCallAt.delete(windowId);
 }
 
 // For tests.

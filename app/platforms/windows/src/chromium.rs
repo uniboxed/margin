@@ -16,6 +16,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
+use margin_core::browsers;
 use margin_core::geometry::Rect;
 use margin_core::hosted_browser::title_has_mark;
 
@@ -90,7 +91,7 @@ pub struct PopupEvidence {
     pub title: Option<String>,
 }
 
-/// A popup's evidence is strict, as it replaces the mark (MacPro, 2026-12-01): a candidate is a top-level frame of the
+/// A popup's evidence is strict, as it replaces the mark (2026-12-01): a candidate is a top-level frame of the
 /// browser whose main process is `root`, not there before the ask (`before`), a popup (its title not a browser
 /// window's: `browser_titled`), visible, its bounds the answered ones within a DIP each way, and titled as the copy's
 /// tab was when it answered, where it had a title. Exactly one: it; none, or several: none taken (`NotYet` while it may
@@ -143,12 +144,7 @@ pub fn start_window(windows: &[Candidate], mark: &str) -> Option<i64> {
 /// A browser's user data folder (its profiles' folders, `Local State`, the `lockfile` it holds while it runs) under
 /// `%LOCALAPPDATA%`.
 pub fn user_data_under(local_app_data: &std::path::Path, browser: &str) -> Option<PathBuf> {
-    let rest = match browser {
-        "chrome" => ["Google", "Chrome", "User Data"],
-        "edge" => ["Microsoft", "Edge", "User Data"],
-        _ => return None,
-    };
-    Some(rest.iter().fold(local_app_data.to_path_buf(), |p, r| p.join(r)))
+    Some(browsers::get(browser)?.windows?.data.iter().fold(local_app_data.to_path_buf(), |p, r| p.join(r)))
 }
 
 /// Which browser data Margin reads and starts browsers with.
@@ -235,11 +231,7 @@ pub fn profiles(local_state: &str) -> Vec<(String, String)> {
 
 /// The browsers' executables Margin starts, by browser.
 pub fn exe_name(browser: &str) -> Option<&'static str> {
-    match browser {
-        "chrome" => Some("chrome.exe"),
-        "edge" => Some("msedge.exe"),
-        _ => None,
-    }
+    Some(browsers::get(browser)?.windows?.exe)
 }
 
 #[cfg(windows)]
@@ -367,7 +359,7 @@ mod tests {
         assert!(!browser_titled("Chrome - a review"));
     }
 
-    // MacPro's rule (2026-12-01): exactly one new popup of that browser at the answered bounds (±1 DIP), titled as the
+    // The rule (2026-12-01): exactly one new popup of that browser at the answered bounds (±1 DIP), titled as the
     // copy's tab was; anything else never bound.
     #[test]
     fn a_popup_bound_only_by_strict_evidence() {

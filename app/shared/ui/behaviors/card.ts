@@ -11,7 +11,7 @@
 // `preview.closing` (going: its open reversed, then gone after CARD_MOTION_MS) and `preview.morphing` (on its way out of
 // the clicked link or back into it: its window isn't in place, so the theme dims the whole page area, no hole).
 //
-// Out of the link and back (ui/card-motion.ts, Arc's Peek as measured): a page's click says where its link is (the
+// Out of the link and back (ui/card-motion.ts): a page's click says where its link is (the
 // `peek` push's `from`, the page area's points, with `growing` while the app waits to put the card's window in place).
 // The theme's card box (the element with `m-preview-card`) is played from the link to its place as one Web Animation;
 // then the app is told (`peek.grown`) and puts the window in place under the card's cover, which clears once it's there
@@ -27,15 +27,15 @@
 // - Quick Tab (⌥⌘N, `quickTab.open`): the card with Margin's own field (`m-input="preview"`) and no page yet. Return
 //   takes what's typed as the palette does (shared/search.ts resolveInput: an address, else a search) and asks the app
 //   for the card at it (`peek.go`); Escape closes it. A host with no card (no Margin.app): a new tab at it.
-// - A palette row taken with ⌥⌘⏎ (`openAt`, Arc's Little Arc from its command bar): the card at its page or search, the
+// - A palette row taken with ⌥⌘⏎ (`openAt`): the card at its page or search, the
 //   same way, with no field first.
 // - Escape anywhere in Margin's UI while the card is open (no menu, palette or field of another kind in the way)
 //   closes it; ⌘↩ expands it.
 import type { Rt } from '../runtime.ts';
-import { resolveInput } from '../../../../extension/shared/search.ts';
+import { isBrowserPage, isLocalAddress, NOT_OURS, resolveInput } from '../../../../extension/shared/search.ts';
 import { cardKeyframes, openProgress, type Box } from '../card-motion.ts';
 
-/** The card's open and close: about 150 ms (Tirth, 2026-11-21), transform and opacity only. */
+/** The card's open and close: about 150 ms (2026-11-21), transform and opacity only. */
 export const CARD_MOTION_MS = 150;
 /** A close into the link waits this long at most for the app to take the card's window away (a safety net: the app
  *  parks it in about 50 ms). */
@@ -168,7 +168,7 @@ export function installCard(rt: Rt) {
     // waits for `peek.grown` only when it says `growing`, told at once when it won't grow here.)
     const fresh = !cur || !!cur.closing;
     if (cur?.closing && (motion || hold || shrinkWanted)) say('a card over one still going: its close stopped');
-    if (fresh) stopMotion();
+    if (fresh) { stopMotion(); pageColor = null; }
     const from = linkFrom(next.from);
     let growing = !fresh && !!cur?.growing;
     if (next.growing === true && fresh && from && !littleArc && canMove()) { growing = true; growWanted = true; }
@@ -249,6 +249,7 @@ export function installCard(rt: Rt) {
   }
 
   function openLittleArc() {
+    if (rt.vm?.prompt) return false; // (under a question of Margin's its field would take the keys unseen)
     rt.behaviors.menus?.close?.();
     if (rt.ui.palette?.open) rt.dispatch('palette.close', undefined, 'behavior');
     stopClosing();
@@ -268,7 +269,12 @@ export function installCard(rt: Rt) {
   /** Quick Tab's field taken (Return): the card at that address or search. */
   function go(text: string) {
     const cur = rt.ui.peek;
+    if (cur?.littleArc && isLocalAddress(text)) {
+      if (!rt.runQuery(text)) return false;
+      return close({ into: false });
+    }
     const target = resolveInput(text);
+    if (cur?.littleArc && isBrowserPage(text)) rt.showToast(NOT_OURS);
     if (!cur?.littleArc || !target) return false;
     const spaceId = cur.spaceId ?? spaceNow();
     const payload = target.kind === 'url' ? { url: target.url, spaceId } : { query: target.query, spaceId };
@@ -285,7 +291,7 @@ export function installCard(rt: Rt) {
 
   /**
    * A page or a search opened straight in the card, as Quick Tab's Return opens one without its field first: a palette
-   * row taken with ⌥⌘⏎ (Arc's: its Little Arc at the row's page). A host with no card (no Margin.app): a new tab at it.
+   * row taken with ⌥⌘⏎. A host with no card (no Margin.app): a new tab at it.
    */
   function openAt(target: { url?: unknown, query?: unknown } | null | undefined) {
     const url = typeof target?.url === 'string' && /^https?:\/\//i.test(target.url) ? target.url : null;
@@ -334,13 +340,27 @@ export function installCard(rt: Rt) {
   // ---- the page area, for the theme's CSS (and Margin's default card) ----
   // While a card is up, the page's place (`<m-page>`'s content box, as the view measures it) is on the theme's root as
   // `--m-page-left`, `--m-page-top`, `--m-page-right`, `--m-page-bottom` (px from the window's edges) and
-  // `--m-page-radius`: a theme's `<m-preview>` lays its dim over the page area alone with them.
+  // `--m-page-radius`: a theme's `<m-preview>` lays its dim over the page area alone with them. And its page's own colour, if
+  // that's known (`m-page-under`, `--m-page-under`: ui/render.ts): a first card has the page behind it covered while Safari
+  // makes its window, and that cover in the theme's loader's white was a flash round the card over a dark page.
+  // And the colour of the card's own page as it said it, while the card is at that site (`--m-peek-color`): what covers the page
+  // as the card closes. Without it a dark page turned into a light sheet for that moment.
+  let pageColor: { site: string, color: string } | null = null;
+  const siteOf = (url: unknown) => { try { return new URL(String(url)).origin; } catch { return ''; } };
+  function color(url: unknown, said: unknown) {
+    if (!rt.ui.peek || rt.ui.peek.littleArc || !siteOf(url) || typeof said !== 'string' || !/^#[0-9a-f]{6}$/.test(said)) return;
+    pageColor = { site: siteOf(url), color: said };
+    placePage();
+  }
   let placedKey = '';
   function placePage() {
     const root = view.rootElement() as HTMLElement | null;
     if (!root?.style) return;
     const g = rt.ui.peek ? view.measure() : null;
-    const key = g ? JSON.stringify([g.insets, g.radius]) : '';
+    const tab = g ? rt.vm?.tab : null;
+    const under = tab?.id != null && tab.url ? rt.host.toolbarTints?.get(tab.id, tab.url, false) ?? null : null;
+    const its = g && pageColor?.site === siteOf(rt.ui.peek?.url) ? pageColor.color : null;
+    const key = g ? JSON.stringify([g.insets, g.radius, under, its]) : '';
     if (key === placedKey) return;
     placedKey = key;
     const names = ['left', 'top', 'right', 'bottom'] as const;
@@ -348,6 +368,9 @@ export function installCard(rt: Rt) {
       if (g) root.style.setProperty(`--m-page-${n}`, `${g.insets[n]}px`); else root.style.removeProperty(`--m-page-${n}`);
     }
     if (g) root.style.setProperty('--m-page-radius', `${g.radius}px`); else root.style.removeProperty('--m-page-radius');
+    if (under) root.style.setProperty('--m-page-under', under); else root.style.removeProperty('--m-page-under');
+    root.toggleAttribute('m-page-under', !!under);
+    if (its) root.style.setProperty('--m-peek-color', its); else root.style.removeProperty('--m-peek-color');
   }
 
   // ---- nothing of the page's place painted inside the card's page ----
@@ -357,18 +380,24 @@ export function installCard(rt: Rt) {
   // `<m-page>` is clipped to everything but the card's page box (`m-card-clip`, an even-odd path in its own border box,
   // its outer edge far outside it so a theme's frame or shadow on it is never cut), so nothing of it paints or takes a
   // press there; the dividers aren't reported as taking the pointer meanwhile either (host-app.ts hitRects: the dim
-  // around the card is Margin's, the card's page the card's).
+  // around the card is Margin's, the card's page the card's). Not cut while the card is on its way out of its link or
+  // going: it's opaque then and not over all of its place, and a hole stood there in the page's toolbar.
   let clipped: HTMLElement | null = null;
   let clipKey = '';
   function clipPage() {
     const pageEl = view.pageEl as HTMLElement | null;
-    const box = rt.ui.peek ? view.measurePeekPage() : null;
+    const cur = rt.ui.peek;
+    const box = cur ? view.measurePeekPage() : null;
     const g = box && pageEl?.isConnected ? view.measure() : null;
     let key = '';
     if (box && g && box.width > 0 && box.height > 0) {
       const n = (v: number) => Math.round(v * 100) / 100;
-      const x = n(box.x - g.outer.left), y = n(box.y - g.outer.top), far = 100000;
-      key = `path(evenodd, "M${-far} ${-far}H${far}V${far}H${-far}Z M${x} ${y}h${n(box.width)}v${n(box.height)}h${n(-box.width)}Z")`;
+      const x = n(box.x - g.outer.left), y = n(box.y - g.outer.top), far = 100000, w = n(box.width), h = n(box.height);
+      // (Round where the card is: its lower corners, and its upper ones, which lie over the toolbar, where the theme has no bar over its page.)
+      const r = n(Math.min(box.radius, w / 2, h / 2)), up = box.top ? r : 0;
+      const corner = (by: number, dx: number, dy: number) => (by ? `a${by} ${by} 0 0 1 ${dx * by} ${dy * by}` : '');
+      const hole = `M${n(x + up)} ${y}h${n(w - 2 * up)}${corner(up, 1, 1)}v${n(h - up - r)}${corner(r, -1, 1)}h${n(2 * r - w)}${corner(r, -1, -1)}v${n(up + r - h)}${corner(up, 1, -1)}Z`;
+      key = cur!.growing || cur!.closing ? 'none' : `path(evenodd, "M${-far} ${-far}H${far}V${far}H${-far}Z ${hole}")`;
     }
     if (clipped && clipped !== pageEl) { clipped.style.removeProperty('clip-path'); clipped.removeAttribute('m-card-clip'); clipped = null; clipKey = ''; }
     if (!pageEl?.style || key === clipKey) return;
@@ -450,7 +479,7 @@ export function installCard(rt: Rt) {
   }
 
   return {
-    show, close, expand, split, pick, openLittleArc, go, openAt,
+    show, color, close, expand, split, pick, openLittleArc, go, openAt,
     onInput(name: string, value: string) {
       if (name !== 'preview' || !rt.ui.peek?.littleArc) return;
       const query = String(value).slice(0, 2048);

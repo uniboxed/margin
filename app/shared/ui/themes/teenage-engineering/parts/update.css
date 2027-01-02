@@ -1,0 +1,25 @@
+/* A new version: a strip over the foot with a lit lamp; its keys under the pointer. */
+.teenage-engineering .release-slot { position: relative; z-index: 5; flex: none; height: 34px; }
+.teenage-engineering .release-card { position: absolute; left: 0; right: 0; bottom: 0; background: var(--face); color: var(--k-fg); box-shadow: var(--tile); outline: none; }
+.teenage-engineering .release-title { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 10px; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.teenage-engineering .release-title::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--on); box-shadow: 0 0 5px var(--on); }
+.teenage-engineering .release-controls { display: none; padding: 2px 6px 6px; }
+.teenage-engineering .release-card:is(:hover, :focus-within) .release-controls { display: grid; gap: 4px; }
+.teenage-engineering .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 30px; border-radius: 4px; background: var(--k-behind); box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-fg); font-size: 13px; text-transform: lowercase; }
+.teenage-engineering .release-controls button:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .release-controls .restart { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .release-controls .restart:hover { background: color-mix(in srgb, var(--on) 88%, #fff); }
+.teenage-engineering .release-controls .restart:active { background: var(--pad-key); color: var(--pad-ink); }
+.teenage-engineering .release-controls button:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.teenage-engineering .release-card:focus-visible { box-shadow: var(--tile), inset 0 0 0 2px var(--orange-ink); }
+/* Its "i" beside the button, its cross at the end of its words. */
+.teenage-engineering .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.teenage-engineering .release-controls .notes { width: 30px; }
+.teenage-engineering .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 4px; }
+.teenage-engineering .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.teenage-engineering .release-controls .notes:hover, .teenage-engineering .release-close:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.teenage-engineering .release-controls .notes:active, .teenage-engineering .release-close:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .release-close:focus-visible { outline: var(--focus); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering .release-controls { animation: teenage-engineering-rise 120ms var(--t); }
+}

@@ -14,9 +14,12 @@
 #         e2e-link.swift, requests to a stalled copy (the fake's stall and lose
 #         modes) ending on evidence only; e2e-hosted.swift, Margin's own window off every display with the real
 #         page: its page area published, the pointer through it, the menu's New Tab opening the palette, its sidebar,
-#         full screen, resize; and e2e-glue.swift, the hosted parts joined: the library's first run, an app and a web
-#         item picked, the host engine on a stand-in window manager given the page area from the tiles, the copy's
-#         newWindow and hostShow
+#         full screen, resize; e2e-glue.swift, the hosted parts joined: the library's first run, an app and a web
+#         item picked, the host engine on the unit checks' stand-in window manager (fake-host-world.swift) laying each
+#         window over the page area Margin's page drew, the copy's newWindow and hostShow, the sidebar dragged, the quit,
+#         an item shown again at launch, a private window of Margin's own; e2e-desks.swift, two windows, each on a Desktop
+#         of its own; e2e-split.swift, two apps side by side; e2e-resilience.swift, a Safari copy
+#         that stalls; e2e-themes.swift and e2e-store.swift, a person's themes and the theme store
 # Built with swiftc as the app target builds it (Swift 5, main actor by default), no XCTest. Exits 1 if a check
 # failed. Nothing shows on screen and nothing reaches Safari. ./run.sh [unit|e2e|all] (default all).
 # MARGIN_APP_TESTS is set for every binary here: macOS's private calls refuse to
@@ -38,6 +41,8 @@ while read -r folder; do
 done < ../../app/platforms/macos/swift-sources.txt
 # The stand-in for Safari's folder, for the unit checks and the end-to-end ones.
 FAKE_SAFARI=../../app/engines/webkit/safari/tests/fake-safari.swift
+# The stand-in window manager, for both too.
+FAKE_WORLD=../../app/platforms/macos/shell/tests/fake-host-world.swift
 # Chameleon's switches (tools/screen-tests/apps/Chameleon): the unit checks' stand-in world plays them (behaviour-world.swift);
 # the behaviour scenarios, defined once beside them (BehaviourScenarios.swift): the stand-in tests play the same list
 # the real-screen suite does (host-behaviour-tests.swift).
@@ -52,13 +57,20 @@ JOBS=(-j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)")
 NODE="${NODE:-$(command -v node || echo /opt/homebrew/bin/node)}"
 WHAT="${1:-all}"
 
-# dist/app (scripts/build.ts), the page the checks load and read (the built-in themes' packages): built when missing or
-# older than any of its sources (the code, and the themes' CSS, HTML and JSON), before the unit checks and before the
-# end-to-end checks, either of which may run alone.
+# Another build can replace dist midway through a test. Load both the
+# page and its sibling theme packages from one private build for this run.
+PAGES=$(mktemp -d "${TMPDIR:-/tmp}/margin-test-pages.XXXXXXXX") || exit 1
+trap 'rm -rf "$PAGES"' EXIT
+export MARGIN_APP_ROOT="$PAGES/app"
+# A theme of somebody's own, for the checks that import one: the theme kit's.
+export MARGIN_EXAMPLE_THEME="$(cd ../../skills/margin-theme/template && pwd)"
 app_page() {
-  local page="$PWD/../../dist/app/overlay.js"
-  if [ ! -f "$page" ] || [ -n "$(find ../../app/shared ../../extension \( -name '*.ts' -o -name '*.css' -o -name '*.html' -o -name '*.json' \) -newer "$page" 2>/dev/null | head -1)" ]; then
-    "$NODE" ../../scripts/build.ts >/dev/null || exit 1
+  if [ ! -f "$MARGIN_APP_ROOT/overlay.js" ]; then
+    "$NODE" --input-type=module -e '
+      import { buildApp, buildTo } from "../../scripts/build.ts";
+      buildTo(process.argv[1] + "/webkit", { profile: "safari" });
+      buildApp(process.env.MARGIN_APP_ROOT);
+    ' "$PAGES" || exit 1
   fi
 }
 
@@ -73,8 +85,11 @@ build() { # name sources...
 
 # The app's own code with the settings its Xcode target has (scripts/make-xcode.sh;
 # Approachable Concurrency, main actor by default, member import visibility):
-# any warning fails here, before it shows up in npm run safari's build.
-XCODE_FLAGS=(-swift-version 5 -default-isolation MainActor
+# any warning fails here, before it shows up in npm run safari's build. For the oldest macOS Margin opens on, not this
+# Mac's: a call only a newer one has fails too, unless it's asked for first (`#available`).
+. ../../scripts/mac-target.sh
+TARGET=(-target "$MAC_ARCH-apple-macos$MIN_MACOS")
+XCODE_FLAGS=("${TARGET[@]}" -swift-version 5 -default-isolation MainActor
   -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault
   -enable-upcoming-feature DisableOutwardActorInference -enable-upcoming-feature GlobalActorIsolatedTypesUsability
   -enable-upcoming-feature InferSendableFromCaptures -enable-upcoming-feature MemberImportVisibility "${CORE[@]}")
@@ -92,10 +107,10 @@ warnings() { # label flags... -- sources...
 status=0
 if [ "$WHAT" = unit ] || [ "$WHAT" = all ]; then
   warnings "the app" "${XCODE_FLAGS[@]}" ../../app/platforms/macos/startup/AppDelegate.swift ../../app/platforms/macos/startup/ViewController.swift "${SHELL_SOURCES[@]}"
-  warnings "the extension handler" -swift-version 5 ../../app/engines/webkit/safari/handler/SafariWebExtensionHandler.swift
+  warnings "the extension handler" "${TARGET[@]}" -swift-version 5 ../../app/engines/webkit/safari/handler/SafariWebExtensionHandler.swift
   # margin-helper (app/platforms/macos/helper/): no warnings (a main.swift: not a library), then started off screen
   # by stand-ins for a browser and Margin.app (helper-test.sh).
-  helper_warns=$(swiftc -typecheck -swift-version 5 ../../app/platforms/macos/helper/main.swift 2>&1 | grep -E "(warning|error):" || true)
+  helper_warns=$(swiftc -typecheck "${TARGET[@]}" -swift-version 5 ../../app/platforms/macos/helper/main.swift 2>&1 | grep -E "(warning|error):" || true)
   if [ -n "$helper_warns" ]; then echo "FAIL margin-helper: the build would warn:"; echo "$helper_warns" | head -20; status=1
   else echo "ok   margin-helper: no compiler warnings"; fi
   ./helper-test.sh || status=1
@@ -109,7 +124,7 @@ if [ "$WHAT" = unit ] || [ "$WHAT" = all ]; then
 fi
 if [ "$WHAT" = e2e ] || [ "$WHAT" = all ]; then
   app_page
-  build e2e e2e.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift "$FAKE_SAFARI" "${SHELL_SOURCES[@]}"
-  MARGIN_APP_ROOT="$PWD/../../dist/app" MARGIN_FAKE_EXTENSION="$PWD/fake-extension.mts" MARGIN_THEMES_DEV="$PWD/../../cloud/themes/scripts/dev.ts" MARGIN_NODE="$NODE" "$BUILD/e2e" || status=1
+  build e2e e2e.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-desks.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift e2e-brief.swift "$FAKE_SAFARI" "$FAKE_WORLD" "${SHELL_SOURCES[@]}"
+  MARGIN_FAKE_BRIEF="$PWD/fake-brief.mts" MARGIN_FAKE_EXTENSION="$PWD/fake-extension.mts" MARGIN_THEMES_DEV="$PWD/../../cloud/themes/scripts/dev.ts" MARGIN_NODE="$NODE" "$BUILD/e2e" || status=1
 fi
 exit $status

@@ -1,0 +1,26 @@
+/* A page loading: a thin bar of the accent along the header bar's foot. */
+.adwaita .loader { position: absolute; top: -2px; left: 0; right: 0; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--out), visibility 0s linear 200ms; }
+.arcadia.adwaita.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader, .arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .loader { top: 0; }
+.arcadia.adwaita.loading .loader { opacity: 1; visibility: visible; transition: opacity 200ms var(--out); }
+.adwaita .loader-bar { position: absolute; inset: 0; width: 30%; border-radius: 1px; background: var(--fill); }
+.arcadia.adwaita.loading .loader-bar { animation: adwaita-load 1.6s ease-in-out infinite; }
+@keyframes adwaita-load { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+/* The trackpad's gestures: a round dark button over the page that fills in the accent once letting go would do it. */
+.adwaita .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: rgb(30 30 34 / 86%); color: #ffffff; pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.adwaita .gesture::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: var(--fill); opacity: 0; transform: scale(calc(.5 + var(--g) * .5)); }
+.adwaita .gesture svg.k-i { width: 20px; height: 20px; }
+.adwaita .gesture.pull { top: calc(16px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
+.adwaita .gesture.pull svg { transform: rotate(calc(var(--g) * 300deg)); }
+.adwaita .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.adwaita .gesture.swipe.back { left: calc(16px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 48px), -50%); }
+.adwaita .gesture.swipe.forward { right: calc(16px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 48px), -50%); }
+.adwaita .gesture.swipe.forward svg { scale: -1 1; }
+.adwaita .gesture.armed::before { opacity: 1; }
+.adwaita .gesture.done { opacity: 0; transition: opacity 200ms var(--out) 160ms; }
+.adwaita .gesture.pull.done svg { animation: adwaita-spin 700ms linear infinite; }
+.adwaita .gesture.leaving { transition: opacity 160ms var(--out); }
+@media (prefers-reduced-motion: no-preference) { .adwaita .gesture::before { transition: opacity 150ms var(--out); } }
+@media (prefers-reduced-motion: reduce) {
+  .arcadia.adwaita.loading .loader-bar { width: 100%; animation: none; opacity: .7; }
+  .adwaita .gesture, .adwaita .gesture svg { animation: none !important; transition: none; }
+}

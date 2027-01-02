@@ -1,0 +1,70 @@
+<!-- The space's color goes to the root as a word too (data-paper): a text screen has eight papers, and look.css knows
+     which of them each of Margin's eight colors is. -->
+<div class="arcadia" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-attr:data-paper="{{space.color}}" m-class:framed="{{window.frameWhenHidden}}" m-class:loading="{{tab.loading}}" m-class:newtab="{{launcher}}" m-class:library-open="{{library.open}}" m-class:library-wide="{{library.wide}}" m-class:creating="{{newSpace}}" m-class:asking="{{palette.open}}" m-class:in-split="{{split}}" m-style:--space-color="{{space.color}}" m-style:--lib-cards="{{library.count}}">
+
+  <m-page class="page" m-resize-box="inset"></m-page>
+  <m-page-loader class="page-loader" m-resize-box="inset"></m-page-loader>
+  <m-launcher class="launcher-slot" m-resize-box="inset"></m-launcher>
+  <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
+
+  <!-- look: ground -->
+  <!-- part: sidebar -->
+
+  <!-- part: library -->
+
+  <!-- The page's own frame, round its box; with the sidebar hidden its title is in it. -->
+  <div class="card-edge" m-resize-box="inset" aria-hidden="true">
+    <span class="edge-line"><i class="ln"></i><span class="edge-title">{{tab.title}}</span><i class="ln"></i></span>
+    <!-- part: progress -->
+  </div>
+
+  <!-- A split: each page's name and number in its own frame's line, Back, Forward and Reload in that of the one in use. -->
+  <m-if test="split">
+    <div class="pane-heads" m-resize-box="inset" role="group" aria-label="Split View" m-class:stacked="{{split.isVertical}}">
+      <m-for each="split.panes" as="p">
+        <div class="head" m-class:active="{{p.active}}" m-style:--share="{{p.ratio}}">
+          <div class="head-line">
+            <span class="head-side"><m-if test="p.active"><button class="bar-button nav sg nav-back" data-help="Back" aria-label="Back" m-action="nav.back"><i>[</i><b>←</b><i>]</i></button><button class="bar-button nav sg nav-forward" data-help="Forward" aria-label="Forward" m-action="nav.forward"><i>[</i><b>→</b><i>]</i></button><button class="bar-button nav sg" m-class:loading="{{tab.loading}}" m-attr:data-help="{{window.reloadLabel}}" m-attr:aria-label="{{window.reloadLabel}}" m-action="nav.reloadOrStop"><i>[</i><b class="nav-reload">↻</b><b class="nav-stop">x</b><i>]</i></button></m-if></span>
+            <a class="head-title" m-attr:title="{{p.title}}" m-action="split.focus" m-arg="{{p.tabId}}">{{p.title}}</a>
+            <span class="head-side"><span class="head-no" aria-hidden="true"></span></span>
+          </div>
+        </div>
+      </m-for>
+    </div>
+  </m-if>
+
+  <!-- part: palette -->
+
+  <m-menu class="menu-slot"></m-menu>
+  <m-folder-card></m-folder-card>
+  <m-notice class="notice-slot"></m-notice>
+  <m-prompt class="prompt-slot"></m-prompt>
+
+  <!-- part: menu -->
+
+  <!-- part: folder-card -->
+
+  <!-- part: space-editor -->
+
+  <!-- part: notice -->
+
+  <!-- part: prompt -->
+
+  <!-- part: loader -->
+
+  <!-- part: launcher -->
+
+  <!-- part: settings-form -->
+
+  <m-preview class="preview-slot"></m-preview>
+  <m-toast class="toast-slot"></m-toast>
+
+  <!-- part: toast -->
+
+  <!-- part: preview -->
+
+  <!-- look: own -->
+  <!-- look: marks -->
+  <!-- part: picker -->
+  <!-- part: quick-bar -->
+</div>

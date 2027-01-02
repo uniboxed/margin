@@ -1,0 +1,50 @@
+{
+  "sidebar": {
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide.",
+    "[m-scrolling]": "the list has no knob at the edge: a dark key over it says there's more below"
+  },
+  "top": {
+    "prefers-reduced-motion": "its keys go down at once, with no motion between"
+  },
+  "favorites": {
+    "[data-sidebar]": "the pads are the same with the sidebar out over the page",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "title": {
+    "[data-sidebar]": "the label is the same with the sidebar out over the page",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "rows": {
+    "[m-changed]": "a row's sign has no motion of its own when it changes: its lamp says it"
+  },
+  "bottom": {
+    "[m-starting]": "the knob is there from the first frame; its marks come with the spaces",
+    "[m-list-more]": "the foot is a tile with its own line, whether or not the list goes on under it",
+    "prefers-color-scheme": "the machine's values are light-dark() ones; no rule of their own for either"
+  },
+  "library": {
+    "[aria-checked]": "a space edited on its cartridge is the space editor's part (space-editor.css)",
+    "[m-changed]": "a section's key goes down under the press and its lamp is lit; its sign has no motion of its own"
+  },
+  "progress": {
+    "[data-sidebar]": "the counter hangs on the page's top edge wherever the sidebar is"
+  },
+  "palette": {
+    ".dark-ink": "the picked row is the display turned round, never the space's color",
+    ".folder": "a folder's name is written as a space's is",
+    "prefers-color-scheme": "the display is black in the light and in the dark, so its signs are light in both",
+    "[m-appearance]": "the display is black in the light and in the dark, so its signs are light in both"
+  },
+  "folder-card": {
+    "[m-left]": "the card is laid down where it is; it doesn't open out of a side"
+  },
+  "loader": {
+    "[m-with-icon]": "the two reels leave the room between them that an app's icon needs"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "its keys go down at once, with no motion between"
+  },
+  "split": {
+    "prefers-reduced-motion": "the grips have no motion"
+  }
+}

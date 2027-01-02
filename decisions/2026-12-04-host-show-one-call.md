@@ -1,6 +1,6 @@
 # A Safari tab show makes one Safari call when its tab is where the copy left it (`perf/host-show`, 2026-12-04)
 
-Issue #43, option 4 (Tirth, 2026-12-04: option 4 now; option 1, a Safari window per recent item, not now because of
+Issue #43, option 4 (2026-12-04: option 4 now; option 1, a Safari window per recent item, not now because of
 its memory). Switching to a split of Safari pages showed the page area's loader on most switches: Margin waits
 `TAB_UNDER_HOLD` (0.12 s) for the copy's `hostShow`, which took 166–365 ms on the real screen (2026-12-01), the
 copy's own part 9–358 ms.
@@ -25,5 +25,5 @@ copy's own part 9–358 ms.
   it was left, one call (and a cancelled show none); moved without word or closed, found as before; moved by Safari,
   remembered where it is; closed window or item, forgotten; in front already, no switch. tests/peek-card.test.ts: after
   Expand its tab is in front of main's window already, so showing it there makes no call.
-- **Left:** the real-screen figure (how often a Safari split switch now beats the 0.12 s wait) is to measure on Tirth's
+- **Left:** the real-screen figure (how often a Safari split switch now beats the 0.12 s wait) is to measure on a real
   Mac (Margin's log: `request N (hostShow) answered in … ms`). Option 1 stays open in #43 for later.

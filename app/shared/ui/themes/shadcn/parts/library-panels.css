@@ -1,0 +1,22 @@
+/* Easels, Link Routing and Boosts in the Library, on its ground and in its ink; a heading, a search and an empty state as Archived Tabs has. */
+@layer margin-library-panels {
+  :host { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--border); --k-field: var(--field); --soft: var(--hover); --soft-hover: var(--press); --btn-hover: light-dark(var(--active), color-mix(in srgb, var(--fg) 11%, transparent)); --btn-press: light-dark(var(--press), color-mix(in srgb, var(--fg) 16%, transparent)); gap: 0; padding: 0 0 12px; }
+  form { gap: 8px; padding: 0 16px 12px; }
+  .ui-list { padding: 0; border-top: 1px solid var(--border); }
+  form select, form .ui-button { height: 36px; }
+  .ui-row { min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--border); border-radius: 0; font-weight: 500; }
+  .item { padding: 0 16px 0 12px; line-height: 18px; }
+  .item small { margin: 0; font-weight: 400; line-height: 16px; }
+  .item:hover { background: var(--hover); }
+  .item i { width: 24px; height: 24px; border-radius: 6px; background: var(--active); }
+  .item i svg { width: 16px; height: 16px; stroke-width: 1.8; }
+  strong { font-weight: 500; }
+  .ui-switch::after { width: 14px; height: 14px; margin: 2px; background: light-dark(#ffffff, #fafafa); box-shadow: 0 1px 2px rgb(0 0 0 / 20%); }
+  .ui-switch.ui-on::after { margin-left: auto; background: var(--on-primary); }
+  .ui-tool { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0; font-size: 16px; }
+  .empty { gap: 4px; padding: 24px; }
+  .empty svg { box-sizing: border-box; width: 40px; height: 40px; margin-bottom: 12px; padding: 10px; border-radius: 10px; background: var(--active); opacity: 1; stroke-width: 2.4; }
+  .empty strong { font-size: 16px; line-height: 24px; letter-spacing: 0; }
+  .empty small { max-width: 280px; font-size: 14px; line-height: 20px; }
+  .ui-foot { gap: 8px; padding: 8px 16px 0; }
+}

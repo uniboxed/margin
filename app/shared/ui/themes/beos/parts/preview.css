@@ -1,0 +1,59 @@
+/* Over the page's area alone (Margin's --m-page-*), on whole pixels: a page's window is put in it. Nothing around it is dimmed:
+   BeOS never did, and the yellow tab says which window is in front. */
+.beos .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; }
+.beos .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.beos .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; background: none; pointer-events: none; }
+.beos .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .beos .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.beos .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.beos .preview-card { position: absolute; left: round(down, clamp(0px, 6%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 6%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 5%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); display: flex; flex-direction: column; padding: 0 5px 5px; overflow: hidden; pointer-events: none; color: var(--b-ink); font: 13px/18px var(--k-font); }
+.beos .preview-card::before { content: ""; position: absolute; inset: 24px 0 0; box-shadow: var(--b-frame); pointer-events: none; }
+/* (Its tools' line covers all of a browser's own bar, which can lie above the page there: 52.) */
+.beos .preview-bar { flex: none; padding-top: 29px; }
+.beos .preview-bar > .b-tab { max-width: calc(100% - 40px); pointer-events: auto; }
+.beos .b-line { display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 52px; padding: 0 11px 1px 10px; background: var(--b-panel); box-shadow: inset 1px 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-l2), inset 0 -2px 0 var(--b-l1); pointer-events: auto; }
+.beos .preview-btn { flex: none; display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--b-ink); outline: none; }
+.arcadia.beos .preview-btn svg.k-i { width: 24px; height: 24px; }
+.beos .preview-btn:hover { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l3); }
+.beos .preview-btn:active { background: var(--b-l2); box-shadow: inset 1px 1px 0 var(--b-l4), inset -1px -1px 0 var(--b-hi); }
+.beos .preview-btn:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos .preview-host { flex: 1; min-width: 40px; height: 26px; padding: 0 8px; overflow: hidden; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 14px/25px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+/* Two buttons with one edge between them: what's done, and a triangle for the rest. */
+.beos .b-joined { flex: none; display: flex; margin-left: 4px; }
+.beos .b-joined > .b-btn:first-child { padding: 0 12px; }
+.beos .b-pick { min-width: 26px; width: 26px; margin-left: -1px; padding: 0; }
+.beos .b-pick::before { content: ""; border: 3.5px solid transparent; border-top: 4px solid currentColor; border-bottom: 0; }
+/* The page's own place: clear once its window is there. Until then white, with the pole along the strip. */
+.beos .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.beos .preview-backdrop:not(.ready) .preview-page { background: var(--b-page); pointer-events: auto; }
+.beos .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--b-page)); }
+.beos .preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; }
+.beos .preview-card > .b-pole { display: none; position: absolute; left: 5px; right: 5px; top: 76px; height: 5px; border-width: 1px 0 0; }
+.beos .preview-backdrop.loading:not(.quick-tab, .morphing) .preview-card > .b-pole { display: block; }
+.arcadia.beos:has(.preview-backdrop:not(.closing)) .b-tabs {
+  --b-tab: var(--b-idle); --b-tab-hi: var(--b-idle-hi); --b-tab-lo: var(--b-idle-lo); --b-tab-ink: var(--b-idle-ink);
+  --b-x-line: var(--b-i-line); --b-x-lit: var(--b-i-lit); --b-x-a: var(--b-i-lit); --b-x-b: var(--b-i-b); --b-x-c: var(--b-i-c);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .beos .preview-card { animation: beos-window 110ms cubic-bezier(.2, .8, .3, 1) both; }
+  .beos .preview-backdrop.closing .preview-card { animation: beos-window 90ms ease-in reverse both; }
+}
+@keyframes beos-window { from { transform: translateY(10px); opacity: 0; } }
+
+/* Quick Tab. */
+.beos .preview-backdrop.quick-tab .preview-card { bottom: auto; max-height: 80%; }
+.beos .preview-backdrop.quick-tab .preview-page { display: none; }
+.beos .quick-tab .b-line { gap: 11px; height: 54px; padding: 0 14px; box-shadow: inset 1px 1px 0 var(--b-hi); }
+.arcadia.beos .quick-tab .b-line svg.b-big { flex: none; width: 32px; height: 32px; }
+.beos .quick-tab .preview-field { flex: 1; min-width: 0; height: 28px; font-size: 15px; }
+.beos .preview-field::placeholder { color: var(--b-doc-dim); opacity: 1; }
+.beos .quick-options { flex: 0 1 auto; max-height: 240px; box-shadow: 0 -1px 0 var(--b-l3); pointer-events: auto; }
+.beos .quick-option { display: flex; align-items: center; gap: 7px; width: 100%; height: 24px; padding: 0 0 0 9px; border: 0; border-radius: 0; background: none; color: var(--b-doc-ink); font: 400 12px/16px var(--k-font); text-align: left; white-space: nowrap; }
+.beos .quick-option:is(:hover, .chosen) { background: var(--b-list); }
+.beos .quick-option img, .beos .quick-letter { flex: none; width: 16px; height: 16px; border-radius: 3px; }
+.beos .quick-letter { background: #505050; color: #fff; font-size: 11px; text-align: center; }
+.beos .quick-name { flex: 0 1 auto; min-width: 0; margin: 0 auto 0 -3px; padding: 0 3px; overflow: hidden; border-bottom: 1px dotted var(--b-off); text-overflow: ellipsis; }
+.beos .quick-option.chosen .quick-name { background: var(--b-name); border-color: var(--b-name); color: var(--b-name-ink); }
+.beos .quick-option .b-about { flex: none; display: flex; gap: 8px; width: clamp(110px, 38%, 260px); padding: 0 10px; color: var(--b-doc-dim); }
+.beos .quick-option:is(:hover, .chosen) .b-about { color: var(--b-doc-ink); }
+.beos .quick-site { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.beos .quick-source { flex: none; margin-left: auto; }

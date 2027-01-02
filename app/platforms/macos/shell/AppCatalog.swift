@@ -26,6 +26,7 @@ nonisolated struct InstalledApp: Equatable, Sendable {
     var bundleId: String
     var name: String
     var path: String
+    var container: URL? = nil // a foreground application shipped by an agent
     var stamp: Int // its Info.plist's modification time, whole seconds: an icon made is kept for this version
 }
 
@@ -103,14 +104,46 @@ nonisolated enum AppCatalog {
 
     /// One bundle, if it's a hostable app: its Info.plist read (never its code), its name as Finder shows it.
     static func read(_ app: URL, fm: FileManager = .default) -> InstalledApp? {
+        read(app, fm: fm, container: nil)
+    }
+
+    private static func read(_ app: URL, fm: FileManager, container: (url: URL, version: String)?) -> InstalledApp? {
         guard app.pathExtension.lowercased() == "app" else { return nil }
         let plist = app.appendingPathComponent("Contents/Info.plist")
         guard let data = try? Data(contentsOf: plist), data.count <= 4 << 20,
               let info = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return nil }
         let name = displayName(app, info: info, fm: fm)
-        guard let id = info["CFBundleIdentifier"] as? String, listed(bundleId: id, name: name, info: info) else { return nil }
+        guard let id = info["CFBundleIdentifier"] as? String else { return nil }
+        if let container {
+            guard info["CFBundlePackageType"] as? String == "APPL",
+                  info["CFBundleShortVersionString"] as? String == container.version,
+                  hostable(bundleId: id, name: name, info: info),
+                  let file = info["CFBundleExecutable"] as? String, !file.isEmpty, !file.contains("/") else { return nil }
+            let executable = app.appendingPathComponent("Contents/MacOS/\(file)")
+            guard fm.isExecutableFile(atPath: executable.path),
+                  executable.resolvingSymlinksInPath().path == executable.path,
+                  plist.resolvingSymlinksInPath().path == plist.path else { return nil }
+        } else if flag(info["LSUIElement"]) {
+            // Some menu-bar services ship their actual foreground app next to the service binary.
+            // Inspect this one directory only. Never recurse into helpers, login items or plug-ins.
+            var foreground = info
+            foreground.removeValue(forKey: "LSUIElement")
+            guard hostable(bundleId: id, name: name, info: foreground),
+                  let version = info["CFBundleShortVersionString"] as? String, !version.isEmpty else { return nil }
+            let root = app.resolvingSymlinksInPath()
+            let folder = root.appendingPathComponent("Contents/MacOS", isDirectory: true)
+            guard folder.resolvingSymlinksInPath().path == folder.path,
+                  let files = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) else { return nil }
+            let bundles = files.filter { $0.pathExtension.lowercased() == "app" }
+            guard bundles.count == 1, let child = bundles.first, child.resolvingSymlinksInPath().path == folder.appendingPathComponent(child.lastPathComponent).path,
+                  let ui = read(child.resolvingSymlinksInPath(), fm: fm, container: (root, version)), ui.bundleId.lowercased() != id.lowercased(),
+                  ui.name.lowercased().hasPrefix(name.lowercased() + " "),
+                  !["helper", "agent", "service", "launcher"].contains(where: { ui.name.lowercased().contains($0) }) else { return nil }
+            return ui
+        }
+        guard listed(bundleId: id, name: name, info: info) else { return nil }
         let modified = (try? fm.attributesOfItem(atPath: plist.path))?[.modificationDate] as? Date
-        return InstalledApp(bundleId: id, name: name, path: app.path, stamp: Int(modified?.timeIntervalSince1970 ?? 0))
+        return InstalledApp(bundleId: id, name: name, path: app.path, container: container?.url, stamp: Int(modified?.timeIntervalSince1970 ?? 0))
     }
 
     // Finder's name (localized: "System Settings" in the person's language), else the bundle's own, else the file's.
@@ -249,6 +282,11 @@ final class AppCatalogWatcher {
     private(set) var json: String?
     private(set) var scans = 0
     private(set) var count = 0
+    private var embedded: [String: URL] = [:]
+    func embeddedURL(_ id: String) -> URL? {
+        guard let root = embedded[id], let ui = AppCatalog.read(root), ui.container != nil, ui.bundleId == id else { return nil }
+        return URL(fileURLWithPath: ui.path)
+    }
     private var stopped = true
     private var scanning = false
     private var again = false
@@ -312,14 +350,16 @@ final class AppCatalogWatcher {
             }
             let json = AppCatalog.json(apps, icons: byId)
             let count = apps.count
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.scanned(json, count: count, icons: kept) } }
+            let embedded = Dictionary(uniqueKeysWithValues: apps.compactMap { app in app.container.map { (app.bundleId, $0) } })
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.scanned(json, count: count, icons: kept, embedded: embedded) } }
         }
     }
 
-    private func scanned(_ json: String, count: Int, icons: [String: String]) {
+    private func scanned(_ json: String, count: Int, icons: [String: String], embedded: [String: URL]) {
         scanning = false
         scans += 1
         guard !stopped else { return }
+        self.embedded = embedded
         iconMemo = icons
         if json != self.json {
             self.json = json

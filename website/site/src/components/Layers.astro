@@ -1,0 +1,20 @@
+---
+// What the window on the homepage is made of, one over the other: Margin's own part (pictures with real openings, tools/layers.ts), and the page and the
+// app that stand in them, which are the live window's own. How they lie: scripts/layers.js.
+import styles from '../styles/pages.css?inline';
+import Place from './Place.astro';
+import { real } from '../others/index.js';
+import spots from '../data/layers.json';
+// Only what these two need of the pages' styles: rules that name one of their classes, or none.
+const THEIRS = ['page', ...(real('weekend') && real('notes') ? [] : ['trip', 'notes', 'app', 'tools', 'find', 'far']), ...(real('weekend') || real('notes') ? ['other', 'two'] : [])], rules = (css: string) => { const out: [string, string][] = []; let at = 0, deep = 0, open = 0; for (let i = 0; i < css.length; i++) if (css[i] === '{') { if (!deep++) open = i; } else if (css[i] === '}' && !--deep) { out.push([css.slice(at, open).trim(), css.slice(open + 1, i)]); at = i + 1; } return out; };
+const only = (css: string): string => rules(css).map(([is, what]) => { if (is.startsWith('@')) { const some = only(what); return some && `${is}{${some}}`; } const names = [...is.matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1]); return (!names.length || names.some(n => THEIRS.includes(n))) && !is.includes('#') ? `${is}{${what}}` : ''; }).join('');
+const css = only(styles.replace(/\/\*.*?\*\//gs, ''));
+const files = import.meta.glob('../films/layers/*', { eager: true, query: '?url', import: 'default' }) as Record<string, string>, at = (name: string) => files[`../films/layers/${name}`];
+const all = Object.keys(spots.wide).map(id => [[`${id}-phone.avif`, 'image/avif', true], [`${id}-phone.webp`, 'image/webp', true], [`${id}.avif`, 'image/avif'], [`${id}.webp`, 'image/webp']].map(([f, type, phone]) => ({ url: at(f as string), type: type as string, media: phone ? '(max-width:760px)' : undefined })));
+---
+<div class="plate" aria-hidden="true">
+  {all.map((list, i) => <picture>{list.map(({ url, type, media }) => i ? <source data-srcset={url} type={type} media={media}> : <source srcset={url} type={type} media={media}>)}<img src={i ? undefined : list[3].url} class={i ? undefined : 'on'} width="1240" height="800" alt="" fetchpriority={i ? undefined : 'high'}></picture>)}
+  <i class="drop"></i><i class="drop"></i>
+</div>
+<div class="sheets" inert aria-hidden="true" data-nosnippet><template shadowrootmode="open"><style set:html={css}></style><div class="page"><Place is="weekend" /></div><div class="page"><Place is="notes" /></div></template></div>
+<img class="over" alt="" aria-hidden="true">

@@ -1,0 +1,37 @@
+/* Media and Downloads: Files' icon view and its list. In the Library with the path bar's height above and the foot below. */
+@layer margin-activity {
+  .ui-window { font: 473 14px/20px var(--k-font); }
+  .ui-heading { margin: 10px 6px 6px; font-size: 13px; }
+  .ui-row b { border-radius: 8px; background: var(--k-hover); color: var(--k-fg); font-weight: 473; }
+  .row strong, .visit strong { color: var(--u-strong); font-weight: 473; }
+  .row:hover > button:not(:last-child), .visit:hover > button:first-child { background: var(--k-hover); }
+  .row > button:first-child:active, .visit > button:first-child:active { background: color-mix(in srgb, var(--u-orange) 20%, transparent); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; padding: 0 0 8px; }
+  .ui-card { aspect-ratio: 4 / 3; padding: 0; border: 6px solid transparent; border-radius: 9px; background: var(--k-hover) padding-box; box-shadow: none; overflow: hidden; }
+  .grid > button:hover { border-color: var(--k-hover); }
+  .grid > button:active { border-color: color-mix(in srgb, var(--u-orange) 30%, transparent); }
+  .grid img { border-radius: 4px; }
+  .grid > button > i { border-radius: 9px; background: rgb(0 0 0 / 70%); }
+  .ui-foot { gap: 0; padding: 12px; }
+  .ui-foot .ui-tab { border-radius: 0; background: var(--own-button); }
+  .ui-foot .ui-tab:enabled:hover:not(.ui-on) { background: color-mix(in srgb, var(--k-fg) 9%, var(--own-button)); }
+  .ui-foot .ui-tab:first-of-type { border-radius: 6px 0 0 6px; }
+  .ui-foot .ui-tab:last-of-type { border-radius: 0 6px 6px 0; }
+  .ui-foot .ui-tab.ui-on { background: light-dark(#c9c9c9, #5c5c5c); color: var(--u-strong); }
+  .docked .ui-window { border-radius: 0; background: var(--k-page); box-shadow: none; }
+  .docked .ui-button { min-height: 34px; padding: 0 12px; font-size: 14px; }
+  .docked nav { padding: 8px 12px; }
+  .docked section { padding: 4px 12px 12px; }
+  .docked .ui-heading { height: 34px; margin: 0 0 4px; padding: 0 12px; border-bottom: 1px solid var(--u-rule); font-weight: 600; }
+  .docked .grid { padding: 4px 6px 8px; }
+  .docked .ui-row { min-height: 46px; padding: 0 12px 0 10px; font: 473 14px/18px var(--k-font); }
+  .docked .ui-row b { width: 22px; height: 22px; border-radius: 6px; background: var(--k-hover); }
+  .docked .ui-row b svg { width: 16px; height: 16px; }
+  .docked .ui-row small { margin: 0; }
+  @media (max-width: 1099px) { .docked section { padding: 4px 6px 8px; } }
+  .empty { padding-bottom: 58px; }
+  .empty svg { width: 72px; height: 72px; margin: 0 0 14px; stroke-width: 1; opacity: .55; }
+  .empty strong { color: var(--u-strong); font-size: 20px; font-weight: 800; line-height: 26px; letter-spacing: 0; }
+  .empty small { font-size: 14px; line-height: 20px; text-wrap: balance; }
+  .note { border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); font-size: 13px; }
+}

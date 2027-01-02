@@ -1,0 +1,12 @@
+  <!-- A notice: a plain box with a shadow, its words, its buttons, a box to close it in its corner. -->
+  <template m-part="notice">
+    <div class="notice" role="status">
+      <span class="text">{{notice.text}}</span>
+      <button class="notice-close" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"><svg class="up" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h11v1h-11zM0 1h1v9h-1zM10 1h1v9h-1zM0 10h11v1h-11z"></path></svg><svg class="pr" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h11v1h-11zM0 1h1v4h-1zM5 1h1v2h-1zM10 1h1v4h-1zM2 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM7 3h1v1h-1zM0 5h3v1h-3zM8 5h3v1h-3zM0 6h1v4h-1zM10 6h1v4h-1zM3 7h1v1h-1zM7 7h1v1h-1zM2 8h1v1h-1zM5 8h1v2h-1zM8 8h1v1h-1zM0 10h11v1h-11z"></path></svg></button>
+      <m-if test="notice.hasActions"><div class="notice-actions">
+        <m-for each="notice.actions" as="a">
+          <button class="mb" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
+        </m-for>
+      </div></m-if>
+    </div>
+  </template>

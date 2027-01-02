@@ -1,0 +1,8 @@
+  <!-- The page's place while an app opens: a small painting whose planes come one after the other, the app's icon in
+       its white one, the words under it. -->
+  <template m-part="page-loader">
+    <div class="opening" role="status">
+      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><i class="bk-p1"></i><i class="bk-p2"></i><i class="bk-p3"></i><i class="bk-p4"></i><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
+      <span class="opening-label">{{pageLoader.label}}</span>
+    </div>
+  </template>

@@ -1,0 +1,62 @@
+/* Edit Theme Color: the Edit Colors box. */
+.luna .picker { display: flex; flex-direction: column; width: 476px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); box-sizing: border-box; padding: 3px; overflow: hidden; border-radius: 8px 8px 0 0; background: var(--x-face); box-shadow: var(--x-window); color: var(--x-ink); font: 12px/1.3 var(--k-font); }
+.luna .picker-caption { flex: none; height: 27px; margin: -2px -2px 0; padding: 0 10px; border-radius: 7px 7px 0 0; background: var(--x-title); box-shadow: var(--x-title-edge); color: #fff; font: 700 14px/26px var(--caption-font); text-shadow: var(--x-etch); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .picker-body { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 12px; padding: 4px 12px 0; overflow: hidden auto; overscroll-behavior: none; }
+.luna .picker-side { flex: 1 1 200px; min-width: 0; }
+.luna .picker-group { position: relative; margin: 12px 0 0; padding: 14px 10px 10px; border: 1px solid var(--x-soft); border-radius: 4px; }
+.luna .picker-group .legend { position: absolute; top: -8px; left: 7px; max-width: calc(100% - 18px); padding: 0 3px; background: var(--x-face); color: var(--x-legend); line-height: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .picker-line { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.luna .picker-group > * + :is(.picker-line, .picker-options, .picker-note):not(:nth-child(2)) { margin-top: 8px; }
+
+/* The presets, and the field's small squares: sunken boxes, the chosen one with a dark edge. */
+.luna .picker-presets { display: flex; align-items: stretch; gap: 6px; }
+.luna .picker-presets > .picker-step { height: auto; }
+.luna .picker-swatches { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.luna .picker-swatch { position: relative; height: 26px; padding: 0; border: 1px solid; border-color: light-dark(#8e8b7a, #0e1424) light-dark(#fff, #6d7fb4) light-dark(#fff, #6d7fb4) light-dark(#8e8b7a, #0e1424); border-radius: 0; background: var(--swatch); box-shadow: inset 1px 1px 0 rgb(0 0 0 / 35%); }
+.luna .picker-swatch:hover { box-shadow: inset 0 0 0 2px #fbc761; }
+.luna .picker-swatch[aria-checked="true"] { border-color: light-dark(#0b1526, #fff); box-shadow: inset 0 0 0 2px var(--x-paper), 0 0 0 1px light-dark(#0b1526, #fff); }
+.luna .picker-swatch:focus-visible { outline: 1px dotted light-dark(#0b1526, #fff); outline-offset: 2px; }
+.luna .picker-field { width: 100%; height: 146px; min-height: 0; border: 1px solid; border-color: light-dark(#716f64, #0b1020) light-dark(#fff, #6d7fb4) light-dark(#fff, #6d7fb4) light-dark(#716f64, #0b1020); cursor: crosshair; }
+.luna .picker-field [m-knob] { width: 18px; height: 18px; padding: 2px; border-radius: 0; background: #fff; box-shadow: 0 0 0 1px #0b1526; }
+.luna .picker-field [m-knob="key"] { width: 24px; height: 24px; padding: 3px; }
+.luna .picker-field [m-knob] > i { box-shadow: 0 0 0 1px #0b1526; }
+.luna .picker-field [m-knob]:focus-visible { outline: 1px dotted #0b1526; outline-offset: 2px; }
+.luna .picker-field [m-picker-empty] { inset: auto; top: 50%; left: 50%; translate: -50% -50%; width: max-content; max-width: 90%; box-sizing: border-box; padding: 2px 7px 3px; border: 1px solid var(--x-tip-edge); background: var(--x-tip); box-shadow: 2px 2px 3px rgb(0 0 0 / 30%); color: var(--x-tip-ink); font: 12px/1.3 var(--k-font); }
+
+/* A small button of the list's kind: an arrow, a plus, a cross on pale blue. */
+.luna .picker-step { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; padding: 0; border: 1px solid light-dark(#9fb6e8, #7486bd); border-radius: 3px; background: var(--x-drop); color: light-dark(#35507e, #fff); }
+.luna .picker-step svg { width: 10px; height: 10px; fill: currentColor; }
+.luna .picker-step svg.cross { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.luna .picker-step:hover:not(:disabled) { background: linear-gradient(135deg, light-dark(#fdfeff, #8c9fd8), light-dark(#cfdefd, #5a70b0)); border-color: light-dark(#6f8fdc, #b6c6f5); }
+.luna .picker-step:active:not(:disabled) { background: light-dark(#a9c1f2, #33437a); }
+.luna .picker-step:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
+.luna .picker-step:disabled { border-color: var(--x-soft); background: none; color: light-dark(#a19e8c, #6f7da6); }
+.luna .picker-list { flex: 1; min-width: 0; box-sizing: border-box; height: 24px; padding: 0 7px; border: 1px solid var(--x-field-edge); background: var(--x-field); color: var(--x-ink); line-height: 21px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .picker-count { flex: 1; min-width: 0; color: var(--x-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.luna .picker-rule { min-width: 0; padding: 3px 9px; }
+.arcadia.luna .picker .grow { flex: 1; min-width: 0; }
+
+/* A slider: a thin sunken groove with marks under it, a small upright handle with green ends. */
+.luna .picker-slider { flex: 1; min-width: 60px; height: 30px; margin: 0 5px; }
+.luna .picker-slider::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 4px; background: repeating-linear-gradient(90deg, light-dark(#8e8b7a, #8c98bb) 0 1px, transparent 1px calc((100% - 1px) / 10)); }
+.luna .picker-slider [m-track] { top: 12px; height: 4px; border: 1px solid; border-color: light-dark(#9d9c99, #0e1424) light-dark(#fff, #6d7fb4) light-dark(#fff, #6d7fb4) light-dark(#9d9c99, #0e1424); box-sizing: border-box; border-radius: 1px; background: light-dark(#f0efe6, #161d33); }
+.luna .picker-slider [m-fill] { background: none; }
+.luna .picker-slider [m-thumb] { top: 12px; box-sizing: border-box; width: 11px; height: 21px; border: 1px solid light-dark(#778892, #b6c6f5); border-radius: 2px; background: linear-gradient(#3dbf37 0 3px, transparent 3px calc(100% - 3px), #3dbf37 calc(100% - 3px)), linear-gradient(90deg, light-dark(#fff, #5a6da6), light-dark(#e3e2da, #3a4875)); box-shadow: none; }
+.luna .picker-slider:hover [m-thumb] { background: linear-gradient(#fbc761 0 3px, transparent 3px calc(100% - 3px), #fbc761 calc(100% - 3px)), linear-gradient(90deg, light-dark(#fff, #6a7eb8), light-dark(#efeee6, #465a94)); }
+.luna .picker-slider:focus-visible { outline: 1px dotted light-dark(#0b1526, #fff); outline-offset: 3px; }
+.luna .picker-value { flex: none; padding-bottom: 7px; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Option buttons: a round box, a green dot in the chosen one. */
+.luna .picker-options { margin: -3px 0 -4px; display: flex; flex-wrap: wrap; gap: 0 14px; }
+.luna .picker-option { position: relative; min-height: 24px; padding: 0 2px 1px 19px; border: 0; border-radius: 0; background: none; color: var(--x-ink); font: 12px/1.3 var(--k-font); text-align: left; }
+.luna .picker-option::before { content: ""; position: absolute; top: 50%; left: 1px; translate: 0 -50%; box-sizing: border-box; width: 13px; height: 13px; border: 1px solid light-dark(#1c5180, #92a9e4); border-radius: 50%; background: linear-gradient(135deg, light-dark(#dcdcd7, #1c2340), light-dark(#fff, #3a4875)); }
+.luna .picker-option:hover::before { box-shadow: inset 0 0 0 2px #fbc761; }
+.luna .picker-option[aria-checked="true"]::after { content: ""; position: absolute; top: 50%; left: 5px; translate: 0 -50%; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, light-dark(#6ee069, #b7f3b2), light-dark(#1f8f1f, #63cf5f)); }
+.luna .picker-option:focus-visible { outline: 1px dotted currentColor; outline-offset: 0; }
+.luna .picker-note { display: block; color: var(--x-dim); }
+.luna .picker.dropping .picker-body { outline: 2px solid #fbc761; outline-offset: -4px; }
+
+.luna .picker-foot { flex: none; display: flex; justify-content: flex-end; gap: 6px; padding: 12px; }
+.luna .picker-own { margin-right: auto; }
+@media (max-width: 480px) { .luna .picker { width: 260px; } }
+@media (prefers-reduced-motion: no-preference) { .luna .picker { animation: luna-in 80ms linear; } }

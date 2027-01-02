@@ -1,6 +1,6 @@
 # Safari 27.2 runs Margin's extension at background priority: no fix of Margin's own, the WebKit bug report updated (`docs/webkit-bug-evidence`, 2026-12-08)
 
-**What Tirth saw.** "Loading Safari and this tab" for several seconds on a switch to a Safari tab, though Safari was
+**What was seen.** "Loading Safari and this tab" for several seconds on a switch to a Safari tab, though Safari was
 open and its window ready.
 
 **What it is.** The bug found on 2026-11-24 (`docs/LINK-RESILIENCE.md` §4), now pinned down further from Safari's own
@@ -27,9 +27,9 @@ Idle, the same requests are read in under 100 ms.
 - **No change to Margin for this.** A process's priority is Safari's to set. Margin has no permission-free way to
   raise it, and the extension has nothing that does. The link-resilience rules (2026-11-24) already keep Margin from
   getting stuck, and the loader shows meanwhile.
-- **The WebKit bug report updated** with the new evidence (`docs/LINK-RESILIENCE.md` §4). Tirth files it.
+- **The WebKit bug report updated** with the new evidence (`docs/LINK-RESILIENCE.md` §4).
 - **Tracked in issue #175,** with the evidence, the checks for each new Safari release, and two optional steps that
-  wait for Tirth's call:
+  are still to decide:
   - test whether Margin's own extension page in a tab shares and lifts the background page's process;
   - run CI's Mac jobs at background priority (a slower CI against fewer stalls while the Mac is in use).
 - **Less load from Margin itself.** #174, the cheaper tab-switch work, leaves the extension more CPU during fast

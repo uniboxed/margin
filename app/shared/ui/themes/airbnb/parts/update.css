@@ -1,0 +1,24 @@
+/* Margin's new version: a white card with a bell, its buttons shown once it's pointed at. */
+.airbnb .release-slot { position: relative; z-index: 5; flex: none; height: 48px; margin: 4px 0 8px; }
+.airbnb .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; padding: 4px 6px; border-radius: 16px; background: var(--a-raised); box-shadow: var(--a-lift-1); color: var(--a-ink); font: 600 13px/18px var(--k-font); }
+.airbnb .release-title { display: flex; align-items: center; gap: 8px; height: 40px; padding-right: 8px; }
+.airbnb .release-title .air-thing { --size: 36px; }
+.airbnb .release-title > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .release-controls { display: none; gap: 8px; padding: 6px 6px 8px; }
+.airbnb .release-card:is(:hover, :focus-within) { box-shadow: var(--a-lift-3); }
+.airbnb .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.airbnb .release-card:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+.airbnb .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 8px; background: var(--a-fill); overflow: hidden; font: 600 14px/20px var(--k-font); white-space: nowrap; }
+.airbnb .release-controls .restart { background: var(--a-black); color: var(--a-on-black); }
+.airbnb .release-controls .restart:hover { background: var(--a-black-over); }
+.airbnb .release-controls .restart:active { background: color-mix(in srgb, var(--a-black) 72%, var(--a-on-black)); }
+.airbnb .release-controls button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.airbnb .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.airbnb .release-controls .notes { width: 40px; padding: 0; }
+.airbnb .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 10px; right: 8px; width: 28px; height: 28px; border-radius: 14px; }
+.airbnb .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.airbnb .release-controls .notes:hover, .airbnb .release-close:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.airbnb .release-controls .notes:active, .airbnb .release-close:active { background: color-mix(in srgb, currentColor 18%, transparent); }
+.airbnb .release-close:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) { .airbnb .release-card:hover .air-thing > b { animation: var(--move) 620ms var(--steps) 1; } .airbnb .release-card:is(:hover, :focus-within) .release-controls { animation: airbnb-fade 160ms linear; } }

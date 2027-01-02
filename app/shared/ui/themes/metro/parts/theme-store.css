@@ -1,0 +1,47 @@
+/* The theme store: the phone's shop. A large light title, a pivot of groups, square pictures. */
+@layer margin-theme-store {
+  :host { background: var(--k-page); box-shadow: none; font: 400 15px/20px var(--k-font); }
+  .ui-bar { gap: 10px; padding: 22px 32px 10px; }
+  .ui-bar.under { border-bottom: 1px solid var(--k-line); }
+  .ui-title { font: 300 50px/62px var(--k-font); letter-spacing: -.035em; }
+  .pick { height: 36px; border-radius: 0; background: none; }
+  .pick:hover { background: none; }
+  .pick > svg { display: none; }
+  .pick i { margin-right: 8px; padding: 0; color: var(--k-muted); text-transform: lowercase; }
+  .pick select { height: 36px; padding: 0 30px 0 10px; border: 2px solid var(--box-line); border-radius: 0; background: var(--arrow), var(--box); font-size: 15px; }
+  .find input { height: 36px; min-height: 36px; padding: 0 10px 0 34px; border-radius: 0; font-size: 15px; }
+  .find > svg { left: 11px; opacity: 1; }
+  .seg { align-items: center; padding: 0 6px; }
+  .seg .ui-tab { height: 32px; padding: 0; font-size: 17px; }
+  .b { min-height: 36px; padding: 0 16px; }
+  /* The groups: the pivot's headings. */
+  .groups { gap: 0 24px; margin: 0; }
+  .groups .ui-tab { height: 40px; padding: 0; font-size: 28px; line-height: 40px; letter-spacing: -.02em; }
+  .groups .ui-tab:hover:not(.ui-on) { color: color-mix(in srgb, var(--k-fg) 55%, var(--k-muted)); }
+  .groups .ui-tab.ui-on { color: var(--k-fg); font-weight: 300; }
+  .body { padding: 14px 32px 40px; }
+  .grid { gap: 28px 14px; }
+  .ui-card { background: var(--m-tp, var(--k-field)); }
+  .pic, .face, .big, .th span { border-radius: 0; }
+  .face, .big { box-shadow: 0 0 0 1px var(--k-line); }
+  .cap { padding-top: 8px; }
+  .cap b { font-size: 20px; font-weight: 300; line-height: 26px; text-transform: lowercase; }
+  .cap .line { color: var(--k-muted); font-size: 14px; }
+  .used { color: var(--k-muted); font-size: 14px; }
+  .used.now { color: var(--accent-ink); font-weight: 400; }
+  .back .b { min-height: 32px; border-radius: 0; }
+  .head h1 { font-size: 50px; }
+  .head p { font-size: 17px; line-height: 23px; }
+  .one h2, .foot h2 { color: var(--k-fg); font: 300 28px/36px var(--k-font); letter-spacing: -.02em; text-transform: lowercase; }
+  .foot h2 { font-size: 25px; }
+  .crumb { height: 36px; margin-left: 0; padding: 0 12px 0 8px; border-radius: 0; color: var(--k-fg); }
+  .lead { font-size: 17px; line-height: 23px; }
+  .ui-foot { border-top: 1px solid var(--k-line); }
+  .opt { min-height: 56px; border: 0; }
+  .opt .what { font-size: 17px; }
+  .add .b { width: auto; min-width: 150px; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 3px var(--fill); }
+  .any { border-radius: 0; }
+  .spaces li { font-size: 17px; }
+  .spaces b { font-weight: 400; }
+}

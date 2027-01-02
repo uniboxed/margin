@@ -51,7 +51,7 @@ fn row(item: &str, number: i64, active: bool) -> LiveRow {
 fn seen(s: &LibState, front: Option<&str>) -> Vec<Command> {
     let rows: Vec<LiveRow> = front.map(|id| row(id, 7, true)).into_iter().collect();
     let pairs: Vec<(&LiveRow, &Item)> = rows.iter().map(|r| (r, &**s.kept.get(&r.item).unwrap())).collect();
-    commands(s, Window { id: Some(1), front: front_of(&pairs), rows: &pairs, new_windows: true })
+    commands(s, Window { id: Some(1), front: front_of(&pairs), rows: &pairs, platform: Platform::default() })
 }
 
 fn find<'a>(list: &'a [Command], id: &str) -> &'a Command {
@@ -83,7 +83,7 @@ fn the_catalogue() {
             let named = if key == "space-{}" { "space-1".to_owned() } else { key.to_owned() };
             assert!(AppCommand::parse(&named).is_some(), "{}: its key {key} is one of Margin's", spec.id);
         }
-        // (No Arc names in the product.)
+        // (None of the features' first names in the product.)
         for text in std::iter::once(&spec.title).chain(spec.aliases) {
             let t = text.to_lowercase();
             assert!(!["little arc", "peek", "air traffic", "top apps", "arc "].iter().any(|n| t.contains(n)), "{text}");
@@ -104,6 +104,10 @@ fn nothing_in_front() {
         "rename-tab",
         "duplicate-tab",
         "copy-url",
+        "reload",
+        "go-back",
+        "go-forward",
+        "reset-tab",
         "close-tab",
         "add-split",
         "flip-split",
@@ -133,7 +137,9 @@ fn nothing_in_front() {
         "reopen-closed",
         "clear-today",
         "toggle-sidebar",
+        "toggle-toolbar",
         "quick-tab",
+        "private-window",
         "settings",
         "edit-shortcuts",
         "link-rules",
@@ -204,7 +210,16 @@ fn a_plain_item_in_front() {
     assert_eq!(find(&list, "rename-tab").run, [("tab.rename", json!(7))]);
     assert_eq!(find(&list, "duplicate-tab").run, [("tab.duplicate", json!(7))]);
     assert_eq!(find(&list, "copy-url").run, [("tab.copyUrl", json!(7))]);
+    assert_eq!(find(&list, "reload").run, [("nav.reload", Value::Null)]);
+    assert_eq!(find(&list, "go-back").run, [("nav.back", Value::Null)]);
+    assert_eq!(find(&list, "go-forward").run, [("nav.forward", Value::Null)]);
+    assert!(!on(&list, "reset-tab"), "not a pin's");
     assert_eq!(find(&list, "close-tab").run, [("tab.close", json!(7))]);
+    // The ones that close something say so (ranking.rs: never first for a few letters).
+    let closing: Vec<&str> = list.iter().filter(|c| c.closes).map(|c| c.id.as_str()).collect();
+    assert_eq!(closing, ["close-tab", "clear-today", "close-pane", "close-window"]);
+    assert_eq!(command_json(find(&list, "close-tab"))["closes"], json!(true));
+    assert_eq!(command_json(find(&list, "pin")).get("closes"), None);
     assert_eq!(find(&list, "add-split").run, [("split.new", Value::Null)]);
     assert!(!on(&list, "flip-split") && !on(&list, "close-pane"), "not in a split");
     assert_eq!(find(&list, "reopen-closed").run, [("archive.restoreLast", Value::Null)]);
@@ -214,7 +229,8 @@ fn a_plain_item_in_front() {
         [("settings.category", json!("browsing")), ("settings.open", Value::Null)]
     );
     assert_eq!(find(&list, "link-rules").category, Some("browsing"));
-    assert_eq!(find(&list, "settings-themes").category, Some("themes"));
+    assert_eq!(find(&list, "settings-themes").run, [("themes.open", Value::Null)], "the theme store, not Settings");
+    assert_eq!(find(&list, "settings-themes").category, None);
     assert_eq!(find(&list, "settings").category, None);
 }
 
@@ -242,8 +258,23 @@ fn a_pinned_item_a_favorite_and_margins_own_page() {
     assert!(!ids(&list).iter().any(|id| id.starts_with("pin-to-folder") || id.starts_with("move-to-space")));
     assert_eq!(find(&list, "rename-tab").run, [("favorite.rename", json!("fav-mail"))]);
 
+    // Their own page shown: nothing to reset; gone elsewhere: back to it.
+    for (front, url, title, run) in [
+        ("t-news", "https://news.example/story", "Reset Pinned Tab", ("pin.reset", json!("p-news"))),
+        ("t-mail", "https://mail.example/inbox", "Reset Favorite", ("favorite.reset", json!("fav-mail"))),
+    ] {
+        assert!(!on(&seen(&s, Some(front)), "reset-tab"), "{front}: at its own page");
+        let mut gone = s.clone();
+        let k = gone.kept.get(front).unwrap().clone();
+        Rc::make_mut(&mut gone.kept).insert(front.into(), Rc::new(Item { url: url.into(), ..(*k).clone() }));
+        let list = seen(&gone, Some(front));
+        let reset = find(&list, "reset-tab");
+        assert_eq!((reset.title.clone(), reset.run.clone()), (vec![Part::Text(title.into())], vec![run]));
+        assert!(reset.words.contains(&"reset tab".to_owned()), "{:?}", reset.words);
+    }
+
     let list = seen(&s, Some("t-set"));
-    for id in ["pin", "favorite", "duplicate-tab", "copy-url", "add-split"] {
+    for id in ["pin", "favorite", "duplicate-tab", "copy-url", "add-split", "reload", "go-back", "go-forward"] {
         assert!(!on(&list, id), "{id}: not for Margin's Settings");
     }
     assert!(on(&list, "close-tab") && on(&list, "rename-tab"));
@@ -346,7 +377,8 @@ fn sound_of_the_open_rows() {
     set.audible = true;
     let rows = [a, b, set];
     let pairs: Vec<(&LiveRow, &Item)> = rows.iter().map(|r| (r, &**s.kept.get(&r.item).unwrap())).collect();
-    let list = commands(&s, Window { id: Some(1), front: front_of(&pairs), rows: &pairs, new_windows: true });
+    let list =
+        commands(&s, Window { id: Some(1), front: front_of(&pairs), rows: &pairs, platform: Platform::default() });
     assert_eq!(find(&list, "mute-all").run, [("tab.mute", json!(3))], "the web rows that play (not Margin's own page)");
     assert_eq!(find(&list, "unmute-all").run, [("tab.mute", json!(4))]);
     assert_eq!(find(&list, "pin").run, [("tab.pin", json!(3))], "the row in front's number");
@@ -388,6 +420,10 @@ fn the_window_shown_and_its_text() {
     );
     let rules = c["list"].as_array().unwrap().iter().find(|x| x["id"] == "link-rules").unwrap();
     assert_eq!(rules["category"], json!("browsing"));
+    for (id, category) in [("settings-browsing", "browsing"), ("settings-brief", "brief")] {
+        let found = c["list"].as_array().unwrap().iter().find(|x| x["id"] == id).unwrap();
+        assert_eq!(found["category"], json!(category), "{id}");
+    }
     // Nothing in front: none named.
     let v: Value = serde_json::from_str(&format!("{{{}}}", super::text(&s, Some(1), &[]))).unwrap();
     assert_eq!((v["commands"]["item"].clone(), v["commands"]["row"].clone()), (Value::Null, Value::Null));
@@ -422,10 +458,22 @@ fn new_window_where_the_platform_opens_one() {
         (true, vec![("window.new", Value::Null)], Some("new-window"))
     );
     assert_eq!(mac.words, ["new window", "open new window", "window", "new margin window"]);
-    let list = commands(&s, Window { id: Some(1), front: None, rows: &[], new_windows: false });
+    let one = Platform { new_windows: false, page_alone: false, private_windows: false };
+    let list = commands(&s, Window { id: Some(1), front: None, rows: &[], platform: one });
+    assert!(!on(&list, "private-window"));
+    let close = find(&seen(&s, None), "close-window").clone();
+    assert_eq!((close.on, close.run), (true, vec![("window.close", Value::Null)]));
+    assert!(!find(&list, "close-window").on);
     let win = find(&list, "new-window");
     assert_eq!((win.on, win.run.is_empty()), (false, true));
-    let text: Value = serde_json::from_str(&format!("{{{}}}", text_for(&s, Some(1), &[], false))).unwrap();
+    let text: Value = serde_json::from_str(&format!("{{{}}}", text_for(&s, Some(1), &[], one))).unwrap();
     let said = text["commands"]["list"].as_array().unwrap().iter().find(|c| c["id"] == "new-window").cloned().unwrap();
     assert_eq!((said["on"].clone(), said["run"].clone()), (json!(false), json!([])));
+    // Where the window can be in full screen its row is called that, and found by the same words.
+    let title = |c: &Command| (c.title.clone(), c.words.first().cloned(), c.run.clone());
+    let run = vec![("window.fullscreen", Value::Null)];
+    let at = |s: &str, w: &str| (vec![Part::Text(s.into())], Some(w.into()), run.clone());
+    assert_eq!(title(find(&seen(&s, None), "full-page")), at("Full Page", "full page"));
+    assert_eq!(title(find(&list, "full-page")), at("Full Screen", "full screen"));
+    assert!(find(&list, "full-page").words.contains(&"full page".into()));
 }

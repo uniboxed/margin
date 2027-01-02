@@ -11,15 +11,15 @@
 // Margin.app hosts (background/hosted.ts), the pages' own features there, the link, themes, and what the copy already
 // stored, sent once for the import (handlers.ts importSet).
 import * as V from './shared/view.ts';
+import { capabilities } from './shared/capabilities.ts';
 import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
 import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
-import { handlers, hostedTabs, mediaHub, newTabHandOff, quickWindows } from './background/handlers.ts';
+import { handlers, hostedTabs, mediaHub, newTabHandOff, privatePages, quickWindows, silentPages, tabHistories } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
 import { appLink, marginWindow } from './background/app-link.ts';
-import * as handoff from './background/handoff.ts';
 import * as pageLoads from './background/page-loads.ts';
 import { linkedAgain } from './background/notices.ts';
 
@@ -49,17 +49,20 @@ const owned = <A extends any[]>(fn: (...args: A) => unknown): (...args: A) => Pr
 
 api.runtime.onInstalled.addListener(owned((details) => {
   console.log('[margin] installed', details.reason);
-  if (details.reason === 'install' || details.reason === 'update') injectIntoOpenTabs();
+  if (details.reason === 'install' || details.reason === 'update') return repairAfterLink();
 }));
 
 // A browser starting a fresh session (where there's no storage.session to tell it: below): its open pages repaired.
 if (!api.storage.session) {
-  api.runtime.onStartup.addListener(owned(() => injectIntoOpenTabs()));
+  api.runtime.onStartup.addListener(owned(repairAfterLink));
+} else if (capabilities.listensForStart) {
+  // (Firefox starts an add-on's background as it starts only for one that listens for that: engines/gecko.)
+  api.runtime.onStartup.addListener(() => {});
 }
 
 // This copy's start, once per background start: whether it owns the state, which it then marks as this copy's
 // (shared/stored.ts: the pages' word on whose tab ids they read). A Safari relaunch can restore pages before it
-// injects extensions into them: a fresh session's already-open pages are repaired at once (tabs.ts
+// injects extensions into them: a fresh session's already-open pages are repaired after the first link attempt (tabs.ts
 // injectIntoOpenTabs). Tried again if it fails (a storage error), a few times.
 const started = (async () => {
   for (let tries = 0; ; tries++) {
@@ -68,7 +71,7 @@ const started = (async () => {
       if (!isOwner()) return;
       await load();
       await markSynced();
-      if (await freshSession()) void injectIntoOpenTabs();
+      if (await freshSession()) void repairAfterLink();
       return;
     } catch (err) {
       // A storage error, also while deciding who owns the state (still not
@@ -88,22 +91,32 @@ async function startWorkDue() {
   return true;
 }
 started.then(async () => {
-  if (!isOwner() || !(await startWorkDue())) return;
-  void engine.onboarding?.reportAccess(); // to Margin's Mac app, if it's open (its set-up window)
+  if (!isOwner()) return;
+  // Whether it may run on every website, to Margin's Mac app if it's open: Set Up and Settings › Browser show it. At each
+  // start of the background, until the app has heard yes: the step in Set Up ticks as it's allowed.
+  if (await startWorkDue()) void engine.onboarding?.reportAccess();
+  else engine.onboarding?.watchAccess();
 }).catch((err) => { if (!(err instanceof StaleError)) console.error('[margin]', err); });
 
-// Margin allowed on more or fewer sites: the Mac app's set-up window shows it.
+// Margin allowed on more or fewer sites: the Mac app's Settings › Browser shows it.
 api.permissions?.onAdded?.addListener(owned(() => void engine.onboarding?.reportAccess()));
 api.permissions?.onRemoved?.addListener(owned(() => void engine.onboarding?.reportAccess()));
 
 // ---- tab events -----------------------------------------------------------
+// Private tabs and windows aren't in any of these, nor their pages' messages: `api` leaves them out (background/private-gate.ts).
+// Margin's own private pages hear theirs from the browser itself (background/private-pages.ts).
+privatePages.listen();
+
 // Nothing of a tab is written: the copy tracks none (its pages' features, the windows Margin.app hosts and the pages'
 // repair hear them).
 
 api.tabs.onCreated.addListener(owned(async (tab) => {
   // A new tab in Margin.app's preview card window: the card's page now (background/hosted.ts).
   void hostedTabs.tabCreated(tab);
+  silentPages.made(tab);
   if (!api.webNavigation?.onCreatedNavigationTarget) void hostedTabs.createdTarget(tab, api.windows);
+  // ...or a page of the browser's own, opened from an item's page (⌘,): in a window over it.
+  if (capabilities.ownPagesOver()) void hostedTabs.ownPage(tab, api.windows, true);
   // ...or in a quick window: its page now (background/quick.ts).
   void quickWindows.tabCreated(tab);
   // ⌘T (a new tab showing the new-tab page, in front): handed back to the
@@ -129,10 +142,13 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
   // The preview card page's address or title, for Margin.app's card bar; a page loaded in an item's tab, for Margin's
   // history (background/hosted.ts).
   hostedTabs.tabUpdated(tabId, change, tab);
-  if (change.url && !api.webNavigation?.onCreatedNavigationTarget) void hostedTabs.targetAddress(tabId, change.url, api.windows);
+  if (change.url) void hostedTabs.targetAddress(tabId, change.url, api.windows); // (a page's new tab that opened blank)
+  if (change.url && capabilities.ownPagesOver()) void hostedTabs.ownPage(tab, api.windows);
   void quickWindows.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
   if (change.status) pageLoads.statusChanged(tab, change.status);
+  if (change.status === 'loading') silentPages.loads(tabId);
+  else if (change.status === 'complete') silentPages.there(tab);
   if (change.url) void engine.newTabHint?.tabAddress(tabId, change.url);
   if (change.status === 'complete') engine.newTabHint?.tabLoaded(tabId);
   // Safari reloading a tab as it's shown: it had unloaded it (diagnostics).
@@ -140,9 +156,10 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
     console.info(`[margin] tab ${tabId} reloaded as it was shown`);
   }
 }));
-api.tabs.onRemoved.addListener(owned((tabId) => {
+api.tabs.onRemoved.addListener(owned((tabId, info) => {
   handingOff.delete(tabId);
   hostedTabs.forgetTarget(tabId);
+  void hostedTabs.tabGone(tabId, info);
   tabClosed(tabId); // gone: forgotten
   engine.newTabHint?.tabGone(tabId);
   forgetCurrent(tabId);
@@ -153,6 +170,17 @@ api.tabs.onRemoved.addListener(owned((tabId) => {
 // runs a script in the page, in the next switches' way).
 const SETTLED_MS = 300;
 const settling: Map<number, Timer> = new Map(); // windowId → the check of the tab it shows, due once it's settled
+// A linked browser can restore windows the app is about to close. Wait for
+// confirmation before probing those pages. Standalone repair stays available.
+const repairWindow = (windowId: number) => !capabilities.repairHostedOnly || !appLink.linked() ||
+  appLink.drawsWindow(windowId);
+function checkAfterSwitch(windowId: number, tabId: number) {
+  clearTimeout(settling.get(windowId));
+  settling.set(windowId, setTimeout(() => {
+    settling.delete(windowId);
+    if (isOwner() && repairWindow(windowId)) ensureCurrent(tabId);
+  }, SETTLED_MS));
+}
 // `left`: the tab it was shown in place of, as the activations came; null if not known.
 const activated = owned(({ tabId, windowId }: { tabId: number, windowId: number }, left: number | null) => {
   if (handingOff.has(tabId)) return;
@@ -161,11 +189,7 @@ const activated = owned(({ tabId, windowId }: { tabId: number, windowId: number 
   tabShown(tabId);
   shownAt.set(tabId, Date.now());
   // After the window's switches have settled (not in their way).
-  clearTimeout(settling.get(windowId));
-  settling.set(windowId, setTimeout(() => {
-    settling.delete(windowId);
-    if (isOwner()) ensureCurrent(tabId);
-  }, SETTLED_MS));
+  checkAfterSwitch(windowId, tabId);
 });
 // The tab in front of each window as the activations come, in order (the tab
 // each one leaves): a tab closed or moved away is no longer in front.
@@ -186,17 +210,18 @@ api.tabs.onDetached?.addListener(notInFront);
 setActivationHook(onActivation);
 // Each switch's line goes to Margin.app's log (background/switch-log.ts).
 switchLogTo((line) => appLink.note(line));
+// Safari: the extension's process held at foreground priority from the start, or its timers and its socket to
+// Margin.app run seconds late on a busy Mac (engines/webkit/safari/foreground.ts). Owner or not: a copy that isn't
+// yet may be the one that links.
+void engine.keepForeground?.((line) => appLink.note(line));
 // Coming back to a window (or to Safari) shows its tab without onActivated:
 // that tab is checked too (a stale copy there: tabs.ts ensureCurrent).
 api.windows?.onFocusChanged?.addListener(owned((windowId) => {
-  if (windowId == null || windowId < 0) return;
-  api.tabs.query({ active: true, windowId }).then(([tab]) => tab && setTimeout(() => isOwner() && ensureCurrent(tab.id), 300), () => {});
+  if (windowId == null || windowId < 0 || !repairWindow(windowId)) return;
+  api.tabs.query({ active: true, windowId }).then(([tab]) => {
+    if (tab && !settling.has(windowId)) checkAfterSwitch(windowId, tab.id);
+  }, () => {});
 }));
-// Chrome: a window going full screen becomes Margin full screen, except a window Margin.app hosts: its state is the
-// app's (it puts it in full screen itself; an exit and an entry here would fight it: docs/HOSTED-WINDOWS-CHROMIUM.md).
-const { fullscreen } = engine;
-// Not in a window the app draws nothing over, nor with no app linked (app-link.ts marginWindow): the browser's own.
-if (fullscreen) api.windows?.onBoundsChanged?.addListener(owned((win) => (win.id == null || hostedTabs.isHosted(win.id) || !marginWindow(win.id) ? undefined : fullscreen.followFullscreen(win.id))));
 
 // sendResponse + `return true` works in both Safari and Chrome (Chrome
 // ignores promises returned from onMessage listeners).
@@ -229,30 +254,53 @@ function route(message: any, sender: any) {
 
 // ---- Margin.app (background/link.ts) ---------------------------------------------
 // Started once this copy knows it owns the state, with the settings it has.
-started.then(async () => {
+const initialLink = started.then(async () => {
   if (!isOwner()) return;
   const s = await load().catch(() => null);
   await appLink.start({ route, settings: s?.settings ?? null });
 }).catch((err) => console.warn('[margin] link', err?.message ?? err));
+
+// Restored tabs can take seconds to answer. Give the native handshake and
+// window snapshot first use of the browser, even on an extension update.
+// Never strand existing tabs if the native host is missing or unresponsive.
+let repairReady: Promise<void> | undefined;
+async function repairAfterLink() {
+  repairReady ??= new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 1500);
+    void initialLink.then(() => { clearTimeout(timer); resolve(); });
+  });
+  await repairReady;
+  if (!isOwner()) return;
+  // The snapshot can precede the app's reply. Give it one settling interval
+  // to exclude restored windows. An older host may never send any bindings.
+  if (capabilities.repairHostedOnly && appLink.linked()) {
+    if (!Object.keys(appLink.view().drawn).length) await new Promise<void>((resolve) => setTimeout(resolve, SETTLED_MS));
+    if (!isOwner()) return;
+    const bindings = Object.values(appLink.view().drawn);
+    if (bindings.length && !bindings.includes(true)) return;
+  }
+  return injectIntoOpenTabs({ includeWindow: repairWindow });
+}
+
 api.storage.onChanged.addListener((changes, area) => { if (area === 'local' && isOwner()) appLink.onStorage(changes); });
 api.windows?.onCreated?.addListener((win) => appLink.windowCreated(win?.id));
 api.windows?.onRemoved?.addListener((windowId) => appLink.windowClosed(windowId));
-api.windows?.onRemoved?.addListener((windowId) => hostedTabs.windowRemoved(windowId));
+api.windows?.onRemoved?.addListener((windowId) => { if (hostedTabs.windowRemoved(windowId, api.windows)) void engine.forgetClosedWindow?.(); });
 api.windows?.onRemoved?.addListener((windowId) => { void quickWindows.windowRemoved(windowId); });
 api.windows?.onFocusChanged?.addListener((windowId) => appLink.windowFocused(windowId));
+api.windows?.onFocusChanged?.addListener((windowId) => hostedTabs.windowFocused(windowId, api.windows));
 api.windows?.onBoundsChanged?.addListener(() => appLink.windowsChanged());
 api.tabs.onActivated.addListener(() => appLink.tabActivated());
 // Safari's events come on time while a slowed background's timers don't: each one heard runs the link's waits that are
 // due (docs/LINK-RESILIENCE.md §2 rule 5; the windows events above and a page's message below do too).
 api.tabs.onUpdated.addListener(() => appLink.due());
-// A window closed: what the copy kept of its own windows calls for it goes (background/handoff.ts).
-api.windows?.onRemoved?.addListener((windowId) => handoff.windowClosed(windowId));
 // What's loading in each window, for its overlay (background/page-loads.ts):
 // a tab gone or moved, and every window again when the link comes.
 api.tabs.onRemoved.addListener((tabId) => pageLoads.tabMoved(tabId));
 // The background mini player's sources (background/media.ts): a tab closed, or its page left (a new document in its
 // main frame), goes at once; Safari's `audible` and mute for a tab, as they change. (In memory only: no storage.)
 api.tabs.onRemoved.addListener((tabId) => mediaHub.remove(tabId));
+api.tabs.onRemoved.addListener((tabId) => { tabHistories.removed(tabId); silentPages.removed(tabId); });
 api.webNavigation?.onCommitted.addListener((details) => { if (details.frameId === 0) mediaHub.remove(details.tabId); });
 // A new tab a page opened (a target=_blank link, window.open, a middle or Ctrl click): one from a Margin item's page in a
 // window the app hosts said to the app, which makes it an item of its own (background/hosted.ts navigationTarget).
@@ -261,10 +309,11 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
   if ('audible' in change && tab) mediaHub.audible({ id: tabId, windowId: tab.windowId, url: tab.url, title: tab.title, audible: !!change.audible, mutedInfo: tab.mutedInfo });
   if (change.mutedInfo) mediaHub.muted(tabId, !!change.mutedInfo.muted);
 });
-api.tabs.onAttached.addListener((tabId, info) => pageLoads.tabMoved(tabId, info?.newWindowId ?? null));
+api.tabs.onAttached.addListener((tabId, info) => { pageLoads.tabMoved(tabId, info?.newWindowId ?? null); mediaHub.moved(tabId, info?.newWindowId); });
 // ...and where an item's tab is now, for its next show there (background/hosted.ts `placed`).
 api.tabs.onAttached.addListener((tabId, info) => hostedTabs.tabAttached(tabId, info?.newWindowId));
 appLink.onPageState((state) => {
+  privatePages.link(state); // (told again; or, the link gone for a minute, closed)
   // The notices decided while the link was down, said now (background/notices.ts).
   if (state === 'linked') void linkedAgain().catch(() => {});
   if (state === 'linked') mediaHub.tellAll(); // (what plays, told again: Margin.app may have started since)
@@ -272,8 +321,15 @@ appLink.onPageState((state) => {
 });
 // Whether the app draws over a window (its `drawn`): its page in front is told at once (the
 // rest read it from storage, appLink, as they're shown or start), for where Margin's keys go.
-appLink.onDrawn((windowId, drawn) => {
-  void api.tabs.query({ active: true, windowId }).then(([tab]) => tab && api.tabs.sendMessage(tab.id, { type: 'appDrawn', windowId, drawn }).catch(() => {}), () => {});
+appLink.onDrawn((windowId, drawn, previous) => {
+  // No page message to a restored window the app never hosted. Content
+  // scripts still receive this first negative through the stored link state.
+  if (capabilities.repairHostedOnly && !drawn && previous === undefined) return;
+  void api.tabs.query({ active: true, windowId }).then(([tab]) => {
+    if (!tab || !isOwner() || appLink.drawn(windowId) !== drawn) return;
+    if (capabilities.repairHostedOnly && drawn && !settling.has(windowId)) checkAfterSwitch(windowId, tab.id);
+    return api.tabs.sendMessage(tab.id, { type: 'appDrawn', windowId, drawn }).catch(() => {});
+  }, () => {});
 });
 
 // The theme Margin.app draws with follows the settings (background/theme-package.ts), one write at a time.

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import type { Page } from 'playwright';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 import { scaled, until } from '../support/wait.ts';
 import { frames } from '../support/frames.ts';
@@ -21,7 +21,7 @@ import { motion } from '../support/motion.ts';
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['neubrutalism', NEO], ['pixel', PIXEL], ['material', MATERIAL]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const SLOW = 400;
 const script = harnessScript();
 
@@ -42,13 +42,20 @@ async function open(engine: typeof webkit, dir: string, id: string) {
 }
 
 // A row's close button pressed: the pointer over the row first (a theme may show it only then).
-async function pressClose(page: Page, id: number | string) {
+async function overClose(page: Page, id: number | string) {
   const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
   const box = (await ev((i) => T.rtRowBox(i), id))!;
   await page.mouse.move(box.x, box.y);
-  await page.waitForTimeout(60);
+  await frames(page, 2);
   const again = (await ev((i) => T.rtRowBox(i), id))!;
-  await page.mouse.click(again.close.x, again.close.y);
+  await page.mouse.move(again.close.x, again.close.y);
+  return again;
+}
+
+async function pressClose(page: Page, id: number | string) {
+  await overClose(page, id);
+  await page.mouse.down();
+  await page.mouse.up();
 }
 
 // Every frame from the first one that had it, still had it (no flicker back).
@@ -107,6 +114,20 @@ for (const [name, engine] of ENGINES) {
           } finally {
             await letGo();
           }
+        });
+
+        // Scrolling a row into view for the press may also save the scroll position.
+        const actionsSince = (start: number) => ev((i) => T.rtSlowSent().slice(i).map((s) => s.type).filter((type) => type !== 'setSidebarScroll'), start);
+
+        await t.test('dragging off the close button cancels without activating the row', async () => {
+          const victim = (await ev(() => T.rtTodayIds(6)))[2];
+          const { x, y } = await overClose(page, victim);
+          const start = (await ev(() => T.rtSlowSent())).length;
+          await page.mouse.down();
+          await page.mouse.move(x, y);
+          await page.mouse.up();
+          assert.deepEqual(await actionsSince(start), []);
+          assert.ok(await ev((i) => T.rtRowBox(i), victim));
         });
 
         await t.test('a close: the row gone before the answer, the rows after it slide up, the state agrees, no flicker', async (st) => {
@@ -184,12 +205,12 @@ for (const [name, engine] of ENGINES) {
         });
 
         await t.test('a pin\'s open that fails: back to the row in front', async () => {
-          await ev((ms) => T.rtSlowHost(ms, { fail: ['openPin'] }), 150);
+          // (Read in the page right after the click's drawing: on a busy Mac the test's next look can come after the answer.)
+          await ev((ms) => T.rtSlowHost(ms, { fail: ['openPin'] }), 300);
           const pin = await ev(() => T.rtUnopenPin(5));
           await page.waitForTimeout(50);
-          await ev((i) => T.rtDispatch('pin.open', i), pin);
-          assert.equal(await ev((i) => T.rtRowActive(i), pin), true, 'in front at once');
-          await page.waitForFunction((i) => T.rtRowActive(i) === false, pin, { timeout: scaled(1500) });
+          assert.equal(await ev(async (i) => { T.rtDispatch('pin.open', i); const at = T.rtRowActive(i); if (at) return at; await T.rtFrames(1); return T.rtRowActive(i); }, pin), true, 'in front at once');
+          await page.waitForFunction((i) => T.rtRowActive(i) === false, pin, { timeout: scaled(2000) });
         });
 
         await t.test('a second click while the first is pending: the newest wins, and stays', async () => {
@@ -232,6 +253,19 @@ for (const [name, engine] of ENGINES) {
           await ev(() => new Promise((r) => requestAnimationFrame(() => r(null))));
           assert.deepEqual(still(await ev(() => T.rtTodayTransforms(1, 3))), ['none', 'none', 'none']);
           await page.emulateMedia({ reducedMotion: 'no-preference' });
+        });
+
+        await t.test('a tab closed during a press on × does not close its replacement on release', async () => {
+          await until(() => ev(() => !T.rtSliding() && T.rtSlowAnswered() === T.rtSlowSent().length), { what: 'previous closes answered' });
+          const [, victim, next] = await ev(() => T.rtTodayIds(4));
+          await overClose(page, victim);
+          const start = (await ev(() => T.rtSlowSent())).length;
+          await page.mouse.down();
+          await ev((i) => T.rtDispatch('tab.close', i), victim);
+          await until(() => ev(() => !T.rtSliding()), { what: 'the next row in its place' });
+          await page.mouse.up();
+          assert.deepEqual(await actionsSince(start), ['closeTab']);
+          assert.ok(await ev((i) => T.rtRowBox(i), next));
         });
 
         await t.test('a space switched: drawn whole, nothing slides', async () => {

@@ -1,6 +1,12 @@
 # Margin windows: a window per profile for each window (design)
 
-Decided 2026-11-09, to work as Arc's windows do:
+**No Margin window has a full-screen Space of its own since 2026-12-23: its apps and pages are ordinary windows over it
+(`docs/WINDOWED-HOSTING.md`), and since 2026-12-30 ⌘N opens it on a Desktop of its own
+(`decisions/2026-12-30-a-desktop-per-window.md`).** Still holds: each window with its own space and sidebar, and an item live in
+one window at a time (§9), the one that asked for it last. History: a window per profile for each, their switches and parking
+(§1 to §8), gone with the overlay on 2026-11-16, and how §9 was built.
+
+Decided 2026-11-09:
 
 1. ⌘N opens a new window of the current window's profile, full screen in its own Space like the first, on the
    space the person was in, with its own sidebar.
@@ -148,7 +154,7 @@ HANDOFF.md's tests that encode the extra window (§13.11) are rewritten to these
 5. HANDOFF.md §1.5, §6.2, §13.8 and §13.11 brought up to date. The gate. Then, once approved, a check in real
    Safari with Test A and Test B.
 
-## 9. Tabs across Margin windows (Arc's)
+## 9. Tabs across Margin windows
 
 Decided 2026-11-09: two Margin windows of one profile on one space show the same tabs, in sync. A Safari tab is in
 one window at a time, so **the tab follows the window in front**:

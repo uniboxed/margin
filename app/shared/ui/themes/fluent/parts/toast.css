@@ -1,0 +1,11 @@
+/* A short message: the plate the system shows for its volume, in the middle over the taskbar. */
+.fluent .toast-slot { position: fixed; z-index: 60; left: calc((var(--card-left) + 100vw - var(--card-far)) / 2); bottom: var(--w-low); transform: translateX(-50%); pointer-events: none; }
+.arcadia.fluent[data-side="right"] .toast-slot { left: calc((100vw - var(--card-left) + var(--card-far)) / 2); }
+.fluent .toast-pill { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 44px; max-width: min(460px, 100vw - 32px); padding: 6px 16px 7px; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.fluent .toast-text { min-width: 0; }
+.fluent .toast-pill .toast-action { all: unset; box-sizing: border-box; flex: none; min-height: 30px; margin-right: -9px; padding: 4px 11px 5px; border-radius: 4px; color: var(--accent); font: 600 14px/20px var(--k-font); white-space: nowrap; cursor: default; pointer-events: auto; }
+.fluent .toast-pill .toast-action:hover { background: var(--k-select); }
+.fluent .toast-pill .toast-action:active { background: var(--k-press); color: var(--w-dim); }
+.fluent .toast-pill .toast-action:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -1px; }
+@media (max-width: 1240px) { .arcadia.fluent m-notice:not(:empty) ~ .toast-slot { bottom: calc(var(--w-low) + 150px); } }
+@media (prefers-reduced-motion: no-preference) { .fluent .toast-pill { animation: fluent-rise 250ms var(--w-in); } }

@@ -1,16 +1,15 @@
 // Margin's new-tab page (newtab/newtab.ts) against a fake page and browser API: it never draws anything of Margin's
 // (2026-11-27). A fresh new tab Margin.app doesn't take (not linked, or a window it doesn't draw) goes to the browser's
-// own new tab (shared/own-new-tab.ts), once; one it takes is the background's to hand to Margin's palette; anything
+// own new tab (its engine's `ownNewTab`), once; one it takes is the background's to hand to Margin's palette; anything
 // else (Back, a reload, `#launcher`, `?again`, `?mark=`) stays blank and is never sent anywhere; the link changing
 // later never loads it again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
 import { capabilities } from '../extension/shared/capabilities.ts';
-import { ownNewTabUrl } from '../extension/shared/own-new-tab.ts';
 import { elapse } from './support/wait.ts';
 
-type Page = { link: unknown, settings: unknown, sent: string[], updates: [number, { url?: string }][], refuse: boolean, reloads: number, storageListeners: number, keydown: ((e: unknown) => void) | null };
+type Page = { link: unknown, settings: unknown, sent: string[], updates: [number, { url?: string }][], refuse: boolean, reloads: number, storageListeners: number, keydown: ((e: unknown) => void) | null, incognito?: boolean };
 const page: Page = { link: null, settings: null, sent: [], updates: [], refuse: false, reloads: 0, storageListeners: 0, keydown: null };
 const doc = { title: 'New Tab', getElementById: () => null, addEventListener() {} };
 globalThis.document = (doc as unknown as Document);
@@ -31,7 +30,7 @@ globalThis.browser = fakeBrowser({
     onChanged: { addListener: () => { page.storageListeners++; } },
   },
   tabs: {
-    getCurrent: async () => ({ id: 5, windowId: 7 }),
+    getCurrent: async () => ({ id: 5, windowId: 7, ...(page.incognito ? { incognito: true } : {}) }),
     update: async (id, props) => {
       page.updates.push([id, props]);
       if (page.refuse) throw new Error('refused');
@@ -39,7 +38,7 @@ globalThis.browser = fakeBrowser({
     },
   },
 });
-const OWN = ownNewTabUrl(capabilities?.name, navigator.userAgent);
+const OWN = capabilities.ownNewTab();
 let n = 0;
 async function load({ link = null as unknown, fresh = true, hash = '', search = '', refuse = false, settings = null as unknown } = {}) {
   Object.assign(page, { link, settings, sent: [], updates: [], refuse, reloads: 0, storageListeners: 0, keydown: null });
@@ -75,6 +74,15 @@ test('linked, a window Margin.app draws: the new tab is the background\'s (Margi
 test('linked, a window Margin.app doesn\'t draw (the person\'s own): the browser\'s own new tab', async () => {
   await load({ link: { state: 'linked', drawn: { 7: false } } });
   assert.deepEqual(page.updates, [[5, { url: OWN }]]);
+});
+
+test('in a private window, which Margin.app is never told of: the browser\'s own new tab, linked or not', async () => {
+  page.incognito = true;
+  for (const link of [{ state: 'linked' }, { state: 'linked', drawn: { 7: true } }, { state: 'off' }]) {
+    await load({ link });
+    assert.deepEqual(page.updates, [[5, { url: OWN }]], JSON.stringify(link));
+  }
+  page.incognito = false;
 });
 
 test('refused by the browser: left blank, titled as any new tab', async () => {

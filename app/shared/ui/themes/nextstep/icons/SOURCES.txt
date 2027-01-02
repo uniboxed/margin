@@ -1,0 +1,5 @@
+Icons and pictures, drawn for Margin on 2026-12-28. The signs (icons.svg): a grid of 16 by 16, one-pixel lines on whole
+pixels, thicker where they bend or slant, and solid black parts. The pictures (pictures.svg, put in look.css): 48 by 48,
+seen slightly from above, light from the top left, a hard shadow to the lower right.
+
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

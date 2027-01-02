@@ -38,12 +38,6 @@ const DEFAULT_SETTINGS = Object.freeze({
   // Safari: a note when ⌘T seems to open Safari's homepage instead of Margin
   // (extension/engines/webkit/safari/newtab-hint.ts); turned off from the note.
   newTabHint: true,
-  // Chrome: whenever a window goes full screen, Margin full screen instead
-  // (no toolbar; extension/engines/chromium/fullscreen.ts).
-  marginFullscreenAuto: true,
-  // Chrome: Margin only in full screen; in a window that isn't, it stays out
-  // of the way and offers full screen when reached for (content/core.ts).
-  fullscreenOnly: true,
   // Defaults from the build's capabilities (shared/capabilities.ts; loaded
   // before this file in the background). Editable in Settings. Fallback:
   // the Chrome profile's ⌃⌘ + arrows (e.g. in node tests).
@@ -54,11 +48,13 @@ const DEFAULT_SETTINGS = Object.freeze({
   favoritesScope: 'global' as 'global' | 'profile',
   // Auto-open external-domain links from Pinned tabs and Favorites in Peek (OAuth/SSO excluded).
   autoPeekPins: true,
+  swipeFeedback: 'subtle' as 'off' | 'subtle' | 'enhanced',
+  instantHighlights: false,
   // Edit Theme Color's ticks (M2.9 step 6, app/shared/ui/picker/feedback.ts): 'auto' (haptics on a trackpad that
   // plays them in Margin.app, else a click), 'haptics', 'sound' or 'off'. Read where it's used (anything else: auto).
   pickerFeedback: 'auto' as 'auto' | 'haptics' | 'sound' | 'off',
   // How the old theme goes on a switch to a space with another theme (Settings › Appearance; ui/space-transitions.ts).
-  spaceTransition: 'circle' as 'circle' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'melt' | 'genie' | 'curl' | 'pixels' | 'ripple' | 'shuffle',
+  spaceTransition: 'fade' as 'fade' | 'circle' | 'off' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'ripple' | 'shuffle',
   // What Margin looks like (themes/index.ts), and each theme's own settings
   // ({ [themeId]: {...} }; Arcadia: sidebarWidth).
   theme: DEFAULT_THEME,
@@ -90,7 +86,7 @@ function defaultState(): State {
     favorites: [],
     airTraffic: [],
     splits: [],
-    // Folders of pins, per space (Arc): { id, spaceId, name, open, pos }.
+    // Folders of pins, per space: { id, spaceId, name, open, pos }.
     folders: [],
     archive: [],
     settings: {
@@ -211,7 +207,7 @@ const withoutKeys = (obj: Record<string, unknown> | null | undefined, keys: stri
 // (Margin 2, Phase 1): what it saved joins Arcadia's own, Arcadia's
 // sidebarWidth first, then the package's, then a top-level one from before
 // themes (theme.ts settingsOf snaps it to 10 px, 160–500).
-const OLD_NAMES = Object.freeze({ arcadia: ['arcadium', 'arcadia-2'], neubrutalism: ['neo-brutalism'] }); // (Neo-brutalism until 2026-11-10)
+const OLD_NAMES = Object.freeze({ arcadia: ['arcadium', 'arcadia-2'] });
 // The active theme's id as saved: a built-in's (an earlier name of one: that
 // one), or any id an imported theme may have. The index of those (storage.local
 // userThemes) isn't read here, and what draws the theme (Margin.app, the
@@ -233,14 +229,6 @@ function normalizeThemes(rawSettings: any) {
     const merged = earlier.length ? Object.assign({}, ...[...earlier].reverse(), own ?? {}) : own;
     themes[theme.id] = theme.settingsOf({ ...rawSettings, themes: { ...saved, [theme.id]: merged ?? undefined } });
     for (const name of OLD_NAMES[theme.id] ?? []) delete themes[name]; // taken over just now
-  }
-  // A package theme renamed (Neo-brutalism → Neubrutalism): its settings as saved, under its earlier name if there are
-  // none under this one, and the earlier entry gone.
-  for (const [id, names] of Object.entries(OLD_NAMES)) {
-    if (Object.hasOwn(THEMES, id)) continue; // (a theme whose settings the background knows: above)
-    const earlier = names.map((name) => objectOr(saved[name])).find(Boolean);
-    if (earlier && !objectOr(saved[id])) themes[id] = earlier;
-    for (const name of names) delete themes[name];
   }
   return themes;
 }
@@ -275,7 +263,7 @@ function normalizeUrl(url: string | null | undefined) {
 // An earlier build's lost tabs' window (withTabIds `from`): its key, as of the renumbering that lost them.
 const groupKey = (at: number, windowId: number) => `${at}:${windowId}`;
 
-// A space's theme (2026-11-20, Tirth: a theme per space, chosen as it's made, the one it was made from by default):
+// A space's theme (2026-11-20: a theme per space, chosen as it's made, the one it was made from by default):
 // a theme's id (built in or imported: ui/space-theme.ts says which are there), or none, the profile's settings.theme.
 export const THEME_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const themeIdOk = (v: unknown): v is string => typeof v === 'string' && THEME_ID.test(v);

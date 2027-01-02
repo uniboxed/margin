@@ -1,0 +1,18 @@
+.aqua .release-slot { flex: none; margin: 8px 0 0; }
+.aqua .release-card { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 8px; padding: 9px; border-radius: 0; background: var(--list); box-shadow: var(--well); color: var(--k-fg); font: 400 11px/14px var(--k-font); }
+.aqua .release-mark { width: 32px; height: 32px; }
+.aqua .release-title { font-weight: 700; }
+.aqua .release-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.aqua .release-controls button { flex: 1 1 auto; height: 20px; padding: 0 10px; border-radius: 10px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 11px/19px var(--k-font); white-space: nowrap; }
+.aqua .release-controls .restart { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+.aqua .release-controls button:hover { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua .release-controls button:active { filter: brightness(.82); }
+.aqua .release-controls button:focus-visible { outline: 0; box-shadow: var(--glow); }
+.aqua .release-card:focus-visible { outline: 0; box-shadow: var(--well), var(--glow); }
+/* Its "i" beside the button, its cross at the end of its words. */
+.aqua .release-card { position: relative; }
+.aqua .release-controls .notes { flex: none; display: grid; place-items: center; width: 20px; padding: 0; }
+.aqua .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 5px; right: 5px; width: 16px; height: 16px; border-radius: 8px; }
+.aqua .release-close:hover { background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); }
+.aqua .release-close:active { background: var(--gel); box-shadow: var(--gel-shade); filter: brightness(.82); }
+.aqua .release-close:focus-visible { outline: 0; box-shadow: var(--glow); }

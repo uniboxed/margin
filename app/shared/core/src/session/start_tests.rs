@@ -92,7 +92,7 @@ fn kinds(cs: &[Command]) -> Vec<String> {
         .map(|c| match c {
             Command::Ask { kind, .. } => format!("ask {kind}"),
             Command::Run { .. } => "run".into(),
-            Command::Engine { op, .. } => format!("engine {op}"),
+            Command::Engine { op, .. } => format!("engine {}", op.name()),
             Command::Waker { op, .. } => format!("waker {op}"),
             Command::Reply { .. } => "reply".into(),
             Command::Done { then } => format!("done {then}"),
@@ -330,6 +330,107 @@ fn a_window_in_front_takes_its_item_back() {
     assert!(pump(&s, &world, out, 10, &mut usual).is_empty());
 }
 
+/// A Margin window in front by Margin's own doing while another window is being shown its item (that show took the
+/// app out of this window's Space, made current for the app's exit): it takes nothing back (the real Mac 2026-12-18
+/// 17:39:44: Music moved back at once). Once that show is over, the person's return takes it back.
+#[test]
+fn a_window_in_front_while_its_item_moves_takes_nothing_back() {
+    for (moving, back) in [(true, false), (false, true)] {
+        let (s, world, lib) = session();
+        world.windows.borrow_mut().push(2);
+        put(&lib, "tabs", "a", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+        set(&s, json!({ "elsewhere": { "put": [[1, "a"]] } }));
+        if moving {
+            set(&s, json!({ "requested": { "put": [[2, "a"]] }, "hostingWindow": { "put": [[2]] } }));
+        }
+        acts(&world);
+        let out = input(&s, json!({ "type": "windowFocused", "window": 1 }));
+        let ran = kinds(&pump(&s, &world, out, 10, &mut usual));
+        assert_eq!(s.core().requested_in(1), None, "moving {moving}");
+        assert_eq!(s.core().shown_in(1).is_some(), back, "moving {moving}: {ran:?}");
+        assert_eq!(s.core().elsewhere_in(1).is_some(), !back, "its card kept while it moves");
+    }
+}
+
+/// A Margin window with nothing to show in use (a new one): the one that hosted is left, its item on its card, and nothing is
+/// shown; back in use, that one takes its item back.
+#[test]
+fn an_empty_window_in_front_leaves_the_one_that_hosts() {
+    let two = |ahead: bool| {
+        let (s, world, lib) = session();
+        world.windows.borrow_mut().insert(0, 2); // (the one in front)
+        put(&lib, "tabs", "a", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+        input(&s, json!({ "type": "options", "options": { "readyAhead": ahead } }));
+        set(&s, json!({ "shown": { "put": [[1, "a"]] }, "hostingWindow": { "put": [[1]] } }));
+        acts(&world);
+        (s, world, lib)
+    };
+    let (s, world, _lib) = two(true);
+    let out = input(&s, json!({ "type": "windowFocused", "window": 2 }));
+    assert_eq!(kinds(&pump(&s, &world, out, 10, &mut usual)), ["engine parkShown"]);
+    assert_eq!(
+        (s.core().hosting(), s.core().shown_in(1), s.core().elsewhere_in(1).as_deref()),
+        (None, None, Some("a"))
+    );
+    assert_eq!(named(&acts(&world), "setElsewhere"), [json!(["setElsewhere", 1, "A", "com.a", null])]);
+    *world.windows.borrow_mut() = vec![1, 2];
+    let out = input(&s, json!({ "type": "windowFocused", "window": 1 }));
+    assert_eq!(kinds(&pump(&s, &world, out, 10, &mut usual)), ["engine open"]);
+    assert_eq!((s.core().shown_in(1).as_deref(), s.core().elsewhere_in(1)), (Some("a"), None));
+    // (Something asked for there by now, or that window in front again before its turn: nothing parked for it.)
+    for back in [true, false] {
+        let (s, world, _lib) = two(true);
+        let out = input(&s, json!({ "type": "windowFocused", "window": 2 }));
+        if back {
+            *world.windows.borrow_mut() = vec![1, 2];
+        } else {
+            set(&s, json!({ "requested": { "put": [[2, "b"]] } }));
+        }
+        assert!(pump(&s, &world, out, 10, &mut usual).is_empty(), "back {back}");
+        assert_eq!(s.core().shown_in(1).as_deref(), Some("a"));
+    }
+    // (An engine that parks the other one first: as it was.)
+    let (s, _world, _lib) = two(false);
+    assert!(!input(&s, json!({ "type": "windowFocused", "window": 2 })).ready);
+}
+
+// An app that never started held the window gone back to for all of its start's wait (the real Mac, 2026-12-25).
+#[test]
+fn a_window_in_front_isnt_held_by_the_other_ones_open() {
+    let (s, world, lib) = session();
+    world.windows.borrow_mut().insert(0, 2);
+    for (i, b) in [("a", "com.a"), ("b", "com.b"), ("c", "com.c")] {
+        put(&lib, "tabs", i, json!({ "target": { "kind": "app", "bundleId": b, "name": i } }));
+    }
+    input(&s, json!({ "type": "options", "options": { "readyAhead": true } }));
+    set(
+        &s,
+        json!({ "shown": { "put": [[2, "c"]] }, "hostingWindow": { "put": [[2]] }, "elsewhere": { "put": [[1, "a"]] } }),
+    );
+    *world.shown.borrow_mut() = Some("app:com.c".into());
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "b", "windowId": 2 } }));
+    let (seen, held) = super::requests_tests::pump_holding(&s, &world, out, 0, &mut |c| match c {
+        Command::Engine { op, .. } if op == "open" => None,
+        c => Some(usual(c)),
+    });
+    assert_eq!(kinds(&seen), ["engine open"]);
+    assert!(s.open_wanted(2, "b"));
+    // Window 1 in front: the engine told the open isn't waited for any more; window 1's item shown, the other's asked for on
+    // its card, not the one it showed before.
+    *world.windows.borrow_mut() = vec![1, 2];
+    input(&s, json!({ "type": "windowFocused", "window": 1 }));
+    assert!(!s.open_wanted(2, "b"));
+    let out = s.answer(held[0].0, json!({ "failed": "superseded", "why": "another item was picked" }));
+    assert_eq!(kinds(&pump(&s, &world, out, 10, &mut usual)), ["engine open"]);
+    assert_eq!((s.core().hosting(), s.core().shown_in(1).as_deref()), (Some(1), Some("a")));
+    assert_eq!((s.core().shown_in(2), s.core().elsewhere_in(2).as_deref()), (None, Some("b")));
+    // In front again: asked for again.
+    *world.windows.borrow_mut() = vec![2, 1];
+    let out = input(&s, json!({ "type": "windowFocused", "window": 2 }));
+    pump(&s, &world, out, 10, &mut usual);
+    assert_eq!((s.core().shown_in(2).as_deref(), s.core().elsewhere_in(1).as_deref()), (Some("b"), Some("a")));
+}
+
 #[test]
 fn a_window_closing_while_it_hosts_parks_first_then_closes() {
     let (s, world, _) = session();
@@ -475,6 +576,19 @@ fn the_last_item_behind_the_loader_then_shown_once_the_window_is_up() {
 }
 
 #[test]
+fn windowed_start_restores_the_selected_app_from_a_measured_page() {
+    let (s, world, lib) = session();
+    selected(&lib, "n", notes(), "");
+    input(&s, json!({ "type": "options", "options": { "preparesBrowser": false, "hostsWindowed": true } }));
+    world.not_full_screen.borrow_mut().push(1);
+    *world.layout_mode.borrow_mut() = Some("windowed".into());
+    let out = input(&s, json!({ "type": "windowOpened", "window": 1 }));
+    assert_eq!(kinds(&pump(&s, &world, out, 100, &mut shows(&world))), ["engine open"]);
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("n"));
+    assert!(named(&acts(&world), "toFullScreen").is_empty());
+}
+
+#[test]
 fn settings_last_drawn_at_once_with_nothing_hosted() {
     let (s, world, lib) = session();
     selected(&lib, "m", json!({ "kind": "margin", "page": "settings" }), "");
@@ -594,17 +708,25 @@ fn the_browser_made_ready_its_four_steps() {
     // An unsupported setting: Safari, said in the log only.
     let (s, world, _) = session();
     world.out_of_sight.set(true);
-    pump(&s, &world, prepare(&s, json!("chrome")), 10, &mut usual);
+    pump(&s, &world, prepare(&s, json!("vivaldi")), 10, &mut usual);
     assert!(
         world
             .lines
             .borrow()
             .iter()
-            .any(|l| l.text == "hosted: the default browser setting (chrome) isn't supported yet: Safari")
+            .any(|l| l.text == "hosted: the default browser setting (vivaldi) isn't supported yet: Safari")
     );
+    // Chrome or Edge: nothing made ready out of sight (its first item's show starts it), nothing asked of Safari.
+    for name in ["chrome", "edge"] {
+        let (s, world, _) = session();
+        world.out_of_sight.set(true);
+        let seen = pump(&s, &world, prepare(&s, json!(name)), 10, &mut usual);
+        assert_eq!(kinds(&seen), ["reply"], "{name}: nothing started, nothing asked");
+        assert_eq!(s.done(), [format!("browser not prepared: {name} starts at its first web item's show")]);
+        assert_eq!(s.core().read(|st| st.start.startup), Startup::Done);
+    }
     // Not possible out of sight, no window in time, not started: not prepared, said, over.
     for (why, out_of_sight, full, started) in [
-        ("the early full screen isn't available, so it can't be made ready out of sight", false, true, true),
         ("no Margin window in full screen with its page area within 0 s", true, false, true),
         ("com.apple.Safari couldn't be started with no Dock icon", true, true, false),
     ] {
@@ -629,6 +751,36 @@ fn the_browser_made_ready_its_four_steps() {
         pump(&s, &world, prepare(&s, Value::Null), 10, &mut usual) == [Command::Reply { to: 3, value: Value::Null }]
     );
     assert_eq!(s.core().read(|st| st.start.startup), Startup::Done);
+}
+
+#[test]
+fn on_macos_27_the_browser_is_only_started_behind_margins_window() {
+    // (Nothing can be made ready out of sight: Safari started hidden once Margin's window is in full screen and nothing
+    // is being resumed or opened, no profile woken, no window asked; its first web item then only asks a window.)
+    let (s, world, lib) = session();
+    put(&lib, "spaces", "s1", json!({ "name": "Home", "order": 0, "profile": "" }));
+    let seen = pump(&s, &world, prepare(&s, json!(" Safari ")), 10, &mut usual);
+    assert_eq!(kinds(&seen), ["engine start", "reply"]);
+    let Command::Engine { args, .. } = &seen[0] else { panic!() };
+    assert_eq!(Value::Object(args.clone()), json!({ "bundle": "com.apple.Safari" }));
+    assert_eq!(s.done(), ["browser started behind Margin's window, hidden with no Dock icon, 0 ms into the start"]);
+    assert_eq!(s.core().read(|st| st.start.startup), Startup::Done);
+    // Not started (the engine's word), or no Margin window in full screen in time: said, over, nothing else asked.
+    for (why, full) in [("Safari runs already", true), ("no Margin window in full screen within 0 s", false)] {
+        let (s, world, _) = session();
+        input(&s, json!({ "type": "options", "options": { "prepareWindowWait": 0.1 } }));
+        if !full {
+            world.not_full_screen.borrow_mut().push(1);
+        }
+        let mut answers = |c: &Command| match c {
+            Command::Engine { op, .. } if op == "start" => json!({ "started": false, "why": "Safari runs already" }),
+            c => usual(c),
+        };
+        let seen = pump(&s, &world, prepare(&s, Value::Null), 10, &mut answers);
+        assert_eq!(s.done(), [format!("browser not started behind Margin's window: {why}")]);
+        assert_eq!(kinds(&seen), if full { vec!["engine start", "reply"] } else { vec!["reply"] });
+        assert_eq!(s.core().read(|st| st.start.startup), Startup::Done);
+    }
 }
 
 #[test]
@@ -739,7 +891,7 @@ fn its_extension_never_linked_with_no_start_screen_nothing_said_on_one() {
 
 #[test]
 fn held_up_it_rechecks_only_on_events() {
-    // (Tirth, 2026-11-23: no looks while the start screen is held up; each thing it reads changes in an input, an
+    // (2026-11-23: no looks while the start screen is held up; each thing it reads changes in an input, an
     // answer, a tick or the facade's edit, and it re-checks then.)
     for event in ["skip", "retry", "over", "edit", "library", "closed"] {
         let (s, world, out) = start_screen(0.1);
@@ -963,7 +1115,7 @@ fn the_preparations_window_asked_while_the_start_screen_waits_for_the_item_shown
 
 #[test]
 fn a_split_shown_last_drawn_at_once_each_pane_its_own_loader() {
-    // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
+    // (2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
     // Margin's launch with a split of two apps shown last: its panes covered from the first frame, never the page area's
     // loader; over once its show is.)
     let (s, world, lib) = session();
@@ -987,7 +1139,7 @@ fn a_split_shown_last_drawn_at_once_each_pane_its_own_loader() {
     assert_eq!(named(&acts(&world), "setPanesCover").last(), Some(&json!(["setPanesCover", 1, []])), "over after");
 }
 
-// ---- a new Margin window's space (2026-12-02: the space of the window it came from, as Arc's) ----
+// ---- a new Margin window's space (2026-12-02: the space of the window it came from) ----
 
 fn two_spaces(lib: &TestLibrary) {
     put(lib, "spaces", "a", json!({ "name": "A", "order": 0 }));
@@ -1064,6 +1216,30 @@ fn an_id_used_again_after_a_restart_never_inherits_its_old_space() {
 }
 
 #[test]
+fn the_windows_margin_quit_with_come_back_on_their_spaces_the_last_alone_with_what_it_showed() {
+    let (s, world, lib) = session();
+    two_spaces(&lib);
+    // (Closed since: window 2. The numbers of this run's windows are not that one's.)
+    put(&lib, "windows", "1", json!({ "spaceId": "b" }));
+    put(&lib, "windows", "3", json!({ "spaceId": "a" }));
+    input(&s, json!({ "type": "options", "options": { "preparesBrowser": false } }));
+    let out = input(&s, json!({ "type": "windowOpened", "window": 1, "space": "b", "more": true }));
+    assert_eq!(window_space(&lib, 1).as_deref(), Some("b"));
+    let seen = pump(&s, &world, out, 20, &mut usual);
+    assert!(!seen.iter().any(|c| matches!(c, Command::Engine { .. })), "another comes: nothing shown in it: {seen:?}");
+    assert_eq!((s.core().requested_in(1), s.core().hosting(), s.core().resuming()), (None, None, None));
+    world.windows.borrow_mut().push(2);
+    input(&s, json!({ "type": "windowOpened", "window": 2, "space": "a" }));
+    assert_eq!(window_space(&lib, 2).as_deref(), Some("a"), "its own, not the space of the one in front");
+    assert_eq!(window_space(&lib, 1).as_deref(), Some("b"));
+    assert!(s.core().read(|st| st.resumed), "the last one: what it showed, as a run's first window");
+    // A space gone since: as any new window.
+    world.windows.borrow_mut().push(4);
+    input(&s, json!({ "type": "windowOpened", "window": 4, "from": 1, "space": "gone" }));
+    assert_eq!(window_space(&lib, 4).as_deref(), Some("b"));
+}
+
+#[test]
 fn a_window_closed_by_the_person_forgets_its_space_one_closed_as_margin_quits_keeps_it() {
     let (s, world, lib) = session();
     two_spaces(&lib);
@@ -1094,7 +1270,7 @@ fn the_last_window_closed_by_the_person_keeps_its_space_and_the_next_window_open
     assert_eq!(window_space(&lib, 3).as_deref(), Some("b"), "the last closed window's space, not the stale one");
 }
 
-// ---- an app with only minimized windows (minimized.rs; Tirth, 2026-12-03) ----
+// ---- an app with only minimized windows (minimized.rs; 2026-12-03) ----
 
 #[test]
 fn an_app_with_only_minimized_windows_gets_its_card_and_its_click_brings_it_back() {
@@ -1150,7 +1326,7 @@ fn an_app_with_only_minimized_windows_gets_its_card_and_its_click_brings_it_back
     assert!(s.core().minimized.borrow().is_empty(), "a closed window's card forgotten");
 }
 
-// ---- an app the person has open outside Margin (outside.rs; Tirth, 2026-12-07) ----
+// ---- an app the person has open outside Margin (outside.rs; 2026-12-07) ----
 
 #[test]
 fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
@@ -1161,6 +1337,7 @@ fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
     let mut answers = |c: &Command| match c {
         Command::Engine { op, args } if op == "open" => {
             let asks = json::flag(args.get("asksFirst")) == Some(true);
+            assert_eq!(json::flag(args.get("takeOutside")) == Some(true), !asks);
             asked.borrow_mut().push(asks);
             if asks {
                 json!({ "failed": "outside", "why": "com.apple.Notes is open outside Margin: asked first" })
@@ -1174,16 +1351,14 @@ fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
     let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "n", "windowId": 1 } }));
     pump(&s, &world, out, 4, &mut answers);
     assert_eq!(asked.borrow().as_slice(), [true], "an item's own open asks first");
-    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, "Notes", "com.apple.Notes"])]);
-    assert!(
-        s.done().iter().any(|l| l == "Margin's window 1: n's app is open outside Margin: its card (Open in Margin)")
-    );
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, "Notes", "com.apple.Notes", null])]);
+    assert!(s.done().iter().any(|l| l == "Margin's window 1: n's app is open outside Margin: its card"));
     assert_eq!(world.shown.borrow().as_deref(), None, "nothing shown");
     // Open in Margin: the item shown again, its open taking the window in (the card gone as that show begins).
     let out = input(&s, json!({ "type": "ui", "kind": "outside.take", "payload": { "windowId": 1 } }));
     pump(&s, &world, out, 4, &mut answers);
     assert_eq!(asked.borrow().as_slice(), [true, false], "that open doesn't ask");
-    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null])]);
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null, null])]);
     assert_eq!(world.shown.borrow().as_deref(), Some("app:com.apple.Notes"));
     assert!(s.core().outside_taken.borrow().is_empty(), "its yes used up by that open");
     // Its next first open asks again; the card's window closed: its card forgotten.
@@ -1193,7 +1368,7 @@ fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
     assert!(s.core().outside.borrow().is_empty(), "a closed window's card forgotten");
 }
 
-// Tirth, 2026-12-08: Music open outside Margin, its tab picked: the card came, its tab not the one in front.
+// 2026-12-08: Music open outside Margin, its tab picked: the card came, its tab not the one in front.
 #[test]
 fn an_items_card_makes_it_the_tab_in_front_and_its_close_shows_what_comes_next() {
     let (s, world, lib) = session();
@@ -1212,7 +1387,7 @@ fn an_items_card_makes_it_the_tab_in_front_and_its_close_shows_what_comes_next()
         c => shows(&world)(c),
     };
     let front = |s: &Session| {
-        s.live_plan(&mut |_| true)
+        s.live_plan(None, &mut |_| true)
             .map(|(w, rows)| (w, rows.into_iter().filter(|r| r.active).map(|r| r.item).collect::<Vec<_>>()))
     };
     let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "m", "windowId": 1 } }));
@@ -1260,8 +1435,11 @@ fn an_items_card_goes_when_its_tab_is_closed_with_nothing_next() {
     );
     pump(&s, &world, out, 4, &mut answers);
     assert_eq!(s.core().card_item(1), None, "the card gone");
-    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null])]);
-    assert!(s.live_plan(&mut |_| true).is_none_or(|(_, rows)| rows.iter().all(|r| !r.active)), "nothing in front");
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null, null])]);
+    assert!(
+        s.live_plan(None, &mut |_| true).is_none_or(|(_, rows)| rows.iter().all(|r| !r.active)),
+        "nothing in front"
+    );
     // Its card again, then Margin's own page shown there: the card gone, that page in front.
     put(&lib, "tabs", "m", json!({ "target": { "kind": "app", "bundleId": "com.apple.Music", "name": "Music" } }));
     put(&lib, "tabs", "set", json!({ "target": { "kind": "margin", "page": "settings" } }));
@@ -1273,7 +1451,7 @@ fn an_items_card_goes_when_its_tab_is_closed_with_nothing_next() {
     pump(&s, &world, out, 4, &mut answers);
     assert_eq!(s.core().card_item(1), None, "the card gone");
     let front = s
-        .live_plan(&mut |_| true)
+        .live_plan(None, &mut |_| true)
         .map(|(_, rows)| rows.into_iter().filter(|r| r.active).map(|r| r.item).collect::<Vec<_>>());
     assert_eq!(front, Some(vec!["set".to_string()]));
 }

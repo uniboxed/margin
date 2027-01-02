@@ -1,0 +1,31 @@
+/* Easels: a white board under a header, white cards with a soft shadow, the tools on a floating pill as the site's map button. */
+@layer margin-easels {
+  .ui-bar { min-height: 64px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--a-hair); background: var(--a-raised); }
+  .ui-bar .ui-title { font-size: 22px; line-height: 1.182; }
+  .ui-bar .ui-field { min-height: 44px; border-color: transparent; background: none; font-size: 18px; font-weight: 600; letter-spacing: 0; }
+  .ui-bar .ui-field:is(:hover, :focus) { border-color: var(--a-line); }
+  .ui-bar .ui-button:not(.ui-main) { background: none; color: var(--a-ink); text-decoration: underline; text-underline-offset: 2px; }
+  .ui-bar .ui-button:not(.ui-main):enabled:hover { background: var(--k-hover); }
+  .ui-bar .ui-main { min-height: 40px; padding: 0 20px; }
+  .ui-list { background-color: light-dark(#f7f7f7, #111111); }
+  article, figure { border-radius: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 12px rgb(0 0 0 / 5%); }
+  article { padding: 8px; }
+  article:not(.link), article:not(.link) .ui-tool { color: #222222; }
+  article:not(.link) .ui-tool:enabled:hover { background: rgb(0 0 0 / 10%); color: #222222; }
+  article.link { border-top: 0; background: var(--a-raised); box-shadow: 0 0 0 1px var(--a-hair), 0 4px 12px rgb(0 0 0 / 6%); }
+  article.link .row > svg:first-child { color: var(--m-stripe); }
+  article.link > button { min-height: 36px; padding: 8px 14px; border-radius: 8px; background: var(--a-fill); color: var(--a-ink); }
+  .more summary { width: 40px; height: 40px; border-radius: 50%; }
+  .more > div { gap: 0; width: 220px; padding: 8px 0; border: 0; border-radius: 12px; background: var(--a-raised); box-shadow: var(--a-lift-menu); }
+  .more .ui-button { min-height: 36px; padding: 0 16px; border-radius: 0; background: none; box-shadow: none; color: var(--a-ink); font-size: 14px; font-weight: 450; text-decoration: none; }
+  .more .ui-button:enabled:hover { background: var(--k-hover); color: var(--a-ink); }
+  .more .ui-danger,
+.more .ui-danger:enabled:hover { color: var(--a-error); }
+  nav { gap: 2px; padding: 8px; border: 0; border-radius: 32px; background: var(--a-raised); box-shadow: var(--a-lift-3); }
+  nav .ui-tool { min-height: 44px; min-width: 44px; border-radius: 22px; color: var(--a-ink); font-weight: 500; }
+  nav .ui-tool[aria-pressed="true"] { background: var(--a-black); color: var(--a-on-black); }
+  .grid { gap: 16px; padding: 24px 24px 32px; }
+  .grid .ui-card { min-height: 140px; padding: 20px; border: 0; border-radius: 16px; background: var(--a-raised); box-shadow: 0 0 0 1px var(--a-line); }
+  .grid .ui-card:hover { background: var(--a-raised); box-shadow: 0 0 0 1px var(--a-line), 0 6px 20px rgb(0 0 0 / 12%); }
+  .grid svg { box-sizing: border-box; width: 44px; height: 44px; padding: 10px; border-radius: 12px; background: light-dark(#fbeef0, #33222a); color: var(--a-ink); }
+}

@@ -1,0 +1,6 @@
+Icons (icons.svg), drawn for Margin on 2026-12-28, each on a grid of 24 by 24.
+Things are in their color with a darker edge and light on their upper half, as
+if of glass; signs (arrows, a cross, the player's) take the ink of what they're
+on. None is Microsoft's.
+
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

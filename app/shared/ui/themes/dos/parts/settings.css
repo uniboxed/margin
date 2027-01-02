@@ -1,0 +1,33 @@
+/* Settings: gray in light and in dark. Its categories a cyan list with a green bar; the chosen one's box is one black line, its
+   name in it, and what's in it goes by under that line. */
+:where(.dos) .settings-page { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: clamp(189px, round(down, 28%, 9px), 216px) minmax(0, 1fr); gap: 18px; padding: 20px 18px; background: var(--g-paper); color: #000000; font: 400 16px/20px var(--k-font); }
+:where(.dos) .settings-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+:where(.dos) .settings-nav { min-height: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--g-box); }
+:where(.dos) .settings-search { display: block; padding: 20px 9px 0; }
+:where(.dos) .settings-search > .field { width: 100%; }
+:where(.dos) .settings-search > .field::placeholder { color: #aaaaaa; opacity: 1; }
+:where(.dos) .settings-categories { margin: 0; padding: 20px 0; list-style: none; }
+.arcadia:where(.dos) .settings-category { display: flex; width: 100%; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: #000000; font: inherit; text-align: left; white-space: nowrap; cursor: default; }
+:where(.dos) .settings-category > .at { flex: none; width: 18px; visibility: hidden; }
+:where(.dos) .settings-category > .at:last-child { width: 9px; }
+:where(.dos) .category-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.arcadia:where(.dos) .settings-category:hover { background: #55ffff; }
+.arcadia:where(.dos) .settings-category.selected { background: var(--g-cur); }
+:where(.dos) .settings-category.selected > .at { visibility: visible; }
+.arcadia:where(.dos) .settings-category:focus-visible { background: #ffff55; }
+.arcadia:where(.dos) .settings-category:active { background: #000000; color: #ffffff; }
+
+:where(.dos) .settings-pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 0 27px; background: linear-gradient(#000000, #000000) 3px 9px / 2px calc(100% - 19px) no-repeat, linear-gradient(#000000, #000000) right 3px top 9px / 2px calc(100% - 19px) no-repeat; }
+:where(.dos) .settings-pane > * { flex: none; }
+:where(.dos) .pane-title { position: sticky; z-index: 1; top: 0; height: 20px; margin: 0 -22px; font: inherit; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
+:where(.dos) .pane-title > span { margin-left: 13px; padding: 0 9px; background: var(--g-paper); }
+/* (Half a cell on either side of the word: what comes after it stays on the screen's grid.) */
+:where(.dos) .settings-page .beta { display: inline-block; padding: 0 4.5px; background: #000000; color: #ffffff; font: inherit; vertical-align: baseline; }
+:where(.dos) .pane-end { position: sticky; z-index: 1; bottom: 0; display: block; height: 20px; margin: auto -22px 0; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
+:where(.dos) .settings-pane > :is(.pane-head, .settings-slot) { display: block; max-width: 630px; }
+:where(.dos) .settings-pane > .settings-slot { padding-bottom: 20px; }
+:where(.dos) .pane-help { margin: 20px 0; }
+:where(.dos) .pane-help:empty { display: none; }
+/* A narrow page (a small window, the sidebar open): the list lies over the box, two names a line. */
+:where(.dos) .launcher-slot:has(> .settings-page) { container-type: inline-size; }
+@container (max-width: 500px) { :where(.dos) .settings-page { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0; padding: 0 9px 20px; } :where(.dos) .settings-search { padding: 0 9px; } :where(.dos) .settings-categories { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0; } :where(.dos) .settings-categories > :last-child { grid-column: 1 / -1; } :where(.dos) .settings-pane { padding: 0 18px; } }

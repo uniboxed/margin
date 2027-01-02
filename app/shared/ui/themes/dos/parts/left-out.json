@@ -1,0 +1,138 @@
+{
+  "top": {
+    "class=\"nav\"": "Back and Forward stand in the page's own frame (parts/sidebar.html), and there they have the class",
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
+    "[m-library-swipe]": "The window's buttons are in the row of menus, which the Library stands under",
+    "[data-sidebar]": "It goes with the panel it is the first line of"
+  },
+  "favorites": {
+    "shows {{favorites.columns}}": "Always the two columns of a brief view, one in a narrow sidebar",
+    "shows {{favorites.few}}": "Few or many stand in the same two columns",
+    ".app": "A picture is 16 pt square with no corners, an app's too",
+    ".open": "Every name is as bright; the page in front has the bar",
+    "[data-sidebar]": "Off to the side its own rules in look.css and the window place it; the part looks the same",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "title": {
+    "[aria-expanded]": "The space's name is no fold: the Pinned line has the triangle",
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
+    "[data-sidebar]": "Off to the side its own rules in look.css and the window place it; the part looks the same",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "rows": {
+    "data-mark=\"{{space.pinnedFlat[].emoji}}\"": "A folder is a directory: its sign is the triangle, its emoji stands before its name",
+    "[m-changed]": "A pin that goes back is just there: nothing fades or slides on a text screen",
+    ".app": "A picture is 16 pt square with no corners, an app's too"
+  },
+  "bottom": {
+    "shows {{spaces[].emoji}}": "The spaces are drives with letters; the emoji is on the space's name and its card",
+    "[m-list-more]": "The frame's line is always there, more to scroll to or not",
+    ".iconless": "The spaces are drives with letters, so none is without a sign",
+    "prefers-color-scheme": "Its colors are tokens that know both modes (look.css)"
+  },
+  "library": {
+    "shows {{library.sections[].easels}}": "Only chose the section's picture; here a section is a word in a list",
+    "shows {{library.sections[].routing}}": "Only chose the section's picture; here a section is a word in a list",
+    "shows {{library.sections[].media}}": "Only chose the section's picture; here a section is a word in a list",
+    "shows {{library.sections[].downloads}}": "Only chose the section's picture; here a section is a word in a list",
+    "shows {{library.sections[].spaces}}": "Only chose the section's picture; here a section is a word in a list",
+    "shows {{library.sections[].boosts}}": "Only chose the section's picture; here a section is a word in a list",
+    "shows {{library.sections[].archive}}": "Only chose the section's picture; here a section is a word in a list",
+    "shows {{library.spaces[].ground}}": "A space's panel has its own paper out of the eight, found by its color",
+    "[aria-checked]": "A chosen color is told in the space's editor part",
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
+    "[m-changed]": "The sections have no pictures to move"
+  },
+  "palette": {
+    "lists palette.rows[].keyCaps": "The keys are one word, as in a menu, not a cap for each",
+    "shows {{palette.rows[].keyCaps[].label}}": "The keys are one word, as in a menu, not a cap for each",
+    "shows {{palette.rows[].goes}}": "What Enter does is written once, in the box's last line",
+    "[aria-disabled]": "The same rows have the class disabled, and that is drawn",
+    ".app": "A picture is 16 pt square with no corners, an app's too",
+    ".dark-ink": "The box is black with its own letters whatever the page",
+    ".folder": "A folder in a command is its triangle and its name, as in the list",
+    "prefers-color-scheme": "The box is black in both modes"
+  },
+  "settings": {
+    "shows {{settingsTab.categories[].isAppearance}}": "Only chose the page's picture; here a page is a word in a list",
+    "shows {{settingsTab.categories[].isTabs}}": "Only chose the page's picture; here a page is a word in a list",
+    "shows {{settingsTab.categories[].isBrowsing}}": "Only chose the page's picture; here a page is a word in a list",
+    "shows {{settingsTab.categories[].isApps}}": "Only chose the page's picture; here a page is a word in a list",
+    "shows {{settingsTab.categories[].isBrowser}}": "Only chose the page's picture; here a page is a word in a list",
+    "shows {{settingsTab.categories[].isBrief}}": "Only chose the page's picture; here a page is a word in a list",
+    "shows {{settingsTab.categories[].isKeyboard}}": "Only chose the page's picture; here a page is a word in a list"
+  },
+  "window": {
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
+    ".library-wide": "The Library is the same width in every section, so nothing changes when it is wide"
+  },
+  "sidebar": {
+    "[m-library-swipe]": "The Library comes over the sidebar, which stays as it is under it",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "address": {
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
+  },
+  "player": {
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
+    ".paused": "The button itself says it: a triangle paused, two bars playing"
+  },
+  "update": {
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
+  },
+  "menu": {
+    ".danger": "A menu's words are all black on gray, as they were; the question after it is red",
+    "prefers-contrast": "Black on gray with a full line round it is as strong as it gets",
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
+  },
+  "folder-card": {
+    "[m-left]": "It opens at once, so it grows from neither side",
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
+  },
+  "space-editor": {
+    ":disabled": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)"
+  },
+  "notice": {
+    ":active": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)"
+  },
+  "prompt": {
+    ":active": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)",
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
+  },
+  "loader": {
+    "[m-with-icon]": "The bar says it is loading; it is as long with a picture as without"
+  },
+  "launcher": {
+    ".app": "A picture is 16 pt square with no corners, an app's too"
+  },
+  "settings-form": {
+    ".ready": "The check mark before the words says it",
+    ":active": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)"
+  },
+  "toast": {
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
+    ":hover": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)",
+    ":active": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)",
+    ":focus-visible": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)"
+  },
+  "preview": {
+    ":active": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)"
+  },
+  "quick-bar": {
+    ":active": "Drawn once for every button of the theme, in look.css (.btn, .br, .sh)"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
+    "[m-background]": "Its row is black on every ground"
+  },
+  "site-panel": {
+    "[m-pointed]": "A box of the text screen has no arrow",
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
+  },
+  "split": {
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
+  },
+  "tooltips": {
+    "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
+  }
+}

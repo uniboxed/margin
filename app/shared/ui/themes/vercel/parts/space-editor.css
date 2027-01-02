@@ -1,0 +1,37 @@
+/* A space's form: a cell of the grid over its list, its foot a strip of its own. */
+.vercel :is(.margin-sidebar, .lib-card) .editor { flex: none; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; margin: 0 calc(-1 * var(--pad)); padding: 16px 16px 0; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 1px 0 var(--rule); font: 14px/20px var(--k-font); }
+.vercel .v-form-title { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .lib-card .v-form-title { display: none; }
+.vercel :is(.margin-sidebar, .lib-card) .editor .row:not(.actions) { display: flex; align-items: center; height: 32px; border-radius: 6px; box-shadow: 0 0 0 1px var(--button-line); }
+.vercel :is(.margin-sidebar, .lib-card) .editor .row:not(.actions):focus-within { box-shadow: 0 0 0 1px var(--k-surface-fg), 0 0 0 4px light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 20%)); }
+.vercel :is(.margin-sidebar, .lib-card) .editor input { box-sizing: border-box; min-width: 0; height: 32px; padding: 0 10px; border: 0; outline: none; background: none; color: inherit; font: inherit; }
+.vercel :is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 36px; padding: 0; border-radius: 6px 0 0 6px; background: light-dark(#fafafa, #000000); box-shadow: 1px 0 0 var(--k-surface-line); text-align: center; cursor: default; caret-color: transparent; }
+.vercel :is(.margin-sidebar, .lib-card) .editor .emoji:is(:hover, :focus) { background: var(--soft); }
+.vercel :is(.margin-sidebar, .lib-card) .editor input::placeholder { color: var(--faint); opacity: 1; }
+.vercel :is(.margin-sidebar, .lib-card) :is(.editor .emoji, .ns-emoji)::selection { background: transparent; }
+.vercel :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; width: 0; }
+.vercel :is(.margin-sidebar, .lib-card) .swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 2px; }
+.vercel :is(.margin-sidebar, .lib-card) .swatch { position: relative; width: 20px; height: 20px; padding: 0; border-radius: 50%; background: linear-gradient(135deg, color-mix(in oklab, var(--chip-color) 78%, #ffffff), var(--chip-color) 55%, color-mix(in oklab, var(--chip-color) 82%, #000000)); }
+.vercel :is(.margin-sidebar, .lib-card) .swatch::before { content: ""; position: absolute; inset: -3px; }
+.vercel :is(.margin-sidebar, .lib-card) .swatch:hover { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 3px var(--edge); }
+.vercel :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--k-surface-fg); }
+.vercel :is(.margin-sidebar, .lib-card) .swatch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
+.vercel :is(.margin-sidebar, .lib-card) .theme-choice { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 8px 0 10px; border-radius: 6px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--button-line); outline: none; font-size: 14px; text-align: left; }
+.vercel .theme-choice > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .theme-choice > * { pointer-events: none; }
+.vercel :is(.margin-sidebar, .lib-card) .theme-choice:hover { background: var(--soft); }
+.arcadia.vercel :is(.margin-sidebar, .lib-card) .theme-choice svg.k-i { flex: none; width: 16px; height: 16px; color: var(--k-surface-muted); }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px -16px 0; padding: 10px 16px; background: light-dark(#fafafa, #000000); box-shadow: inset 0 1px 0 var(--k-surface-line); }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions .spacer { flex: 1; }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions button { height: 28px; padding: 0 10px; border-radius: 6px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--button-line); outline: none; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--soft); }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--main); box-shadow: none; color: var(--on-main); }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: var(--main-hover); }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions .delete { margin-left: -8px; padding: 0 8px; background: none; box-shadow: none; color: var(--red); }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions .delete:hover { background: light-dark(#ffefef, #2a1314); }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming { background: #da2f35; color: #ffffff; }
+.vercel :is(.margin-sidebar, .lib-card) .editor .actions .delete:disabled { opacity: .4; }
+.vercel :is(.margin-sidebar, .lib-card) .editor button:not(.swatch):focus-visible { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
+/* (On its card: the card's own box, right under its head.) */
+.vercel .lib-card .editor-slot:not(:empty) { flex: none; display: block; }
+.vercel .lib-card .editor { margin: 0; }

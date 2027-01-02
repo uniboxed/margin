@@ -1,0 +1,72 @@
+/* The bubble: 16 px corners, 6 px inside, its arrow at the pointer's height. It stands 10 px beside the pointer, past the dock from
+   an icon in it, under the header from the path (--down); kept in the window by Margin, the arrow goes where it can't point. */
+.ubuntu .tab-menu {
+  --down: min(clamp(0px, (var(--card-top) + var(--k-lid) - var(--at-y, 999) * 1px) * 99, 1px), clamp(0px, (var(--at-x, 0) * 1px - var(--card-left)) * 99, 1px));
+  --up: max(-24px, 4px - var(--m-menu-y, 0px));
+  --aside: max(10px, var(--u-dock) + 13px - var(--at-x, 0) * 1px);
+  position: relative; box-sizing: border-box; min-width: min(200px, 100vw - 8px); max-width: min(400px, 100vw - 8px); padding: 6px; border-radius: 16px;
+  background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-fg); font: 473 14px/20px var(--k-font); -webkit-font-smoothing: antialiased;
+  translate: min(var(--aside) - var(--down) * 10, 100vw - 4px - var(--m-menu-x, 0px) - 100%) calc(var(--up) + var(--down) * 32);
+}
+/* (A field's list: under it, no arrow.) */
+.ubuntu .tab-menu[data-kind="profile"] { --up: 4px; --aside: 0px; }
+.ubuntu .tab-menu[data-kind="profile"]::before { content: none; }
+.ubuntu .menu-rows { max-height: calc(100vh - 20px); overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 10px; }
+.ubuntu .tab-menu:not(.child)::before {
+  content: ""; position: absolute; left: -7px; top: clamp(14px, var(--at-y, 0) * 1px - var(--m-menu-y, 0px) - var(--up) - 8px, 100% - 30px); height: 16px;
+  width: clamp(0px, (var(--m-menu-x, 0px) - var(--at-x, 0) * 1px + 2px) * 9 - var(--down) * 99, 8px); background: var(--k-surface); clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.ubuntu .tab-menu:not(.child)::after { content: ""; position: absolute; left: 18px; top: calc(var(--down) * -7); width: 16px; height: calc(var(--down) * 8); background: var(--k-surface); clip-path: polygon(0 100%, 50% 0, 100% 100%); }
+/* (The dock at the right: from an icon in it the bubble stands at its left, the arrow on that side.) */
+.arcadia.ubuntu[data-side="right"] .tab-menu {
+  --down: min(clamp(0px, (var(--card-top) + var(--k-lid) - var(--at-y, 999) * 1px) * 99, 1px), clamp(0px, (100vw - var(--card-left) - var(--at-x, 0) * 1px) * 99, 1px));
+  --aside: 10px; --off: clamp(0px, (var(--at-x, 0) * 1px - 100vw + var(--u-dock)) * 99, var(--u-dock) + 9px);
+  translate: calc(min(var(--aside) - var(--down) * 10, 100vw - 4px - var(--m-menu-x, 0px) - 100%) - var(--off)) calc(var(--up) + var(--down) * 32);
+}
+.arcadia.ubuntu[data-side="right"] .tab-menu:not(.child)::after {
+  left: max(18px - var(--off) * 99, 100% - 1px); top: clamp(14px, var(--at-y, 0) * 1px - var(--m-menu-y, 0px) - var(--up) - 8px, 100% - 30px); width: clamp(0px, var(--off), 8px); height: 16px; clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.ubuntu .tab-menu.child { position: absolute; width: max-content; }
+.ubuntu m-menu:not([m-stacked]) .child .menu-item[data-icon="return"],
+.ubuntu m-menu:not([m-stacked]) .child .menu-item[data-icon="return"] + .menu-separator { display: none; }
+.ubuntu m-menu[m-stacked] { visibility: hidden; }
+.ubuntu m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.ubuntu .menu-slot:focus { outline: none; }
+
+.ubuntu .tab-menu .menu-item { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 12px; border-radius: 10px; text-align: left; white-space: nowrap; outline: none; }
+.ubuntu .tab-menu .menu-item > * { pointer-events: none; }
+.ubuntu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ubuntu .menu-keys { flex: none; padding-left: 14px; color: var(--k-muted); }
+.ubuntu .tab-menu .menu-icon { display: none; }
+.ubuntu .tab-menu .menu-item:is([data-icon$="moveToSpace"], [data-icon$="openIn"]) > .menu-icon { flex: none; display: flex; }
+.ubuntu .tab-menu .menu-icon svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.ubuntu .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 1px 0 14px; border: solid currentColor; border-width: 1.150px 1.150px 0 0; transform: rotate(45deg); }
+.ubuntu .menu-item[data-icon="return"] { font-weight: 600; }
+.ubuntu .tab-menu .menu-item.danger { color: var(--u-danger); }
+.ubuntu .tab-menu .menu-item.danger:where(:active, .confirming:is(:hover, :focus)) { color: color-mix(in srgb, var(--u-danger) 55%, var(--k-fg)); }
+.ubuntu .menu-item.inert { opacity: .5; }
+.ubuntu .menu-item.confirming { background: color-mix(in srgb, var(--u-danger) 14%, transparent); font-weight: 700; }
+.ubuntu .menu-item[aria-expanded="true"]:not([m-hover-away]),
+.ubuntu m-menu:not([m-keyboard]) .menu-item:hover:not(.inert),
+.ubuntu m-menu[m-keyboard] .menu-item:focus { background: var(--k-select); }
+.ubuntu .tab-menu .menu-item.confirming:is(:hover, :focus) { background: color-mix(in srgb, var(--u-danger) 24%, transparent); }
+.ubuntu m-menu .menu-item:enabled:active:not(.inert) { background: var(--k-press); }
+.ubuntu m-menu[m-keyboard] .menu-item:focus { box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .menu-separator { height: 1px; margin: 5px 12px; background: var(--k-surface-line); }
+
+/* ≡: under its button, its arrow on it, the bubble over the page. */
+.ubuntu m-menu[m-creation] .tab-menu { --in: min(92px, 100vw - 4px - var(--m-menu-x, 0px) - 100%); width: 222px; min-width: 0; translate: var(--in) 0; }
+.ubuntu m-menu[m-creation][m-below] .tab-menu { translate: var(--in) -6px; }
+.ubuntu m-menu[m-creation] .tab-menu::before { content: none; }
+.arcadia.ubuntu m-menu[m-creation] .tab-menu::after { left: auto; right: calc(min(92px, 100vw - 4px - var(--m-menu-x, 0px) - 100%) + 7px); top: -7px; width: 16px; height: 8px; clip-path: polygon(0 100%, 50% 0, 100% 100%); }
+.arcadia.ubuntu m-menu[m-creation]:not([m-below]) .tab-menu::after { top: auto; bottom: -7px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+
+@media (prefers-contrast: more) { .ubuntu .tab-menu { box-shadow: 0 0 0 1px currentColor, var(--k-shadow); } .ubuntu .menu-keys { color: inherit; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ubuntu .tab-menu { animation: ubuntu-bubble 150ms ease-out; }
+  .ubuntu m-menu[m-closing] .tab-menu { animation: ubuntu-gone 100ms linear both; }
+}
+@media (prefers-reduced-motion: reduce) { .ubuntu .tab-menu { animation: ubuntu-show 120ms linear; } .ubuntu m-menu[m-closing] .tab-menu { animation: ubuntu-gone 100ms linear both; } }
+@keyframes ubuntu-bubble { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ubuntu-show { from { opacity: 0; } }
+@keyframes ubuntu-gone { to { opacity: 0; } }

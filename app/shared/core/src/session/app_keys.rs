@@ -57,13 +57,23 @@ pub fn page_command(command: AppCommand, repeat: bool) -> Option<String> {
 }
 
 impl Core {
-    /// The Margin window Margin's keys go to: the one hosting, else the one in front.
+    /// The Margin window Margin's keys go to: the one hosting, else the one in front. With several Margin windows, each
+    /// in a Space of its own, the one on the Space shown when the one hosting isn't there: the person is looking at it
+    /// (2026-12-18: ⌘T in the first window, the second hosting, opened the second's palette and took them there).
     pub(crate) fn key_window(&self) -> Option<i64> {
-        self.hosting().or_else(|| self.ports.window(None))
+        let hosting = self.hosting();
+        let shown = self.pip.borrow().presence.as_ref().map(|p| p.shown.clone()).unwrap_or_default();
+        if !shown.is_empty() && hosting.is_none_or(|h| !shown.contains(&h)) {
+            let front = self.ports.window(None).filter(|w| shown.contains(w));
+            if let Some(w) = front.or_else(|| shown.iter().next().copied()) {
+                return Some(w);
+            }
+        }
+        hosting.or_else(|| self.ports.window(None))
     }
 
     /// A key of Margin's pressed (`repeat`: a held key's repeat): `{ refused }` (the start screen up: nothing of
-    /// Margin's usable yet, its page ignores its keys too; or no such key), `{ newWindow }`, or the window and what its
+    /// Margin's usable yet, its page ignores its keys too; or no such key), `{ newWindow, private?, window }` (the window it's from), or the window and what its
     /// page is told (`{ window, push }`; no window: nothing). The tab keys' picks in that window are a cycle's.
     pub(crate) fn run_key(&self, name: &str, repeat: bool) -> Value {
         let Some(command) = AppCommand::parse(name) else { return json!({ "refused": "no such key" }) };
@@ -71,7 +81,14 @@ impl Core {
             self.note(format!("{name}: not now, the start screen is up"));
             return json!({ "refused": "the start screen is up" });
         }
-        let Some(push) = page_command(command, repeat) else { return json!({ "newWindow": true }) };
+        // (⇧⌘N: a private window of Margin's own, over the one the keys go to: private_window.rs.)
+        if command == AppCommand::NewPrivateWindow && self.options.borrow().private_windows {
+            return json!({ "newWindow": true, "private": true, "window": self.key_window() });
+        }
+        // (⌘N: from the window the keys go to, whose space the new one opens on: window_space.rs.)
+        let Some(push) = page_command(command, repeat) else {
+            return json!({ "newWindow": true, "window": self.key_window() });
+        };
         let Some(w) = self.key_window() else { return json!({ "window": null }) };
         if matches!(command, AppCommand::NextTab | AppCommand::PrevTab) {
             self.cycled(w);
@@ -81,15 +98,13 @@ impl Core {
 
     /// A hosted app's own window key (⌘W, ⌘M and the others the app-key guard holds) in the window of its that has
     /// the keys: `{ do: "closeTab", window }` (Margin's Close Tab in the window hosting, else the one in front),
+    /// `{ do: "closeWindow", window }` (that Margin window), `{ do: "minimize", window }` (Margin put away
+    /// from it, as its own minimize button does), `{ do: "fullPage", window }` (as that window's third button),
     /// `{ do: "closeOther" | "minimizeOther", number }` (that window of the app's, through the OS), or `{ done }`
-    /// (nothing, or the preview card closed here), its words for the log. A hosted Safari window's ⌘P or ⌘S (held only
-    /// then): `{ do: "sheetKey", host }` in the window Margin hosts (host/sheet.rs: passed on under Margin's backdrop),
-    /// else `{ do: "passKey" }` (passed on to its app as pressed): never swallowed.
+    /// (nothing, or the preview card closed here), its words for the log.
     pub(crate) fn app_key(&self, key: AppKey, at: &KeyWindow) -> Value {
         let w = self.key_window();
         match (key, at) {
-            (AppKey::Print | AppKey::Save, KeyWindow::Hosted(id)) => json!({ "do": "sheetKey", "host": id }),
-            (AppKey::Print | AppKey::Save, _) => json!({ "do": "passKey" }),
             // (The preview card has the keys: the card closes, never the item under it.)
             (AppKey::CloseTab, KeyWindow::Hosted(id)) if id.ends_with("#card") => {
                 let closed = self.close_card_for_key(w);
@@ -100,12 +115,31 @@ impl Core {
                 };
                 json!({ "done": done })
             }
+            // (A browser's whole private window: its tabs and it are its browser's own. Its keys aren't held there
+            // (shortcuts.rs), and one that comes all the same does nothing here, never Margin's Close Tab. One of a page alone
+            // is as any page's.)
+            (AppKey::CloseTab | AppKey::CloseWindow | AppKey::CloseOthers, KeyWindow::Hosted(id))
+                if super::private::is_private_host(id) && !self.private_is_bare(id) =>
+            {
+                json!({ "done": "in a private window: its browser's own" })
+            }
             (AppKey::CloseTab, KeyWindow::Hosted(_)) => match w {
                 Some(w) => json!({ "do": "closeTab", "window": w }),
                 None => json!({ "done": "no Margin window: nothing" }),
             },
             (AppKey::CloseTab, KeyWindow::Other(n)) => json!({ "do": "closeOther", "number": n }),
             (AppKey::Minimize, KeyWindow::Other(n)) => json!({ "do": "minimizeOther", "number": n }),
+            // (An app fills the page, no button of Margin's window in sight and the menu bar the app's: the only key there is
+            // to close it. The only one too, as Margin's own menu and any browser's do; a click on its Dock icon brings it back.)
+            (AppKey::CloseWindow, KeyWindow::Hosted(_)) if w.is_some() => {
+                json!({ "do": "closeWindow", "window": w })
+            }
+            // (The page's window can't go into the Dock by itself, out of Margin: Margin does.)
+            (AppKey::Minimize, KeyWindow::Hosted(_)) if w.is_some() => json!({ "do": "minimize", "window": w }),
+            // (⌃⌘F in the page: Margin's own full page or full screen and back, the page's window never full screen by itself.)
+            (AppKey::FullScreen, KeyWindow::Hosted(id)) if w.is_some() && !id.ends_with("#card") => {
+                json!({ "do": "fullPage", "window": w })
+            }
             (_, KeyWindow::Unread) => json!({ "done": "the window with its keys unread: nothing" }),
             (_, KeyWindow::Hosted(_)) => {
                 json!({ "done": "in the window Margin hosts: nothing (it would take it out of Margin)" })

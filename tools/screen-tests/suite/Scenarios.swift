@@ -6,23 +6,25 @@ import Foundation
 enum Target: Equatable {
   case copy(Int), app(String)
   var id: String { switch self { case .copy(let n): return copies[n - 1].id; case .app(let b): return b } }
-  var text: String { switch self { case .copy(let n): return "Chameleon \(n)"; case .app(let b): return (realApps + [weather]).first { $0.bundle == b }?.name ?? b } }
+  var text: String { switch self { case .copy(let n): return "Chameleon \(n)"; case .app(let b): return (realApps + nativeApps + [hostsMachine]).first { $0.bundle == b }?.name ?? b } }
 }
 // The design's desired state for a shown app (docs/HOSTING-CORE.md, principle 3), read from the window server:
 // exactly one main window at the page area (full screen as a member of Margin's Space, or a window placed there), on
-// screen, in Margin's Space only, under Margin's panel; no leftover in any user Space; no strip; nothing of the app over
+// screen in the verified Space under Margin's panel; no leftover in any user Space; no strip; nothing of the app over
 // the sidebar in front of Margin's panel. `framed`: the app can't fill the page (a fixed size): its main window inside
 // the page area is enough. `auxiliary`: small windows of its own allowed beside it (never over the sidebar).
 struct Desired: Equatable {
   var target: Target
   var framed = false
   var auxiliary = false
+  var attachedStrip = false
+  var clippedStrip = false
   // A read within this long of the copy's last line saying it (its own change: a window replaced) isn't counted: the
   // design leaves the moment between an app's change and its adoption to the app ("never fight the app").
   var settles: (String, Double)? = nil
-  static func == (a: Desired, b: Desired) -> Bool { a.target == b.target && a.framed == b.framed && a.auxiliary == b.auxiliary && a.settles?.0 == b.settles?.0 && a.settles?.1 == b.settles?.1 }
+  static func == (a: Desired, b: Desired) -> Bool { a.target == b.target && a.framed == b.framed && a.auxiliary == b.auxiliary && a.attachedStrip == b.attachedStrip && a.clippedStrip == b.clippedStrip && a.settles?.0 == b.settles?.0 && a.settles?.1 == b.settles?.1 }
   var text: String {
-    "\(target.text): one main window \(framed ? "inside" : "at") the page area, on screen, in Margin's Space only, under Margin's panel; no leftover in any user Space; no strip; the sidebar never covered\(auxiliary ? "; its auxiliary window allowed if not over the sidebar" : "")"
+    "\(target.text): one main window \(framed ? "inside" : "at") the page area, on screen, in the same Space as Margin's panel and under it; no leftover in any user Space; \(clippedStrip ? "title row aligned with the page" : attachedStrip ? "only its attached toolbar row" : "no strip"); the sidebar never covered\(auxiliary ? "; its auxiliary window allowed if not over the sidebar" : "")"
   }
 }
 enum Expect: Equatable {
@@ -30,7 +32,7 @@ enum Expect: Equatable {
   case running(Target, Bool)          // still running, still Margin's (no termination seen by NSWorkspace)
   case said(Int, String)              // the copy's own log says it (its switch reached it)
   case givenBack([String])            // after Margin's quit: those that weren't running quit, the others with a normal window
-  // Its window closed (by itself, as the person's ⌘W would) and no other came: Margin closed its item (Tirth, 2026-11-17):
+  // Its window closed (by itself, as the person's ⌘W would) and no other came: Margin closed its item (2026-11-17):
   // the page card empty, nothing of it on screen in a user Space, no reopen asked of it after its close.
   case itemClosed(Int)
   var text: String {
@@ -62,6 +64,9 @@ enum Step: Equatable {
   case setSwitches(Int, [String: String])
   case prime(Int)
   case host(Target)
+  case selectDocument(from: Int, to: Int)
+  case selectedCopy(Int)
+  case closeParked(Int, shown: Int)
   case show(Target, maxMs: Int?)                  // a switch to an item already prepared (its time asserted if given)
   case trigger(Int)                               // the copy's extra window, asked by its notification
   case wait(Double, String)
@@ -87,6 +92,10 @@ enum Step: Equatable {
   case settled(Target, seconds: Double)           // settled: no re-layout loop
   // the budgets (docs/ARCHITECTURE-PLAN.md "Scheduler and budgets")
   case idleCost(String, seconds: Double)          // idle-cost: Margin's CPU, wakeups and footprint with nothing happening
+  case windowedPresses(Int)                       // clicks and drags in a windowed copy: they reach it, it never moves, no Space change
+  case windowedSplit(Target, windowed: Target)    // one that goes full screen beside a windowed one: it stays a tile; clicks in both
+  case marginAgain(Int)                           // Margin opened again (its Dock icon) with this copy shown: the copy has the keys again, a windowed one its backing
+  case desktopApp(Int, back: Int)                 // an app of the Desktop brought to the front from Margin: seen, not behind it; back
   case animations(String)                         // what Margin's page keeps redrawing for (dev hook `say animations`), said
   // the first click in another pane (PaneClicks.swift; Margin's PaneClickTap.swift)
   case splitWith(Int, adding: Int)                // a split of two hosted copies (dev hook `ui split.add`)
@@ -108,6 +117,7 @@ enum Step: Equatable {
   case panesActiveCrash(Int, Int)                 // Margin killed: the kept one still active; opened again: let go first
   // a close's question revealed (Asks.swift; DECISIONS.md "A close's window revealed on the Mac")
   case asksSwitches(Int, String)                  // the copy's `asks` switch, NSQuitAlwaysKeepsWindows NO in its own defaults
+  case asksLaunch(Int)
   case asksQuestionUp(Int)                        // its question up by itself (asks now)
   case asksClose(Int, atOnce: Bool)               // its row closed from Margin: revealed in front with its keys, the next item under it
   case asksAnswer(Int, String, quits: Bool)       // a button of its question pressed (Accessibility, its own window)
@@ -134,6 +144,9 @@ enum Step: Equatable {
     case .setSwitches(let n, let s): return "Chameleon \(n)'s switches: \(s.isEmpty ? "none" : s.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))"
     case .prime(let n): return "prime Chameleon \(n)'s restored windows: open it on its own (its windows on screen, its full-screen ones in Spaces of their own), let it quit keeping them; back to Margin's Space"
     case .host(let t): return "host \(t.text) through Margin's dev hook (`app \(t.id)`); wait for shown, window mode or failure (30 s)"
+    case .selectDocument(let from, let to): return "select Chameleon \(to)'s existing full-screen Space from \(from)'s on the starting display, verify Margin follows"
+    case .selectedCopy(let n): return "verify Chameleon \(n)'s original process, tab, page placement and key window"
+    case .closeParked(let n, let shown): return "close Chameleon \(n)'s parked tab through Margin, verify it quits and Chameleon \(shown) keeps focus"
     case .show(let t, let ms): return "show \(t.text) again (a switch)\(ms.map { ": switched in \($0) ms or less" } ?? "")"
     case .trigger(let n): return "ask Chameleon \(n) for an extra window (its notification, no permission)"
     case .wait(let s, let why): return "wait \(Int(s)) s (\(why))"
@@ -154,6 +167,10 @@ enum Step: Equatable {
     case .sidebarWidth(let w): return "the sidebar \(w) wide first (dev hook `sidebar`, as a drag that ends there): the page area \(1504 - w) wide"
     case .overflow(let t, let s): return "overflow: \(t.text), wider by its own minimum than the page area, held \(Int(s)) s in Margin's Space at its minimum width, its right edge the page area's"
     case .animations(let label): return "animations (\(label)): Margin's page's running animations and its own frame requests in a second (dev hook), said"
+    case .windowedPresses(let n): return "in Chameleon \(n) (windowed), with Margin the active app before: a click, a double-click, a drag in its grid, a drag of its title bar: each reaches it, its window never moves, Margin's Space stays the current one"
+    case .windowedSplit(let n, let w): return "\(n.text) and \(w.text) (windowed) side by side: the first still a tile of Margin's Space, the second on its Desktop, neither over the other, six clicks back and forth, Margin's Space the current one throughout; then the split over"
+    case .marginAgain(let n): return "Margin opened again (its Dock icon) with Chameleon \(n) shown: Chameleon \(n) has the keys again"
+    case .desktopApp(let n, let back): return "Chameleon \(n) opened on the Desktop outside Margin and brought to the front (as ⌘Tab does): the Desktop shown within 1 s, no window of Margin's on screen; Margin again: Chameleon \(back) in the page"
     case .idleCost(let label, let s): return "idle-cost (\(label)): nothing done for \(Int(s)) s: Margin's CPU time, its idle wakeups a second and its memory footprint (the kernel's own counts), said; the budget: under 0.5% CPU"
     case .splitWith(let main, let adding): return "split: Chameleon \(adding) added beside Chameleon \(main) (each shown once for its item id, dev hook `ui split.add`, as the row's menu): side by side in Margin's Space, Margin says `pane clicks: on` (the press tap, running since the first app was hosted, in its split mode)"
     case .paneClick(let n, let kind):
@@ -180,6 +197,7 @@ enum Step: Equatable {
     case .panesActiveQuit(let a, let b): return "panes active: quit Margin with Chameleon \(a) and \(b) in a split: Margin's `(Margin quits` let-go line, the kept copy's own resign logged before it's quit"
     case .panesActiveCrash(let a, let b): return "panes active: Margin killed (SIGKILL) with Chameleon \(a) and \(b) in a split: the kept copy still says it's active; Margin opened again: `a crashed Margin kept 1 app active: 1 let go`, the copy's resign logged before its quit"
     case .asksSwitches(let n, let mode): return "Chameleon \(n)'s switches: asks=\(mode) (\(asksText(mode))); NSQuitAlwaysKeepsWindows NO in its own defaults (macOS's default, whatever the person's: Margin's close presses its close button before its quit)"
+    case .asksLaunch(let n): return "host Chameleon \(n) once, leave its launch alert up for 15 s, check it in the page, press Cancel only in that copy and wait for its main window"
     case .asksQuestionUp(let n): return "Chameleon \(n)'s question up by itself (asks now: its own log says it, its sheet on screen), before Margin's close"
     case .asksClose(let n, let atOnce): return "close Chameleon \(n)'s row from Margin (dev hook `ui tab.close` with its item, as the row's menu): Margin says it revealed its window \(atOnce ? "at once (its app asking as its row closes), its close never pressed" : "after its close's one press (its question then up)"); its window in front of Margin's window and of every hosted window in the window server's order, in Margin's Space, its question on screen, its app the front one; the next item (another copy) shown under it at the page area; its row gone from the sidebar (dev hook `say: row`)"
     case .asksAnswer(let n, let b, let q): return "press \"\(b)\" in Chameleon \(n)'s question (Accessibility, only in its own window): \(q ? "its window closed, its app quit, never hosted again" : "its window left where it is, in front with its keys, its question gone, its app never asked to quit; Margin says it left it to the person")"
@@ -219,7 +237,7 @@ let core = Scenario(name: "core", title: "check10's steps: Margin's window in fr
 let hold = behaviourHold
 func behaviour(_ b: BehaviourScenario) -> Scenario {
   let n = b.copy
-  let d = Desired(target: .copy(n), framed: b.outcome.framed, auxiliary: b.outcome.auxiliary, settles: b.outcome.settles.map { ($0.line, $0.seconds) })
+  let d = Desired(target: .copy(n), framed: b.outcome.framed, auxiliary: b.outcome.auxiliary, attachedStrip: b.parsed.strip == .attached, clippedStrip: b.parsed.strip == .clipped, settles: b.outcome.settles.map { ($0.line, $0.seconds) })
   // (It read its switches: its launch line names them, as Switches.swift writes them.)
   let on = b.parsed.on.joined(separator: " ")
   func steps(_ s: BehaviourStep) -> [Step] {
@@ -227,23 +245,38 @@ func behaviour(_ b: BehaviourScenario) -> Scenario {
     case .setSwitches: return [.setSwitches(n, b.switches)]
     case .prime: return [.prime(n)]
     case .host: return [.host(.copy(n))]
-    case .switchesRead: return [.expect(.said(n, "options pid")), .expect(.said(n, " on \(on)"))]
+    case .switchesRead:
+      var steps: [Step] = [.expect(.said(n, "options pid")), .expect(.said(n, " on \(on)"))]
+      if b.parsed.otherDisplay { steps.append(.expect(.said(n, "first document on display 2"))) }
+      return steps
     // (Primed: AppKit restored exactly the windows the switch made, nothing an earlier scenario left.)
     case .restored(let count): return [.expect(.said(n, " restored \(count) "))]
     case .expectDesired: return [.expect(.desired(d))]
+    case .expectDocument: return [.expect(.said(n, "chose document ")), .expect(.desired(Desired(target: .copy(n))))]
     case .showPlain: return [.show(.copy(plainCopy), maxMs: nil)]
     case .wait(let secs, let why): return [.wait(secs, why)]
-    case .expectRunning: return [.expect(.running(.copy(n), true))]
+    case .expectRunning:
+      var steps: [Step] = [.expect(.running(.copy(n), true))]
+      if b.name == "switch-fullscreen" {
+        steps += [.selectDocument(from: plainCopy, to: n), .selectDocument(from: n, to: plainCopy)]
+      }
+      return steps
     case .showAgain(let ms): return [.show(.copy(n), maxMs: ms)]
     case .askExtraWindow: return [.trigger(n)]
-    case .holdDesired(let secs): return [.hold(.desired(d), seconds: secs)]
+    case .holdDesired(let secs):
+      let last = b.then.contains(.expectDocument) ? Desired(target: .copy(n)) : d
+      return [.hold(.desired(last), seconds: secs)]
     case .expectItemClosed: return [.expect(.itemClosed(n))]
-    case .forget: return [.forget(.copy(n))]
+    case .forget:
+      // All assertions about this fixture, including independent closure,
+      // have finished. Quitting a selected full-screen copy from outside
+      // Margin can take the display to Finder for the next scenario.
+      return [.show(.copy(plainCopy), maxMs: nil), .selectedCopy(plainCopy), .forget(.copy(n))]
     }
   }
   let ends: Double = { switch b.end { case .holds(let secs): return secs; case .itemClosed: return 14 } }()
   return Scenario(name: b.name, title: b.title, copies: [n], steps: b.steps.flatMap(steps),
-                  estimate: 22 + ends + (b.prime ? 15 : 0) + b.then.flatMap(steps).reduce(0) { $0 + $1.estimate })
+                  estimate: 28 + ends + (b.prime ? 15 : 0) + b.then.flatMap(steps).reduce(0) { $0 + $1.estimate })
 }
 extension Step {
   var estimate: Double {
@@ -257,9 +290,83 @@ extension Step {
 }
 let behaviours: [Scenario] = behaviourScenarios.map(behaviour)
 // The part every behaviour part starts with: Margin open, Chameleon 1 hosted plain (what a park shows instead).
-let behaviourSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 hosted plain", copies: [1], steps: [.setSwitches(1, [:]), .openMargin, .host(.copy(1)), .expect(.desired(Desired(target: .copy(1))))], estimate: 45)
+let behaviourSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 hosted plain", copies: [plainCopy], steps: [
+  .setSwitches(plainCopy, [:]), .openMargin, .host(.copy(plainCopy)),
+  .expect(.desired(Desired(target: .copy(plainCopy)))), .selectedCopy(plainCopy),
+], estimate: 47)
+
+// Start and end with only the plain app. Check the selected window after a
+// middle document goes away, then switch both ways between the survivors.
+func switchThree(otherDisplay: Bool = false) -> Scenario {
+  var steps: [Step] = [
+    .setSwitches(2, [:]), .setSwitches(3, otherDisplay ? ["otherDisplay": "YES"] : [:]),
+    .host(.copy(2)), .selectedCopy(2), .host(.copy(3)),
+  ]
+  if otherDisplay { steps.append(.expect(.said(3, "first document on display 2"))) }
+  steps += [
+    .selectedCopy(3),
+    // The two system selections skip together on the shared-Space route.
+    .selectDocument(from: 3, to: 2), .selectDocument(from: 2, to: 3),
+    .show(.copy(1), maxMs: nil), .selectedCopy(1),
+    .closeParked(2, shown: 1), .selectedCopy(1),
+    .show(.copy(3), maxMs: nil), .selectedCopy(3),
+    .show(.copy(1), maxMs: nil), .selectedCopy(1),
+    .closeParked(3, shown: 1), .selectedCopy(1),
+  ]
+  return Scenario(name: otherDisplay ? "switch-displays" : "switch-three",
+                  title: "Three apps, system selection and a background close", copies: [1, 2, 3], steps: steps, estimate: 110)
+}
 
 // ---- the person's own apps (opt-in) ----
+// A separate opt-in run for fresh native documents. No Safari, real
+// keyboard input or clicks. Retain the ordinary real-app suite unchanged.
+let nativeApps = [
+  RealApp(name: "Music", bundle: "com.apple.Music", framedOnly: false),
+  RealApp(name: "Games", bundle: "com.apple.games", framedOnly: false),
+  RealApp(name: "Dictionary", bundle: "com.apple.Dictionary", framedOnly: false),
+  weather,
+]
+
+// Stop after the first unsafe result. Check release only for apps the
+// suite actually saw launch, including a launch that failed to attach.
+struct NativeSequence {
+  var stopped = false
+  var launched = Set<String>()
+
+  func next(_ step: Step) -> Step? {
+    switch step {
+    case .quitMargin: return step
+    case .expect(.givenBack(let ids)):
+      let seen = ids.filter(launched.contains)
+      return seen.isEmpty ? nil : .expect(.givenBack(seen))
+    default: return stopped ? nil : step
+    }
+  }
+}
+
+func nativeAppsPart() -> Part {
+  var steps: [Step] = [.openMargin]
+  for a in nativeApps {
+    let t = Target.app(a.bundle)
+    steps += [.host(t), .hold(.desired(Desired(target: t)), seconds: 3)]
+  }
+  steps.append(.listedOnly("after opening native apps"))
+  for a in nativeApps {
+    let t = Target.app(a.bundle)
+    steps += [.show(t, maxMs: 99), .expect(.desired(Desired(target: t)))]
+  }
+  if let selected = nativeApps.last {
+    let parked = nativeApps.dropLast().map { Target.app($0.bundle) }
+    for dx in [80, -80] {
+      steps.append(.liveDragApp(.app(selected.bundle), dx: dx, steps: 60, parked: parked))
+    }
+  }
+  steps += [.listedOnly("after switching native apps"), .quitMargin, .expect(.givenBack(nativeApps.map(\.bundle)))]
+  let run = Scenario(name: "real-native", title: "Fresh native apps, switching and release through Margin only",
+                     copies: [], steps: steps, estimate: 180)
+  return Part(name: run.name, scenarios: [run], realApps: true, apps: nativeApps)
+}
+
 func realAppsScenario(_ apps: [RealApp]) -> Scenario {
   var steps: [Step] = [.openMargin]
   for a in apps { steps += [.host(.app(a.bundle)), .hold(.desired(Desired(target: .app(a.bundle), framed: a.framedOnly)), seconds: hold)] }
@@ -270,6 +377,20 @@ func realAppsScenario(_ apps: [RealApp]) -> Scenario {
   steps += [.quitMargin, .expect(.givenBack(apps.map(\.bundle)))]
   return Scenario(name: "real-apps", title: "the person's own apps hosted through Margin's dev hook only: no click or key ever posted into them", copies: [], steps: steps,
                   estimate: 40 + Double(apps.count) * (12 + hold) + Double(apps.count) * 4 + 30)
+}
+
+// The person's windowed apps beside one that goes full screen: opened, held, each switched to, HostsMachine and Calculator split
+// (pressed in the middle of their title bars only), at rest (the Phone never dials: it's only shown).
+func realWindowedScenario(_ full: RealApp, _ apps: [RealApp]) -> Scenario {
+  func want(_ a: RealApp) -> Expect { .desired(Desired(target: .app(a.bundle), framed: a.framedOnly)) }
+  var steps: [Step] = [.openMargin, .host(.app(full.bundle)), .expect(want(full))]
+  for a in apps { steps += [.host(.app(a.bundle)), .hold(want(a), seconds: 6)] }
+  for _ in 0..<1 { for a in [full] + apps { steps += [.show(.app(a.bundle), maxMs: nil), .expect(want(a))] } }
+  if apps.contains(calculatorApp), apps.contains(hostsMachine) { steps.append(.windowedSplit(.app(hostsMachine.bundle), windowed: .app(calculatorApp.bundle))) }
+  if let last = apps.last { steps += [.show(.app(last.bundle), maxMs: nil), .wait(5, "the show's extra polls over"), .idleCost("\(last.name) shown", seconds: 30)] }
+  steps += [.quitMargin, .expect(.givenBack(([full] + apps).map(\.bundle)))]
+  return Scenario(name: "real-apps-windowed", title: "the person's own windowed apps, shown and switched through Margin's dev hook only", copies: [], steps: steps,
+                  estimate: 90 + Double(apps.count) * 25)
 }
 
 // ---- live resize (docs/HOSTING-CORE.md "Live resize: tiles in Margin's Space"): three copies hosted, drags followed
@@ -386,6 +507,26 @@ let idleCost = Scenario(name: "idle-cost", title: "Margin left alone, with nothi
   .marginQuitTiles([1, 2, 3]),
 ], estimate: 150)
 
+// Windows macOS keeps out of every full-screen Space (Calculator, the Phone): shown from their Desktop, drawn beneath
+// Margin's Space (decisions/2026-12-21-windowed-apps-beneath.md).
+let windowedApps = Scenario(name: "windowed-apps", title: "windows that can't go full screen beside one that can: opened, switched, an app of the Desktop in front and back, at rest", copies: [1, 2, 3, 4], steps: [
+  .setSwitches(1, [:]), .setSwitches(2, ["fixedSize": "400x300", "noFullScreen": "YES"]), .setSwitches(3, ["noFullScreen": "YES"]), .setSwitches(4, [:]),
+  .openMargin, .host(.copy(1)), .expect(.desired(Desired(target: .copy(1)))),
+  .host(.copy(2)), .expect(.desired(Desired(target: .copy(2), framed: true))), .hold(.desired(Desired(target: .copy(2), framed: true)), seconds: 8),
+  .marginAgain(2), .windowedPresses(2), .show(.copy(1), maxMs: nil), .marginAgain(1), .windowedSplit(.copy(1), windowed: .copy(2)),
+  .show(.copy(1), maxMs: nil), .expect(.desired(Desired(target: .copy(1)))),
+  .host(.copy(3)), .expect(.desired(Desired(target: .copy(3), framed: true))),
+  .show(.copy(2), maxMs: nil), .expect(.desired(Desired(target: .copy(2), framed: true))),
+  .show(.copy(3), maxMs: nil), .expect(.desired(Desired(target: .copy(3), framed: true))),
+  .show(.copy(1), maxMs: nil), .expect(.desired(Desired(target: .copy(1)))),
+  .desktopApp(4, back: 1), .expect(.desired(Desired(target: .copy(1)))),
+  .show(.copy(2), maxMs: nil), .expect(.desired(Desired(target: .copy(2), framed: true))),
+  .desktopApp(4, back: 2), .expect(.desired(Desired(target: .copy(2), framed: true))),
+  .wait(5, "the show's extra polls over"), .idleCost("a windowed app shown", seconds: 30),
+  .show(.copy(1), maxMs: nil), .expect(.desired(Desired(target: .copy(1)))),
+  .marginQuitTiles([1, 2, 3]),
+], estimate: 230)
+
 // What Margin's page keeps redrawing for at rest (the idle cost's web-view part), with nothing hosted and one hosted.
 let pageFrames = Scenario(name: "page-frames", title: "Margin's page at rest: its running animations and frame requests", copies: [1], steps: [
   .setSwitches(1, [:]), .openMargin, .wait(8, "settled"), .animations("nothing hosted"), .host(.copy(1)), .wait(5, "settled"), .animations("one hosted"), .marginQuitTiles([1]),
@@ -473,12 +614,19 @@ let panesActiveCrashScenario = Scenario(name: "panes-active-crash", title: "Marg
 // revealed window is up: left alone. Its question's buttons pressed by Accessibility, only in Chameleon's own window.
 func asksText(_ mode: String) -> String {
   switch ChameleonSwitches.parse(["asks": mode]).asks {
+  case .launch?: return "its first window waits for a question"
   case .sheet?: return "its close answered with a \"Save changes?\" sheet"
   case .app?: return "its close answered with a \"Save changes?\" app-modal alert"
   case .now(let s)?: return "a \"Save changes?\" sheet already up \(Int(s)) s after its first show"
   case nil: return "unread"
   }
 }
+let asksLaunch = Scenario(name: "asks-launch", title: "an application asks a question before making its first window", copies: [3], steps: [
+  .setSwitches(3, ["asks": "launch"]), .openMargin, .asksLaunch(3), .expect(.said(3, " on asks=launch")),
+  .expect(.desired(Desired(target: .copy(3)))), .hold(.desired(Desired(target: .copy(3))), seconds: hold),
+  // The last hosted app exits first. Margin must still release the empty tiles when it quits.
+  .forget(.copy(3)), .marginQuitTiles([3]),
+], estimate: 100)
 let asksSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 and 2 hosted plain (the items a close shows next)", copies: [1, 2], steps: [
   .setSwitches(1, [:]), .setSwitches(2, [:]), .openMargin, .host(.copy(1)), .host(.copy(2)), .expect(.desired(Desired(target: .copy(2)))),
 ], estimate: 55)
@@ -505,19 +653,32 @@ let asksMarginQuitScenario = asksScenario("asks-margin-quit", "(d) Margin's quit
 
 // The parts: core; the behaviour scenarios in parts of about 6 minutes each (each from its own Margin launch);
 // the real apps' (opt-in).
-func parts(realApps withReal: Bool) -> [Part] {
+func parts(realApps withReal: Bool, twoDisplays: Bool = false) -> [Part] {
+  // Never put a test window on a second display during the ordinary suite.
+  if twoDisplays {
+    return [Part(name: "app-displays", scenarios: [behaviourSetup, switchThree(otherDisplay: true)] +
+      behaviours.filter { $0.name == "restore-display" }, realApps: false)]
+  }
   var out = [Part(name: "core", scenarios: [core], realApps: false)]
   // (As many parts as 6 minutes each need, in order: room under the 10-minute limit for slow log reads.)
   let room = 360 - behaviourSetup.estimate
   var chunk: [Scenario] = [], budget = 0.0
-  for s in behaviours {
+  // Exercise the launch regressions together in one idle session with one restore.
+  let startup = ["launchFullScreen", "createOnActivation", "replacesWindow-startup", "replacesWindow-chooser", "clipped-strip", "attached-strip"]
+  let switching = behaviours.filter { $0.name == "switch-fullscreen" }
+  for s in behaviours where !startup.contains(s.name) && s.name != "switch-fullscreen" && s.name != "restore-display" {
     if budget + s.estimate > room, !chunk.isEmpty { out.append(Part(name: "behaviours-\(out.count)", scenarios: [behaviourSetup] + chunk, realApps: false)); chunk = []; budget = 0 }
     chunk.append(s); budget += s.estimate
   }
   if !chunk.isEmpty { out.append(Part(name: "behaviours-\(out.count)", scenarios: [behaviourSetup] + chunk, realApps: false)) }
+  let launches = startup.map { name in behaviours.first { $0.name == name }! }
+  out.append(Part(name: "app-question", scenarios: [asksLaunch], realApps: false))
+  out.append(Part(name: "app-startup", scenarios: [behaviourSetup] + launches, realApps: false))
+  out.append(Part(name: "app-switching", scenarios: [behaviourSetup, switchThree()] + switching, realApps: false))
   out.append(Part(name: "live-resize", scenarios: [liveResize], realApps: false))
   out.append(Part(name: "live-resize-crash", scenarios: [liveResizeCrash], realApps: false))
   out.append(Part(name: "live-resize-min", scenarios: [liveResizeMin], realApps: false))
+  out.append(Part(name: "windowed-apps", scenarios: [windowedApps], realApps: false))
   out.append(Part(name: "idle-cost", scenarios: [idleCost], realApps: false))
   out.append(Part(name: "idle-profile", scenarios: [idleProfile], realApps: false))
   out.append(Part(name: "page-frames", scenarios: [pageFrames], realApps: false))
@@ -529,6 +690,10 @@ func parts(realApps withReal: Bool) -> [Part] {
   out.append(Part(name: "close-asks", scenarios: [asksSetup, asksDiscard, asksCancel, asksAlready], realApps: false))
   out.append(Part(name: "close-asks-quit", scenarios: [asksSetup, asksAppModal, asksMarginQuitScenario], realApps: false))
   if withReal { out.append(Part(name: "real-apps", scenarios: [realAppsScenario(installedRealApps())], realApps: true)) }
+  if withReal {
+    let windowed = ([calculatorApp, hostsMachine, phoneApp]).filter { isInstalled($0.bundle) }
+    out.append(Part(name: "real-apps-windowed", scenarios: [realWindowedScenario(maps, windowed)], realApps: true, apps: [maps] + windowed))
+  }
   if withReal, isInstalled(weather.bundle) { out.append(Part(name: "real-apps-min", scenarios: [realMinScenario(weather)], realApps: true, apps: [weather])) }
   if withReal, isInstalled(weather.bundle), isInstalled(maps.bundle) { out.append(Part(name: "real-apps-loop", scenarios: [realLoopScenario(weather, maps)], realApps: true, apps: [weather, maps])) }
   if withReal, isInstalled(faceTime.bundle) { out.append(Part(name: "real-apps-facetime", scenarios: [realFaceTimeScenario(faceTime)], realApps: true, apps: [faceTime])) }

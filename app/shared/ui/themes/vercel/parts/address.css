@@ -1,0 +1,41 @@
+/* The crumbs after the space, one press for all of them: the site in ink, the path in mono, gray. */
+.vercel .address-bar { position: relative; flex: 0 100 auto; display: flex; align-items: center; gap: 2px; min-width: 0; height: 32px; margin: 0; }
+.vercel .address { flex: 0 1 auto; display: flex; align-items: center; box-sizing: border-box; min-width: 0; height: 28px; padding: 0 6px; border-radius: 6px; color: var(--fg); font-size: 14px; line-height: 20px; text-align: left; outline: none; }
+.vercel .address:hover { background: var(--hover); }
+.vercel .address:active { background: var(--press); }
+.vercel .address:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.vercel .address > * { pointer-events: none; }
+.vercel .address .host { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .address .host.hint { color: var(--muted); font-weight: 400; }
+.arcadia.vercel .margin-sidebar .address svg.v-find { display: none; }
+.vercel .v-path { flex: 0 100 auto; display: flex; min-width: 0; overflow: hidden; color: var(--muted); font: 400 13px/20px var(--mono); white-space: nowrap; }
+.vercel .v-part { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; }
+.vercel .v-part:first-child { display: none; }
+.vercel .v-part .v-slash { margin: 0 1px; }
+.vercel .v-word { min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+/* (Less room: only the page's own word of the path, then the site alone.) */
+@container crumbs (max-width: 620px) { .vercel .v-part:not(:last-child) { display: none; } }
+@container crumbs (max-width: 460px) { .vercel .v-path { display: none; } }
+.arcadia.vercel .margin-sidebar .address-bar .v-switch { width: 24px; margin-left: -4px; }
+.vercel .address-tools { flex: none; display: flex; gap: 2px; margin-left: 4px; }
+/* (Copied: the link gives its place to a tick, and comes back.) */
+.arcadia.vercel .margin-sidebar .address-tool svg.k-copied, .arcadia.vercel .margin-sidebar .address-tool[m-copied] svg.addr-link { opacity: 0; animation: none; }
+.arcadia.vercel .margin-sidebar .address-tool[m-copied] svg.k-copied { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.vercel .margin-sidebar .address-tool[m-copied] svg.k-copied { animation: vercel-tick 150ms ease-out; } }
+@keyframes vercel-tick { from { opacity: 0; transform: scale(.6); } }
+/* (Margin's own buttons for the site stand at the bar's end, where the theme's one for it was.) */
+.arcadia.vercel[m-site-tools] .margin-sidebar .address-bar { padding-right: calc(var(--tools-width, 28px) + 2px); }
+.arcadia.vercel[m-site-tools] .margin-sidebar .address-bar .address { padding-right: 6px; }
+.arcadia.vercel[m-site-tools] .address-bar .address-tool.site { display: none; }
+.arcadia.vercel m-site-tools { right: 0; gap: 2px; color: var(--muted); }
+.arcadia.vercel m-site-tools button { border-radius: 6px; }
+.arcadia.vercel m-site-tools button:is(:hover, [aria-expanded=true], [aria-busy=true]) { background: var(--active); color: var(--fg); }
+.arcadia.vercel m-site-tools button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+/* Out over the page: a field with a magnifier, the site alone in it. */
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .address-bar { flex: none; height: 32px; margin: 8px 0; border-radius: 6px; background: var(--field); box-shadow: inset 0 0 0 1px var(--rule); }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .address { flex: 1; gap: 8px; height: 32px; padding: 0 8px; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address svg.v-find { display: block; flex: none; width: 16px; height: 16px; color: var(--muted); }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .address .host { font-weight: 400; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .v-path { display: none; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .address-tools { margin-right: 2px; }
+.arcadia.vercel[m-page-toolbar] .margin-sidebar .address-bar { display: none; }

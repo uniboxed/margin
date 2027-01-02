@@ -20,11 +20,6 @@ fn per_call(n: u32, mut f: impl FnMut(u32)) -> f64 {
     t.elapsed().as_nanos() as f64 / f64::from(n)
 }
 
-unsafe extern "C" fn clock(ctx: *mut std::ffi::c_void) -> f64 {
-    // SAFETY: the test's own clock, a live f64.
-    unsafe { *ctx.cast::<f64>() }
-}
-
 #[test]
 #[ignore = "a measure: run in release with --ignored --nocapture"]
 fn the_pages_calls_cost() {
@@ -101,22 +96,10 @@ fn the_pages_calls_cost() {
             std::hint::black_box(margin_page_hosted_placement(page, c, &content, &mut placement));
         }
     });
-    let mut now = 10.0f64;
-    let ctx = (&raw mut now).cast::<std::ffi::c_void>();
-    let mut ops = MarginFrontOps::default();
-    let read = per_call(1_000_000, |i| {
-        now += 0.75;
-        // SAFETY: as above.
-        unsafe {
-            if margin_page_front_reads(page, 41) {
-                margin_page_front_read(page, 41, i64::from(i % 3 != 0), true, 1, ctx, Some(clock), &mut ops);
-            }
-        }
-    });
     let mut keep = MarginKeepFront::default();
     let keep_front = per_call(1_000_000, |_| {
         // SAFETY: as above.
-        unsafe { margin_page_keep_front(page, 1, ctx, Some(clock), &mut keep) };
+        unsafe { margin_page_keep_front(page, 1, &mut keep) };
     });
     let parse = per_call(200_000, |i| {
         let b: &[u8] = if i % 2 == 0 { layout } else { split };
@@ -130,8 +113,8 @@ fn the_pages_calls_cost() {
     });
     println!(
         "page, per call: a setter (a show's label) {setter:.1} ns; the holes placed, one host {one:.1} ns, a split of two \
-         panes under a card {several:.1} ns; the page area again and the placement {area:.1} ns; the poll's read at rest \
-         {read:.1} ns; keepFront {keep_front:.1} ns; a layout report's parse {parse:.1} ns; its state read {reads:.1} ns"
+         panes under a card {several:.1} ns; the page area again and the placement {area:.1} ns; \
+         keepFront {keep_front:.1} ns; a layout report's parse {parse:.1} ns; its state read {reads:.1} ns"
     );
     assert_eq!(state.state, 2, "shown all along");
     // SAFETY: the live page, freed once.

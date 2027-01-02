@@ -12,6 +12,7 @@
 //! [`diff_values`] is `diff` over values as JSON, for the import (LT:934: the values read from the store against the
 //! values the rules give back), where one side wasn't written by the rows.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -21,7 +22,7 @@ use super::import::COLLECTIONS;
 use super::js;
 use super::model::split_tree;
 use super::state::{
-    Background, Imported, Item, LibState, SplitKid, SplitNode, Str, TargetView, js_key_order, theme_id_ok,
+    Background, Imported, Item, LibState, Look, SplitKid, SplitNode, Str, TargetView, js_key_order, theme_id_ok,
 };
 
 /// One change for the store (LT:32 `Change`): a record's new value, or its deletion. Untimed: the store times it.
@@ -137,7 +138,7 @@ fn opt(o: &mut Map<String, Value>, key: &str, v: Option<&str>) {
     }
 }
 
-/// LT:141: `{ name, emoji, color, order: i, browser, profile, theme?, background? }`.
+/// LT:141: `{ name, emoji, color, order: i, browser, profile, profiles?, theme?, background?, painted?, backgrounds? }`.
 #[derive(PartialEq)]
 struct SpaceRow<'a> {
     name: &'a str,
@@ -146,8 +147,12 @@ struct SpaceRow<'a> {
     order: Num,
     browser: &'a str,
     profile: Option<&'a str>,
+    profiles: &'a BTreeMap<Str, Str>,
+    own_browser: bool,
     theme: Option<&'a str>,
     background: Option<&'a Background>,
+    painted: bool,
+    looks: &'a [Look],
 }
 
 impl Row for SpaceRow<'_> {
@@ -159,9 +164,22 @@ impl Row for SpaceRow<'_> {
         o.insert("order".into(), self.order.value());
         o.insert("browser".into(), self.browser.into());
         o.insert("profile".into(), self.profile.map_or(Value::Null, Value::from));
+        if self.own_browser {
+            o.insert("ownBrowser".into(), true.into());
+        }
+        if !self.profiles.is_empty() {
+            let kept = self.profiles.iter().map(|(b, p)| (b.to_string(), Value::from(&**p)));
+            o.insert("profiles".into(), Value::Object(kept.collect()));
+        }
         opt(&mut o, "theme", self.theme);
         if let Some(b) = self.background {
             o.insert("background".into(), b.value());
+        }
+        if self.painted {
+            o.insert("painted".into(), Value::Bool(true));
+        }
+        if !self.looks.is_empty() {
+            o.insert("backgrounds".into(), self.looks.iter().map(Look::value).collect());
         }
         Value::Object(o)
     }
@@ -410,8 +428,12 @@ fn space_rows(s: &LibState) -> Rows<'_, SpaceRow<'_>> {
                     order: Num(i as f64),
                     browser: &sp.browser,
                     profile: sp.profile.as_deref(),
+                    profiles: &sp.profiles,
+                    own_browser: sp.own_browser,
                     theme: sp.theme.as_deref().filter(|t| theme_id_ok(t)),
                     background: sp.background.as_deref(),
+                    painted: sp.painted,
+                    looks: &sp.looks,
                 },
             )
         })

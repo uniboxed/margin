@@ -1,0 +1,50 @@
+/* A group of settings: its name, then a row for each, its words at the left, its control at the right, a hairline between. */
+.airbnb .settings-form { color: var(--a-ink); font: 16px/22px var(--k-font); }
+.airbnb .setting-group + .setting-group { margin-top: 36px; }
+.airbnb .group-label { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 1.3; }
+.airbnb .setting-rows { display: flex; flex-direction: column; }
+.airbnb .setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; box-sizing: border-box; min-height: 72px; margin: 0; padding: 18px 0; border-top: 1px solid var(--a-hair); background: none; }
+.airbnb .setting:first-child { border-top-color: transparent; }
+.airbnb .setting.joined { min-height: 0; padding-top: 0; border-top: 0; }
+.airbnb .setting.stacked { flex-direction: column; align-items: stretch; gap: 12px; }
+.airbnb .setting.disabled > * { opacity: .5; }
+.airbnb .setting.info { justify-content: flex-start; gap: 12px; min-height: 0; color: var(--a-gray); font-size: 14px; line-height: 1.429; text-wrap: pretty; }
+.airbnb .setting.info.ready { color: inherit; font-size: 16px; line-height: 1.375; }
+.arcadia.airbnb .settings-form svg.ready-mark { flex: none; box-sizing: border-box; width: 24px; height: 24px; padding: 5px; border-radius: 50%; background: var(--a-good); color: var(--a-paper); stroke-width: 3.4; }
+.airbnb .words { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: min(100%, 130px); }
+.airbnb .settings-form .label { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.airbnb .settings-form .help { color: var(--a-gray); font-size: 14px; line-height: 1.429; text-wrap: pretty; }
+.airbnb .settings-form .help.error { color: var(--a-error); }
+.airbnb .settings-form ::placeholder { color: var(--a-gray); opacity: 1; }
+.airbnb .settings-form :is(select, input, textarea) { box-sizing: border-box; border: 1px solid var(--a-edge); border-radius: 12px; outline: none; background: var(--a-raised); color: var(--a-ink); box-shadow: none; font: inherit; font-size: 14px; }
+.airbnb .settings-form :is(select, input, textarea):hover { border-color: var(--a-ink); }
+.airbnb .settings-form :is(select, input, textarea):focus-visible, .airbnb .settings-form input.recording { border-color: var(--a-ink); box-shadow: inset 0 0 0 1px var(--a-ink); }
+.airbnb .settings-form select { -webkit-appearance: none; appearance: none; flex: 0 1 auto; min-width: 0; max-width: min(100%, 340px); height: 44px; padding: 0 36px 0 16px; background: var(--drop), var(--a-raised); font-weight: 500; text-overflow: ellipsis; cursor: default; }
+.airbnb .settings-form input.number { flex: none; width: 92px; height: 44px; padding: 0 14px; font-variant-numeric: tabular-nums; }
+.airbnb .settings-form input.shortcut { flex: none; width: 148px; height: 44px; padding: 0 12px; font-weight: 600; text-align: center; cursor: default; }
+.airbnb .settings-form input.shortcut.recording { background: var(--a-soft); }
+.airbnb .settings-form input.color { flex: none; width: 44px; height: 44px; padding: 4px; border-radius: 50%; cursor: default; }
+.airbnb .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.airbnb .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.airbnb .settings-form textarea { width: 100%; min-height: 88px; padding: 12px 16px; line-height: 20px; resize: vertical; }
+/* The switch: black when it's on, a tick in its white knob. */
+.airbnb .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; display: block; width: 48px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 16px; background: var(--k-off); box-shadow: none; cursor: default; }
+.airbnb .settings-form input.toggle::before { content: ""; position: absolute; top: 2px; left: 2px; width: 28px; height: 28px; margin: 0; border: 0; border-radius: 50%; background: #ffffff; box-shadow: none; }
+.airbnb .settings-form input.toggle::after { content: ""; position: absolute; top: 9px; left: 27px; box-sizing: border-box; width: 7px; height: 11px; margin: 0; border: solid var(--a-black); border-width: 0 2px 2px 0; border-radius: 0; background: none; opacity: 0; transform: rotate(42deg) scale(.5); }
+.airbnb .settings-form input.toggle:checked { background: var(--a-black); }
+.airbnb .settings-form label.setting:hover input.toggle:not(:disabled) { background: light-dark(#767676, #7d7d7d); }
+.airbnb .settings-form label.setting:hover input.toggle:checked:not(:disabled) { background: var(--a-black-over); }
+.airbnb .settings-form input.toggle:checked::before { background: var(--a-on-black); transform: translateX(16px); }
+.airbnb .settings-form input.toggle:checked::after { opacity: 1; transform: rotate(42deg); }
+.airbnb .settings-form input.toggle:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; box-shadow: none; }
+/* What a row's button does, underlined, as the account pages' "Edit". */
+.airbnb .setting-button { flex: none; box-sizing: border-box; max-width: 100%; height: 36px; margin-right: -8px; padding: 0 8px; overflow: hidden; border-radius: 8px; background: none; color: var(--a-ink); font: 600 14px/20px var(--k-font); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .setting-button:where(:enabled):hover { background: var(--a-soft); }
+.airbnb .setting-button:where(:enabled):active { background: var(--a-fill-over); }
+.airbnb .setting-button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 0; }
+.airbnb .setting-button:disabled { opacity: .5; }
+@media (prefers-contrast: more) { .airbnb .setting { border-top-color: var(--a-ink); } .airbnb .settings-form .help { color: var(--a-ink); } }
+@media (prefers-reduced-motion: no-preference) {
+  .airbnb .settings-form input.toggle::before { transition: transform 240ms var(--a-spring); }
+  .airbnb .settings-form input.toggle::after { transition: opacity 120ms linear, transform 240ms var(--a-spring); }
+}

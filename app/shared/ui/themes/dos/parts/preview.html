@@ -1,0 +1,42 @@
+<!-- A page over the page (a link's preview): a window of its own on the screen, its site in its frame's first line, the page
+     behind it dimmed. And Quick Tab: a black box to type in, what it finds under it. (Only Margin's words show here: the
+     brackets and signs are shapes.) -->
+<template m-part="preview">
+  <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}" m-class:bare="{{preview.bare}}">
+    <button class="preview-scrim" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
+    <button class="preview-scrim over" tabindex="-1" aria-hidden="true" m-action="preview.close"></button>
+    <div class="preview-dim" aria-hidden="true"></div>
+    <div class="preview-card" m-preview-card role="dialog" m-attr:aria-label="{{preview.title}}">
+      <div class="preview-bar">
+        <m-if test="preview.isQuickTab">
+          <span class="box-name">{{preview.title}}</span>
+          <span class="typed"><input class="preview-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off"><i class="cursor" aria-hidden="true"></i></span>
+          <m-else>
+            <button class="preview-btn sh sh-back" m-attr:aria-label="{{preview.labels.back}}" m-attr:data-help="{{preview.labels.back}}" m-class:can="{{preview.canGoBack}}" m-action="preview.back"></button>
+            <button class="preview-btn sh sh-on" m-attr:aria-label="{{preview.labels.forward}}" m-attr:data-help="{{preview.labels.forward}}" m-class:can="{{preview.canGoForward}}" m-action="preview.forward"></button>
+            <i class="ln"></i><span class="preview-host">{{preview.host}}</span><i class="ln"></i>
+            <span class="pv-do">
+              <button class="preview-btn br preview-copy" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl">{{preview.labels.copyUrl}}</button>
+              <button class="preview-btn br primary" m-action="preview.expand">{{preview.labels.expand}}</button>
+              <button class="preview-btn sh sh-split" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"></button>
+              <button class="preview-btn sh sh-down preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"></button>
+            </span>
+          </m-else>
+        </m-if>
+        <button class="preview-btn sh sh-x preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
+      </div>
+      <m-if test="preview.hasSuggestions">
+        <div class="hair"></div>
+        <div class="quick-options" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
+          <m-for each="preview.suggestions" as="s">
+            <button class="quick-option" role="option" m-attr:aria-selected="{{s.selected}}" m-class:chosen="{{s.selected}}" m-action="quickTab.pick" m-arg="{{s.id}}">
+              <m-if test="s.icon"><img class="quick-icon" alt="" m-icon="{{s.icon}}"><m-else><span class="quick-letter">{{s.letter}}</span></m-else></m-if>
+              <span class="quick-name">{{s.title}}</span><span class="quick-site">{{s.host}}</span><span class="quick-source">{{s.source}}</span>
+            </button>
+          </m-for>
+        </div>
+      </m-if>
+      <m-preview-page class="preview-page"></m-preview-page>
+    </div>
+  </div>
+</template>

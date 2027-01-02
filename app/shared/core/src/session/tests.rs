@@ -184,6 +184,12 @@ struct World {
     // (The wall clock past its start, 1_800_000_000 s: auto-archive's tests move it with `now`.)
     wall_after: Cell<f64>,
     windows: RefCell<Vec<i64>>, // (the front one first)
+    // (Margin's windows on Desktops of their own, by window: not there, 0; the hosts that can't come to a window's, and what
+    // the engine shows on the Desktops it isn't on now.)
+    desks: RefCell<BTreeMap<i64, i64>>,
+    stuck: RefCell<Vec<(String, i64)>>,
+    desk: Cell<i64>,
+    shown_on: RefCell<BTreeMap<i64, String>>,
     core: RefCell<Weak<Core>>,
     reentries: Cell<u32>,
     ports: RefCell<Vec<String>>,
@@ -195,6 +201,8 @@ struct World {
     not_alone: RefCell<Vec<String>>,
     profiles: RefCell<Vec<String>>,
     epochs: RefCell<BTreeMap<String, String>>,
+    // (Which copy of a browser's is the one for pages that name none: None, the first by id.)
+    first_profile: RefCell<Option<Option<String>>>,
     // (How long each profile's copy has been slow, as its link says: `Link::slow`.)
     slow: RefCell<BTreeMap<String, f64>>,
     windows_of: RefCell<BTreeMap<String, Vec<i64>>>,
@@ -225,11 +233,15 @@ struct World {
     no_idle_place: RefCell<Vec<i64>>,
     out_of_sight: Cell<bool>,
     inactive: Cell<bool>,
-    // (The running Safari: restart.rs's question.)
-    safari_run: Cell<Option<restart::SafariRun>>,
+    // (The running Safari: outside.rs.)
+    safari_run: Cell<Option<outside::SafariRun>>,
     // (The engine's freeze for a pick's hold, screen.rs: off unless a test turns it on; the tokens given.)
     holds_screen: Cell<bool>,
+    /// Margin's windows draw no box for a pane that didn't open (Windows).
+    no_boxes: Cell<bool>,
     hold_tokens: Cell<i64>,
+    // (The copy's window at each hosted window's place, by host id (HostEngine `copyWindowByPlace`).)
+    pub(super) places: RefCell<BTreeMap<String, i64>>,
     // (The OS's own pictures of hosts' windows, by host id (Windows': from the window's surface); the waits asked.)
     host_pictures: RefCell<BTreeMap<String, String>>,
     picture_waits: RefCell<Vec<f64>>,
@@ -238,6 +250,16 @@ struct World {
 impl World {
     fn act(&self, v: Value) {
         self.acts.borrow_mut().push(v);
+    }
+
+    /// The engine on `window`'s Desktop: what it shows there is what it shows.
+    fn turned(&self, window: i64) {
+        let to = self.desks.borrow().get(&window).copied().unwrap_or(0);
+        let its = self.shown_on.borrow_mut().remove(&to);
+        if let Some(was) = self.shown.replace(its) {
+            self.shown_on.borrow_mut().insert(self.desk.get(), was);
+        }
+        self.desk.set(to);
     }
 
     /// The session called back into (a state read and edit, an answer no task waits for), as each port and the
@@ -283,6 +305,14 @@ impl Ports for Reentrant {
         self.reenter("windowIds");
         self.0.windows.borrow().clone()
     }
+    fn desk(&self, window: i64) -> i64 {
+        self.reenter("desk");
+        self.0.desks.borrow().get(&window).copied().unwrap_or(0)
+    }
+    fn comes_along(&self, host: &str, window: i64) -> bool {
+        self.reenter("comesAlong");
+        !self.0.stuck.borrow().iter().any(|(h, w)| h == host && *w == window)
+    }
     fn engine_shown(&self) -> Option<String> {
         self.reenter("engineShown");
         self.0.shown.borrow().clone()
@@ -298,6 +328,9 @@ impl Ports for Reentrant {
     // (Chrome's and Edge's linked copies: the same list, a test's profiles being of one browser or the other.)
     fn profiles(&self, browser: &str) -> Vec<String> {
         if browser == "safari" { self.safari_profiles() } else { self.0.profiles.borrow().clone() }
+    }
+    fn first_profile(&self, browser: &str) -> Option<String> {
+        self.0.first_profile.borrow().clone().unwrap_or_else(|| self.profiles(browser).into_iter().min())
     }
     fn link_epoch(&self, p: &str) -> Option<String> {
         self.reenter("linkEpoch");
@@ -385,9 +418,13 @@ impl Ports for Reentrant {
         self.reenter("frontWindow");
         self.0.act(json!(["frontWindow", window]));
     }
-    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
         self.reenter("setOutside");
-        self.0.act(json!(["setOutside", window, label, app]));
+        self.0.act(json!(["setOutside", window, label, app, why]));
+    }
+    fn set_failed(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
+        self.reenter("setFailed");
+        self.0.act(json!(["setFailed", window, label, app, why]));
     }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         self.reenter("setStartupStuck");
@@ -425,7 +462,7 @@ impl Ports for Reentrant {
         self.reenter("unopenable");
         self.0.unopenable.borrow().iter().any(|w| w == p)
     }
-    fn safari_run(&self) -> Option<restart::SafariRun> {
+    fn safari_run(&self) -> Option<outside::SafariRun> {
         self.reenter("safariRun");
         self.0.safari_run.get()
     }
@@ -449,6 +486,10 @@ impl Ports for Reentrant {
         self.reenter("hostPicture");
         self.0.picture_waits.borrow_mut().push(wait);
         self.0.host_pictures.borrow().get(host).cloned()
+    }
+    fn safari_window_at(&self, _profile: &str, host: &str) -> Option<i64> {
+        self.reenter("safariWindowAt");
+        self.0.places.borrow().get(host).copied()
     }
     fn hold_screen(&self, window: i64) -> Option<i64> {
         self.reenter("holdScreen");
@@ -533,9 +574,14 @@ impl Ports for Reentrant {
         let f: Vec<Value> = f.iter().map(|(i, s)| json!([i, s.width, s.height])).collect();
         self.0.act(json!(["setPaneFloors", window, f]));
     }
-    fn set_panes_unopened(&self, window: i64, items: &[String]) {
+    fn set_panes_unopened(&self, window: i64, items: &[(String, &str)]) {
         self.reenter("setPanesUnopened");
-        self.0.act(json!(["setPanesUnopened", window, items]));
+        let ids: Vec<&String> = items.iter().map(|(i, _)| i).collect();
+        self.0.act(json!(["setPanesUnopened", window, ids]));
+        self.0.act(json!(["paneWhys", window, items.iter().map(|(_, y)| *y).collect::<Vec<_>>()]));
+    }
+    fn draws_unopened(&self) -> bool {
+        !self.0.no_boxes.get()
     }
     fn set_panes_cover(&self, window: i64, panes: &[crate::page::cover::CoverPane]) {
         self.reenter("setPanesCover");
@@ -978,27 +1024,37 @@ mod requests_tests;
 
 #[path = "archive_tests.rs"]
 mod archive_tests;
+#[path = "browser_copy_tests.rs"]
+mod browser_copy_tests;
 #[path = "card_tests.rs"]
 mod card_tests;
+#[path = "page_closed_tests.rs"]
+mod page_closed_tests;
 #[path = "pip_tests.rs"]
 mod pip_tests;
 #[path = "routing_tests.rs"]
 mod routing_tests;
 
+#[path = "desks_tests.rs"]
+mod desks_tests;
 #[path = "events_tests.rs"]
 mod events_tests;
+#[path = "failed_tests.rs"]
+mod failed_tests;
 #[path = "keys_tests.rs"]
 mod keys_tests;
 #[path = "layouts_tests.rs"]
 mod layouts_tests;
 #[path = "links_tests.rs"]
 mod links_tests;
+#[path = "private_tests.rs"]
+mod private_tests;
+#[path = "private_window_tests.rs"]
+mod private_window_tests;
 #[path = "quiet_loader_tests.rs"]
 mod quiet_loader_tests;
 #[path = "relearn_tests.rs"]
 mod relearn_tests;
-#[path = "restart_tests.rs"]
-mod restart_tests;
 #[path = "screen_tests.rs"]
 mod screen_tests;
 #[path = "start_tests.rs"]

@@ -1,0 +1,93 @@
+/* The side navigation: a layer of gray from the header to the window's bottom, a thin line between it and the page. */
+:where(.carbon) .margin-sidebar {
+  position: absolute; z-index: 0; top: 0; left: 0; box-sizing: border-box; width: var(--width); height: 100%;
+  display: flex; flex-direction: column; padding: 0; border-right: 1px solid var(--c-rule);
+  color: var(--c-text); font: 400 14px/18px var(--k-font);
+}
+.arcadia:where(.carbon)[data-side="right"] .margin-sidebar { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--c-rule); }
+.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar { padding-top: var(--k-strip); }
+:where(.carbon) .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+:where(.carbon) .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+:where(.carbon) .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+:where(.carbon) .downloads-slot { flex: none; }
+/* (Its own layer has a breath of the space's color in it: what lies in it is the same gray.) */
+.arcadia.carbon .margin-sidebar { --c-layer: var(--frame, light-dark(#f4f4f4, #262626)); }
+
+/* The header: Carbon's darkest gray in light and dark alike, cells of 48 with a thin line between them. */
+:where(.carbon) .margin-sidebar > .strip { color-scheme: dark; --c-rule: #393939; --c-text: #f4f4f4; --c-text2: #c6c6c6; --c-line: #78a9ff; --c-focus: #ffffff; }
+.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { box-sizing: border-box; align-items: stretch; gap: 0; padding: 0; border-bottom: 1px solid var(--c-rule); background: #161616; color: #f4f4f4; }
+:where(.carbon) .head-name { order: 2; box-sizing: border-box; flex: none; display: flex; align-items: stretch; width: calc(var(--width) - 48px); min-width: 0; padding-left: 16px; border-right: 1px solid var(--c-rule); container: name / inline-size; }
+.arcadia:where(.carbon)[data-side="right"] .head-name { order: 7; width: max(160px, var(--width) - 192px); border-right: 0; border-left: 1px solid var(--c-rule); }
+:where(.carbon) .head-drag { flex: 1; align-self: stretch; min-width: 0; }
+
+/* The spaces, on the tabs' own darker track. */
+:where(.carbon) .margin-sidebar .spaces { flex: none; position: static; display: flex; box-sizing: border-box; height: 40px; background: var(--c-sel); overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+:where(.carbon) .margin-sidebar .chip { position: static; display: flex; flex-direction: column; flex: 1 0 40px; box-sizing: border-box; min-width: 40px; width: auto; max-width: none; height: 40px; margin: 0; padding: 0; background: none; color: var(--c-text2); }
+:where(.carbon) .margin-sidebar .spaces[m-crowded] .chip { flex-basis: 28px; min-width: 28px; }
+:where(.carbon) .margin-sidebar .chip-face { position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 40px; border-top: 2px solid transparent; box-shadow: inset -1px 0 0 var(--c-edge); font: 400 14px/18px var(--k-font); }
+:where(.carbon) .margin-sidebar .chip:last-of-type .chip-face, :where(.carbon) .margin-sidebar .chip:has(+ .active) .chip-face { box-shadow: none; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+:where(.carbon) .margin-sidebar .chip-icon { color: var(--c-text); font: 16px/20px system-ui, sans-serif; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+:where(.carbon) .margin-sidebar .chip:not(.iconless) .chip-n, :where(.carbon) .margin-sidebar .chip.iconless .chip-icon { display: none; }
+:where(.carbon) .margin-sidebar .chip-n { font: 400 14px/18px var(--c-mono); }
+:where(.carbon) .margin-sidebar .chip:not(.active):hover .chip-face { background: var(--c-selh); color: var(--c-text); }
+:where(.carbon) .margin-sidebar .chip:not(.active):active .chip-face { background: var(--c-press); }
+:where(.carbon) .margin-sidebar .chip.active .chip-face { border-top-color: var(--c-line); background: var(--tile, var(--frame, var(--c-layer))); box-shadow: none; color: var(--c-text); }
+:where(.carbon) .margin-sidebar .chip.active .chip-n { font-weight: 600; }
+:where(.carbon) .margin-sidebar .chip:focus-visible { outline: none; }
+:where(.carbon) .margin-sidebar .chip:focus-visible .chip-face { box-shadow: inset 0 0 0 2px var(--c-focus); border-top-color: transparent; }
+:where(.carbon) .margin-sidebar .chip.m-drop-into .chip-face { box-shadow: inset 0 0 0 2px var(--c-line); background: var(--c-hover); }
+:where(.carbon) .margin-sidebar .chip.making svg.k-i { width: 16px; height: 16px; }
+.arcadia:where(.carbon)[m-starting] .margin-sidebar .spaces::before { content: ""; flex: none; width: 48px; border-top: 2px solid var(--c-strong); background: var(--c-layer); }
+/* Place the name from the sidebar. Opening the scroller's overflow would move a tab at the far end out from under the pointer. */
+:where(.carbon) .margin-sidebar .chip-tip { position: absolute; z-index: 6; margin-top: 44px; left: 8px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 16px); height: 34px; padding: 0 16px; background: var(--c-inverse); color: var(--c-inverse-fg); font: 400 14px/18px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+:where(.carbon) .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+:where(.carbon) .margin-sidebar .tip-profile { flex-shrink: 9999; min-width: 0; max-width: clamp(0px, (var(--width) - 184px) * 999, 120px); overflow: hidden; opacity: 0.86; text-overflow: ellipsis; line-height: 1.5; }
+:where(.carbon) .margin-sidebar .tip-keys { flex: none; display: flex; gap: 2px; font-family: var(--c-mono); font-size: 12px; }
+:where(.carbon) .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+
+/* A window no wider than the sidebar (its page is another app's, beside it): the header is three rows of it. */
+.arcadia.carbon[m-sidebar-fixed] { --k-strip: 41px; }
+.arcadia.carbon.look-strip[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: 122px; }
+.arcadia.carbon.look-strip[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex-wrap: wrap; height: auto; }
+
+/* Hidden, and out over the page: the header is its first rows, seven cells of one width, then the space's name and the
+   address; a layer with Carbon's shadow, as high as the window. */
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  padding: 0; background: var(--frame, var(--c-layer)); outline: none; box-shadow: var(--c-lift);
+  transform: translateX(calc(-100% - 12px)); visibility: hidden;
+  transition: transform 150ms var(--c-out), visibility 0s linear 150ms;
+}
+.arcadia:where(.carbon)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(100% + 12px)); }
+.arcadia.carbon[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 240ms var(--c-in); }
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { flex: none; display: flex; flex-wrap: wrap; background: #161616; color: #f4f4f4; }
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .head-name { order: 4; width: 100%; height: 32px; border: 0; border-top: 1px solid var(--c-rule); }
+.arcadia:where(.carbon).m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :where(.carbon) .margin-sidebar { transition: none !important; } }
+
+/* Its edge: 2 wide in the accent under the pointer. */
+:where(.carbon) .resizer { position: absolute; z-index: 2; top: var(--k-top); bottom: 0; right: -4px; width: 7px; cursor: col-resize; touch-action: none; }
+:where(.carbon) .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: var(--c-line); opacity: 0; }
+:where(.carbon) .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.arcadia:where(.carbon)[data-side="right"] .resizer { right: auto; left: -4px; }
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.arcadia:where(.carbon):not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+.arcadia:where(.carbon).library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { visibility: hidden; }
+/* A space being made: its form (create-space.css) in the list's place. */
+.arcadia:where(.carbon).creating .margin-sidebar .space-pane { display: none; }
+
+/* A space's own background (a color, a picture): the table and the tabs lie on it clear, in the inks Margin worked out for
+   it; the header and the foot stay as they are. */
+.arcadia.carbon[m-background]:not([m-space-blend-past]) .margin-sidebar,
+.arcadia.carbon[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+.arcadia.carbon[m-space-blend-past][m-space-blend-background] .margin-sidebar { --c-text: var(--m-fg); --c-text2: var(--m-fg-2); --c-layer: transparent; --c-hover: var(--m-hover); --c-sel: var(--m-selected); --c-selh: color-mix(in srgb, var(--m-fg) 20%, transparent); --c-press: color-mix(in srgb, var(--m-fg) 26%, transparent); --c-rule: color-mix(in srgb, var(--m-fg) 16%, transparent); --c-edge: color-mix(in srgb, var(--m-fg) 26%, transparent); --c-strong: color-mix(in srgb, var(--m-fg) 56%, transparent); --c-line: var(--m-accent); --c-link: var(--m-fg); --c-focus: var(--m-fg); --k-active: var(--m-selected); --tile: transparent; }
+.arcadia.carbon[m-background] .margin-sidebar { background: none; }
+/* (One with none sliding in over it: the table as it is without.) */
+.arcadia.carbon[m-background][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost { --c-text: var(--k-fg); --c-text2: var(--k-muted); --c-layer: var(--k-page-card); --c-hover: var(--k-hover); --c-sel: var(--k-line); --c-press: var(--k-press); --c-rule: var(--k-line); --c-edge: var(--k-press); --k-active: var(--k-line); }
+.arcadia.carbon:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .margin-sidebar .spaces { background: color-mix(in srgb, var(--m-fg) 12%, transparent); }
+.arcadia.carbon:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .margin-sidebar .chip.active .chip-face { background: var(--m-selected); }
+.arcadia.carbon:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .margin-sidebar :is(.strip, .mini-player) { --c-rule: #393939; --c-text: #f4f4f4; --c-text2: #c6c6c6; --c-line: #78a9ff; --c-focus: #ffffff; }
+.arcadia.carbon:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .margin-sidebar .mini-player { --c-layer: #262626; --c-hover: #333333; --c-press: #525252; color-scheme: dark; }
+.arcadia.carbon[m-background] .margin-sidebar .editor .delete:not(:hover, .confirming) { color: var(--c-text); }
+/* (One space's background comes in as another goes: what lies on it clears as far as it has come.) */
+.arcadia.carbon[m-space-blend-appearance] .margin-sidebar { --tile: transparent; }

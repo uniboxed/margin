@@ -1,0 +1,16 @@
+/* A page on its way: the barber pole along the page's top edge, where the strip with the address isn't there to show it. */
+.platinum .loader { position: absolute; top: 0; left: 0; right: 0; width: auto; height: 5px; overflow: hidden; transform: none; border-bottom: 1px solid var(--o-line); background: var(--o-trk); opacity: 0; visibility: hidden; pointer-events: none; }
+.arcadia.platinum.loading:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):not([m-page-toolbar]) .loader { opacity: 1; visibility: visible; }
+.platinum .loader-bar { position: absolute; inset: 0 0 0 -20px; background: var(--o-pole); }
+@media (prefers-reduced-motion: no-preference) { .arcadia.platinum.loading .loader-bar { animation: platinum-pole 600ms steps(10) infinite; } }
+/* The fingers' badge: a bevel out of the page's edge. */
+.platinum .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 36px; height: 34px; border: 1px solid var(--o-line); background: var(--o-frame); box-shadow: var(--o-up2), 1px 1px 0 var(--o-line); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.platinum .gesture svg { width: 16px; height: 16px; }
+.platinum .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 48px)); }
+.platinum .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.platinum .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 50px), -50%); }
+.platinum .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 50px), -50%); }
+.platinum .gesture.swipe.forward svg { scale: -1 1; }
+.platinum .gesture.armed { background: var(--o-on); box-shadow: var(--o-in), 1px 1px 0 var(--o-line); --i-n: #ffffff; }
+.platinum .gesture:is(.done, .leaving) { opacity: 0; transition: opacity 160ms steps(4); }
+@media (prefers-reduced-motion: reduce) { .platinum .gesture { transition: none; } }

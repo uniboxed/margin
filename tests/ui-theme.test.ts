@@ -14,7 +14,8 @@ import {
   encodeStoredTheme, type ThemePackage,
 } from '../app/shared/ui/theme-loader.ts';
 import { readThemePackage } from '../extension/background/theme-package.ts';
-import { readTheme, NEO } from './theme/package.ts';
+import { builtinThemeCss } from '../scripts/build.ts';
+import { readTheme, themeDir } from './theme/package.ts';
 
 const base = { format: 2, id: 'my-theme', name: 'My theme', version: '1.2.3' };
 const check = (extra: Record<string, unknown>, files: string[] = []) => checkManifest(JSON.stringify({ ...base, ...extra }), { files });
@@ -154,7 +155,7 @@ test('theme.json: lists and maps are capped', () => {
 test('the schema is plain data (JSON) with every top-level field described', () => {
   const copy = JSON.parse(JSON.stringify(THEME_SCHEMA));
   assert.deepEqual(copy, THEME_SCHEMA);
-  assert.deepEqual(Object.keys(THEME_SCHEMA.properties).sort(), ['author', 'description', 'fonts', 'format', 'id', 'images', 'layout', 'licence', 'modes', 'name', 'settings', 'systemMaterials', 'version']);
+  assert.deepEqual(Object.keys(THEME_SCHEMA.properties).sort(), ['author', 'description', 'fonts', 'format', 'id', 'images', 'layout', 'licence', 'modes', 'name', 'settings', 'systemMaterials', 'tagline', 'version']);
   assert.deepEqual(THEME_SCHEMA.required, ['id', 'name', 'version']);
 });
 
@@ -203,11 +204,12 @@ test('settings: the user\'s saved values where good, else the theme\'s defaults;
 
 // --- The package --------------------------------------------------------------
 
-const neo = () => readTheme(NEO);
+// (The theme kit's example: skills/margin-theme/.)
+const example = () => readTheme();
 const bytes = (n: number) => new Uint8Array(n);
 
 test('package caps and file kinds', () => {
-  assert.deepEqual(checkPackage(neo()), [], 'Neubrutalism is within them');
+  assert.deepEqual(checkPackage(example()), [], 'the example is within them');
   const ok = { manifest: '{}', html: '', css: '', files: {} };
   assert.deepEqual(checkPackage(ok), []);
   // Files as they may come (checkPackage checks them: a text where bytes go too).
@@ -227,8 +229,8 @@ test('package caps and file kinds', () => {
   assert.match(checkPackage(null as unknown as ThemePackage).join(), /not an object/);
 });
 
-test('the whole package: Neubrutalism sanitizes with nothing removed; images only as declared', () => {
-  const t = neo();
+test('the whole package: the example sanitizes with nothing removed; images only as declared', () => {
+  const t = example();
   const r = sanitizeTheme({ ...t, files: Object.keys(t.files) });
   assert.deepEqual([r.ok, r.errors, r.removed], [true, [], []]);
   // An image the manifest doesn't declare can't be named.
@@ -243,11 +245,12 @@ test('the whole package: Neubrutalism sanitizes with nothing removed; images onl
 
 test('a built-in theme is read from its files: theme.json first, then only what it names', async () => {
   const read: string[] = [];
-  const fetchFile = async (path: string) => { read.push(path); return new Response(await readFile(new URL(path, `file://${NEO}`))); };
-  const msg = await readThemePackage('neubrutalism', { fetchFile });
+  const pixel = readTheme(themeDir('pixel')), texts: Record<string, string> = { 'theme.json': pixel.manifest, 'theme.html': pixel.html, 'theme.css': builtinThemeCss('pixel') };
+  const fetchFile = async (path: string) => { read.push(path); return new Response(texts[path] ?? new Uint8Array(pixel.files[path])); };
+  const msg = await readThemePackage('pixel', { fetchFile });
   assert.deepEqual(read.slice(0, 3), ['theme.json', 'theme.html', 'theme.css']);
-  assert.deepEqual(read.slice(3).sort(), ['fonts/archivo-black-latin-ext.woff2', 'fonts/archivo-black-latin.woff2', 'fonts/space-grotesk-latin-ext.woff2', 'fonts/space-grotesk-latin.woff2']);
-  assert.equal(msg.id, 'neubrutalism');
+  assert.deepEqual(read.slice(3).sort(), ['fonts/ark-pixel-10.woff2', 'fonts/press-start-2p-latin-ext.woff2', 'fonts/press-start-2p-latin.woff2']);
+  assert.equal(msg.id, 'pixel');
   assert.equal(typeof msg.manifest, 'string');
   const pkg: ThemePackage = { ...msg, files: Object.fromEntries(Object.entries(msg.files).map(([p, b64]) => [p, new Uint8Array(Buffer.from(b64, 'base64'))])) };
   assert.deepEqual(checkPackage(pkg), []);
@@ -255,18 +258,18 @@ test('a built-in theme is read from its files: theme.json first, then only what 
   await assert.rejects(readThemePackage('gone', { fetchFile: async () => new Response('') }), /no built-in theme/);
   // A manifest naming a path outside the package: never asked for.
   const asked: string[] = [];
-  await readThemePackage('neubrutalism', { fetchFile: async (p) => { asked.push(p); return new Response(p === 'theme.json' ? JSON.stringify({ ...base, fonts: [{ family: 'A', file: '../../../secret.woff2' }, { family: 'B', file: 'https://evil.test/x.woff2' }] }) : ''); } });
+  await readThemePackage('pixel', { fetchFile: async (p) => { asked.push(p); return new Response(p === 'theme.json' ? JSON.stringify({ ...base, fonts: [{ family: 'A', file: '../../../secret.woff2' }, { family: 'B', file: 'https://evil.test/x.woff2' }] }) : ''); } });
   assert.deepEqual(asked, ['theme.json', 'theme.html', 'theme.css']);
 });
 
 test('an imported theme, stored: its files as base64, checked as it\'s stored', () => {
-  const t = neo();
+  const t = example();
   const { value, entry } = encodeStoredTheme(t, { now: 42 });
   assert.equal(value.format, 2);
-  assert.equal(value.id, 'neubrutalism');
+  assert.equal(value.id, 'my-theme');
   assert.deepEqual(Object.keys(value.files).sort(), Object.keys(t.files).sort());
   assert.ok(Object.values(value.files).every((v) => typeof v === 'string'), 'bytes as base64 (stored as JSON)');
-  assert.deepEqual({ ...entry, bytes: 0 }, { id: 'neubrutalism', name: 'Neubrutalism', version: '0.1.0', author: 'Margin', bytes: 0, savedAt: 42 });
+  assert.deepEqual({ ...entry, bytes: 0 }, { id: 'my-theme', name: 'My Theme', version: '0.1.0', author: 'Your Name', bytes: 0, savedAt: 42 });
   assert.ok(entry.bytes < PACKAGE_LIMITS.storedBytes);
   const back = JSON.parse(JSON.stringify(value)); // as it's read back
   assert.equal(back.manifest, t.manifest);

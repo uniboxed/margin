@@ -1,0 +1,4 @@
+---
+const rows = [['Rent', 1850, 62], ['Furniture', 2940, 100], ['Paint and wood', 760, 26], ['Van, two days', 240, 9], ['Opening night', 1120, 38]];
+---
+<div class="budget"><h2>Budget</h2><p class="s">What it takes to open the door</p><table><tbody>{rows.map(([n, v, w]) => <tr><th scope="row">{n}</th><td><i style={`width:${w}%`}></i></td><td>{v.toLocaleString('en-US')}</td></tr>)}</tbody><tfoot><tr><th scope="row">All of it</th><td></td><td>6,910</td></tr></tfoot></table></div>

@@ -9,22 +9,71 @@ import MarginCore
 // What's hosted: an app by its bundle id, or a Safari window (a profile's; nil the default one) in a role
 // (docs/PEEK-SPLIT.md §1): the profile's main window (the item shown, as before), its card (the preview card and Quick Tab) or a
 // split's pane (1...3: a split's web panes of one profile after the first, which uses the main window).
+// Or a Chrome or Edge window (`browserWindow`: the browser's name, `chrome` or `edge`, its copy's profile, and the web
+// item it's that item's own window for: margin-core `HostTarget::BrowserItem`, ids `chrome:<profile>@<item>`; nil: the
+// profile's one window in its role, `chrome:<profile>#card`), made by its copy as Safari's are, one window per item
+// (decisions/2026-12-18-mac-chromium-hosting.md).
+// Or a browser's own private window (`privateWindow`: the browser's name and the number Margin gave it, `private:chrome#2`),
+// whole, with its toolbar and its tabs: no copy has it, and Margin knows only which window it is (HostPrivate.swift).
 nonisolated enum HostTarget: Hashable, Sendable {
     case app(String)
     case safariWindow(String?, SafariRole = .main)
+    case browserWindow(String, String, String?, SafariRole = .main)
+    case privateWindow(String, Int)
 
     var id: HostID {
         switch self {
         case .app(let bundle): return HostID(raw: "app:" + bundle)
         case .safariWindow(let profile, let role): return HostID(raw: "safari:" + (profile ?? "") + role.suffix)
+        case .browserWindow(let browser, let profile, let item, let role): return HostID(raw: browser + ":" + profile + (item.map { "@" + $0 } ?? role.suffix))
+        case .privateWindow(let browser, let n): return HostID(raw: "private:\(browser)#\(n)")
         }
+    }
+    var privateBrowser: String? { if case .privateWindow(let b, _) = self { b } else { nil } }
+
+    // The browsers whose web items each have a window of their own (margin-core session/choice.rs), and how each is started
+    // for them: with no Dock icon and no window of the person's (each engine's: app/engines/<engine>/mac).
+    struct ItemBrowser: Sendable, Equatable {
+        let id: String, name: String, bundle: String
+        var arguments: [String] = []
+        var readsWords = false // a word without a dash is an address to open
+        // Its extensions run only once it has had a window: it starts with an empty one, closed once its copy has linked.
+        var startsWithWindow = false
+        // The least a window of its with its toolbar in it takes (measured: Chrome 159 500 by 375, Edge 159 371 high).
+        var barred = CGSize(width: 500, height: 375)
+    }
+    static let itemBrowsers = Browsers.all.filter { !$0.tabbed }.map { b in
+        switch b.engine {
+        case "chromium": ChromiumBrowser.started(b)
+        case "gecko": GeckoSetup.started(b)
+        default: ItemBrowser(id: b.id, name: b.name, bundle: b.bundle)
+        }
+    }
+    static func itemBrowser(_ id: String) -> ItemBrowser? { itemBrowsers.first { $0.id == id } }
+    static func itemBrowser(bundle: String) -> ItemBrowser? { itemBrowsers.first { $0.bundle == bundle } }
+    static func isItemBrowser(bundle: String) -> Bool { itemBrowser(bundle: bundle) != nil }
+
+    // A window a browser's copy made for Margin (Safari's or another browser's): the copy's profile and the window's role.
+    var copyWindow: (profile: String?, role: SafariRole)? {
+        switch self {
+        case .app, .privateWindow: return nil
+        case .safariWindow(let p, let role): return (p, role)
+        case .browserWindow(_, let p, _, let role): return (p, role)
+        }
+    }
+    // Chrome's, Edge's or Firefox's: its browser's name, its bundle id and the item it's for.
+    var itemPage: (browser: String, bundle: String, item: String?)? {
+        guard case .browserWindow(let b, _, let item, _) = self else { return nil }
+        return (b, Self.itemBrowser(b)?.bundle ?? b, item)
     }
 }
 
 // Which of a profile's Safari windows: its main one (one per profile, as before), its card, or a split's pane.
 nonisolated enum SafariRole: Hashable, Sendable, CustomStringConvertible {
     case main, card
-    case pane(Int) // 1...3
+    case pane(Int) // 1...3, beside its main one; 4 and on for a Margin window on another Desktop (margin-core session/desks.rs)
+    // Only ever a split's part: never one a whole page is shown in.
+    var isPart: Bool { if case .pane(let n) = self { n % 4 != 0 } else { false } }
     // In the host's id: nothing for main (its id, markers, routes and logs as before), else `#card`, `#pane1`...
     var suffix: String {
         switch self {
@@ -34,12 +83,10 @@ nonisolated enum SafariRole: Hashable, Sendable, CustomStringConvertible {
         }
     }
     var description: String { self == .main ? "main" : String(suffix.dropFirst()) }
-    // A split's pane window (docs/PEEK-SPLIT.md §4).
-    var isPane: Bool { if case .pane = self { return true }; return false }
     // From an id's suffix (`card`, `pane2`); nil: not a role.
     init?(suffix s: Substring) {
         if s == "card" { self = .card; return }
-        if s.hasPrefix("pane"), let n = Int(s.dropFirst(4)), (1...3).contains(n) { self = .pane(n); return }
+        if s.hasPrefix("pane"), let n = UInt8(s.dropFirst(4)).map(Int.init), n > 0 { self = .pane(n); return }
         return nil
     }
 }
@@ -49,6 +96,14 @@ nonisolated enum SafariRole: Hashable, Sendable, CustomStringConvertible {
 nonisolated struct HostID: Hashable, Sendable, Codable, CustomStringConvertible {
     let raw: String
     var description: String {
+        // (Chrome's and Edge's: the profile hashed as Safari's, the item, a library id, as it is.)
+        if let colon = raw.firstIndex(of: ":"), case let browser = raw[..<colon], HostTarget.itemBrowser(String(browser)) != nil {
+            let rest = raw[raw.index(after: colon)...]
+            let role = rest.contains("@") ? "" : Self.parts(rest).role?.suffix ?? "" // (the card's)
+            let at = rest.firstIndex(of: "@") ?? rest.index(rest.endIndex, offsetBy: -role.count)
+            let profile = rest[..<at]
+            return "\(browser):p\(profile.utf8.reduce(UInt32(5381)) { ($0 &* 33) &+ UInt32($1) } % 10000)" + rest[at...]
+        }
         guard raw.hasPrefix("safari:") else { return raw }
         let (profile, role) = safariParts
         let suffix = role?.suffix ?? ""
@@ -56,16 +111,13 @@ nonisolated struct HostID: Hashable, Sendable, Codable, CustomStringConvertible 
         return "safari:p\(profile.utf8.reduce(UInt32(5381)) { ($0 &* 33) &+ UInt32($1) } % 10000)" + suffix
     }
     // A Safari host's profile (as in its id) and its role (nil: main).
-    private var safariParts: (profile: String, role: SafariRole?) {
-        let rest = raw.dropFirst("safari:".count)
+    private var safariParts: (profile: String, role: SafariRole?) { Self.parts(raw.dropFirst("safari:".count)) }
+    private static func parts(_ rest: Substring) -> (profile: String, role: SafariRole?) {
         guard let hash = rest.lastIndex(of: "#"), let role = SafariRole(suffix: rest[rest.index(after: hash)...]) else { return (String(rest), nil) }
         return (String(rest[..<hash]), role)
     }
     // Its Safari role (main for an app's, and for a main window's id).
     var safariRole: SafariRole { raw.hasPrefix("safari:") ? safariParts.role ?? .main : .main }
-    // The id of its profile's main window (itself for main and for an app's): what routes are kept by, so a card that
-    // loops demotes its Safari as a whole, as an app's rule does.
-    var main: HostID { raw.hasPrefix("safari:") && safariParts.role != nil ? HostID(raw: "safari:" + safariParts.profile) : self }
 }
 
 // A visible host's role in a Margin window's page area (docs/PEEK-SPLIT.md "Words"): `main` (the item shown, at the
@@ -98,41 +150,28 @@ nonisolated struct HostShownWindow: Equatable, Sendable {
     var focused: Bool
     // Its window's frame: wider or taller than `rect` for a cut pane (docs/PEEK-SPLIT.md §4b); `rect` otherwise.
     var frame: CGRect = .zero
-    // Cut and lying under another pane: kept behind it (a press on it delivered to its window without a raise:
-    // PaneClickTap.swift).
-    var tucked = false
+    var under = false // it's larger than its pane and lies partly under another's window there
 }
 
 nonisolated enum HostStep: String, Sendable, Codable {
     case margin = "Margin's Space" // Margin's window isn't in a full-screen Space of its own
     case launch, window
-    case fullScreen = "full screen"
-    case sidebar, destroy, place, park, unpark
-    case member = "into Margin's Space" // its full-screen window moved into Margin's Space as a member
-    case exitFullScreen = "exit full screen"
+    case ended // it quit while it was starting
+    case link // its browser runs, and Margin's copy in it didn't answer
+    case extensionOff // Margin's extension is turned off in Safari
+    // Margin may not place other apps' windows; `protection`: where macOS keeps that permission from 27.3 on.
+    case accessibility, protection
+    case safariQuestion // a modal request still needs the person's answer in Safari
+    case place
     case quit
-    case windowMode = "window mode" // its window into Margin's Space as a window (one that can't go full screen)
     case superseded // its first open given up while its window was awaited: another item was picked in the meantime
-    // Given its Dock icon for full screen and still unable (docked.rs): quit and opened again with none (an app with a Dock
-    // icon whose window can't go full screen isn't shown in Margin's full-screen Space: seen 2026-11-28). Never said:
-    // the open goes on at once.
-    case redock = "opened again with no Dock icon"
-    // Its app has only minimized windows (Tirth, 2026-12-03): not shown; Margin's window says so (margin-core
-    // session/minimized.rs), with Show it here when Accessibility can bring the window back (`minimized`), else not.
-    case minimized
-    case minimizedFixed = "minimized, can't be restored"
-    // Its app open outside Margin with a window of the person's own that the open would take (Tirth, 2026-12-07): asked
+    // Its app open outside Margin with a window of the person's own that the open would take (2026-12-07): asked
     // first, nothing taken; Margin's window says so, with Open in Margin (margin-core session/outside.rs).
     case outside
+    // A private window the browser doesn't open: turned off in it, by Screen Time, or not for that address (margin-core
+    // session/private.rs `why`). Never a normal one in its place.
+    case privateOff, privateLimited, privateAddress
 }
-
-// How a host is shown, Margin's window its whole width below it either way. `fullScreen`: its window full screen in a
-// Space of its own, sized to the page area by that Space's edge reservation, then moved into Margin's full-screen Space
-// as a plain member and its own Space destroyed (DECISIONS.md "Hosted apps as members of Margin's Space"); parked and
-// shown again by moving it, still full screen. `window`: its normal window (one that can't go full screen: AXFullScreen
-// not settable, or its full screen failed), moved into Margin's full-screen Space as a window and placed in the page
-// area by Accessibility (DECISIONS.md "Almost every app in Margin: window mode").
-nonisolated enum HostMode: String, Codable, Sendable { case fullScreen = "full screen", window }
 
 nonisolated enum HostResult: Equatable, Sendable {
     case shown(HostID, placed: Bool) // placed: its window fits the page area (within 1 pt)
@@ -145,34 +184,33 @@ nonisolated enum HostEvent: Equatable, Sendable {
     case revealed(HostID) // its window in Margin's Space at the page area mid-way through its show: Margin's window opens onto it
     case parked(HostID)
     case failed(HostID, HostStep, String)
-    case outsideOpen(HostID) // LaunchServices heard someone open the app from outside (659)
     // The person's own open of its app (the Dock, Spotlight, ⌘-Tab…), its window parked: Margin in front with its item
     // (host/gone.rs `to_margin`; margin-core session/outside.rs `bring_forward`).
     case broughtForward(HostID)
-    case promoted(HostID) // the no-Dock instance became a normal app with a Dock icon (561, or its policy read)
+    case unshown(HostID) // parked with nothing in its place: its window is on another Desktop, and can't be brought here alone
     case quitByUser(HostID) // the app quit, not by Margin
     case windowClosed(HostID) // its window went, its app still running
     case closed(HostID)
-    case unshown(HostID) // the one shown parked with nothing in its place (Margin's window left full screen, its window strayed)
-    case orphans([UInt64]) // ownerless full-screen Spaces found (Mission Control would list them)
-    case listed([UInt64]) // a hosted window's own full-screen Space still listed after an operation (Mission Control shows it)
+    case releasedSafariWindow(String?, SafariRole, Int) // leave the document in Safari and forget only its binding
 }
 
 nonisolated enum HostPolicy: Equatable, Sendable { case regular, accessory, prohibited }
 
 // A running app, as the engine needs it: `launchedAt` (seconds since 1970) tells a pid used again from the one marked.
-// How Safari lays out a hosted window's shown page, its own word (content/page-scale.ts `layout`): its scale (below 1:
-// drawn shrunk to fit), its layout width (CSS px), whether what was asked for was met.
-nonisolated struct HostPageLayout: Equatable, Sendable {
-    var scale: Double
-    var inner: Double
-    var met: Bool
-}
-
 nonisolated struct HostApp: Equatable, Sendable {
     let pid: pid_t
     let bundleId: String
     let launchedAt: Double?
+
+    // LaunchServices can refine the launch time while an application starts.
+    func identifies(_ current: HostApp?) -> Bool {
+        launchedAt != nil && current?.launchedAt != nil && matches(current)
+    }
+
+    func matches(_ current: HostApp?) -> Bool {
+        guard let current, current.pid == pid, current.bundleId == bundleId else { return false }
+        return HostExits.sameLaunch(launchedAt, current.launchedAt)
+    }
 }
 
 // One of an app's windows, as Accessibility lists it (a standard window, or one whose AXFullScreen is settable).
@@ -186,7 +224,8 @@ nonisolated struct HostWindow: Equatable, Sendable {
     // the subrole can't tell (seen 2026-11-28, the real-screen suite's implicitFullScreen).
     var zoomable = true
     var minimized = false
-    var role: String? = nil // its role and subrole, when found by its number (for the log)
+    var role: String? = nil // its role and subrole, when found by its number
+    var modal = false // a dialog confirmed modal by Accessibility
 }
 
 // A Safari window a profile's copy made for Margin (its `newWindow` answer): the copy's id for it, and its bounds as
@@ -194,81 +233,80 @@ nonisolated struct HostWindow: Equatable, Sendable {
 nonisolated struct HostSafariWindow: Equatable, Sendable {
     let id: Int
     let bounds: CGRect?
+    var there = false // open before it was asked for: made as its page opened it
 }
 
-// Safari's own sidebar in a hosted window: it must be hidden there (with it open, the window doesn't take the page
-// area's size). Read from its View menu's item (SafariAX).
-nonisolated enum HostSidebar: Equatable, Sendable { case open, closed, unknown }
+// A Chrome or Edge item's window with its browser's toolbar, or without it again (`itemToolbar`): its copy's id of it, where
+// it is, and how large its page is there (nil: just made).
+nonisolated struct HostToolbarWindow: Equatable, Sendable {
+    let window: HostSafariWindow
+    let page: CGSize?
+    var color: NSColor? // its page's own, when it said one
+    var behind = false // another tab in front of its page there: an extension's own
+}
+// What hangs from a page's window, on screen, and how round its corners are: Margin's cover over the toolbar is open there.
+nonisolated struct HostHung: Equatable, Sendable {
+    let rect: CGRect
+    let radius: CGFloat
+}
 
-// The crash marker (hosted.json): the apps this Margin started and the windows it hosts, with
-// the Spaces it made or was leaving. Numbers, bundle ids and launch times only.
+// The crash marker (hosted.json): the apps this Margin started, the browsers' windows its pages are in, and the person's own
+// apps it took in with what giving each back needs. Numbers, bundle ids, launch times, frames, and the library's own ids of
+// profiles and items: never an address or a title. (A Margin of before 2026-12-23 kept more in it: left out as it's read.)
 nonisolated struct HostMarker: Codable, Equatable, Sendable {
     static let fileName = "hosted.json"
     struct App: Codable, Equatable, Sendable {
         var pid: Int32
         var bundleId: String
         var launchedAt: Double?
-        // Asked to quit (as Margin quit, or by its row's close) and still running then (Margin doesn't wait for an app's
-        // exit): the next launch asks again only if that same launch still runs (it didn't quit: unsaved work), and says so.
+        // Asked to quit as Margin quit, and still running then (a question about unsaved work, or it lives on in the menu bar):
+        // never asked again by the next start, and Margin's still.
         var quitAsked: Bool? = nil
     }
     struct Window: Codable, Equatable, Sendable {
         var number: Int
         var pid: Int32
-        var ownSafariWindow: Bool // a window Margin made in a Safari it didn't start: never quit, only out of full screen
-        var privateSpace: UInt64?
-        var fullScreenSpace: UInt64?
-        // A Safari window a copy made for Margin: the copy's id for it, its profile (the copy's own id), and when
-        // that Safari started (a pid used again by another Safari is never taken for it).
-        var safariWindow: Int? = nil
-        var profile: String? = nil
-        var appLaunchedAt: Double? = nil // (also an app the person opened: a pid used again is never taken for it)
-        // Window mode and the person's own apps (2026-11-15): what giving the window back needs after a crash.
-        var mode: HostMode? = nil // nil: full screen (a marker from before)
+        var appLaunchedAt: Double? = nil // (a pid used again is never taken for it)
         var bundleId: String? = nil
-        var personApp: Bool? = nil // an app the person opened (its Dock icon, running before Margin hosted it): never quit
+        var personApp: Bool? = nil // an app the person opened, running before Margin hosted it: never quit (else: a page's, from before)
         var frame: CGRect? = nil // its frame before Margin moved it (top-left coordinates)
-        var originalSpace: UInt64? = nil // the Space it was in before (a Desktop)
-        var frameChanged: Bool? = nil // Margin set its frame and hasn't put it back yet
+        var originalSpace: UInt64? = nil // the Desktop it was on before
         var resizable: Bool? = nil
-        // A full-screen window moved into Margin's Space as a member (its own Space destroyed): still full screen,
-        // shown there or parked in `privateSpace`; given back by leaving full screen on the current Space.
-        var member: Bool? = nil
-        // Live resize: its own tile, in Margin's Space (`marginSpace`): a member there, sized by the tile's rect. After a
-        // crash Margin's Space has no owner and its first two tiles fall into a visible split: each window is taken out of
-        // full screen (its tile goes with it), the tiles left destroyed, then that Space.
-        var tile: UInt64? = nil
     }
-    // A Safari window Margin asked a copy for and whose close wasn't confirmed: closed by that copy later (the poll,
-    // the next launch's recovery). `number`: the window server's, when it was found.
-    struct SafariWindow: Codable, Equatable, Sendable {
-        var safariWindow: Int
-        var profile: String?
+    // A page's window: whose it is (`browser` none: Safari's), its copy's own id of it, how much of it is above the page, and
+    // the items open in it.
+    struct Page: Codable, Equatable, Sendable {
+        var number: Int
         var pid: Int32
-        var appLaunchedAt: Double?
-        var number: Int?
-    }
-    // An app a split's pane kept active (PanesActive.swift): deactivated by the next launch after a crash if it still
-    // takes itself for the active app (that same launch, not the front one).
-    struct Kept: Codable, Equatable, Sendable {
-        var pid: Int32
-        var window: Int
-        var bundleId: String?
-        var launchedAt: Double?
+        var browser: String? = nil
+        var profile: String? = nil
+        var item: String? = nil
+        var role: String
+        var copy: Int
+        var top: Double
+        var items: [String] = []
+        // (Nil: not one this Margin knows.)
+        var target: HostTarget? {
+            guard let role = SafariRole(name: role) else { return nil }
+            guard let browser else { return .safariWindow(profile, role) }
+            return HostTarget.itemBrowser(browser) != nil ? profile.map { .browserWindow(browser, $0, item, role) } : nil
+        }
     }
     var pid: Int32 // this Margin's
-    var marginSpace: UInt64?
     var apps: [App] = []
     var windows: [Window] = []
-    var leftSpaces: [UInt64] = [] // emptied full-screen Spaces a destroy didn't take yet
-    var leftSafariWindows: [SafariWindow]? = nil // (optional: a marker from before them reads)
-    // Live resize: Margin's own tile in `marginSpace`, and hosted tiles whose host went, not destroyed yet.
-    var marginTile: UInt64? = nil
-    var goneTiles: [UInt64]? = nil
-    var anchors: [UInt64]? = nil // Margin's own empty tiles at its Space's front (a killed Margin leaves them there)
-    var keptActive: [Kept]? = nil // (optional: a marker from before them reads)
+    var pages: [Page]? = nil
+    var backAt: Double? = nil // when it took back what the one before it had left
+    var pids: Set<Int32> { Set(apps.map(\.pid) + windows.map(\.pid)) }
 
-    var isEmpty: Bool { apps.isEmpty && windows.isEmpty && leftSpaces.isEmpty && (leftSafariWindows ?? []).isEmpty && marginSpace == nil && (goneTiles ?? []).isEmpty && (anchors ?? []).isEmpty && (keptActive ?? []).isEmpty }
+    // Whether the next Margin takes back what this one left. Not when this one ended soon after doing so itself: what it took
+    // back may be what ends it, again and again, so they quit.
+    static let soon: TimeInterval = 120
+    func isTakenBack(now: Date = Date()) -> Bool { backAt.map { !(0..<Self.soon).contains(now.timeIntervalSince1970 - $0) } ?? true }
+    // Whether an app of its is there still, as `app` finds a process: a start then opens Margin's window, or there'd be no way to it.
+    func leftSomething(_ app: (pid_t) -> HostApp?) -> Bool {
+        isTakenBack() && apps.contains { a in a.quitAsked != true && HostApp(pid: a.pid, bundleId: a.bundleId, launchedAt: a.launchedAt).identifies(app(a.pid)) }
+    }
 
     static func read(_ url: URL) -> HostMarker? {
         guard let data = try? Data(contentsOf: url) else { return nil }
@@ -288,113 +326,13 @@ nonisolated struct HostMarker: Codable, Equatable, Sendable {
 
 // Where a hosted window goes, as Margin's window works it out (top-left coordinates, as the window server's bounds):
 // `page`, the page area (from Margin's own layout, its window its whole width: the theme's frame drawn around it);
-// `area`, the display's full-screen area (its frame below the camera housing), which a full-screen window's own Space
-// lays its window out in. `display`: that display's whole frame (zero: not known), which a hosted window's tile in
-// Margin's Space is laid out in (its rect from the display's top left, the menu bar's band included: `HostLayout.tile`).
+// `area`, the display's full-screen area (its frame below the camera housing). `display`: that display's whole frame
+// (zero: not known).
 nonisolated struct HostPlacement: Equatable, Sendable {
     var page: CGRect
     var area: CGRect
     var display: CGRect = .zero
     static let zero = HostPlacement(page: .zero, area: .zero)
-    var text: String {
-        func r(_ c: CGRect) -> String { "\(Int(c.minX)),\(Int(c.minY)) \(Int(c.width))×\(Int(c.height))" }
-        return "page \(r(page)) in \(r(area))"
-    }
-}
-
-// The edges a hosted window's own full-screen Space reserves so its window is the page area: the page's distances from
-// the area's four edges, whole points. From the placement alone, never from the windows' bounds (seen 2026-11-15: a plan
-// read from bounds mid-transition counted a reservation twice and grew at every step), so the same placement always
-// gives the same reservation.
-nonisolated enum HostLayout {
-    // The hosting core's (margin-core: app/shared/core/src/host/layout.rs), through its typed calls (no JSON: a drag
-    // asks every frame). Nil: the page can't be reached that way (it passes the area, or leaves less than a point).
-    static func plan(_ p: HostPlacement) -> SlotEdges? {
-        var pl = p.margin
-        var e = MarginEdges()
-        guard margin_layout_plan(&pl, &e) else { return nil }
-        return SlotEdges(left: e.left, right: e.right, top: e.top, bottom: e.bottom)
-    }
-
-    // A hosted window's tile rect in Margin's Space that puts its full-screen window at the page area: `home` (Margin's
-    // own tile, the display's from its top left, the menu bar's band included) less the plan's edges. The kit
-    // (2026-11-17): home 0,0 1512×982, page 248,41 1256×933 in 0,33 1512×949 → tile 248,8 1256×966.
-    static func tile(_ p: HostPlacement, home: CGRect) -> CGRect? {
-        var pl = p.margin
-        var out = MarginRect()
-        guard margin_layout_tile(&pl, home.marginRect, &out) else { return nil }
-        return CGRect(out)
-    }
-
-    // Where a window that can't be smaller than `min` goes for a page area: the page area itself when it's at least
-    // that big; else that minimum (within the area), its right edge and top the page area's (what's wider lies under
-    // the sidebar). Never a size the window can't take (2026-11-18: Weather left its tile sent 2 pt under its minimum).
-    static func fit(_ page: CGRect, min: CGSize?, in area: CGRect) -> CGRect {
-        CGRect(margin_layout_fit(page.marginRect, Double(min?.width ?? 0), Double(min?.height ?? 0), area.marginRect))
-    }
-
-    // A split pane's window frame (docs/PEEK-SPLIT.md §4b): the pane itself when its window can be that small, else the
-    // window at its own minimum, at its start (left, top) or end (right, bottom) along each axis, nil away from the other
-    // panes of `page` (the split's page area): margin-core's `cut`. The rest of it past the display's edge, under Margin's
-    // window or under a neighbour pane.
-    static func cut(_ pane: CGRect, min: CGSize?, in area: CGRect, page: CGRect, endX: Bool?, endY: Bool?) -> CGRect {
-        func end(_ v: Bool?) -> Int8 { v.map { $0 ? 1 : 0 } ?? -1 }
-        return CGRect(margin_layout_cut(pane.marginRect, Double(min?.width ?? 0), Double(min?.height ?? 0), area.marginRect, page.marginRect, end(endX), end(endY)))
-    }
-
-    // A frame held within the area, moved, never resized (margin-core's `within`): a cut pane's window while it isn't a
-    // tile in Margin's Space (its own Space's reservation can't pass the display).
-    static func within(_ frame: CGRect, _ area: CGRect) -> CGRect { CGRect(margin_layout_within(frame.marginRect, area.marginRect)) }
-
-    // Margin's own tile: the display's whole frame, from its top left (nil: the display isn't known).
-    static func home(_ p: HostPlacement) -> CGRect? {
-        var pl = p.margin
-        var out = MarginRect()
-        guard margin_layout_home(&pl, &out) else { return nil }
-        return CGRect(out)
-    }
-
-    // Each of x, y, width and height within `within` points, the edge included (margin-core's `near`, typed: the waits
-    // ask it every few milliseconds).
-    static func near(_ a: CGRect, _ b: CGRect, within: CGFloat = 1) -> Bool { margin_layout_near(a.marginRect, b.marginRect, Double(within)) }
-
-    // A window-mode window (margin-core's `inside`, `window_frame`, `at_page_area`): its own size centred in its page
-    // area at whole points; its frame from where it is now (nil: there already, or placed before and at its own limits
-    // centred); whether its bounds are where that puts it.
-    static func inside(_ page: CGRect, _ size: CGSize) -> CGRect { CGRect(margin_layout_inside(page.marginRect, Double(size.width), Double(size.height))) }
-    // `ownFor`: the page area it keeps a frame of its own in (margin-core's `learn_own_frame`, `learnOwnFrame` here):
-    // centred within a few points there, never sized again there.
-    static func windowFrame(_ page: CGRect, now: CGRect, resizable: Bool, ownFor: CGRect? = nil, placedBefore: Bool, within: CGFloat) -> CGRect? {
-        var out = MarginRect()
-        return margin_layout_window_frame(page.marginRect, now.marginRect, resizable, ownFor != nil, (ownFor ?? .zero).marginRect, placedBefore, Double(within), &out) ? CGRect(out) : nil
-    }
-    static func atPageArea(_ bounds: CGRect, _ area: CGRect, ownFor: CGRect? = nil, within: CGFloat) -> Bool {
-        margin_layout_at_page_area(bounds.marginRect, area.marginRect, ownFor != nil, (ownFor ?? .zero).marginRect, Double(within))
-    }
-    static func learnOwnFrame(_ before: CGRect?, page: CGRect, want: CGSize, got: CGSize, within: CGFloat) -> CGRect? {
-        var out = MarginRect()
-        guard margin_layout_learn_own_frame(before != nil, (before ?? .zero).marginRect, page.marginRect, MarginSize(width: Double(want.width), height: Double(want.height)),
-                                            MarginSize(width: Double(got.width), height: Double(got.height)), Double(within), &out) else { return nil }
-        return CGRect(out)
-    }
-    // A window-mode window's floor in a split's pane (margin-core's `window_floor`): a fixed size's own, a resizable
-    // one's learnt minimum (nil: none); and a resizable one's minimum learnt from a placing (`learn_window_min`).
-    static func windowFloor(resizable: Bool, size: CGSize, learnt: CGSize?) -> CGSize? {
-        var out = MarginSize()
-        let l = MarginSize(width: Double(learnt?.width ?? 0), height: Double(learnt?.height ?? 0))
-        guard margin_layout_window_floor(resizable, MarginSize(width: Double(size.width), height: Double(size.height)), learnt != nil, l, &out) else { return nil }
-        return CGSize(width: out.width, height: out.height)
-    }
-    static func learnWindowMin(_ learnt: CGSize?, want: CGSize, got: CGSize, within: CGFloat) -> CGSize? {
-        var out = MarginSize()
-        let l = MarginSize(width: Double(learnt?.width ?? 0), height: Double(learnt?.height ?? 0))
-        guard margin_layout_learn_window_min(learnt != nil, l, MarginSize(width: Double(want.width), height: Double(want.height)),
-                                             MarginSize(width: Double(got.width), height: Double(got.height)), Double(within), &out) else { return nil }
-        return CGSize(width: out.width, height: out.height)
-    }
-
-    // A full-screen window's room above it for its own toolbar window (margin-core's `TOOLBAR_ROOM`: 52 pt).
-    static var toolbarRoom: CGFloat { CGFloat(margin_layout_toolbar_room()) }
 }
 
 // Which of an app's windows is hosted. Seen 2026-11-15 (a stand-alone probe of Dictionary started with no Dock icon):
@@ -418,7 +356,6 @@ nonisolated enum HostWindowChoice {
         case inSpace = "the one in a Space (the others in none: never ordered in)"
         case front = "the window server's front one (nothing else told them apart)"
         case only = "its only window by the window server"
-        case fullScreen = "its one window already in a full-screen Space of its own"
 
         init?(core: String) {
             switch core {

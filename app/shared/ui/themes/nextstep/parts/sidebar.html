@@ -1,0 +1,66 @@
+<!-- A small workspace: the main menu with the player beside it, the File Viewer under both (the space's name on its bar, the
+     keys, the address, the shelf of spaces, the list), the Dock down the far edge, and the page's own title bar. -->
+<aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <div class="nx-head">
+    <nav class="nx-menu" aria-label="Margin">
+      <span class="nx-mt" aria-hidden="true">Margin<svg class="nx-sub" viewBox="0 0 9 9"><path class="l" d="M4.5 8.5L8 1.5"/><path class="o" d="M1 1.5L4.5 8.5"/><path class="k" d="M.5 1.5h8"/></svg></span>
+      <button class="nx-cell add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" aria-label="New: folder, space or Easel" m-action="menu.open" m-arg="add">New<svg class="nx-sub" viewBox="0 0 9 9" aria-hidden="true"><path class="l" d="M8.5 4.5L1.5 8"/><path class="o" d="M1.5 1L8.5 4.5"/><path class="k" d="M1.5 .5v8"/></svg></button>
+      <button class="nx-cell" aria-label="Find or open" m-action="palette.open">Find…</button>
+      <button class="nx-cell nx-space" aria-haspopup="menu" aria-label="Space options" m-action="menu.open" m-arg="space">Space<svg class="nx-sub" viewBox="0 0 9 9" aria-hidden="true"><path class="l" d="M8.5 4.5L1.5 8"/><path class="o" d="M1.5 1L8.5 4.5"/><path class="k" d="M1.5 .5v8"/></svg></button>
+      <button class="nx-cell archive" aria-label="Library" m-action="library.open">Library<svg class="nx-sub" viewBox="0 0 9 9" aria-hidden="true"><path class="l" d="M8.5 4.5L1.5 8"/><path class="o" d="M1.5 1L8.5 4.5"/><path class="k" d="M1.5 .5v8"/></svg><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
+      <button class="nx-cell" aria-label="Settings" m-action="settings.open">Settings…</button>
+      <m-if test="window.pinnedOpen">
+        <button class="nx-cell" m-action="sidebar.toggle">Hide Sidebar</button>
+        <m-else><button class="nx-cell" m-action="sidebar.toggle">Keep Sidebar</button></m-else>
+      </m-if>
+    </nav>
+    <!-- part: player -->
+  </div>
+
+  <div class="nx-viewer">
+    <!-- part: title -->
+    <div class="nx-tools">
+      <!-- part: top -->
+      <!-- part: address -->
+    </div>
+    <!-- part: bottom -->
+    <span class="nx-status" data-swipe-swap m-attr:data-tabs="{{space.tabCount}}"><span class="nx-none">No tabs</span><span class="nx-n">{{space.tabCount}}</span> <span class="nx-many">tabs</span><span class="nx-one">tab</span><m-if test="space.folders.length"><span class="nx-folders" m-attr:data-count="{{space.folders.length}}">{{space.folders.length}} folder<b>s</b></span></m-if></span>
+    <!-- (Edited from the Library's Spaces: in the space's column there.) -->
+    <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+    <!-- The list, sunken; its scroller on the left as always, the strip there with nothing to scroll too, so nothing shifts. -->
+    <div class="nx-well">
+      <span class="tab-scroller" m-scroller="tabs" aria-hidden="true"><i class="nx-rail"><i class="nx-knob"></i></i><i class="nx-ar up"></i><i class="nx-ar down"></i></span>
+      <div class="list" data-swipe-box>
+      <!-- part: create-space -->
+      <div class="space-pane">
+        <!-- part: rows -->
+      </div>
+      </div>
+    </div>
+    <!-- part: update -->
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+    <span class="nx-resize" aria-hidden="true"></span>
+  </div>
+
+  <!-- The Dock: Margin's own paper (shows and hides the sidebar), the clock (Settings), the favorites, and the recycler. -->
+  <div class="side">
+    <button class="nx-tile nx-paper docked-only" data-help="Hide the sidebar" aria-label="Hide the sidebar" m-action="sidebar.toggle"></button>
+    <button class="nx-tile nx-clock docked-only" data-help="Settings" aria-label="Settings" m-action="settings.open"><span class="nx-led"><time m-clock="time"></time></span><span class="nx-leaf" aria-hidden="true"><time m-clock="weekday-short"></time><time m-clock="day"></time></span></button>
+    <!-- part: favorites -->
+    <button class="nx-tile nx-cycle docked-only" data-help="Library and Archived Tabs" aria-label="Library and Archived Tabs" m-action="library.open"></button>
+  </div>
+
+  <!-- The page's title bar: black while the page has the keys, dark gray under a panel, light gray with another app in front. -->
+  <div class="lid" m-resize-box="inset" m-attr:data-front="{{window.focused}}" m-class:under="{{palette.open}}" m-class:under-prompt="{{prompt}}" m-class:under-editor="{{editor}}" m-class:under-new="{{newSpace}}" m-class:under-preview="{{preview}}" m-class:under-library="{{library.shown}}">
+    <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+      <button class="window-button nx-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button>
+      <button class="window-button nx-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f" d="M3 3h9v9H3zM4 6h7v5H4z"/></svg></button>
+      <button class="window-button nx-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f grow" d="M3 3h4L3 7zM12 12H8l4-4z"/><path class="f shrink" d="M7 7H3l4-4zM8 8h4l-4 4z"/></svg></button>
+    </m-window-controls>
+    <m-drag-region class="spacer"></m-drag-region>
+    <span class="nx-name" aria-hidden="true"><m-if test="settingsTab"><span class="nx-page"><m-if test="launcher.brief">Brief<m-else>{{settingsTab.current.label}} Settings</m-else></m-if></span><m-else><m-if test="launcher.themes"><span class="nx-page">Themes</span><m-else><span class="nx-page"><m-if test="tab.title">{{tab.title}}<m-else><m-if test="window.isPrivate">{{space.name}}</m-if></m-else></m-if></span><m-if test="address.host"><m-if test="tab.isApp"><m-else><span class="nx-host">&nbsp; — &nbsp;{{address.host}}</span></m-else></m-if></m-if></m-else></m-if></m-else></m-if></span>
+  </div>
+
+  <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+</aside>

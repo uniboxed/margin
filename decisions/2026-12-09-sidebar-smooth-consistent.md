@@ -1,15 +1,15 @@
-# Every theme's sidebar swipes with Dia's feel, one sidebar width for every theme, and a theme that comes before its hosted window moves the card (`fix/sidebar-smooth-consistent`, 2026-12-09)
+# Every theme's sidebar swipes with one feel, one sidebar width for every theme, and a theme that comes before its hosted window moves the card (`fix/sidebar-smooth-consistent`, 2026-12-09)
 
-Tirth: the other themes' sidebars aren't as smooth as Arcadia's (the swipe, its haptics), a sidebar resized in one
+The other themes' sidebars weren't as smooth as Arcadia's (the swipe, its haptics), a sidebar resized in one
 space should keep its width in a space with another theme, and the switch that showed the circle alone when it
 should have moved the card should be fixed properly.
 
-- **Swipe feel:** Neubrutalism, Pixel, Liquid Glass and Material now ask for Dia's feel as Arcadia does
+- **Swipe feel:** Neubrutalism, Pixel, Liquid Glass and Material now ask for the same feel as Arcadia
   (`--m-swipe-feel: dia`, ui/behaviors/swipe.ts): the list at half the fingers' distance, the choice from their speed
   at the lift, its rubber band, a haptic tick in Margin.app as the nearer space changes, the spring settle as a CSS
   animation from `--m-swipe-from` (Margin gives no time with less motion, so the old reduced-motion rules for the
   settle went), and a click's or key's switch slid in too. Each theme's old settle transition is gone, Pixel's
-  `steps(5)` too: "just as smooth" was the ask. Arcadia's own ends (the Library, pull to create:
+  `steps(5)` too: it should be just as smooth. Arcadia's own ends (the Library, pull to create:
   `--m-swipe-ends: arc`) stay Arcadia's.
 - **One sidebar width:** `settings.sharedSidebarWidth` (px), written by a drag of the sidebar's edge
   (behaviors/resize.ts) and by a theme's "Sidebar width" field in Settings, in any theme. Every theme whose

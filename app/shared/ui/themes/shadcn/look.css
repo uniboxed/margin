@@ -1,0 +1,195 @@
+/* shadcn (DESIGN.md): a web app's shell of today. A quiet sidebar, the page in a rounded card with its own header, neutral
+   greys, hairlines, small type, one strong button. Its parts are in parts/; here are its tokens, in both modes, and the
+   few rules for what it doesn't own. The space's color is its primary: black (white in the dark) for a space without one. */
+.arcadia.shadcn {
+  --space-default: #171717;
+  --k-font: Geist, Inter, system-ui, sans-serif;
+  --k-tint: 2%;
+  --k-base-light: #fafafa;
+  --k-base-dark: #171717;
+  --k-fg: light-dark(#0a0a0a, #fafafa);
+  --k-muted: light-dark(#666666, #a1a1a1);
+  --k-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 6%));
+  --k-press: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
+  --k-active: light-dark(#ebebeb, #2b2b2b);
+  --k-line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 11%));
+  --k-field: light-dark(#ffffff, rgb(255 255 255 / 5%));
+  --k-field-hover: light-dark(#f4f4f4, rgb(255 255 255 / 11%));
+  --k-surface: light-dark(#ffffff, #1c1c1c);
+  --k-surface-fg: light-dark(#0a0a0a, #fafafa);
+  --k-surface-muted: light-dark(#666666, #a1a1a1);
+  --k-select: light-dark(#f4f4f4, #2a2a2a);
+  --k-page: light-dark(#ffffff, #0a0a0a);
+  --k-page-card: light-dark(#ffffff, #121212);
+  --k-shadow: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
+  --k-row: 32px;
+  --k-gap: 2px;
+  --k-tile: 36px;
+  --k-tile-gap: 0px;
+  --k-fav-end: 8px;
+  --k-r: 8px;
+  --k-r-field: 8px;
+  --k-r-card: 10px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 500;
+  --k-row-pad: 8px;
+  --k-icon-gap: 8px;
+  --k-mark: 16px;
+  --k-mark-s: 14px;
+  --k-sound: 1;
+  /* Its own: a filled button, a grey fill, what's destructive, the ring round what has the keys, a button's small shadow. */
+  --primary: light-dark(var(--accent), color-mix(in srgb, var(--accent) 60%, #ffffff));
+  --on-primary: light-dark(#ffffff, #171717);
+  --soft: light-dark(#f4f4f4, #262626);
+  --soft-hover: light-dark(#ebebeb, #303030);
+  /* An outlined button under the pointer and pressed: in the dark its field is as light as --soft. */
+  --btn-hover: light-dark(#f4f4f4, #333333);
+  --btn-press: light-dark(#ebebeb, #3d3d3d);
+  --danger: light-dark(#c70a10, #ff6467);
+  --ring: light-dark(#737373, #a1a1a1);
+  --ring-soft: light-dark(rgb(115 115 115 / 28%), rgb(161 161 161 / 32%));
+  --xs: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  --drop: var(--primary);
+  /* What Margin draws itself (the panels' blocks are at this sheet's end, and in parts/). */
+  --down: linear-gradient(45deg, transparent 40%, var(--k-surface-muted) 40% 60%, transparent 60%) no-repeat right 15px center / 5px 5px, linear-gradient(-45deg, transparent 40%, var(--k-surface-muted) 40% 60%, transparent 60%) no-repeat right 10px center / 5px 5px; /* a list's arrow */
+  --own-paper: var(--k-surface);
+  --own-ink: var(--k-surface-fg);
+  --own-line: var(--k-surface-line);
+  --own-surface: light-dark(#ffffff, #262626);
+  --own-key: var(--primary);
+  --own-on-key: var(--on-primary);
+  --own-lift: var(--xs);
+  --own-r: 12px;
+  --own-edge: 1px solid var(--k-surface-line);
+  --own-font: var(--k-font);
+  --own-button: var(--k-field);
+  --own-on-button: var(--k-surface-fg);
+  --own-main: var(--primary);
+  --own-on-main: var(--on-primary);
+  --own-button-r: 8px;
+  --own-button-edge: 1px solid var(--k-surface-line);
+  --own-bar: var(--k-surface);
+  --own-on-bar: var(--k-surface-fg);
+  /* The window: a card 8 px in from its edges, its header 48 px high in the top of it. */
+  --header: light-dark(#ffffff, #0a0a0a);
+  --frame-radius: 12px;
+  --k-corners: 0 0 var(--frame-radius) var(--frame-radius);
+  --head-ring: 0 0 0 1px var(--k-line);
+  --k-inset: 8px;
+  --float-inset: 8px;
+  --float-radius: 12px;
+  --k-bar: 48px;
+  --k-caption: 8px;
+  --k-pad: 8px;
+  --k-btn: 30px;
+  --k-lead: 84px; /* the window's buttons: three of 24, 4 apart */
+  --head-shift: 0px; /* as far as the header's page has made room for the Library */
+  --k-first: calc(var(--width) + var(--head-shift) + 8px);
+  --k-start: calc(var(--width) + var(--head-shift) + 118px);
+  --k-address: calc(100vw - var(--k-start) - 20px);
+  --k-address-h: 32px;
+  --k-crumbs: max(302px, calc(var(--k-address) * .56));
+  --k-new: none;
+  --k-new-row: none;
+  /* The switcher over the New Tab button. */
+  --head: 40px;
+  --switch: 32px;
+}
+/* (The Library: its nav 152 px, and beside it as much as Margin's own sections are drawn for.) */
+.arcadia.shadcn:not([m-sidebar-fixed]) { --library-width: max(457px, var(--width)); }
+.arcadia.shadcn[data-side="right"] {
+  --k-last: var(--width);
+  --k-start: calc(8px + var(--k-lead) + 110px);
+  --k-address: calc(100vw - var(--k-start) - var(--width) - var(--head-shift) - 12px);
+}
+/* (A color of the space's own: dark enough for the white on it, light enough on black for the dark.) */
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.shadcn {
+    --primary: light-dark(oklch(from var(--accent) min(l, calc(.55 - c * .2)) c h), oklch(from var(--accent) max(l, .68, calc(.92 - c * 4)) min(c, .16) h));
+    --on-primary: light-dark(#ffffff, #171717);
+  }
+  /* (The badge of the space sliding in is its own from the start.) */
+  .arcadia.shadcn .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
+    --primary: light-dark(oklch(from var(--accent) min(l, calc(.55 - c * .2)) c h), oklch(from var(--accent) max(l, .68, calc(.92 - c * 4)) min(c, .16) h));
+  }
+}
+@media (prefers-contrast: more) {
+  .arcadia.shadcn { --ring-soft: var(--ring); --xs: 0 0 0 0 transparent; }
+}
+/* A key, wherever one's shown. */
+.shadcn .shadcn-kbd { flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--soft); color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 1; }
+/* The page's card, and what shows in its place while something opens (parts/loader.css draws it). */
+.shadcn .card-edge { box-shadow: 0 0 0 1px var(--k-line), 0 1px 3px 0 rgb(0 0 0 / 8%), 0 1px 2px -1px rgb(0 0 0 / 8%); }
+/* (At rest under its header, the card's line and shadow go round them both, whichever shadow is chosen for it: drawn from the
+   header's top, its own hidden.) */
+.shadcn .card-edge { visibility: var(--edge-own, visible); }
+.shadcn .card-edge::before { content: ""; display: var(--edge-all, none); visibility: visible; position: absolute; inset: calc(-1 * var(--k-bar)) 0 0; border-radius: var(--frame-radius); box-shadow: inherit; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], .library-open, [m-library-swipe], [m-library-clipped]):not(:has(> .page:is([m-split], [m-resize-clipped]))) {
+  --head-ring: inset 0 -1px 0 var(--k-line);
+  --edge-own: hidden;
+  --edge-all: block;
+}
+.arcadia.shadcn .page-loader, .arcadia.shadcn > m-startup, .arcadia.shadcn m-pane > m-pane-loader { --load-bg: var(--k-page); --load-tile: var(--k-page-card); --load-edge: 0 0 0 1px var(--k-line); --load-fg: var(--k-surface-muted); }
+/* (A split's panes round their own corners: the card's top ones too, under the header.) */
+.arcadia.shadcn:has(> .page[m-split]) { --k-corners: var(--frame-radius); }
+.arcadia.shadcn:has(> .page[m-split]) .card-edge { clip-path: inset(-1px 0 100%); }
+/* Text marked in a field, as quiet as the rest. */
+.shadcn :is(input, textarea)::selection { background: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 22%)); }
+/* What pops up: a short fade, from a little smaller; what goes: the same back. */
+@keyframes shadcn-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes shadcn-out { to { opacity: 0; } }
+@keyframes shadcn-up { from { opacity: 0; transform: translateY(12px); } }
+@keyframes shadcn-spin { to { transform: rotate(360deg); } }
+/* The browser's own controls, wherever they're shown. */
+@layer margin-controls {
+  ::selection { background: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 22%)); }
+  select { appearance: none; height: 32px; padding: 0 30px 0 10px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--down), var(--k-field); color: var(--k-surface-fg); font-size: 14px; box-shadow: var(--xs); }
+  select:hover { background: var(--down), var(--k-field-hover); }
+  select:focus-visible { border-color: var(--ring); outline: none; box-shadow: 0 0 0 3px var(--ring-soft); }
+  input[type="checkbox"]:not(.toggle) { appearance: none; flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0; border: 1px solid light-dark(rgb(0 0 0 / 25%), rgb(255 255 255 / 25%)); border-radius: 4px; background: var(--k-field); box-shadow: var(--xs); }
+  input[type="checkbox"]:not(.toggle)::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid transparent; border-width: 0 2px 2px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(45deg); }
+  input[type="checkbox"]:not(.toggle):checked { border-color: var(--primary); background: var(--primary); }
+  input[type="checkbox"]:not(.toggle):checked::after { border-color: var(--on-primary); transform: rotate(45deg); }
+  input[type="checkbox"]:not(.toggle):focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px var(--ring-soft); }
+  input[type="range"] { appearance: none; height: 20px; background: linear-gradient(var(--soft), var(--soft)) no-repeat 50% / 100% 6px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border: 1px solid var(--primary); border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgb(0 0 0 / 20%); }
+  input[type="range"]:focus-visible { outline: none; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--ring-soft); }
+}
+/* What Margin draws itself, all of it: the same buttons, fields, tabs and cards as the rest. */
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%); }
+  .ui-bar { border: 0; background: none; color: inherit; }
+  .ui-title { font: 600 16px/24px var(--k-font); letter-spacing: 0; }
+  .ui-close { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--k-surface-muted); }
+  .ui-close:hover { background: var(--soft); color: var(--k-surface-fg); }
+  .ui-heading { color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 16px; opacity: 1; }
+  .ui-button { height: 32px; min-height: 32px; padding: 0 12px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-field); color: var(--k-surface-fg); box-shadow: var(--xs); font-size: 14px; font-weight: 500; }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--btn-hover); }
+  .ui-button:enabled:active { background: var(--btn-press); transform: none; }
+  .ui-main { border-color: transparent; background: var(--primary); color: var(--on-primary); }
+  .ui-main:enabled:is(:hover, :active) { background: color-mix(in srgb, var(--primary) 88%, var(--k-surface)); color: var(--on-primary); }
+  .ui-danger { color: var(--danger); }
+  .ui-danger:enabled:is(:hover, :active) { border-color: transparent; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+  .ui-tool { border-radius: 6px; color: var(--k-surface-muted); }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--soft); color: var(--k-surface-fg); }
+  .ui-tool:enabled:active { background: var(--soft-hover); transform: none; }
+  .ui-link { color: var(--k-surface-fg); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .ui-tabs { gap: 0; padding: 3px; border-radius: 8px; background: var(--soft); }
+  .ui-tab { border: 0; border-radius: 6px; background: none; color: var(--k-surface-muted); font-weight: 500; box-shadow: none; }
+  .ui-tab:hover:not(.ui-on) { background: none; color: var(--k-surface-fg); }
+  .ui-tab.ui-on { background: light-dark(#ffffff, rgb(255 255 255 / 12%)); color: var(--k-surface-fg); box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
+  .ui-field { height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--k-surface-line); border-radius: 8px; outline: none; background: var(--k-field); color: var(--k-surface-fg); box-shadow: var(--xs); font-size: 14px; }
+  .ui-field::placeholder { color: var(--k-surface-muted); opacity: 1; }
+  .ui-field:focus-visible { border-color: var(--ring); outline: none; box-shadow: 0 0 0 3px var(--ring-soft); }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-card:focus-visible, .ui-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+  .ui-row:focus-visible { outline-offset: -2px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: .5; }
+  .ui-row { border-radius: 8px; }
+  .ui-card { border: 1px solid var(--k-surface-line); border-radius: 10px; background: var(--k-page-card); color: var(--k-surface-fg); box-shadow: var(--xs); }
+  .ui-switch { box-sizing: border-box; flex: none; width: 32px; height: 18px; padding: 0; border: 0; border-radius: 9px; background: light-dark(rgb(0 0 0 / 18%), rgb(255 255 255 / 20%)); box-shadow: none; }
+  .ui-switch.ui-on { background: var(--primary); }
+  .ui-note { color: var(--k-surface-muted); opacity: 1; }
+  .ui-foot { border: 0; }
+}

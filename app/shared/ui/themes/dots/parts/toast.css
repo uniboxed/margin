@@ -1,0 +1,11 @@
+/* A toast: a pill turned black at the page's foot, up from it; its button at the end. */
+.dots .toast-slot { position: fixed; bottom: calc(var(--card-inset) + 18px); left: calc(var(--card-left) + 12px); right: calc(var(--card-far) + 12px); z-index: 60; display: flex; justify-content: center; pointer-events: none; }
+.dots[data-side="right"] .toast-slot { left: calc(var(--card-far) + 12px); right: calc(var(--card-left) + 12px); }
+.dots .toast-pill { display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-height: 46px; max-width: 520px; padding: 6px 7px 6px 20px; border-radius: 23px; background: var(--turned); box-shadow: 0 10px 30px light-dark(rgb(0 0 0 / 26%), rgb(0 0 0 / 60%)); color: var(--on-turned); font: 550 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.dots .toast-text { min-width: 0; padding: 5px 0; }
+.dots .toast-pill .toast-text:last-child { padding-right: 13px; }
+.dots .toast-pill .toast-action { flex: none; min-height: 32px; padding: 4px 16px; border-radius: 16px; background: var(--on-turned); color: var(--turned); font: inherit; font-weight: 650; cursor: default; pointer-events: auto; }
+.dots .toast-pill .toast-action:hover { background: color-mix(in srgb, var(--on-turned) 84%, var(--turned)); }
+.dots .toast-pill .toast-action:active { background: var(--lit); color: var(--on-lit); }
+.dots .toast-pill .toast-action:focus-visible { outline: 2px solid var(--on-turned); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .dots .toast-pill { animation: dots-rise 220ms var(--d-out); } }

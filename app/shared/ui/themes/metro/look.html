@@ -1,0 +1,9 @@
+<!-- part: controls -->
+<!-- (The window's buttons: three flat squares with thin signs, always there; close in the corner.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 9.5H10.5"/></svg></button>
+  <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M1.5 1.5H10.5V10.5H1.5Z"/><path class="shrink" d="M1.5 4H8V10.5H1.5ZM4 4V1.5H10.5V8H8"/></svg></button>
+  <button class="window-button window-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5 10.5 10.5M10.5 1.5 1.5 10.5"/></svg></button>
+</m-window-controls>
+<!-- part: space -->
+<span class="look-pivot" aria-hidden="true"><m-for each="spaces" as="p"><button tabindex="-1" m-class:active="{{p.active}}" m-attr:aria-label="{{p.label}}" m-action="space.switch" m-arg="{{p.id}}" m-drop="space">{{p.name}}</button></m-for></span>

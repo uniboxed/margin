@@ -1,0 +1,34 @@
+/* The player: a wide live tile over the application bar, its picture the tile's whole left end. */
+.metro .mini-player { --art: clamp(0px, calc((var(--width) - 190px) * 56), 56px); position: relative; z-index: 4; flex: none; height: 56px; margin: 0 calc(-1 * var(--pad)); color: #fff; }
+.metro .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(224px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.metro .mini-card { position: relative; flex: none; height: 56px; background: var(--fill); }
+.metro .mini-card + .mini-card { border-bottom: 1px solid rgb(255 255 255 / 30%); }
+.metro .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; }
+.metro .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
+/* (More than one: a strip of each behind it over the tile.) */
+.metro .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 4px; background: color-mix(in srgb, var(--fill) 68%, #000); }
+.metro .mini-info { position: absolute; inset: 0 34px auto 0; display: block; height: 26px; overflow: visible; padding: 0; text-align: left; color: inherit; }
+.metro .mini-info:hover .mini-title { text-decoration: underline 1px; text-underline-offset: 3px; }
+.metro .mini-art { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: var(--art); height: 56px; overflow: hidden; border-radius: 0; object-fit: cover; background: rgb(0 0 0 / 22%); }
+.metro .mini-art.small { padding: 14px calc(var(--art) * .25); object-fit: contain; }
+.metro .mini-art.letter { color: #fff; font-size: 30px; font-weight: 300; }
+.metro .mini-text { position: absolute; left: max(var(--pad), calc(var(--art) + 10px)); right: 0; top: 4px; display: flex; gap: 6px; align-items: baseline; overflow: hidden; text-transform: lowercase; }
+.metro .mini-title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 400; line-height: 1.4; }
+.metro .mini-sub { flex: 1 4 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 1.615; }
+.metro .mini-controls { position: absolute; left: max(9px, calc(var(--art) + 5px)); right: 6px; bottom: 2px; display: flex; gap: 6px; }
+.metro :is(.mini-btn, .mini-dismiss) { position: relative; display: grid; place-items: center; flex: 0 1 30px; width: 30px; height: 28px; padding: 0; border-radius: 0; color: #fff; }
+.metro .mini-volume { margin-left: auto; }
+.metro .mini-btn svg.k-i { width: 20px; height: 20px; }
+.metro .mini-dismiss { position: absolute; top: 1px; right: 6px; height: 26px; visibility: hidden; }
+.metro .mini-dismiss svg.k-i { width: 16px; height: 16px; }
+.metro .mini-card:is(:hover, :has(:focus-visible)) .mini-dismiss { visibility: visible; }
+.metro :is(.mini-btn, .mini-dismiss):enabled:hover { background: rgb(0 0 0 / 22%); }
+.metro :is(.mini-btn, .mini-dismiss):enabled:active { background: #fff; color: var(--fill); }
+.metro .mini-player button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.metro .mini-btn:disabled { opacity: .4; pointer-events: none; }
+.metro .mini-card.paused .mini-art { filter: saturate(.3); }
+.metro .mini-btn:not(.muted) .k-off, .metro .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.metro.creating .margin-sidebar .mini-player { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro .mini-player:is(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { animation: metro-rise 200ms var(--metro-out); }
+}

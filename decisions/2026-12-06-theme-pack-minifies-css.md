@@ -3,8 +3,8 @@
 Arcadia's readable theme.css was 12 bytes under the sanitizer's 256 KB (`LIMITS.cssBytes`) after the preview card's
 grow. Margin ships its built-ins minified (2026-12-01, `scripts/build.ts` `builtinThemeCss`), but `npm run theme:pack`
 and the checks that pack a built-in (the theme store's cheap check, the reader's round trip, the security suite)
-measured the source as written. One more rule in Arcadia would have failed all of them. Tirth chose to minify at
-packing over cutting Arcadia's comments (2026-12-06).
+measured the source as written. One more rule in Arcadia would have failed all of them. So the CSS is minified at
+packing, rather than Arcadia's comments cut (2026-12-06).
 
 - **`npm run theme:pack`** (`scripts/pack-theme.ts`) packs theme.css minified with the build's minifier
   (`minifyThemeCss`). The folder keeps its copy as written, and the command says the sizes.

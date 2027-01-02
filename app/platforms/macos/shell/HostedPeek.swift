@@ -1,5 +1,5 @@
-// The preview card and Quick Tab in Margin.app (docs/PEEK-SPLIT.md §2, §3; DECISIONS.md "Peek and Little Arc in
-// Margin.app", their first names), on the several-visible-hosts foundation (§1: HostedSession.setLayout, HostEngine.setLayout).
+// The preview card and Quick Tab in Margin.app (docs/PEEK-SPLIT.md §2, §3; DECISIONS.md "The preview card and Quick Tab
+// in Margin.app"), on the several-visible-hosts foundation (§1: HostedSession.setLayout, HostEngine.setLayout).
 //
 // - A card is a profile's card window (`safari:<profile>#card`, the engine's `requestRoleWindow(.card)`: opened by the
 //   copy at the card's address, never Safari's empty new-tab page, whose address field keeps Safari's toolbar down)
@@ -59,17 +59,11 @@ struct PeekCard: Equatable {
 }
 
 extension HostedSession {
-    static let cardPrefix = "card:"
     static let cardIdle = 15 * 60.0 // (the core's CARD_IDLE: the tests move their clock past it)
-    static func cardItem(_ profile: String) -> String { cardPrefix + profile }
 
     // Margin's default card rect in a page area (a theme with no `<m-preview-page>`): the core's session/card.rs
     // `default_card_rect` (centred, 8% each side and 7% above and below at most, its page under a 52 pt bar).
     nonisolated static func defaultCardRect(page: CGRect) -> CGRect { CGRect(margin_card_default_rect(page.marginRect)) }
-
-    // An item that's a pin's or a favorite's tab (the library's `pinnedBy`, `favoriteId`): its page's links to other
-    // sites open in a card (auto-preview, settings.autoPeekPins), told to the copy with each hostShow. The core's.
-    func pinnedOrFavorite(_ item: String) -> Bool { core.pinned(item) }
 
     // ---- the copy's word (Shell.swift routes its pushes here): the core's ----
 
@@ -92,18 +86,8 @@ extension HostedSession {
         peek("quickTabGo", ["window": windowId ?? NSNull(), "url": url, "space": spaceId ?? NSNull()])
     }
 
-    // The card in window `windowId` closed (or Quick Tab's field): the page told first unless it closed it itself
-    // (`tellPage` false). False: no card there.
-    @discardableResult func closeCard(windowId: Int?, why: String, tellPage: Bool = true) -> Bool {
-        peek("close", ["window": windowId ?? NSNull(), "why": why, "tellPage": tellPage]) as? Bool == true
-    }
-    // ⌘W in window `windowId`: the card there, or Quick Tab's field, closed; never the item under it. False: neither.
-    func closeCardForKey(windowId: Int?) -> Bool { peek("closeForKey", ["window": windowId ?? NSNull()]) as? Bool == true }
-
     // ---- the card windows' own lives: the core's ----
 
-    // A host gone: a card window's card forgotten; a profile's main window's: its card window closed with it.
-    func cardHostGone(_ id: HostID) { peek("hostGone", ["host": id.raw]) }
     // Card windows not used for `cardIdle` (parked, no card open): closed (the shell's poll, through the sweep).
     func closeIdleCards() { peek("idle") }
     // The page's <m-preview-page> moved (a resize, another theme): the card laid out there again.

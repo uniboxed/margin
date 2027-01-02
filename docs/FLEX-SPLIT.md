@@ -1,9 +1,15 @@
 # Flexible split view
 
-Tirth's ask (2026-11-28), after the prototype: three changes to the split view (docs/PEEK-SPLIT.md §4, §4b), in
+**Built, all four steps (2026-11-28); kept as written.** Still holds: how a pane opens (step 1), dropping a row (as step 3 has
+it: step 2's `between` and split of four are gone), the tree, the layouts and the keys. History: `panesFit` (it's `treeMin`),
+the others folding as a pane opens (they only get narrower), and how a window is cut (`layout::cut`, `host/model/panes.rs`):
+it lies from its pane's top left corner (`docs/WINDOWED-HOSTING.md`).
+
+Asked for (2026-11-28), after the prototype: three changes to the split view (docs/PEEK-SPLIT.md §4, §4b), in
 this order.
 
-1. **A pane opens to fit its app, by its arrow** (changed 2026-11-28, Tirth: never by itself). A pane narrower or
+1. **A pane opens to fit its app, by its arrow** (changed 2026-11-28: never by itself; one exception since
+   2026-12-26, a Chrome or Edge page for as long as an extension's panel is open in it: `paneOpens`). A pane narrower or
    lower than its app has an arrow on the edge it's cut at; pressed, the pane opens to its app's minimum and the
    others just get narrower. Pressed again, the split is back at its sizes. (First built as hover-to-open with the
    others folded into blurred cards; see "Before: hover and folded cards" below.)
@@ -33,6 +39,8 @@ attributes and Margin's own elements, styled by CSS.
 - The opened pane gets its app's minimum along each node's axis on its way from the root, capped at the room less
   each other kid's floor (`floorOf`: PANE_FLOOR's 220, a node's own panes and gaps, a Safari pane's band).
 - The others share what's left by their sizes now. None goes below its floor: they just get narrower, nothing folds.
+- In a window too small for every floor (a split made in a larger one) the others keep a strip each instead (`openFloors`, 64 pt), so
+  the one opened is as good as alone and any other is one press of its own arrow away.
 - A pane that already fits, or whose neighbours are at their floors already, has nothing to open: no arrow.
 - The ratios are never saved. A divider dragged while a pane is open saves the sizes shown then and ends the open
   state.
@@ -52,6 +60,9 @@ attributes and Margin's own elements, styled by CSS.
 
 ### The motion
 
+**In Margin.app since 2026-12-24 it opens in one step**, the windows placed behind the held screen: they can't follow frame by frame.
+Its arrow is on the right or the bottom, where the window is cut now (`docs/WINDOWED-HOSTING.md`). What follows holds elsewhere.
+
 The split moves from its sizes to the new ones over `EXPAND_TIME` (0.2 s, eased out), one frame each, through the
 divider drag's own path: `split.resizing` on, the page measured each frame, the windows following live, then off.
 The opened pane's window was cut at its minimum and now gets its box; the others' windows are cut at their minimums
@@ -60,7 +71,7 @@ where they're narrower (`layout::cut`, `tucked_order`), with their own arrows.
 ### Before: hover and folded cards (built 2026-11-28, replaced the same day)
 
 The pane under the pointer opened after 0.3 s (or at a press, or on click by a setting), and the others folded into
-64 pt cards over their app's window blurred by Margin.app. Tirth found it opening by itself, unsteady, and the blur
+64 pt cards over their app's window blurred by Margin.app. It opened by itself, felt unsteady, and the blur was
 unwanted. Its native side (one behind-window blur per folded rect: margin-core's `PagePane::folded` and `Page::blurs`,
 `margin_page_blurs`, Margin.app's `WindowBlurView`) was removed the same evening (fix/dead-fullscreen-spaces).
 
@@ -93,12 +104,13 @@ Built 2026-11-28 on feat/split-drop.
 
 ### What a drop runs
 
-- **Which rows:** tab rows only (an open item, or a kept one): the rows Add to Split View is on. Only in Margin's own
+- **Which rows:** a tab's, a pin's or a favorite's, open or not: the rows Add to Split View is on. A pin leaves the
+  pinned area with its page (a split's pages are tabs; Undo pins it again); a favorite stays one. Only in Margin's own
   window with a window hosted in the page area. Never one of Margin's own pages, the item shown, or a pane of the
   split shown.
 - **The behavior:** the sidebar's drag (drag.ts) asks the split behavior over the page when no sidebar zone is under
   the pointer (`dropAt`). The behavior draws the mark, `<m-drop-zone m-kind>`: Margin's own element on the theme's
-  root, styled by the theme's CSS. A drop runs `split.drop` (behavior-only). It is refused with a toast when the
+  root, styled by the theme's CSS. A drop runs `split.drop`, for a pin `split.dropPin`, for a favorite `split.dropFavorite` (behavior-only). It is refused with a toast when the
   panes wouldn't fit at their least sizes (`refusesDrop`, the same room check as an add).
 - **The library:** `split.drop` asks the library's `addToSplit` with three more fields, in both copies (library.ts
   over model.ts, and margin-core's port; the shared vectors re-recorded):
@@ -118,7 +130,7 @@ A drag that starts on Margin's sidebar stays Margin's while the button is held:
 
 So the page sees the drag over the hosted windows' holes. No native code changes. Two things the real screen showed:
 
-- **A press switches** (Arc's, behaviors/press.ts): pressing a row shows its tab at once, so the page under the drag
+- **A press switches** (behaviors/press.ts): pressing a row shows its tab at once, so the page under the drag
   was the dragged tab itself, with nothing to drop beside. The first time the drag reaches the page, the press's
   switch is undone (`switchBack`): the tab or split shown before the press comes back, and the row drops beside or
   into it. A click, and a drag within the sidebar, are as before.
@@ -186,7 +198,7 @@ Built 2026-11-28 on feat/split-tree.
 ### Asked, then decided
 
 A split keeps only as many panes as fit at their least sizes. Holding more, with the rest folded, would put a middle
-pane's window over its neighbours'. Tirth asked to finish everything; this is the conservative choice, and changing it
+pane's window over its neighbours'. This is the conservative choice, and changing it
 later is a room-check change.
 
 ### Tests
@@ -216,7 +228,7 @@ Built 2026-11-28 on feat/split-moves.
 - **The library's `arrangeSplit`** (`splitId`, `preset`, `main`) applies it to the split's panes, in both copies and the
   extension's handlers, then shows the split again. The vectors were re-recorded.
 - **The split's menu** (a pane's row) offers them from three panes: Arrange in Columns, in Rows, in a Grid, and Make
-  This the Main Pane. `split.arrange` is behavior-only.
+  This the Main Pane, the one it's in marked (since 2026-12-28), each with its own icon. `split.arrange` is behavior-only.
 
 ### Keys (Margin.app's hot keys, margin-core's commands)
 

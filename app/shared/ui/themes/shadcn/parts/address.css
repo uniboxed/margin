@@ -1,0 +1,44 @@
+/* Where you are. In the header, a breadcrumb: the space, a chevron, the site; its tools are at the header's other end. */
+.shadcn .margin-sidebar .address-bar { position: relative; flex: none; height: 36px; margin-bottom: 4px; }
+.shadcn .margin-sidebar .address {
+  display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--field); color: var(--fg); box-shadow: var(--xs); font-size: 14px; font-weight: 400; text-align: left;
+}
+.shadcn .margin-sidebar .address:hover { background: var(--field-hover); }
+.shadcn .margin-sidebar .address:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
+.shadcn .margin-sidebar .address > * { pointer-events: none; }
+.shadcn .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .margin-sidebar .address .hint { color: var(--muted); }
+.shadcn .margin-sidebar .address svg.k-i { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.shadcn .margin-sidebar .address :is(.shadcn-crumb, .shadcn-sep) { display: none; }
+.shadcn .margin-sidebar .address-tools { position: absolute; top: 4px; right: 4px; display: flex; opacity: 0; visibility: hidden; transition: opacity 120ms ease-out, visibility 0s linear 120ms; }
+.shadcn .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; transition-delay: 0s; }
+.shadcn .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: var(--cover, 60px); }
+.shadcn .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--muted); }
+.shadcn .margin-sidebar .address-tool:hover { background: var(--hover); color: var(--fg); }
+.shadcn .margin-sidebar .address-tool:active { background: var(--press); }
+.shadcn .margin-sidebar .address-tool:focus-visible, .shadcn m-site-tools button:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+.shadcn .margin-sidebar .address-tool svg.k-i { width: 16px; height: 16px; }
+.arcadia.shadcn m-site-tools button { border-radius: 6px; }
+.arcadia.shadcn m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--active); }
+.arcadia.shadcn[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 10px); }
+.arcadia.shadcn[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 36px); }
+.arcadia.shadcn[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }
+.arcadia.shadcn[m-site-tools] .address-bar .address-tool.site { display: none; }
+.arcadia.shadcn.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar { display: none; }
+@media (prefers-reduced-motion: reduce) { .shadcn .margin-sidebar .address-tools { transition: none; } }
+
+/* The header. (The bar's own box takes no presses: the window's dragged between its two ends.) */
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar { pointer-events: none; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar > * { pointer-events: auto; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar::before { content: ""; position: absolute; left: -7px; top: 8px; width: 1px; height: 16px; background: var(--k-line); }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar .address { gap: 6px; width: min(100%, var(--k-crumbs)); padding: 0 8px; border: 0; background: none; box-shadow: none; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar .address:hover { background: var(--hover); }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address:has(.shadcn-crumb:not(.iconless, .m-swap-gone)) :is(.shadcn-crumb:not(.iconless), .shadcn-sep) { display: block; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address .shadcn-find { display: none; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address svg.shadcn-sep { width: 14px; height: 14px; }
+.shadcn .margin-sidebar .address .shadcn-crumb { flex: 0 1 auto; max-width: 40%; overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-tools { top: 2px; right: 0; opacity: 1; visibility: visible; }
+.arcadia.shadcn[m-site-tools]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }
+/* (A narrow window: the two ends meet, and the tools are over the words' own box.) */
+@media (max-width: 760px) { .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width, 28px) + 36px); } }

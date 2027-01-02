@@ -54,12 +54,12 @@ pub struct Case {
 #[derive(Clone, Debug)]
 pub struct Step {
     pub kind: Kind,
-    /// The answer differs where addresses are parsed: this is the browsers' (library.ts in Node with `URL`, Tirth's
-    /// answer 11); Margin.app's JavaScriptCore (a bare JSContext, no `URL`) answers otherwise.
+    /// The answer differs where addresses are parsed: this is the browsers' (library.ts in Node with `URL`:
+    /// docs/CORE-REFACTOR.md, answer 11); Margin.app's JavaScriptCore (a bare JSContext, no `URL`) answers otherwise.
     pub url: bool,
     /// Node's answer differs; this is JavaScriptCore's (`"engine": "jsc"`).
     pub jsc_only: bool,
-    /// library.ts's answer held half an emoji (a cut through a surrogate pair): dropped here, Tirth's answer 3.
+    /// library.ts's answer held half an emoji (a cut through a surrogate pair): dropped here, answer 3.
     pub cut: bool,
 }
 
@@ -544,7 +544,7 @@ pub fn run_entry(compare: &dyn crate::library::js::LocaleCompare) -> BTreeMap<&'
     report.checked
 }
 
-/// The core's tests' stand-in for the system's sorter (Tirth, 2026-11-23: the platform hands the core its
+/// The core's tests' stand-in for the system's sorter (2026-11-23: the platform hands the core its
 /// comparator; the Mac's tests pin libicucore's): ICU's root collation on ASCII, as JavaScriptCore answers it (js.json's
 /// `asciiOrder`, its recorded order of the 95 printable characters), three levels as ICU compares them: every
 /// character's primary weight first (a letter's two cases one weight; the controls but tab to return ignorable, as

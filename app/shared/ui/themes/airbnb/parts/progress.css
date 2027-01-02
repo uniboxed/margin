@@ -1,0 +1,28 @@
+/* A page loading: a thin line, red going to pink-red, that runs along the header's foot. */
+.airbnb .loader { position: absolute; left: 0; right: 0; height: 3px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms linear, visibility 0s linear 200ms; }
+.arcadia.airbnb:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -3px; }
+.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 0; left: 24px; right: 24px; border-radius: 2px; }
+.arcadia.airbnb.loading .loader { opacity: 1; visibility: visible; transition: opacity 120ms linear; }
+.airbnb .loader-bar { position: absolute; inset: 0; border-radius: 2px; background: var(--a-main); transform-origin: 0 50%; }
+.arcadia.airbnb.loading .loader-bar { animation: airbnb-load 1.5s cubic-bezier(.45, .05, .35, 1) infinite; }
+@keyframes airbnb-load { 0% { transform: translateX(-60%) scaleX(.6); } 100% { transform: translateX(100%) scaleX(.6); } }
+/* The trackpad's pull to refresh, and back and forward: a round white button, a ring filling with the fingers; black once it's far enough. */
+.airbnb .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--a-raised); color: var(--a-ink); box-shadow: var(--a-lift-2); pointer-events: none; }
+.airbnb .gesture::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(currentColor calc(var(--g) * 360deg), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+.arcadia.airbnb .gesture svg.k-i { width: 20px; height: 20px; }
+.airbnb .gesture.pull { top: calc(18px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 24px); transform: translateY(calc((var(--g) - 1) * 40px)) scale(calc(.6 + var(--g) * .4)); }
+.airbnb .gesture.pull svg { transform: rotate(calc(var(--g) * 300deg)); }
+.airbnb .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 24px); }
+.airbnb .gesture.swipe.back { left: calc(18px + var(--gesture-left, 0px)); transform: translateX(calc((var(--g) - 1) * 40px)) scale(calc(.6 + var(--g) * .4)); }
+.airbnb .gesture.swipe.forward { right: calc(18px + var(--gesture-right, 0px)); transform: translateX(calc((1 - var(--g)) * 40px)) scale(calc(.6 + var(--g) * .4)); }
+.airbnb .gesture.swipe.forward svg { scale: -1 1; }
+.airbnb .gesture.armed { background: var(--a-black); color: var(--a-on-black); }
+.airbnb .gesture.armed::before { content: none; }
+.airbnb .gesture.done { opacity: 0; transition: opacity 180ms linear 140ms; }
+.airbnb .gesture.leaving { opacity: 0; transition: opacity 160ms linear; }
+.airbnb .gesture.pull.done svg { animation: airbnb-round 700ms linear infinite; }
+@keyframes airbnb-round { to { transform: rotate(660deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .arcadia.airbnb.loading .loader-bar { animation: none; }
+  .airbnb .gesture, .airbnb .gesture svg { animation: none !important; transition: none; }
+}

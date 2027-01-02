@@ -1,0 +1,193 @@
+/* Pixel: a calm 8-bit game's menu screen (DESIGN.md: the grid, the type, what each part is modelled on). A head-up line at
+   the top with the window's buttons, the address and the favorites in item slots; under it a menu window with a double edge,
+   the space's name on a plate over its frame and a ▶ beside the tab in front; at the bottom the spaces on a small map with
+   hills in the space's color. Cream paper by day, a violet night with white-edged windows. Frames and headings are drawn in
+   dots of 2 pt, words and icons in dots of 1.5; what moves, moves in steps. */
+.arcadia.pixel {
+  --space-default: #00e436;
+  --k-font: "Ark Pixel", ui-monospace, monospace;
+  --tiny: "Press Start 2P", "Ark Pixel", ui-monospace, monospace;
+  --k-tint: 0%;
+  --k-base-light: #f3eee2;
+  --k-base-dark: #1d1b36;
+  --dots: light-dark(rgba(43, 35, 64, .11), rgba(255, 255, 255, .06));
+  --k-accent: light-dark(#2b2340, #ffffff);
+  --k-own: 62%;
+  --k-fg: light-dark(#2b2340, #eceaf7);
+  --k-muted: light-dark(#655d7b, #aba7cf);
+  --k-hover: light-dark(rgb(43 35 64 / 7%), rgb(255 255 255 / 8%));
+  --k-press: light-dark(rgb(43 35 64 / 13%), rgb(255 255 255 / 14%));
+  --k-line: light-dark(#d5cbb8, #3b376b);
+  --k-field: light-dark(#fffdf6, #121029);
+  --k-field-hover: light-dark(#ffffff, #1a1738);
+  /* A window of the menu: its paper, its edge, the second line inside it. */
+  --win: light-dark(#fffdf6, #151331);
+  --edge-ink: light-dark(#2b2340, #5a549a);
+  --inner: light-dark(#d5cbb8, #3b376b);
+  --slot: light-dark(#e7dfcd, #15132e);
+  --k-surface: light-dark(#fffdf6, #151240);
+  --k-surface-fg: light-dark(#2b2340, #f3f1fb);
+  --k-surface-muted: light-dark(#655d7b, #b3afd6);
+  --k-surface-line: light-dark(#ddd4c2, #38346b);
+  --k-select: light-dark(#f1e9d6, #2c2866);
+  --k-page: light-dark(#f7f2e6, #15132c);
+  --k-page-card: light-dark(#fffdf6, #1d1a3c);
+  /* An edge is 2 pt on each side and none at the corners, which is what cuts them. */
+  --edge: 0 -2px 0 var(--edge-ink), 0 2px 0 var(--edge-ink), -2px 0 0 var(--edge-ink), 2px 0 0 var(--edge-ink);
+  /* What floats: a dialogue box, a second line inside its edge (white at night, as those boxes were), a flat shade under it. */
+  --float-ink: light-dark(#2b2340, #0b0a1e);
+  --float-line: light-dark(#b9aed0, #f3f1fb);
+  --rim: light-dark(#2b2340, #d9d5ee);
+  --rimmed: 0 -2px 0 var(--rim), 0 2px 0 var(--rim), -2px 0 0 var(--rim), 2px 0 0 var(--rim);
+  --float-shade: light-dark(rgb(43 35 64 / 20%), rgb(0 0 0 / 38%));
+  --box: 0 -2px 0 var(--float-ink), 0 2px 0 var(--float-ink), -2px 0 0 var(--float-ink), 2px 0 0 var(--float-ink), inset 0 0 0 2px var(--k-surface), inset 0 0 0 4px var(--float-line);
+  --lift: 4px 6px 0 2px var(--float-shade);
+  --k-shadow: 0 -2px 0 var(--float-ink), 0 2px 0 var(--float-ink), -2px 0 0 var(--float-ink), 2px 0 0 var(--float-ink), 4px 6px 0 2px var(--float-shade);
+  --k-active-shadow: none;
+  --pane-shadow: var(--edge);
+  /* A key to press: its face, a lip of 3 pt under it that goes when it's down. */
+  --key: light-dark(#f1e9d6, #2c2866);
+  --key-lip: inset 0 -3px 0 light-dark(rgb(43 35 64 / 16%), rgb(0 0 0 / 34%));
+  --k-row: 32px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --k-switch: 52px;
+  --k-switch-r: 0px;
+  --k-off: var(--slot);
+  --k-off-edge: inset 0 0 0 2px var(--edge-ink);
+  --k-on: var(--plate);
+  --k-on-edge: inset 0 0 0 2px var(--edge-ink);
+  --k-knob-shadow: none;
+  --k-size: 15px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-row-pad: 10px;
+  --k-icon-gap: 8px;
+  --k-mark: 18px;
+  --k-mark-s: 12px;
+  --k-mark-menu: 18px;
+  --k-tile: 40px;
+  --k-tile-gap: 8px;
+  --pad: 12px; --buttons-top: 10px;
+  --frame-inset: 12px;
+  --frame-radius: 0px;
+  --float-inset: 12px;
+  --float-radius: 0px;
+  /* The ▶, in dots of 2 pt. */
+  --point: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 8px 6px, 8px 8px, 6px 8px, 6px 10px, 4px 10px, 4px 12px, 2px 12px, 2px 14px, 0 14px);
+  /* A checkerboard of 2 pt dots in the element's color: shade as it was drawn with four colors to spend. */
+  --dither: repeating-conic-gradient(currentColor 0 25%, transparent 0 50%) 0 0 / 4px 4px;
+  /* The same for what Margin draws itself (themes/README.md): its panels, and its windows outside the page. */
+  --own-paper: var(--k-surface);
+  --own-ink: var(--k-surface-fg);
+  --own-line: var(--k-surface-line);
+  --own-surface: light-dark(#ffffff, #221e54);
+  --own-key: var(--read);
+  --own-on-key: light-dark(#ffffff, #0b0a1e);
+  --own-lift: var(--edge);
+  --own-r: 0px;
+  --own-edge: 2px solid var(--rim);
+  --own-font: var(--k-font);
+  --own-button: var(--key);
+  --own-on-button: var(--k-surface-fg);
+  --own-main: var(--plate);
+  --own-on-main: #ffffff;
+  --own-button-r: 0px;
+  --own-button-edge: 0;
+  --own-bar: light-dark(#2b2340, #3a3478);
+  --own-on-bar: #ffffff;
+  --own-hi: light-dark(#ffffff, #5a549a);
+  --own-lo: light-dark(#b9aed0, #0b0a1e);
+  /* A chosen thing in the space's own color, a list's arrow, a check, shade inside what's sunken. */
+  --main-lip: inset 0 -3px 0 rgb(0 0 0 / 26%);
+  --sunken: inset 0 0 0 2px var(--edge-ink), inset 0 5px 0 light-dark(rgb(43 35 64 / 8%), rgb(0 0 0 / 34%));
+  --down-arrow: linear-gradient(var(--k-surface-fg), var(--k-surface-fg)) calc(100% - 10px) 11px / 10px 2px no-repeat, linear-gradient(var(--k-surface-fg), var(--k-surface-fg)) calc(100% - 12px) 13px / 6px 2px no-repeat, linear-gradient(var(--k-surface-fg), var(--k-surface-fg)) calc(100% - 14px) 15px / 2px 2px no-repeat;
+  font-synthesis: none;
+  font-variant-ligatures: none;
+}
+/* What's mixed from the space's color, said again for the copy of a space sliding in, which has its own: the plate (dark
+   enough for white words; a chosen key too), the ▶ (dark enough by day on a yellow space), words in
+   that color, the rows' washes. */
+.arcadia.pixel, .arcadia.pixel .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
+  --plate: oklch(from var(--space-color) min(l, .5) min(c, .16) h);
+  --tip: light-dark(oklch(from var(--accent) min(l, .62) c h), var(--accent));
+  --read: light-dark(oklch(from var(--accent) min(l, .5) min(c, .16) h), oklch(from var(--accent) max(l, .72) c h));
+  --k-active: color-mix(in srgb, var(--accent) 22%, var(--win));
+  --k-behind: color-mix(in srgb, var(--accent) 9%, var(--win));
+}
+@media (prefers-contrast: more) {
+  .arcadia.pixel { --edge-ink: light-dark(#000000, #ffffff); --inner: light-dark(#2b2340, #eceaf7); --k-active: color-mix(in srgb, var(--accent) 32%, var(--win)); }
+}
+/* The icons' second colors, from a console's sixteen. */
+.pixel .k-2 { fill: light-dark(#fffdf6, #5a549a); }
+.pixel .k-gold { fill: #ffa300; }
+.pixel .k-blue { fill: #29adff; }
+.pixel .k-red { fill: #ff004d; }
+.pixel .k-green { fill: #00b543; }
+.pixel .k-pink { fill: #ff77a8; }
+.pixel .k-peach { fill: #ffccaa; }
+.arcadia.pixel svg.k-i { shape-rendering: crispEdges; }
+.pixel .avatar { border-radius: 0; }
+.arcadia.pixel .margin-sidebar .m-renaming { --mark: var(--k-fg); --mark-fg: light-dark(#ffffff, #1d1b36); }
+.arcadia.pixel .margin-sidebar .px-plate .m-renaming { --mark: #ffffff; --mark-fg: #2b2340; }
+.arcadia.pixel :is(input, textarea)::selection { background: var(--accent); color: var(--on-accent); }
+
+@keyframes pixel-blink { 50% { opacity: 0; } }
+/* A window comes: from three dots above, never scaled, and seen at once (`steps(3, start)`), so what's in it can be
+   pressed from its first frame. */
+@keyframes pixel-open { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes pixel-show { from { opacity: 0; } }
+@keyframes pixel-hide { to { opacity: 0; } }
+@keyframes pixel-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+@keyframes pixel-drop { 50% { transform: translateY(2px); } }
+@keyframes pixel-hop { 50% { transform: translateY(-2px); } }
+
+/* What Margin draws itself, all of it: windows with a second line inside their edge, keys with a lip, what's written in
+   sunken, a chosen thing in the space's color. */
+@layer margin-controls {
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  select { appearance: none; min-height: 28px; padding: 0 28px 2px 10px; border: 0; border-radius: 0; background: var(--down-arrow), var(--key); box-shadow: var(--key-lip); color: var(--k-surface-fg); font: 400 15px/20px var(--k-font); }
+  select:hover { background: var(--down-arrow), color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
+  input[type="checkbox"] { appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border-radius: 0; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--edge-ink); }
+  input[type="checkbox"]:checked { background: linear-gradient(var(--plate), var(--plate)) 50% / 8px 8px no-repeat, var(--k-field); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="range"] { appearance: none; height: 24px; background: repeating-linear-gradient(90deg, var(--edge-ink) 0 4px, transparent 4px 8px) 0 50% / 100% 4px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 12px; height: 20px; border: 0; border-radius: 0; background: var(--plate); box-shadow: inset 0 0 0 2px var(--edge-ink), inset 0 0 0 4px rgb(255 255 255 / 30%); }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { min-height: 28px; border: 0; border-radius: 0; background: linear-gradient(var(--edge-ink), var(--edge-ink)) 50% / 4px 100% no-repeat; }
+}
+@layer margin-panels {
+  svg.k-i { shape-rendering: crispEdges; }
+  .k-2 { fill: light-dark(#fffdf6, #5a549a); }
+  .k-gold { fill: #ffa300; }
+  .k-blue { fill: #29adff; }
+  .k-red { fill: #ff004d; }
+  .k-green { fill: #00b543; }
+  .k-pink { fill: #ff77a8; }
+  .k-peach { fill: #ffccaa; }
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-field, .ui-select, .ui-row, .ui-list, .ui-card { border-radius: 0; }
+  .ui-window { border: 0; background: var(--k-surface); box-shadow: var(--box), var(--lift); color: var(--k-surface-fg); }
+  .ui-bar { border: 0; background: none; color: inherit; }
+  .ui-title { color: inherit; font: 400 20px/26px var(--k-font); letter-spacing: 0; }
+  .ui-heading { color: var(--k-surface-muted); font: 400 8px/12px var(--tiny); text-transform: uppercase; opacity: 1; }
+  .ui-button { min-height: 28px; padding: 0 10px 3px; border: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-surface-fg); font: 400 15px/20px var(--k-font); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
+  .ui-button:enabled:active { box-shadow: none; transform: translateY(2px); }
+  .ui-link { color: var(--read); }
+  .ui-main { background: var(--plate); box-shadow: var(--main-lip); color: #fff; }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+  .ui-danger { color: light-dark(#b0133a, #ff8fa8); }
+  .ui-tab { font: 400 15px/20px var(--k-font); }
+  .ui-tab.ui-on { background: var(--plate); box-shadow: var(--main-lip); color: #fff; }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: var(--k-select); }
+  .ui-tool:enabled:active, .ui-close:active { transform: translateY(2px); }
+  .ui-field { min-height: 30px; border: 0; background: var(--k-field); box-shadow: var(--sunken); color: var(--k-surface-fg); caret-color: var(--accent); font: 400 15px/20px var(--k-font); }
+  .ui-field:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--accent); }
+  .ui-row { font: 400 15px/20px var(--k-font); }
+  .ui-note { color: var(--k-surface-muted); font: 400 15px/20px var(--k-font); opacity: 1; }
+  .ui-foot { border: 0; background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 4px, transparent 4px 8px) 0 0 / 100% 2px no-repeat; }
+  .ui-close:focus-visible, .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}

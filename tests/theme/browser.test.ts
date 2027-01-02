@@ -2,7 +2,7 @@
 // (Safari's engine) and Chromium, headless, on a blank page with every
 // network request intercepted and refused. `npm run test:theme`.
 //
-// - Neubrutalism loads from its sanitized package and renders 200 tabs;
+// - the theme kit's example loads from its sanitized package and renders 200 tabs;
 // - updates are keyed and minimal (a MutationObserver counts every change);
 // - real clicks dispatch checked actions;
 // - <m-page> reports its insets and radius;
@@ -44,19 +44,19 @@ for (const [name, engine] of ENGINES) {
     try {
       const { page, seen, context } = await open(browser);
 
-      await t.test('Neubrutalism loads from its sanitized package: nothing removed, fonts from bundled bytes', async () => {
-        const r = await page.evaluate((p) => T.loadNeo(p), pkg);
+      await t.test('the theme kit\'s example loads from its sanitized package: nothing removed, fonts from bundled bytes', async () => {
+        const r = await page.evaluate((p) => T.loadExample(p), pkg);
         assert.equal(r.ok, true);
         assert.deepEqual(r.removed, []);
-        assert.deepEqual(r.fonts, [true, true], 'Archivo Black and Space Grotesk are ready');
+        assert.deepEqual(r.fonts, [true, true], 'Press Start 2P and Pixelify Sans are ready');
       });
 
       await t.test('renders the sidebar with 200 tabs, three spaces and the page slot', async () => {
-        await page.evaluate(() => T.mountNeo({}));
+        await page.evaluate(() => T.mountExample({}));
         assert.equal(await page.evaluate(() => T.count('.tab')), 200);
         assert.equal(await page.evaluate(() => T.count('.chip')), 3);
         assert.deepEqual(await page.evaluate(() => T.text('.space-name')), ['Personal']);
-        assert.deepEqual(await page.evaluate(() => T.text('.space-count')), ['200 tabs']);
+        assert.deepEqual(await page.evaluate(() => T.text('.space-head .count')), ['×200']);
         assert.equal(await page.evaluate(() => T.count('m-page')), 1);
         assert.equal(await page.evaluate(() => T.count('[m-action], [m-arg], m-for, m-if, m-else')), 0, 'no template syntax left in the DOM');
       });
@@ -66,14 +66,14 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await page.evaluate((i) => T.mutate('retitle', i, 'A new title'), id), { text: 1, attributes: ['title'], added: 0, removed: 0, moved: 0 }, 'one title: its text and its title attribute');
         // (A row of the tab list is three nodes, as a row of the pinned area is: its marker, its condition's anchor (a
         // tab or a split: `space.rows`) and its element; the two comments draw nothing. Only those rows' nodes change.)
-        assert.deepEqual(await page.evaluate(() => T.mutate('addTabs', 10)), { text: 1, attributes: [], added: 30, removed: 0, moved: 0 }, '10 rows and the tab count');
-        assert.deepEqual(await page.evaluate(() => T.mutate('removeTabs', 10)), { text: 1, attributes: [], added: 0, removed: 30, moved: 0 });
+        assert.deepEqual(await page.evaluate(() => T.mutate('addTabs', 10)), { text: 1, attributes: ['title'], added: 30, removed: 0, moved: 0 }, '10 rows and the tab count, with its title');
+        assert.deepEqual(await page.evaluate(() => T.mutate('removeTabs', 10)), { text: 1, attributes: ['title'], added: 0, removed: 30, moved: 0 });
         assert.deepEqual(await page.evaluate(() => T.mutate('moveTab', 0, 120)), { text: 0, attributes: [], added: 0, removed: 0, moved: 3 }, 'a reorder moves one row (its three nodes)');
         const ids = await page.evaluate(() => T.vmIds());
         // The window's active tab changes: old and new rows, and the address (its host, its label).
         assert.deepEqual(await page.evaluate((i) => T.mutate('activate', i), ids.today[1]), { text: 1, attributes: ['aria-label', 'class', 'class'], added: 0, removed: 0, moved: 0 }, 'old and new active rows, and the address');
-        assert.deepEqual(await page.evaluate((f) => T.mutate('toggleFolder', f), ids.folder), { text: 0, attributes: ['class', 'aria-expanded'], added: 0, removed: 1, moved: 0 }, 'folder closes: one subtree out');
-        assert.deepEqual(await page.evaluate((f) => T.mutate('toggleFolder', f), ids.folder), { text: 0, attributes: ['class', 'aria-expanded'], added: 1, removed: 0, moved: 0 }, 'and back');
+        assert.deepEqual(await page.evaluate((f) => T.mutate('toggleFolder', f), ids.folder), { text: 0, attributes: ['class', 'aria-expanded'], added: 0, removed: 60, moved: 0 }, 'folder closes: its 20 rows out');
+        assert.deepEqual(await page.evaluate((f) => T.mutate('toggleFolder', f), ids.folder), { text: 0, attributes: ['class', 'aria-expanded'], added: 60, removed: 0, moved: 0 }, 'and back');
         assert.equal(await page.evaluate(() => T.tag('.today .tab', 'first-row')), true);
         const away = await page.evaluate(() => T.mutate('switchSpace', 'work'));
         assert.ok(away.removed >= 170, 'Personal\'s rows leave');
@@ -88,7 +88,7 @@ for (const [name, engine] of ENGINES) {
       });
 
       await t.test('real clicks run checked actions; synthetic clicks do nothing', async () => {
-        await page.evaluate(() => { T.unmountAll(); T.mountNeo({}); });
+        await page.evaluate(() => { T.unmountAll(); T.mountExample({}); });
         const ids = await page.evaluate(() => T.vmIds());
         await page.click('.today .tab >> nth=2');
         await page.click('.chip >> nth=1');
@@ -99,11 +99,11 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(ran, [['tab.activate', ids.today[2]], ['space.switch', 'work'], ['folder.toggle', ids.folder], ['tab.new', undefined]]);
       });
 
-      await t.test('the runtime: Neubrutalism as a built-in theme, a mock host, real clicks', async () => {
+      await t.test('the runtime: the example\'s files, read as a built-in theme\'s are, a mock host, real clicks', async () => {
         await page.evaluate(() => T.unmountAll());
         const b = await page.evaluate((p) => T.loadBuiltin(p), pkg);
         assert.equal(b.ok, true);
-        assert.equal(b.id, 'neubrutalism');
+        assert.equal(b.id, 'my-theme');
         assert.deepEqual(b.read.slice(0, 3).sort(), ['theme.css', 'theme.html', 'theme.json'], 'theme.json, the template and the stylesheet');
         assert.equal(b.read.filter((f) => f.endsWith('.woff2')).length, 4, 'and the fonts it lists, nothing else');
         assert.deepEqual(b.fontErrors, []);
@@ -115,7 +115,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await page.evaluate(() => T.rtCount('[m-action], m-for, m-if')), 0);
         // The first layout, once a frame has gone by.
         await page.waitForFunction(() => T.rtLayouts().length > 0);
-        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 8, right: 12, bottom: 12, radius: 12, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' });
+        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 286, top: 8, right: 10, bottom: 10, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' });
 
         // A state change from the host: one title, one text node and its title attribute.
         const id = (await page.evaluate(() => T.rtTodayIds()))[0];
@@ -132,9 +132,10 @@ for (const [name, engine] of ENGINES) {
         const sentNow = async () => (await page.evaluate(() => T.rtSent())).filter(([type]) => !/^(sidebarScroll|setSidebarScroll)$/.test(type));
         await click('.today .tab', 2);
         await click('.chip', 1);
-        // (Its space slid in, as a swipe's, with Dia's feel since 2026-12-09: the clicks after it once it's in.)
+        // (Its space slid in, as a swipe's, with the quick feel since 2026-12-09: the clicks after it once it's in.)
         await page.waitForFunction(() => !T.rtClasses('[m-swipe="spaces"]')?.some((c) => c === 'm-swiping' || c === 'm-settling'));
         await click('.folder-head', 0);
+        await page.waitForFunction(() => T.rtSent().some(([type]) => type === 'setFolderOpen')); // (its name waits for a second press)
         await click('[aria-label="Back"]');
         await click('.clear');
         await click('[aria-label="Archive and library"]');
@@ -159,7 +160,7 @@ for (const [name, engine] of ENGINES) {
 
         // The palette: "New tab" opens it (local), a row runs its own request and closes it.
         await click('.new-tab');
-        assert.deepEqual(await page.evaluate(() => T.rtUi().palette), { open: true, query: '', selected: 0, newTab: true, selectAll: false });
+        assert.deepEqual(await page.evaluate(() => T.rtUi().palette), { open: true, query: '', selected: 0, newTab: true, selectAll: false, inPlace: null, by: 'tab.new' });
         assert.ok(await page.evaluate(() => T.rtCount('.palette-row')) > 3);
         await click('.palette-row', 1);
         assert.equal((await page.evaluate(() => T.rtUi().palette)).open, false);
@@ -182,17 +183,17 @@ for (const [name, engine] of ENGINES) {
 
         // The sidebar setting goes off in the state: the page's place follows, and is reported.
         await page.evaluate(() => T.rtSettings({ sidebarPinnedOpen: false }));
-        await page.waitForFunction(() => T.rtLayouts().at(-1)!.left === 12);
-        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 12, top: 8, right: 12, bottom: 12, radius: 12, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' });
+        await page.waitForFunction(() => T.rtLayouts().at(-1)!.left === 16);
+        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 16, top: 8, right: 10, bottom: 10, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' });
         assert.equal((await page.evaluate(() => T.rtVm())).sidebar, 'hidden');
         // And the window resized, in the document itself.
         await page.evaluate(() => T.mountRuntime({ container: 'document', width: 1280, height: 800 }));
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.waitForFunction(() => T.rtLayouts().some((l) => l.width === 1280));
-        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 8, right: 12, bottom: 12, radius: 12, width: 1280, height: 800, windowId: 1, mode: 'fullscreen' });
+        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 286, top: 8, right: 10, bottom: 10, radius: 0, width: 1280, height: 800, windowId: 1, mode: 'fullscreen' });
         await page.setViewportSize({ width: 1100, height: 700 });
         await page.waitForFunction(() => T.rtLayouts().some((l) => l.width === 1100));
-        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 8, right: 12, bottom: 12, radius: 12, width: 1100, height: 700, windowId: 1, mode: 'fullscreen' }, 'a resize is reported through the ResizeObserver');
+        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 286, top: 8, right: 10, bottom: 10, radius: 0, width: 1100, height: 700, windowId: 1, mode: 'fullscreen' }, 'a resize is reported through the ResizeObserver');
         await page.evaluate(() => T.unmountRuntime());
         await page.setViewportSize({ width: 1440, height: 900 });
       });
@@ -203,13 +204,13 @@ for (const [name, engine] of ENGINES) {
           await page.setViewportSize({ width, height });
           for (const container of ['shadow', 'document']) {
             for (const sidebar of ['open', 'hidden', 'peek']) {
-              await page.evaluate(({ w, h, c, s }) => { T.unmountAll(); T.mountNeo({ width: w, height: h, container: c }); if (s !== 'open') T.mutate('setSidebar', s); }, { w: width, h: height, c: container, s: sidebar });
+              await page.evaluate(({ w, h, c, s }) => { T.unmountAll(); T.mountExample({ width: w, height: h, container: c }); if (s !== 'open') T.mutate('setSidebar', s); }, { w: width, h: height, c: container, s: sidebar });
               const l = (await page.evaluate(() => T.layout()))!;
               rows.push({ size: `${width}×${height}`, container, sidebar, ...l.insets, radius: l.radius, outer: l.outer });
               assert.deepEqual(l.container, { width, height });
-              assert.deepEqual(l.insets, sidebar === 'open' ? { left: 278, top: 8, right: 12, bottom: 12 } : { left: 12, top: 8, right: 12, bottom: 12 }, `${width}×${height} ${container} ${sidebar}`);
-              assert.equal(l.radius, 12, 'inner radius: 14 px card, 2 px border');
-              assert.equal(l.outer.radius, 14);
+              assert.deepEqual(l.insets, sidebar === 'open' ? { left: 286, top: 8, right: 10, bottom: 10 } : { left: 16, top: 8, right: 10, bottom: 10 }, `${width}×${height} ${container} ${sidebar}`);
+              assert.equal(l.radius, 0, 'a square card');
+              assert.equal(l.outer.radius, 0);
             }
           }
         }

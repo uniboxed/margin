@@ -1,0 +1,8 @@
+  <!-- A page or an app on its way: its icon, Margin's words, and the thin line that runs. -->
+  <template m-part="page-loader">
+    <div class="opening" role="status">
+      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
+      <span class="opening-label">{{pageLoader.label}}</span>
+      <span class="opening-line" aria-hidden="true"><i></i></span>
+    </div>
+  </template>

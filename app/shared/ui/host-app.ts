@@ -35,8 +35,9 @@
 //   in the page area (`app.open`, its bundle id only);
 // - Margin's own window (docs/MARGIN-APP.md phase 2, app/platforms/macos/shell/MarginWindowController.swift):
 //   the hello's `host` is 'app-window' (`appWindow`): the UI is drawn in Margin's window, not over a
-//   browser's, its mode the window's own (windowed or full screen, from `windows`); where the theme
-//   draws the window's buttons and its drag regions go to the app (`chromeRects`, { op: 'chrome' }).
+//   browser's, its mode the window's own (windowed or full screen, from `windows`, which also says whether it's the
+//   one in front: `focused`); the theme draws the window's buttons (`perform('window.close')`, `window.minimize`,
+//   `window.fullscreen`), and its drag regions go to the app (`chromeRects`, { op: 'chrome' }).
 //   While the window hosts another app's window beside it (app/platforms/macos/shell/HostedSession.swift: Margin's
 //   window is then only its sidebar's tile in its full-screen Space, the page area a window of its own), the hello's
 //   `pageOutside` is true, and `{ type: 'pageOutside', on }` says when that changes: the UI is laid out with no page
@@ -57,12 +58,15 @@
 //   and `pageOpening`, and `{ type: 'pageState', state, label, bundleId }` (`pageState`: `shown`, the hosted window is
 //   in place and the page's place draws nothing; `loading`, an item is being opened or placed again, `label` its name:
 //   the card opaque with the loader, `bundleId` (the hello's `pageOpeningBundleId`) the app whose icon it shows, looked
-//   up in `apps`; `empty`, nothing to show). The runtime puts it on the theme's root
+//   up in `apps`; `outside` and `failed`, its card, with `why` (page-card.ts); `empty`, nothing to show). The runtime puts it on the theme's root
 //   (`m-page-state`, ui/runtime.ts).
 //
 // No browser API here: only the DOM and `post`.
-import type { Geometry, Host } from './host.ts';
+import { WHY_CODE } from './page-card.ts';
+import { checked as importRequest, type Push as ImportPush } from './start/messages.ts';
+import { pageTranslation, type Geometry, type Host } from './host.ts';
 import { fromStorage } from '../../../extension/shared/stored.ts';
+import { UPDATE_ACTS } from './updates.ts';
 import { isLauncherPage } from '../../../extension/shared/view.ts';
 import { appsOf, isBundleId } from '../../../extension/shared/apps.ts';
 import type { SearchSuggestions, HistoryAnswer, HistoryRow } from '../../../extension/shared/search.ts';
@@ -72,62 +76,27 @@ import { capabilities } from '../../../extension/shared/capabilities.ts';
 import { deviceOf } from './picker/feedback.ts';
 import { USER_THEME_ID } from './themes/packages.ts';
 import { REPORT_REASONS, keyDefaultsOf, CLEAR_HISTORY_PROMPT, HISTORY_RANGES, clearedText } from './settings-form.ts';
+import { briefArg, briefState } from './brief-settings.ts';
+import { ASK, answerOf, askPush, type Answer, type AskPush } from './ask/messages.ts';
+import { THEME } from './theme-edit/messages.ts';
+import { asPrivateWindow, isPrivateWindow, privateFeatures, privateHistory, privateRequest, PRIVATE_PERFORMS, REFUSED } from './private-window.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
+import { createToolbarTints } from './toolbar-tint.ts';
+import { createPageHistory } from './page-history.ts';
+import { DEFAULT_BROWSER, browsersOf, osName, type Feature } from './platform.ts';
 
 // The engine as the app names it: `{ id, name }` (short words), else null.
 function engineOf(v: any): { id: string, name: string } | null {
   return v && typeof v.id === 'string' && /^[a-z]{1,20}$/.test(v.id) && typeof v.name === 'string' && v.name.length > 0 && v.name.length <= 40 ? { id: v.id, name: v.name } : null;
 }
 
-/** The engine's suggestions as the app gives them (its `suggestions` push, a `search.suggest` answer), checked: null if not that. */
-// Margin's covers over Safari's own chrome (behaviors/chrome.ts): as Margin.app says them, checked.
-export type HostChromeDialog = { kind: 'alert' | 'confirm' | 'prompt' | 'leave', from: string, message: string, value: string | null, buttons: string[], rect: [number, number, number, number] | null };
-export type HostChromeFind = { value: string, matches: string, height: number };
-// Margin's backdrop over the whole page area while a sheet is up (Print, Save As), with one hole at the sheet's own box
-// (x, y, width, height, pt from the item's box's top left; null: not read yet, the backdrop whole).
-export type HostChromeBackdrop = { hole: [number, number, number, number] | null };
-export type HostChromeCovers = { bar: number | null, dialog: HostChromeDialog | null, find: HostChromeFind | null, backdrop?: HostChromeBackdrop | null };
+// The bar drawn over an item's box (behaviors/chrome.ts): its height (pt).
+export type HostChromeCovers = { bar: number };
 // The keys that hold an app's start, in macOS's order (margin-core host/keys.rs `ORDER`).
 const HELD_KEYS = ['⌃', '⌥', '⇧', '⌘'];
-export const CHROME_ACTIONS = new Set(['press', 'focusField', 'findPrevious', 'findNext', 'findDone', 'focusFind']);
-const ITEM_ID = /^[A-Za-z0-9_.:-]{1,256}$/;
-const words = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
-// Safari's own dialog's box from its window's top left (x, y, width, height, pt), sane; null: none said.
-const rectOf = (v: unknown): [number, number, number, number] | null => {
-  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
-  const [x, y, w, h] = v as number[];
-  return w > 0 && h > 0 && w <= 4000 && h <= 4000 && x >= -100 && y >= -100 && x <= 6000 && y <= 6000 ? [x, y, w, h] : null;
-};
-// A sheet's box from its item's box's top left (x, y, width, height, pt), sane; null: none said. (It may start left of or
-// above its box: a sheet wider than a split's narrow pane.)
-const holeOf = (v: unknown): [number, number, number, number] | null => {
-  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
-  const [x, y, w, h] = v as number[];
-  return w > 0 && h > 0 && w <= 8000 && h <= 8000 && Math.abs(x) <= 8000 && Math.abs(y) <= 8000 ? [x, y, w, h] : null;
-};
 const pt = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(v, max) : null);
-export function hostChromeOf(appWindow: boolean, v: any): Record<string, HostChromeCovers> {
-  const out: Record<string, HostChromeCovers> = {};
-  if (!appWindow || !v || typeof v !== 'object' || Array.isArray(v)) return out;
-  for (const [item, c] of Object.entries(v as Record<string, any>)) {
-    if (!ITEM_ID.test(item) || !c || typeof c !== 'object' || Object.keys(out).length >= 8) continue;
-    const d = c.dialog;
-    const kind = d && ['alert', 'confirm', 'prompt', 'leave'].includes(d.kind) ? d.kind : null;
-    const buttons = kind && Array.isArray(d.buttons) ? d.buttons.filter((b: unknown) => typeof b === 'string' && b !== '').slice(0, 4).map((b: string) => b.slice(0, 64)) : [];
-    const dialog: HostChromeDialog | null = kind && buttons.length
-      ? { kind, from: words(d.from, 300), message: words(d.message, 4000), value: kind === 'prompt' ? words(d.value, 4000) : null, buttons, rect: rectOf(d.rect) }
-      : null;
-    const f = c.find;
-    const find: HostChromeFind | null = f && typeof f === 'object' ? { value: words(f.value, 1000), matches: words(f.matches, 64), height: pt(f.height, 120) ?? 43 } : null;
-    const bar = pt(c.bar, 120);
-    const b = c.backdrop;
-    const backdrop: HostChromeBackdrop | null = b && typeof b === 'object' && !Array.isArray(b) ? { hole: holeOf(b.hole) } : null;
-    if (bar == null && !dialog && !find && !backdrop) continue;
-    out[item] = backdrop ? { bar, dialog, find, backdrop } : { bar, dialog, find };
-  }
-  return out;
-}
 
+/** The engine's suggestions as the app gives them (its `suggestions` push, a `search.suggest` answer), checked: null if not that. */
 export function suggestionsOf(v: any): SearchSuggestions | null {
   if (!v || typeof v.query !== 'string' || v.query.length > 400 || !Array.isArray(v.items)) return null;
   const items = v.items.filter((s: unknown): s is string => typeof s === 'string' && s.length > 0 && s.length <= 200 && !/[\u0000-\u001f\u007f]/.test(s)).slice(0, 8);
@@ -253,9 +222,9 @@ export function clipPathBox(value: string | undefined, r: { left: number, top: n
  * (2026-11-20: its rows counted, over 64 of them, and Margin.app covered the
  * hosted page with its own card and the sidebar's shadow for the whole
  * swipe). A `clip-path` clips all inside it, positioned or not (`clipPathBox`): a swipe whose rows reach the
- * sidebar's edges (`--m-swipe-bleed`: Pixel's, Neubrutalism's) is cut by one, and its rows slid under the page
- * counted there shaded the hosted page with Margin.app's catch fill (2026-12-10, Tirth). Boxes inside another are left out. `all`: more than `limit`
- * (the app then takes the whole window, never letting the page miss one).
+ * sidebar's edges (`--m-swipe-bleed`) is cut by one, and its rows slid under the page
+ * counted there shaded the hosted page with Margin.app's catch fill (2026-12-10). Boxes inside another are left out.
+ * `all`: more than `limit` (the app then takes the whole window, never letting the page miss one).
  * `keepEqual`: of nested boxes with the same bounds (Arcadia's palette layer and its backdrop, over the whole
  * window) the first is kept, and what's inside it goes (Margin's own window: its palette takes the pointer).
  * Without it each counts as inside the other and all of them go, the palette with them: over a browser's
@@ -352,7 +321,7 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
         // (Through a split's groups too: its tree, docs/FLEX-SPLIT.md step 3.)
         const inSplit = (g: Element) => {
           for (const d of (g.children as any) as Element[]) {
-            // (A divider takes presses as it's drawn: not while hidden under a sheet's backdrop, chrome.ts `m-sheet-up`.)
+            // (A divider takes presses as it's drawn.)
             if (d.localName === 'm-divider') {
               const st = getStyle(d);
               if (st.pointerEvents !== 'none' && st.visibility !== 'hidden') add(d.getBoundingClientRect());
@@ -421,7 +390,7 @@ export function splitShadows(value: string): string[] {
  * (app/platforms/macos/shell/MarginWindowController.swift `pageGround`). `fills`, each corner's colour outside the card
  * (top left, clockwise), and `edge`, the card's border (width and colour) when it has one. A corner's fill is the colour at the
  * page area's corner point (outside the card's own rounded edge; inside it, its border or what's behind it): of the
- * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: Arcadia's, Pixel's; Neubrutalism's offset ink shadow at its bottom right), else
+ * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: Mondrian's; an offset ink shadow at its bottom right, Pixel's), else
  * the nearest background an ancestor draws. A blurred shadow is left out (Arcadia's soft card shadow: a few levels
  * darker there on screen). Null: nothing found (the app's window colour is used). Computed styles only: no pixel read.
  * `ground`: the colour Margin draws under the theme at a point of the window (a space's background: ui/runtime.ts
@@ -475,17 +444,42 @@ export function cornerFill(el: Element | null | undefined, { getStyle = (e: Elem
 }
 
 /**
- * Where the theme draws the window's buttons (`<m-window-controls>`, the first one with a box) and
- * where a drag moves the window (`<m-drag-region>`), in the container's pixels: for Margin's own
- * window, whose traffic lights go there and which moves by those regions. null / []: none drawn.
- * [x, y, width, height] each, to the half pixel.
+ * Where a drag moves the window (`<m-drag-region>`), in the container's pixels: for Margin's own window. [] none drawn.
+ * [x, y, width, height] each, to the half pixel, and only as much as its row shows of it (one cut by its row: a press
+ * past that would move the window). The window's buttons are the theme's own (`<m-window-controls>`), pressed as any
+ * other of its: their box isn't the app's to know. The app takes a press there whole, so what the page itself would give
+ * the press to (a button of the theme's over the region, a menu or a question reaching over it) is cut out of it.
  * */
-export function chromeRects(root: Element | null): { controls: number[] | null, drags: number[][] } {
+const PRESSED = 'button, input, select, textarea, a, [role="button"], [role="menu"], [role="dialog"]';
+export function chromeRects(root: Element | null): { drags: number[][] } {
   const box = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 2) / 2) : null; };
-  if (!root) return { controls: null, drags: [] };
-  const controls = [...root.querySelectorAll('m-window-controls')].map(box).find((r) => r) ?? null;
-  const drags = [...root.querySelectorAll('m-drag-region')].map(box).filter((r): r is number[] => !!r).slice(0, 32);
-  return { controls, drags };
+  if (!root) return { drags: [] };
+  const drags = [...root.querySelectorAll('m-drag-region')].map((el) => {
+    const r = box(el), row = el.parentElement;
+    if (!r || !row || getComputedStyle(row).overflow === 'visible') return r;
+    const by = row.getBoundingClientRect(), left = Math.max(r[0], by.left), top = Math.max(r[1], by.top);
+    const width = Math.min(r[0] + r[2], by.right) - left, height = Math.min(r[1] + r[3], by.bottom) - top;
+    return width > 0 && height > 0 ? [left, top, width, height] : null;
+  }).filter((r): r is number[] => !!r);
+  return { drags: drags.length ? pressedCutOut(root, drags).slice(0, 32) : [] };
+}
+function pressedCutOut(root: Element, drags: number[][]): number[][] {
+  const page = root.getRootNode?.() as Document | ShadowRoot | undefined;
+  if (!page?.elementFromPoint) return drags;
+  let left = drags;
+  for (const el of root.querySelectorAll(PRESSED)) {
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) continue;
+    left = left.flatMap((d) => {
+      const x0 = Math.max(d[0], r.left), y0 = Math.max(d[1], r.top), x1 = Math.min(d[0] + d[2], r.right), y1 = Math.min(d[1] + d[3], r.bottom);
+      if (x1 - x0 < 1 || y1 - y0 < 1) return [d];
+      // (Only what's really there to press: not a row scrolled away under the region, nor one that's not to be seen.)
+      if (!el.contains(page.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2))) return [d];
+      const rest = [[d[0], d[1], x0 - d[0], d[3]], [x1, d[1], d[0] + d[2] - x1, d[3]], [x0, d[1], x1 - x0, y0 - d[1]], [x0, y1, x1 - x0, d[1] + d[3] - y1]];
+      return rest.filter((q) => q[2] >= 4 && q[3] >= 4).map((q) => q.map((v) => Math.round(v * 2) / 2));
+    });
+  }
+  return left;
 }
 
 /** The page's next animation frame (where there's none, a 60 Hz frame's time). */
@@ -505,24 +499,47 @@ const nextFrame = (cb: () => void) => { if (typeof requestAnimationFrame === 'fu
  * */
 /** A split's cut pane (docs/PEEK-SPLIT.md §4b): its window, and its hidden sides its arrows slide into its pane. */
 
-export function createAppHost({ hello, post, onMessage = () => {}, onNotice = () => {}, warn = (...args) => console.warn('[margin]', ...args), note = (...args) => console.info('[margin]', ...args), frame = nextFrame }: {
+export function createAppHost({ hello, post: posted, onMessage = () => {}, onNotice = () => {}, onAsk = () => {}, warn = (...args) => console.warn('[margin]', ...args), note = (...args) => console.info('[margin]', ...args), frame = nextFrame }: {
   hello: any,
   post: (op: string, body?: Record<string, any>) => Promise<any>,
   /** The page's next animation frame (requestAnimationFrame; a test's own clock). */
   frame?: (cb: () => void) => void,
   onMessage?: (msg: any) => void,
   onNotice?: (arg: { id?: string, action?: string }) => void,
+  /** A request on its way to the app (`send` or a theme removed), before it's sent; `answered` once it's over, however it went. */
+  onAsk?: (type: string, payload: Record<string, any>, answered: Promise<unknown>) => void,
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | 'start' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly paneWhys: Record<string, string>, readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, holdAppearance(on: boolean, by?: 'space' | 'theme'): boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, together(take: () => void): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
   let windows = Array.isArray(hello?.windows) ? hello.windows : [];
+  // A private window (private-window.ts): said once, it stays one. What it may not ask for never leaves the page, and what
+  // it asks is put as the app takes it from one.
+  let privateWindow = isPrivateWindow(raw);
+  const post = (op: string, body?: Record<string, any>): Promise<any> => {
+    if (!privateWindow) return posted(op, body);
+    if (op === 'send') {
+      const asks = privateRequest(String(body?.type ?? ''), body?.payload, { windowId, rows: raw?.private });
+      return asks ? posted(op, asks) : Promise.resolve(REFUSED);
+    }
+    if (op === 'perform' && !PRIVATE_PERFORMS.has(body?.name) || op === 'tabSelection') return Promise.resolve(null);
+    return posted(op, body);
+  };
   let mode = hello?.mode === 'windowed' ? 'windowed' : 'fullscreen';
   // Drawn in Margin's own window (its hello's `host`), not over a browser's: never changes for a page.
   const appWindow = hello?.host === 'app-window';
+  // Its entry in the list of windows; whether it's the one in front (none said: it is), for its buttons' look.
+  const ownWindow = () => windows.find((w: { windowId?: number, id?: number } | null) => (w?.windowId ?? w?.id) === windowId);
+  const inFrontNow = () => !appWindow || ownWindow()?.focused !== false;
+  let focused = inFrontNow();
+  // What this OS's app can do that not every one does, as its hello lists it (margin-core page/features.rs: each OS's app
+  // has its own list), in Margin's own window. Asked by name everywhere here, never worked out from the OS.
+  const offered = new Set<unknown>(appWindow && Array.isArray(hello?.platform?.features) ? hello.platform.features : []);
+  const can = (feature: Feature) => offered.has(feature);
+  const turnsHeld = new Set<string>(); // (who keeps the window's light or dark: `holdAppearance`)
   // Margin's window hosting another app's window beside it: no page area of its own (only in Margin's own window).
   let pageOutside = appWindow && hello?.pageOutside === true;
   // A hosted app's window in the page area: no launcher there.
@@ -537,22 +554,22 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   const layoutText = appWindow && hello?.layoutText === true;
   // One of Margin's own pages in the page area while nothing's hosted there (Settings: its tab, margin://settings,
   // HostedSession.swift ItemTarget.margin), null: the launcher.
-  const marginPageOf = (v: unknown) => (appWindow && v === 'settings' ? v : null);
-  let marginPage: 'settings' | null = marginPageOf(hello?.marginPage);
+  const marginPageOf = (v: unknown) => (appWindow && (v === 'settings' || v === 'themes' || (v === 'start' && can('importing')) || (v === 'brief' && can('briefAi'))) ? v : null);
+  let marginPage: 'settings' | 'brief' | 'themes' | 'start' | null = marginPageOf(hello?.marginPage);
   // The hosted window's own minimum width (Margin's points; 0: none): a drag of the sidebar's edge stops there.
   const minOf = (v: unknown) => (appWindow && typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);
   let pageMinWidth = minOf(hello?.pageMinWidth);
   // A split's panes' windows' own minimums (item id: [width, height], Margin's points): its page never lays a pane below
   // its own and its divider stops there (behaviors/split.ts). At most 4, each a sane size.
   // A pane's `[w, h, 1]` is its floor instead (docs/PEEK-SPLIT.md §4c: a window-mode window's own size, which its pane is
-  // never laid out below): `floors` true reads those alone, else the rest.
+  // never laid out below), `[w, h, fw, fh]` both: `floors` true reads those alone, else the minimums.
   const paneMinOf = (v: unknown, most = 8, floors = false): Record<string, [number, number]> => {
     if (!appWindow || !v || typeof v !== 'object' || Array.isArray(v)) return {};
     const out: Record<string, [number, number]> = {};
     for (const [k, m] of Object.entries(v as Record<string, unknown>).slice(0, most)) {
-      if (!/^[A-Za-z0-9_.:-]{1,256}$/.test(k) || !Array.isArray(m) || (m.length !== 2 && m.length !== 3)) continue;
-      if ((m.length === 3 && m[2] !== 1) || (m.length === 3) !== floors) continue;
-      const [w, h] = m.slice(0, 2).map((x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 20000 ? Math.ceil(x) : 0));
+      if (!/^[A-Za-z0-9_.:-]{1,256}$/.test(k) || !Array.isArray(m) || m.length < 2 || m.length > 4) continue;
+      if (m.length === 3 && m[2] !== 1 || m.length < 4 && (m.length === 3) !== floors) continue;
+      const [w, h] = m.slice(m.length === 4 && floors ? 2 : 0).slice(0, 2).map((x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 20000 ? Math.ceil(x) : 0));
       out[k] = [w, h];
     }
     return out;
@@ -589,17 +606,20 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let keysHeld = keysHeldOf(hello?.keysHeld);
   // A split's panes kept in it whose window didn't open (their items, Margin.app's `paneUnopened`): their boxes say so,
   // with a way to try again (behaviors/split.ts). Margin's own window only; at most a split's panes.
-  const panesUnopenedOf = (v: any): string[] => {
-    if (!appWindow || !Array.isArray(v)) return [];
-    const out: string[] = [];
-    for (const x of v) if (typeof x === 'string' && /^[A-Za-z0-9_.:-]{1,256}$/.test(x) && !out.includes(x) && out.length < 8) out.push(x);
+  // Each with why, when there's one to tell (`[item, why]`: `paneWhys`).
+  const panesUnopenedOf = (v: any): { ids: string[], whys: Record<string, string> } => {
+    const out: { ids: string[], whys: Record<string, string> } = { ids: [], whys: {} };
+    if (!appWindow || !Array.isArray(v)) return out;
+    for (const x of v) {
+      const [id, why] = Array.isArray(x) ? x : [x, null];
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_.:-]{1,256}$/.test(id) || out.ids.includes(id) || out.ids.length >= 8) continue;
+      out.ids.push(id);
+      if (typeof why === 'string' && /^[a-z]{1,20}$/.test(why)) out.whys[id] = why;
+    }
     return out;
   };
-  let panesUnopened = panesUnopenedOf(hello?.paneUnopened);
-  // Margin's covers over what Safari draws over an item's window (Margin.app's `hostChrome`, margin-core
-  // host/chrome.rs): its toolbar's bar (its height), a page dialog's card, the find bar; by item (behaviors/chrome.ts).
-  // Margin's own window only; at most 8 items, every word bounded.
-  let hostChrome = hostChromeOf(appWindow, hello?.hostChrome);
+  let unopened = panesUnopenedOf(hello?.paneUnopened);
+  let paneOpens: { item: string, need: [number, number] } | null = null;
   // The covered route's strip (Windows' Chrome and Edge: margin-core host/layout.rs `covered_strip`): the browser's top band
   // past the room above the page area, which lies under Margin's window; drawn as the page area's bar (the item shown
   // there's title and site, the theme's `<m-chrome-bar>`) while hosting, the window's page below it. 0: none.
@@ -607,45 +627,46 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The band drawn above a stacked Chrome or Edge pane (margin-core page/mod.rs `set_pane_band`): their windows' top band,
   // which lies in the gap above the pane under Margin's window (behaviors/split.ts). 0: none (Safari's toolbar band).
   let hostBand = 0;
-  const withStrip = () => {
-    if (!(appWindow && pageHosted && hostStrip > 0)) return hostChrome;
-    const bar = { bar: hostStrip, dialog: null, find: null };
-    // (A split laid out: each pane along its top has its own bar (behaviors/chrome.ts draws covers in a pane's box), the
+  // Safari's windows have no toolbar (Margin.app's `hostBare`, SafariBare.swift): no band above a stacked Safari pane.
+  let hostBare = false;
+  const withStrip = (): Record<string, HostChromeCovers> => {
+    if (!(appWindow && pageHosted && hostStrip > 0)) return {};
+    const bar = { bar: hostStrip };
+    // (A split laid out: each pane along its top has its own bar (behaviors/chrome.ts draws one in a pane's box), the
     // strip being each one's top; side by side, every pane.)
     const panes = layout?.split && Array.isArray(layout.panes) ? layout.panes : [];
     if (panes.length > 1) {
       const top = Math.min(...panes.map((p) => p.rect[1]));
-      const along = panes.filter((p) => Math.abs(p.rect[1] - top) < 0.5 && !hostChrome[p.id]).map((p) => [p.id, bar]);
-      return { ...hostChrome, ...Object.fromEntries(along) };
+      return Object.fromEntries(panes.filter((p) => Math.abs(p.rect[1] - top) < 0.5).map((p) => [p.id, bar]));
     }
-    return { ...hostChrome, 'm-page': bar };
+    return { 'm-page': bar };
   };
-  // The items whose backdrop was just taken down: their page's word that it's drawn without it still goes to Margin.app
-  // (its freeze waits for it: the window put back after a sheet never seen through the old hole), once.
-  const backdropGone = new Set<string>();
   // The hosted windows on screen in Margin's own window (the overlay's, from Margin.app's `hostedFrame` and `hostedFrames`:
   // overlay.ts), each one's box in the page's coordinates (the content's top left); undefined: never said (over a
   // browser, or not yet). A split drawn waits for them before its own drawing shows (behaviors/split.ts).
   let hostedFrames: HostedWindowFrame[] | undefined;
   // The page card's state (Margin's own window only), and the name of what's opening while it's `loading`.
-  const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' || v === 'minimized' || v === 'outside' ? v : 'empty');
+  const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' || v === 'minimized' || v === 'outside' || v === 'failed' ? v : 'empty');
   // (Its item's name and app said while it opens, while it's in another Margin window, while its app has only
-  // minimized windows, and while its app is open outside Margin: their cards.)
-  const named = (s: string) => s === 'loading' || s === 'elsewhere' || s === 'minimized' || s === 'outside';
+  // minimized windows, while its app is open outside Margin, and when it couldn't be shown: their cards.)
+  const named = (s: string) => s !== 'empty' && s !== 'shown';
   const nameOf = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 120) : null);
-  let pageState: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' = pageStateOf(hello?.pageState);
+  let pageState: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' | 'failed' = pageStateOf(hello?.pageState);
   // ...the minimized card's window can be brought back (its Show it here: margin-core page `minimized_restorable`).
   let pageRestorable = pageState === 'minimized' && hello?.pageRestorable === true;
+  // ...and on the outside and the failed card, why (margin-core session/failed.rs's codes, page-card.ts's words).
+  const whyOf = (s: string, v: unknown) => ((s === 'outside' || s === 'failed') && typeof v === 'string' && WHY_CODE.test(v) ? v : null);
+  let pageWhy = whyOf(pageState, hello?.pageWhy);
   let pageOpening: string | null = named(pageState) ? nameOf(hello?.pageOpening) : null;
   let pageOpeningBundleId: string | null = named(pageState) && isBundleId(hello?.pageOpeningBundleId) ? hello.pageOpeningBundleId : null;
   // Margin's start (its default browser starting first): the loader's own words, "Getting you started…".
   let pageStarting = pageState === 'loading' && hello?.pageStarting === true;
   // ...held up (the browser not ready within the app's limit, or its extension didn't connect): what's wrong, in the
-  // app's words; the start screen's Try again and Continue without Safari meanwhile (ui/runtime.ts followStartup).
+  // app's words; the start screen's Try Again and Continue Without Safari meanwhile (ui/runtime.ts followStartup).
   const stuckOf = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 300) : null);
   let pageStuck: string | null = pageStarting ? stuckOf(hello?.pageStuck) : null;
   // The browser's copy asked to show the item is slow (Margin.app's, docs/LINK-RESILIENCE.md §1 rule 8): only while
-  // it's `loading` and not Margin's start; "Safari is slow…" under the loader (ui/runtime.ts followSlow).
+  // it's `loading` and not Margin's start; "Safari is taking a while…" under the loader (ui/runtime.ts followSlow).
   let pageSlow = pageState === 'loading' && !pageStarting && hello?.pageSlow === true;
   // Its item's page as Safari last showed it (a web item in another Margin window): only a picture's data URL, kept
   // while the card shows (the app sends null as it goes), never stored.
@@ -656,6 +677,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // it is. Each fill an item (a split's pane's) and its page's colour (`#rrggbb`; null: not known). Never in the hello:
   // a page drawn again meanwhile shows the loader.
   let pageQuiet: PageQuiet | null = null;
+  const toolbarTints = createToolbarTints();
+  const pageHistory = createPageHistory();
   // Installed apps, as the app read them (null: none read yet).
   let apps = appsOf(hello?.apps);
   // The palette's search (core/session/suggest.rs): the engine macOS names and its suggestions for what was typed
@@ -663,27 +686,38 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // `search` (shared/search.ts rankPalette). `typed`: what was typed last (a push for another query is old).
   let search: SearchSuggestions | null = null;
   let typed = '';
+  let searchRequest = 0;
   // Margin's own history (margin-core library/history.rs): the core's best pages for what was typed (`history.search`'s
   // answer), with the ones before it that may still match, kept as the state's `history` (shared/search.ts
-  // historyItems). The page never holds the history: only these. `historyAsked`: the text asked last (an answer for an
-  // older one is dropped).
+  // historyItems). Discard replies to older requests even on a quick backspace and retype.
   let history: HistoryAnswer | null = null;
-  let historyAsked = '';
+  let historyRequest = 0;
   let layout: Geometry | null = null;
   // The page's own reports held (a theme switch's motion, app/shared/host/overlay.ts `movingSwap`: its frames are
   // the layouts said meanwhile, each `{ motion: true }`; the page's measures of the new theme as it's drawn wait).
   let layoutHeld = false;
+  // Both the theme and the outer overlay report measurements. Keep the
+  // latest locally and publish at most one native layout on pointer release.
+  const layoutKey = (g: Geometry & { pageOutside?: boolean, pageHosted?: boolean }) => JSON.stringify([g.insets, g.radius, g.radii ?? null, g.container, g.mode ?? null, !!g.pageOutside, !!g.pageHosted, g.fills ?? null, g.under ?? null, g.split ?? null, g.panes ?? null]);
+  // A display callback can run before WebKit presents its pixels. Let the Mac
+  // present the covering sidebar or Library edge before moving the tile away.
+  let sliding = false;
+  let resizing = false;
+  let covering = false;
   let destroyed = false;
   const listeners = new Set<any>();
   // What Settings offers for this browser (ui/settings-form.ts): the build's
   // capabilities (scripts/build.ts builds the overlay with Safari's), as the new-tab
   // page gave them when Settings were drawn there.
   const platform = {
-    browser: String(hello?.platform?.browser ?? hello?.browser ?? 'safari'),
-    // The app's OS as its hello says it (Margin.app: mac; Margin for Windows: windows in its own window's hello, core
-    // page/hello.rs, win in its shell's), the Mac's when it says none.
-    os: hello?.platform?.os === 'win' || hello?.platform?.os === 'windows' ? 'win' : 'mac', app: true,
-    features: { sleepTabs: capabilities?.sleepTabs ?? false, blockGestures: !!capabilities?.blockGestures, marginFullscreen: false, newTabHint: !!capabilities?.newTabHint, search: capabilities?.search },
+    browser: String(hello?.platform?.browser ?? hello?.browser ?? DEFAULT_BROWSER),
+    // The app's OS as its hello says it (core page/hello.rs), for its keys and its words alone; the Mac's when it says none.
+    os: osName(hello?.platform?.os), app: true,
+    // The browsers a page can be of (app/engines/browsers, in the hello): each one's name and what it is.
+    browsers: browsersOf(hello?.platform?.browsers),
+    features: { sleepTabs: capabilities?.sleepTabs ?? false,
+      blockGestures: osName(hello?.platform?.os) !== 'win' && !!capabilities?.blockGestures,
+      newTabHint: osName(hello?.platform?.os) !== 'win' && !!capabilities?.newTabHint, search: capabilities?.search },
   };
   // The keyboard shortcuts' defaults for this OS, the core's (its hello's `shortcuts`: core shortcuts.rs
   // settings_defaults), which Settings shows and resets to; null: none said (Settings draws no shortcuts then).
@@ -691,42 +725,32 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Themes: Margin.app imports them (its file picker), and keeps the index (`themes`: docs/PROTOCOL.md "User themes").
    (platform.features as any).importThemes = true;
    (platform.features as any).userThemes = Array.isArray(hello?.themes) ? hello.themes : [];
-  // The theme store (docs/THEME-STORE.md §4): Settings' Themes, in Margin.app's own window (its app asks the store):
+  // The themes made here (`madeThemes`, in each state beside its settings: core library/made_themes.rs), each drawn with one
+  // of Margin's own.
+  const takeMade = () => { (platform.features as any).madeThemes = Array.isArray(raw?.madeThemes) ? raw.madeThemes : []; };
+  takeMade();
+  // The theme store (docs/THEME-STORE.md §4): in Margin.app's own window (its app asks the store):
   // what it was last told (`themeStore`), `{}` until then (Settings asks for it when Themes is drawn).
-  (platform.features as any).themeStore = appWindow ? {} : false;
+  (platform.features as any).themeStore = can('themeStore') ? {} : false;
+  // Settings › Smart Intelligence (docs/BRIEF.md §5; its app runs the AI chosen): what it was last told (`briefAi`), `{}`
+  // until then (Settings asks when Brief is drawn).
+  (platform.features as any).briefAi = can('briefAi') ? {} : false;
   // A theme per space (2026-11-20): Margin.app's own window draws each space's (its app picks the package by the space
   // the window shows); a browser's overlay draws its profile's, so it doesn't offer them (ui/space-theme.ts).
   (platform.features as any).spaceThemes = appWindow;
-  (platform.features as any).pageToolbar = appWindow && platform.os === 'mac';
-  // Haptics (Edit Theme Color's ticks, M2.9 step 6): Margin.app's own window on the Mac plays them (`haptic.*`).
-  (platform.features as any).haptics = appWindow && platform.os === 'mac';
-  // The space transitions besides the circle (Settings › Appearance; ui/space-transitions.ts): Margin.app's own window on
-  // the Mac takes the old theme's picture apart (its cover's effects, CoverEffects.swift). Windows: the circle.
-  (platform.features as any).spaceTransitions = appWindow && platform.os === 'mac';
-  // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
+  // What only some OSes' apps do, on or off as this one's says (each explained in margin-core page/features.rs): Edit Theme
+  // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
+  // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
+  for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'updates', 'importing', 'firstStart', 'addOns'] as const) (platform.features as any)[feature] = can(feature);
+  // A new Split View from a menu (the "+" menu's New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
   (platform.features as any).appSearch = appWindow;
   // Margin's own history (margin-core library/history.rs): kept by Margin.app, searched from its own window's palette,
   // cleared from its Settings › Browsing.
   (platform.features as any).history = appWindow;
-  // Picture in picture (Settings › Browsing; margin-core session/pip.rs, ui/pip.ts): Margin's own window, on the Mac (Windows
-  // unchecked yet).
-  (platform.features as any).pip = appWindow && platform.os === 'mac';
   (platform.features as any).nestedTabs = appWindow;
-  // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
-  (platform.features as any).appDock = appWindow && platform.os === 'mac';
-  // Margin's own pages without WebKit's JavaScript JIT, less memory (Settings › Tabs; the Mac's OverlayJIT).
-  (platform.features as any).saveMemory = appWindow && platform.os === 'mac';
-  // Margin as the default browser, the Mac's and Windows' own window (Settings › Browsing; margin-core
-  // session/links.rs; docs/LINK-ROUTING.md).
-  (platform.features as any).defaultBrowser = appWindow && (platform.os === 'mac' || platform.os === 'win');
-  // Links from other apps in a quick window (Settings › Browsing; margin-core session/quick.rs): the Mac's own window
-  // (Windows makes none yet: docs/LINK-ROUTING.md).
-  (platform.features as any).quickWindows = appWindow && platform.os === 'mac';
-  // Margin opening at sign-in (Settings › Browsing; margin-core session/sign_in.rs): Margin's own window on Windows (the
-  // Mac's login item, through System Settings, until its side is added).
-  (platform.features as any).openAtSignIn = appWindow && platform.os === 'win';
   // A split's panes laid out in Margin.app's own window (behaviors/split.ts): Settings › Apps offers how a pane opens to
   // fit its app (docs/FLEX-SPLIT.md step 1).
   (platform.features as any).splitPanes = appWindow;
@@ -739,12 +763,36 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The system's light or dark, as Margin.app says it (`systemAppearance`): none until it's said.
   let systemDark: boolean | null = null;
 
+  // This window's own open row in front, as last told.
+  let inFront: number | null = null;
   const rebuild = () => {
+    privateWindow ||= isPrivateWindow(raw);
+    // The browser owns a private window, including its loader and its card. Hide Ask as long
+    // as that row is in front, then restore only what the app originally offered.
+    const privateFront = Array.isArray(raw?.private) && raw.private.some((row: any) => row?.active === true);
+    (platform.features as any).ask = can('ask') && !privateFront;
     const next = raw ? fromStorage(raw) : null;
     let built = next?.spaces?.length ? next : null;
+    if (privateWindow) {
+      privateFeatures(platform.features as any);
+      for (const page of privateHistory(raw)) pageHistory.receive(page);
+      state = asPrivateWindow(built, windowId);
+      return;
+    }
     if (built && apps) built = { ...built, apps };
     if (built && search) built = { ...built, search } as typeof built;
     if (built && history) built = { ...built, history } as typeof built;
+    // (Another Margin window has the item shown: the open rows are told as that one's, none of them in front here. This
+    // window's own stays in front, with its split: turned back to, none of it has to be drawn again. Not over its launcher
+    // or the Archive: with nothing shown in any window the rows are told as the first one's, and none is in front here.
+    // Settings is a page of Margin's own, nothing hosted either: its own row alone.)
+    if (built?.tabs && appWindow && windowId != null) {
+      const open = Object.values(built.tabs) as { id: number, windowId: number, active?: boolean }[];
+      if (open.some((t) => t.windowId === windowId)) inFront = open.find((t) => t.windowId === windowId && t.active)?.id ?? null;
+      else if (inFront != null && built.tabs[inFront] && (pageHosted || pageState !== 'empty' || marginPage && /^margin:/i.test(built.tabs[inFront].url ?? ''))) {
+        built = { ...built, tabs: Object.fromEntries(open.map((t) => [t.id, { ...t, windowId, active: t.id === inFront }])) } as typeof built;
+      }
+    }
     if (built && loading.size && built.tabs) {
       const tabs = { ...built.tabs };
       for (const id of loading) if (tabs[id]) tabs[id] = { ...tabs[id], loading: true };
@@ -752,10 +800,22 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     }
     state = built;
   };
-  const emit = () => { if (state && !destroyed) for (const cb of [...listeners]) cb(state); };
+  // (Under `together`: once, when all of it is taken.)
+  let held: { due: boolean } | null = null;
+  const emit = (only?: 'palette') => {
+    if (held) { held.due = true; return; }
+    if (state && !destroyed) for (const cb of [...listeners]) cb(state, only);
+  };
+  // One key's answers (the suggestions, the history, the engine's push) that come in one frame: drawn once.
+  let paletteDue = false;
+  const emitPalette = () => {
+    if (paletteDue) return;
+    paletteDue = true;
+    frame(() => { paletteDue = false; emit('palette'); });
+  };
   // Margin.app's pushes that change what the page area shows carry a number (`seq`, margin-core page/drawn.rs): once
   // the frame with the highest one taken is on its way (the frame after the one it was drawn in: two animation frames),
-  // it's said back (`drawn`), and a switch's freeze of the screen ends (HostEngine `untilDrawn`). Once a frame at most,
+  // it's said back (`drawn`), and the windows for its new holes come up (HostEngine `drawn`). Once a frame at most,
   // the highest number then; nothing without such a push. A number taken after the first frame waits for the next round.
   let seqTaken = 0;
   let seqSaid = 0;
@@ -784,8 +844,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   rebuild();
   // The window's tab in front, if it's Margin's new-tab page (its launcher is drawn here then).
   const frontPage = () => {
-    const own = windows.find((w: { windowId?: number, id?: number } | null) => (w?.windowId ?? w?.id) === windowId);
-    const id = own?.activeTabId ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
+    const own = ownWindow();
+    const id = (privateWindow ? null : own?.activeTabId) ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
     const tab = id != null ? state?.tabs?.[id] : null;
     return tab && isLauncherPage(tab.url) ? { id: tab.id, url: String(tab.url) } : null;
   };
@@ -798,14 +858,24 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     const done = await send('historyClear', range === 'today' ? { range, since: midnight.getTime() } : { range });
+    if (range === 'all' && typeof done?.removed === 'number') await send('paletteForget');
     history = null;
     if (state) state = { ...state, history: null } as typeof state;
     emit();
     return typeof done?.removed === 'number' ? done.removed as number : undefined;
   }
 
-  async function send(type: string, payload: Record<string, any> = {}): Promise<any> {
-    if (destroyed) return undefined;
+  function asking(type: string, payload: Record<string, any>) {
+    let over!: () => void;
+    onAsk(type, payload, new Promise<void>((resolve) => { over = resolve; }));
+    return over;
+  }
+  function send(type: string, payload: Record<string, any> = {}): Promise<any> {
+    if (destroyed) return Promise.resolve(undefined);
+    const over = asking(type, payload);
+    return sent(type, payload).finally(over);
+  }
+  async function sent(type: string, payload: Record<string, any>): Promise<any> {
     // An archived tab restored from the launcher takes the new-tab page's place (as there).
     const page = type === 'restoreArchive' ? frontPage() : null;
     if (page && payload.replaceTabId == null) payload = { ...payload, replaceTabId: page.id };
@@ -830,12 +900,42 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     }
   }
 
+  // Ask, the AIs and a theme's list of changes (ui/ask/messages.ts, ui/theme-edit/messages.ts): only while the app has
+  // them, each argument checked, and an answer the page can tell apart, unlike `send`'s, which says why only in the log.
+  const imports = new Set<(msg: ImportPush) => void>();
+  const askTakers = new Set<(msg: AskPush) => void>();
+  // A window can always read its settings changes. Without theme editing, it can turn only those rows.
+  const settingChanges = new Set<string>();
+  function askArg(name: string, arg: any) {
+    if (appWindow && (name === 'theme.changes' && arg?.of === 'settings' || name === 'theme.turn' && Array.isArray(arg?.rows) &&
+        arg.rows.length === 1 && settingChanges.has(arg.rows[0]))) return THEME[name](arg);
+    const [list, feature] = Object.hasOwn(ASK, name) ? [ASK, 'ask' as const] : [THEME, 'themeChanges' as const];
+    return Object.hasOwn(list, name) && can(feature) ? list[name](arg) : null;
+  }
+  async function ask(name: string, arg?: any): Promise<Answer> {
+    const checked = askArg(name, arg);
+    if (!checked || destroyed) return { ok: false, code: checked ? 'gone' : 'refused', error: checked ? 'the window is closing' : 'not a request' };
+    try {
+      const said = await post('send', { type: name, payload: { ...checked, windowId } });
+      const answer = answerOf(typeof said === 'string' ? JSON.parse(said) : said);
+      if (answer.ok && name === 'theme.changes' && arg?.of === 'settings') {
+        settingChanges.clear();
+        const changes = (answer.result as any)?.changes;
+        if (Array.isArray(changes)) for (const row of changes.slice(0,100)) if (typeof row?.id === 'string') settingChanges.add(row.id);
+      }
+      return answer;
+    } catch (err) {
+      return { ok: false, code: 'gone', error: String((err as any)?.message ?? err).slice(0, 300) };
+    }
+  }
+
   return {
     platform,
     get windowId() { return windowId; },
     get appWindow() { return appWindow; },
+    windowHover: can('windowHover'),
     // A space's picture: served by Margin.app's scheme by its id alone (OverlayWebView.swift `/background/<id>`).
-    pictureUrl: (id: string) => (/^[0-9a-f]{64}$/.test(id) ? `margin-app://app/background/${id}` : null),
+    pictureUrl: (id: string, small?: boolean) => (/^[0-9a-f]{64}$/.test(id) ? `margin-app://app/background/${id}${small ? '?small' : ''}` : null),
     /** The page area is another window's, beside Margin's (Margin's own window hosting): the sidebar alone here. */
     get pageOutside() { return pageOutside; },
     /** The page area is a hosted app's window, under Margin's: no launcher there. */
@@ -849,6 +949,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get paneFloors() { return paneFloors; },
     /** The band above a stacked pane's window (Chrome's and Edge's, Windows), points; 0: Safari's own. */
     get paneBand() { return hostBand; },
+    /** Safari's windows have no toolbar (Margin.app took it off): a stacked Safari pane has no band above it. */
+    get safariBare() { return hostBare; },
     get appMinimums() { return appMinimums; },
     /** A line in Margin.app's log. */
     note(text: string) { note(text); },
@@ -857,12 +959,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
      * answer when the app knows them, else pushed (`suggestions`) once the engine answered.
      */
     suggest(query: string) {
-      if (destroyed || !appWindow) return;
+      if (destroyed || !appWindow || privateWindow) return;
+      const request = ++searchRequest;
       typed = String(query ?? '').slice(0, 400);
       void post('send', { type: 'search.suggest', payload: { query: typed, windowId } }).then((text) => {
         const res = typeof text === 'string' ? JSON.parse(text) : text;
         const r = res?.ok ? res.result : null;
-        if (!r || typed !== String(query ?? '').slice(0, 400)) return;
+        if (!r || request !== searchRequest) return;
         const engine = engineOf(r.engine);
         // (Known, or nothing to show: in the answer. Asked of the engine: the push brings them; the engine kept meanwhile.)
         const next: SearchSuggestions | null = Array.isArray(r.items)
@@ -874,7 +977,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         if (JSON.stringify(next) === JSON.stringify(search)) return;
         search = next;
         if (state) state = { ...state, search } as typeof state;
-        emit();
+        emitPalette();
       }).catch(() => {});
     },
     /**
@@ -883,20 +986,24 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
      * answer marked `fresh` (drawn below what's shown: shared/search.ts `held`). A new text clears `fresh` at once.
      */
     searchHistory(query: string) {
-      if (destroyed || !appWindow) return;
+      if (destroyed || !appWindow || privateWindow) return;
       const asked = String(query ?? '').slice(0, 100);
-      historyAsked = asked;
+      const request = ++historyRequest;
       const setHistory = (next: HistoryAnswer | null) => {
         history = next;
         if (state) state = { ...state, history } as typeof state;
-        emit();
+        emitPalette();
       };
-      if (history?.fresh.length) setHistory({ ...history, fresh: [] });
+      // (Not drawn for it: they're no longer late for the new text, which is drawn already.)
+      if (history?.fresh.length) {
+        history = { ...history, fresh: [] };
+        if (state) state = { ...state, history } as typeof state;
+      }
       if (!asked.trim()) return;
       void post('send', { type: 'history.search', payload: { query: asked, windowId } }).then((text) => {
         const res = typeof text === 'string' ? JSON.parse(text) : text;
         const r = res?.ok ? res.result : null;
-        if (!r || destroyed || historyAsked !== asked) return;
+        if (!r || destroyed || request !== historyRequest) return;
         // ("Keep history" off, the core says: nothing kept here either.)
         if (r.off === true) { if (history) setHistory(null); return; }
         const rows = historyRowsOf(r.rows);
@@ -915,7 +1022,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       if (history) {
         history = { ...history, rows: history.rows.filter((r) => r.url !== url), fresh: history.fresh.filter((u) => u !== url) };
         if (state) state = { ...state, history } as typeof state;
-        emit();
+        emit('palette');
       }
       void send('historyDelete', { url });
     },
@@ -927,7 +1034,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
      * its end. False: no cover now (its window not on screen) or none here.
      */
     async previewTransition(style: string) {
-      if (destroyed || !appWindow || platform.os !== 'mac') return false;
+      if (destroyed || !can('spaceTransitions')) return false;
       const up = await post('cover', { step: 'show' }).catch(() => false);
       if (up !== true) return false;
       try {
@@ -952,19 +1059,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get paneLoading() { return paneLoading; },
     get panesCover() { return panesCover; },
     get keysHeld() { return keysHeld; },
-    get panesUnopened() { return panesUnopened; },
+    get panesUnopened() { return unopened.ids; },
+    get paneWhys() { return unopened.whys; },
+    get paneOpens() { return paneOpens; },
     get hostChrome() { return withStrip(); },
-    // One of those covers acted on (its item; "press" a dialog's button by its title, "focusField", "findPrevious",
-    // "findNext", "findDone", "focusFind"): Safari's own control under it, through Margin.app.
-    // (Its backdrop over a sheet drawn: Margin.app's print or save key may release the screen, HostEngine `sheetKey`.)
-    chromeDrawn(item: string) {
-      if (!appWindow || !(hostChrome[item]?.backdrop || backdropGone.delete(item))) return;
-      void send('chromeDrawn', { item });
-    },
-    chromeAction(item: string, action: string, title?: string) {
-      if (!appWindow || !CHROME_ACTIONS.has(action) || !(item in hostChrome)) return;
-      void send('chromeAction', title == null ? { item, action } : { item, action, title });
-    },
     get hostedFrames() { return hostedFrames; },
     setHostedFrames(list: HostedWindowFrame[]) {
       if (!appWindow) return;
@@ -980,14 +1078,20 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get pageStuck() { return pageStarting ? pageStuck : null; },
     get pageSlow() { return pageSlow; },
     get pageRestorable() { return pageRestorable; },
+    get pageWhy() { return pageWhy; },
+    outsideActivates: appWindow && hello?.outsideActivates === true,
+    // (A split's panes are tiles in Margin's Space: a cut one's rest across past its pane's end, `behaviors/split.ts` `edgeOf`.)
+    paneTiles: appWindow && hello?.paneTiles === true,
     get pagePicture() { return pageState === 'elsewhere' ? pagePicture : null; },
     /** The quiet loader's fills (Margin's own window; null: none). */
     get pageQuiet() { return appWindow ? pageQuiet : null; },
+    toolbarTints,
+    pageHistory,
     /**
      * The sidebar kept docked whatever its setting: only beside another app's window (`pageOutside`: Margin's window is
      * the sidebar alone then). An app's window in the page area (`pageHosted`) leaves it as the person keeps it: hidden,
      * it comes out over that window from the left edge (Margin's window is in front of it), and its page area is the
-     * frame's (Tirth, 2026-11-20).
+     * frame's (2026-11-20).
      */
     get sidebarDocked() { return pageOutside; },
     // The overlay stays on screen through a switch (ui/runtime.ts: the highlight waits for the state).
@@ -996,20 +1100,25 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     focusLauncherAtMount: false,
     get tabId() { return frontPage()?.id ?? null; },
     get mode() { return (mode as 'fullscreen' | 'windowed'); },
+    get focused() { return focused; },
     // Margin's start page (#launcher, #settings) chooses a new tab; a new-tab page opens it there.
     get inNewTab() { const p = frontPage(); return !!p && !/#(launcher|settings)\b/.test(p.url); },
     // Margin's own window with nothing hosted beside it: its page area is the launcher (never a see-through hole). Not
     // while it draws a card for an item (`minimized`, `elsewhere`, `outside`), which comes with nothing hosted: the
     // launcher drew over that card in every theme (found on the PC, 2026-12-03).
-    get launcher() { return appWindow ? !pageOutside && !pageHosted && pageState !== 'minimized' && pageState !== 'elsewhere' && pageState !== 'outside' : !!frontPage(); },
+    get launcher() { return appWindow ? !pageOutside && !pageHosted && pageState !== 'minimized' && pageState !== 'elsewhere' && pageState !== 'outside' && pageState !== 'failed' : !!frontPage(); },
     // Its Settings asked for: Margin's window's Settings tab (margin://settings) in its page area; over a browser, the
     // new-tab page's #settings (a Settings button elsewhere).
+    get briefAsked() { return marginPage === 'brief' && !pageOutside && !pageHosted; },
+    /** The theme store in its page area (margin://themes, ui/theme-store/). */
+    get startAsked() { return marginPage === 'start' && !pageOutside && !pageHosted; },
+    get themesAsked() { return marginPage === 'themes' && !pageOutside && !pageHosted; },
     get settingsAsked() { return appWindow ? marginPage === 'settings' && !pageOutside && !pageHosted : !!frontPage()?.url.includes('#settings'); },
     get pageTabId() { return frontPage()?.id ?? null; },
     // The window's tab in front, Margin's new-tab page or not.
     get frontTabId() {
-      const own = windows.find((w: { windowId?: number, id?: number } | null) => (w?.windowId ?? w?.id) === windowId);
-      const id = own?.activeTabId ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
+      const own = ownWindow();
+      const id = (privateWindow ? null : own?.activeTabId) ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
       return Number.isInteger(id) ? id : null;
     },
     get loading() { return [...loading]; },
@@ -1022,11 +1131,23 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       return f && Date.now() - f.at < 2000 ? { type: f.type, error: f.error } : null;
     },
     getState: () => state,
-    onState(cb: (state: any) => void) { listeners.add(cb); return () => listeners.delete(cb); },
+    onState(cb: (state: any, only?: 'palette') => void) { listeners.add(cb); return () => listeners.delete(cb); },
     send,
+    ask,
+    onImport(take: (msg: ImportPush) => void) { imports.add(take); return () => { imports.delete(take); }; },
+    onAsk(take: (msg: AskPush) => void) { askTakers.add(take); return () => { askTakers.delete(take); }; },
     /** The page's own layout reports held (on) or not (off): only a report `{ motion: true }` is said meanwhile. */
     holdLayout(on: boolean) { layoutHeld = on; },
     get layoutHeld() { return layoutHeld; },
+    /** The window kept in the light or dark it's in until all who asked let go (`by`: a space of another theme coming in,
+     *  ui/next-space.ts; the space shown given another theme, host/overlay.ts): whether this app can. It lets go by itself
+     *  after a while (MarginWindowController.swift `pageHoldsAppearance`). */
+    holdAppearance(on: boolean, by: 'space' | 'theme' = 'space') {
+      if (destroyed || !can('spaceTransitions')) return false;
+      if (on) turnsHeld.add(by); else turnsHeld.delete(by);
+      if (on || !turnsHeld.size) void post('appearance', { hold: on }).catch(() => {});
+      return true;
+    },
     reportLayout(geometry: Geometry, { motion = false }: { motion?: boolean } = {}) {
       if (layoutHeld && !motion) return;
       // Twice for one change (the runtime's own frame, and the page's measure after it): once. Its mode and whether it
@@ -1043,18 +1164,52 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       };
       // (Whether it was measured hosting, too: the app places a hosted window only by a layout its page drew for hosting,
       // never the launcher's from before, whose sidebar is always docked: 2026-11-20, a hidden sidebar's page area.)
-      const next = { ...geometry, ...kept, mode: geometry.mode ?? mode, pageOutside, pageHosted };
-      const key = (g: any) => JSON.stringify([g.insets, g.radius, g.radii ?? null, g.container, g.mode ?? null, !!g.pageOutside, !!g.pageHosted, g.fills ?? null, g.under ?? null, g.split ?? null, g.panes ?? null]);
-      if (layout && key(layout) === key(next)) return;
+      const next = { ...geometry, ...kept, mode: geometry.mode ?? mode, pageOutside, pageHosted: geometry.pageHosted ?? pageHosted };
+      if (layout && layoutKey(layout) === layoutKey(next)) return;
+      const before = layout;
       layout = next;
-      void post('layout', layoutText ? { json: JSON.stringify(next) } : { geometry: next }).catch(() => {});
+      const edge = (g: Geometry) => Math.max(g.insets.left, g.insets.right);
+      covering = !!(sliding && !motion && before && pageHosted && pageSlides && !pageOutside && pageState === 'shown'
+        && before.mode === next.mode && pageTranslation(before, next) !== null
+        && (edge(next) > edge(before) || (covering && edge(next) === edge(before))));
+      // Cover before the native window shrinks. Expansion can start now:
+      // the opening follows its confirmed bounds on the way back.
+      if (resizing && !motion && before && pageHosted && pageSlides && !pageOutside && pageState === 'shown'
+          && !before.panes && !next.panes && before.mode === next.mode
+          && before.container.width === next.container.width && before.container.height === next.container.height
+          && before.insets.top === next.insets.top && before.insets.bottom === next.insets.bottom) {
+        const left = next.insets.left - before.insets.left;
+        covering = (left > 0 && next.insets.right === before.insets.right)
+          || (next.insets.right > before.insets.right && left === 0);
+      }
+      const body = layoutText ? { json: JSON.stringify(next) } : { geometry: next };
+      void post('layout', covering ? { ...body, afterPaint: true } : body).catch(() => {});
     },
     get layout() { return layout; },
     get windows() { return windows; },
     /** Margin.app's index of imported themes. */
     get userThemes() { return (platform.features as any).userThemes; },
+    shareCSS: can('themeStore') ? async (id: string) => {
+      if (!USER_THEME_ID.test(id)) return;
+      const css = await send('theme.shareCSS', { id });
+      return typeof css === 'string' ? css : undefined;
+    } : undefined,
+    themePackage: can('themeStore') ? async (id: string) => {
+      if (!USER_THEME_ID.test(id)) return;
+      const kept = await send('theme.package', { id });
+      return typeof kept === 'string' && kept ? kept : undefined;
+    } : undefined,
     get themeStore() { return (platform.features as any).themeStore; },
     perform(name: string, arg: any) {
+      if (name.startsWith('import.') || name.startsWith('start.')) {
+        if (!appWindow || !can('importing') || (name.startsWith('start.') && !can('firstStart'))) return false;
+        const clean = importRequest(name, arg);
+        if (!clean) return false;
+        void post('perform', { name, arg: clean }).catch(() => {
+          for (const take of imports) take({ step: 'failed', from: String(clean.from ?? ''), why: 'broken' });
+        });
+        return true;
+      }
       switch (name) {
         case 'navigate': {
           // An address chosen in the launcher or palette over Margin's new-tab page: opened in that tab.
@@ -1063,20 +1218,30 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           void send('openHere', { tabId: page.id, url: arg.url });
           return true;
         }
+        case 'window.close':
+        case 'window.minimize':
+          if (!appWindow) return false;
+          void post('perform', { name, arg: null }).catch(() => {});
+          return true;
         case 'window.fullscreen':
           void post('perform', { name, arg: arg ?? null }).catch(() => {});
+          return true;
+        case 'tabSelection':
+          if (!appWindow || typeof arg?.active !== 'boolean') return false;
+          void post('tabSelection', { active: arg.active }).catch(() => {});
           return true;
         case 'copyUrl':
           if (typeof arg?.url !== 'string' || !arg.url) return false;
           void post('perform', { name, arg: { url: arg.url } }).catch(() => {});
           return true;
         // The preview card and Quick Tab (ui/behaviors/card.ts; app/platforms/macos/shell/HostedPeek.swift): only
-        // Margin's own window has one. Close, back and forward say nothing more; Expand its space; Quick Tab's field its
+        // Margin's own window has one. Close, back, forward and reload say nothing more; Expand its space; Quick Tab's field its
         // address or search (`peek.go`), and that it's open (`peek.littleArc`: ⌘W and Esc are the card's then). These
         // `peek.*` names are the app's (Margin.app's perform), not the theme's `preview.*` actions: kept.
         case 'peek.close':
         case 'peek.back':
         case 'peek.forward':
+        case 'peek.reload':
         // (The card grew out of its link: its window may be put in place now.)
         case 'peek.grown':
           if (!appWindow) return false;
@@ -1115,12 +1280,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'theme.save': {
           if (!arg?.value || typeof arg.value !== 'object') return false;
           const link = typeof arg.link === 'string' && USER_THEME_ID.test(arg.link) ? arg.link : null;
-          // (`store`: a theme from the theme store, installed as the version and package the app downloaded.)
-          void post('perform', { name, arg: { value: arg.value, ...(link ? { link } : arg.linked === true ? { linked: true } : arg.store === true ? { store: true } : {}) } }).catch(() => {});
+          // (`store`: a theme from the theme store, installed as the version and package the app downloaded. `space`: the
+          // space it's for (the theme store's), which alone uses it then; none: Margin's own settings' theme.)
+          const space = appWindow && !link && typeof arg.space === 'string' && arg.space.length <= 64 ? arg.space : null;
+          void post('perform', { name, arg: { value: arg.value, ...(space ? { space } : {}), ...(link ? { link } : arg.linked === true ? { linked: true } : arg.store === true ? { store: true } : {}) } }).catch(() => {});
           return true;
         }
         // The theme store (ShellThemes.swift, ShellThemeStore.swift): its list; a theme tried (downloaded and previewed),
-        // reported, or one of the person's shared. Only a theme's id ever goes: where its package is and its SHA-256 are
+        // reported, one of the person's shared, or one saved as a file. Only a theme's id ever goes: where its package is and its SHA-256 are
         // the store's list's, which the app checked.
         case 'theme.store.open':
           if (!appWindow) return false;
@@ -1128,9 +1295,35 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         case 'theme.store.try':
         case 'theme.share':
+        case 'theme.export':
           if (!appWindow || typeof arg?.id !== 'string' || !USER_THEME_ID.test(arg.id)) return false;
           void post('perform', { name, arg: { id: arg.id } }).catch(() => {});
           return true;
+        // Settings › Smart Intelligence (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
+        // a key removed, a tier tested. Only ids go: a key is typed in the app's prompt, never here.
+        case 'brief.open':
+        case 'brief.page':
+        case 'brief.activity':
+        case 'brief.morning':
+        case 'brief.calendar':
+        case 'brief.digest':
+        case 'brief.source':
+        case 'brief.preview':
+        case 'brief.ai.open':
+        case 'brief.ai.set':
+        case 'brief.ai.ask':
+        case 'brief.ai.forget':
+        case 'brief.ai.test': {
+          const checked = (platform.features as any).briefAi ? briefArg(name, arg) : null;
+          if (!checked) return false;
+          void post('perform', { name, arg: checked }).catch(() => {
+            if (name === 'brief.calendar') onMessage({ type: 'briefCalendar', ...checked, calendar: { status: 'unavailable' } });
+            if (name === 'brief.page' || name === 'brief.morning') onMessage({ type: 'briefPage', ...checked, error: true });
+            if (name === 'brief.source') onMessage({ type: 'briefSourceFailed', ...checked });
+            if (name === 'brief.preview' || name === 'brief.digest') onMessage({ type: 'briefPreview', ...checked, mode: 'error' });
+          });
+          return true;
+        }
         // The start screen's choices while Margin's start is held up (HostedSession.swift startupRetry, startupSkip).
         case 'startup.retry':
         case 'startup.skip':
@@ -1148,7 +1341,40 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!appWindow || pageState !== 'outside') return false;
           void post('perform', { name }).catch(() => {});
           return true;
-        // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.
+        // The card of an item that couldn't be shown (margin-core session/failed.rs): asked for again; or what macOS has in
+        // the way, opened (CardFixes.swift), also from a pane's box.
+        case 'failed.retry':
+          if (!appWindow || pageState !== 'failed') return false;
+          void post('perform', { name }).catch(() => {});
+          return true;
+        case 'failed.fix':
+          if (!appWindow || !['accessibility', 'protection', 'off', 'privateLimited'].includes(arg?.why)) return false;
+          void post('perform', { name, arg: { why: arg.why } }).catch(() => {});
+          return true;
+        // A private window's card (page-card.ts, margin-core session/private.rs): its row taken away again, or one opened in its
+        // browser as it is, outside Margin.
+        case 'private.dismiss':
+        case 'private.outside':
+          if (!appWindow || pageState !== 'failed') return false;
+          void post('send', { type: name, payload: { windowId } }).catch(() => {});
+          return true;
+        // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift) and the
+        // page's cards': a browser's host file written again, its Extensions page opened, or one open outside Margin quit or shown.
+        case 'settings.login':
+        case 'settings.about':
+          if (!appWindow) return false;
+          void post('perform', { name, arg: {} }).catch(() => {});
+          return true;
+        // Margin's own updates (ui/updates.ts): looked for, downloaded, Margin restarted for one or moved to Applications.
+        case 'updates':
+          if (!appWindow || !(platform.features as any).updates || !UPDATE_ACTS.includes(arg?.do)) return false;
+          void post('perform', { name, arg: { do: arg.do } }).catch(() => {});
+          return true;
+        case 'browser.fix':
+          if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'show', 'access', 'desktop', 'get', 'settings', 'check', 'replace', 'cancel', 'move', 'compact', 'newTabs'].includes(arg?.action)) return false;
+          void post('perform', { name, arg: { browser: arg.browser, action: arg.action } }).catch(() => {});
+          return true;
+                // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.
         case 'app.open':
           if (!isBundleId(arg?.bundleId)) return false;
           void post('perform', { name, arg: { bundleId: arg.bundleId } }).catch(() => {});
@@ -1160,16 +1386,25 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         // The sidebar's width being dragged, or let go (behaviors/resize.ts): Margin's own window holds a hosted
         // window's placing until it's over (app/platforms/macos/shell/HostedSession.swift sidebarResizing).
         case 'sidebar.resizing':
-        // A split's divider dragged, or let go (behaviors/split.ts): the same, every pane's window following its rect.
+        // A split's divider dragged: its panes' windows follow it the same way.
         case 'split.resizing': {
           if (!appWindow || typeof arg?.on !== 'boolean') return false;
+          covering = false;
+          const sidebar = name === 'sidebar.resizing' && arg.on && can('liveResize');
+          sliding = sidebar && arg.slide === true;
+          resizing = sidebar && !sliding && !arg.keep;
           // (The largest page area of a theme switch's moving card, overlay.ts movingSwap.)
           const keep = arg.on && arg.keep && Number.isFinite(arg.keep.width) && Number.isFinite(arg.keep.height) && arg.keep.width > 0 && arg.keep.height > 0
             ? { width: arg.keep.width, height: arg.keep.height } : null;
           void post('perform', { name, arg: keep ? { on: arg.on, keep } : { on: arg.on } }).catch(() => {});
           return true;
         }
-        // A space swipe's detent (behaviors/swipe.ts, Arc's feel): the trackpad's alignment tick, as Arc gives it; Edit
+        // A shortcut field in Settings records: the app's own keys wait (behaviors/settings.ts).
+        case 'keys.recording':
+          if (typeof arg?.on !== 'boolean') return false;
+          void post('perform', { name, arg: { on: arg.on } }).catch(() => {});
+          return true;
+        // A space swipe's detent (behaviors/swipe.ts): the trackpad's alignment tick; Edit
         // Theme Color's detents too, and its texture a level's change (ui/picker/feedback.ts).
         case 'haptic.alignment':
         case 'haptic.level':
@@ -1179,13 +1414,19 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'prompt': {
           // The runtime closes it. Settings' Remove asked first (ui/settings-form.ts removePrompt): removed only on Remove.
           const m = /^remove-theme:([a-z0-9][a-z0-9-]{0,40})$/.exec(String(arg?.id ?? ''));
-          if (m && arg?.action === 'remove') void post('perform', { name: 'theme.remove', arg: { id: m[1] } }).catch(() => {});
+          if (m && arg?.action === 'remove') {
+            const remove = { id: m[1] }, over = asking('theme.remove', remove);
+            void post('perform', { name: 'theme.remove', arg: remove }).then(over, over);
+          }
           // Report “Name”… (its reason) and Share “Name”… (ui/settings-form.ts storePrompt): sent only on a reason, or Share.
           const report = /^report-theme:([a-z0-9][a-z0-9-]{0,40})$/.exec(String(arg?.id ?? ''));
           if (report && appWindow && REPORT_REASONS.some((r) => r.id === arg?.action)) {
             onMessage({ type: 'themeStoreBusy', key: `storeReport:${report[1]}`, text: 'Reporting it…' });
             void post('perform', { name: 'theme.store.report', arg: { id: report[1], reason: arg.action } }).catch(() => {});
           }
+          // Remove your … key (ui/brief-settings.ts forgetKeyPrompt): gone from the Keychain only on Remove.
+          const forget = /^forget-key:([a-z][a-z-]{1,19})$/.exec(String(arg?.id ?? ''));
+          if (forget && appWindow && arg?.action === 'remove') void post('perform', { name: 'brief.ai.forget', arg: { backend: forget[1] } }).catch(() => {});
           // Clear history… (ui/settings-form.ts clearHistoryPrompt): the range chosen cleared; its line under the button.
           if (arg?.id === CLEAR_HISTORY_PROMPT && appWindow && HISTORY_RANGES.includes(arg?.action)) {
             onMessage({ type: 'settingsStatus', key: 'clearHistory', text: 'Clearing…' });
@@ -1199,11 +1440,25 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         }
         default:
+          // Ask's, the AIs' and a theme's list of changes: asked as `ask` does, their answer left.
+          if (Object.hasOwn(ASK, name) || Object.hasOwn(THEME, name)) {
+            if (!askArg(name, arg)) return false;
+            void ask(name, arg);
+            return true;
+          }
           return false; // history goes to the copy (goBack, goForward, reload); the window's other buttons are Phase 4's
       }
     },
     /** A push's number taken (`seq`): said back once its frame is on its way (the overlay's for the ones it takes itself). */
     drawnAfter,
+    /** Several of the app's pushes for one change (its `together`, host/overlay.ts), taken in `take` and drawn once. */
+    together(take: () => void) {
+      if (held) return take();
+      held = { due: false };
+      let due = false;
+      try { take(); } finally { due = held.due; held = null; }
+      if (due) emit();
+    },
     /** What the app passes on (app/platforms/macos/shell/MarginWindowController.swift push). */
     receive(msg: any) {
       if (destroyed || !msg || typeof msg !== 'object') return;
@@ -1213,20 +1468,34 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'pointerKind':
           device = deviceOf(msg);
           return;
+        // A piece of a talk, or the AIs there are: the panel's own, nothing else drawn for it.
+        case 'ask':
+        case 'ask.sent':
+        case 'ai': {
+          const said = askPush(msg);
+          if (said) for (const take of [...askTakers]) take(said);
+          return;
+        }
         case 'systemAppearance': {
           const dark = typeof msg.dark === 'boolean' ? msg.dark : null;
           if (dark === systemDark) return;
           systemDark = dark;
           return emit();
         }
-        case 'state':
+        case 'state': {
+          // (No `favicons` in it: the ones it has, which didn't change.)
+          const icons = raw?.favicons;
           raw = msg.state && typeof msg.state === 'object' ? msg.state : null;
-          if (Array.isArray(msg.windows)) windows = msg.windows;
+          if (raw && icons && !('favicons' in raw)) raw.favicons = icons;
+          takeMade();
+          if (Array.isArray(msg.windows)) { windows = msg.windows; focused = inFrontNow(); }
           rebuild();
           return emit();
+        }
         case 'changes':
           if (!raw) return;
           raw = applyChanges(raw, msg.changes, msg.favicons);
+          takeMade();
           rebuild();
           return emit();
         case 'apps':
@@ -1234,13 +1503,15 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           rebuild();
           return emit();
         case 'suggestions': {
+          if (privateWindow) return;
           const next = suggestionsOf(msg);
           if (!next || next.query.toLowerCase() !== typed.trim().toLowerCase()) return;
           // A network push can update search words only. Keep the local hit.
           if (search?.website) next.website = search.website;
+          if (JSON.stringify(next) === JSON.stringify(search)) return;
           search = next;
           if (state) state = { ...state, search } as typeof state;
-          return emit();
+          return emitPalette();
         }
         case 'pageOutside': {
           const next = appWindow && msg.on === true;
@@ -1260,10 +1531,16 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           pageSlides = next;
           return emit();
         }
+        case 'import':
+          if (appWindow && can('importing')) for (const take of imports) take(msg);
+          return;
         case 'marginPage': {
           const next = marginPageOf(msg.page);
           if (next === marginPage) return;
           marginPage = next;
+          // The session names Settings before returning the page area, and clears it after hosting resumes.
+          // While covered, only remember the name. The hosting change draws the page and toolbar together.
+          if (pageHosted || pageOutside) return;
           return emit();
         }
         case 'pageMin':
@@ -1309,24 +1586,30 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           hostBand = next;
           return emit();
         }
+        case 'hostBare': {
+          const next = appWindow && msg.on === true;
+          if (next === hostBare) return;
+          hostBare = next;
+          return emit();
+        }
         case 'hostStrip': {
           const next = pt(msg.height, 120) ?? 0;
           if (next === hostStrip) return;
           hostStrip = next;
           return emit();
         }
-        case 'hostChrome': {
-          const next = hostChromeOf(appWindow, msg.items);
-          if (JSON.stringify(next) === JSON.stringify(hostChrome)) return;
-          for (const [item, c] of Object.entries(hostChrome)) if (c.backdrop && !next[item]?.backdrop) backdropGone.add(item);
-          for (const item of Object.keys(next)) if (next[item]?.backdrop) backdropGone.delete(item);
-          hostChrome = next;
-          return emit();
-        }
         case 'paneUnopened': {
           const next = panesUnopenedOf(msg.items);
-          if (next.join('\n') === panesUnopened.join('\n')) return;
-          panesUnopened = next;
+          if (JSON.stringify(next) === JSON.stringify(unopened)) return;
+          unopened = next;
+          return emit();
+        }
+        case 'paneOpens': {
+          // A pane whose window has its browser's toolbar in it, for as long as that: it opens to fit by itself.
+          const [k, need] = Object.entries(paneMinOf(msg.items, 1))[0] ?? [];
+          const next = k && need ? { item: k, need } : null;
+          if (JSON.stringify(next) === JSON.stringify(paneOpens)) return;
+          paneOpens = next;
           return emit();
         }
         case 'pageState': {
@@ -1338,7 +1621,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const stuck = starting ? stuckOf(msg.stuck) : null;
           const slow = next === 'loading' && !starting && msg.slow === true;
           const restorable = next === 'minimized' && msg.restorable === true;
-          if (next === pageState && name === pageOpening && bundleId === pageOpeningBundleId && starting === pageStarting && stuck === pageStuck && slow === pageSlow && restorable === pageRestorable) return;
+          const why = whyOf(next, msg.why);
+          if (next === pageState && name === pageOpening && bundleId === pageOpeningBundleId && starting === pageStarting && stuck === pageStuck && slow === pageSlow && restorable === pageRestorable && why === pageWhy) return;
+          pageWhy = why;
           pageRestorable = restorable;
           pageStuck = stuck;
           pageSlow = slow;
@@ -1348,6 +1633,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           pageStarting = starting;
           return emit();
         }
+        case 'toolbarTint':
+          if (appWindow) toolbarTints.receive(msg);
+          return;
+        case 'pageHistory':
+          if (appWindow) pageHistory.receive(msg);
+          return;
         case 'pageQuiet': {
           if (!appWindow) return;
           const next = pageQuietOf(msg);
@@ -1364,8 +1655,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return pageState === 'elsewhere' ? emit() : undefined;
         }
         case 'profiles': {
-          // The profiles' names (MarginWindowController.tellProfiles, M2.10): a space's tooltip shows its profile's, as
-          // Arc's does (ui/view-model.ts). `{ names: { browser: { id: name } }, fallback: { browser: id } }`.
+          // The profiles' names (MarginWindowController.tellProfiles, M2.10): a space's tooltip shows its profile's
+// (ui/view-model.ts). `{ names: { browser: { id: name } }, fallback: { browser: id } }`.
           const p = msg.profiles;
           if (!p || typeof p !== 'object' || !p.names || typeof p.names !== 'object') return;
           (platform.features as any).profileNames = { names: p.names, fallback: p.fallback && typeof p.fallback === 'object' ? p.fallback : {} };
@@ -1375,11 +1666,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'themes':
           // Margin.app's index of imported themes changed (Settings lists them).
           if (!Array.isArray(msg.list)) return;
-           (platform.features as any).userThemes = msg.list;
+          onMessage(msg); // (the overlay's first: one it keeps read that was saved again goes, while the list is still the one before)
+          (platform.features as any).userThemes = msg.list;
           rebuild();
           return emit();
         case 'themeStore': {
-          // The theme store as Settings' Themes shows it (ShellThemes.swift `theme.store.open`): its themes, each with
+          // The theme store as its page shows it (ShellThemes.swift `theme.store.open`): its themes, each with
           // what it is to this install; or why there are none. The overlay hears it too (Refresh's line).
           if (!appWindow || !['ready', 'closed', 'error'].includes(msg.state)) return;
           (platform.features as any).themeStore = {
@@ -1391,14 +1683,21 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           emit();
           return onMessage(msg);
         }
+        case 'briefAi':
+          // Settings › Smart Intelligence as Margin.app says it (ShellBrief.swift): its AIs, each tier's choice, which keys it keeps.
+          if (!(platform.features as any).briefAi) return;
+          (platform.features as any).briefAi = briefState(msg);
+          rebuild();
+          return emit();
         case 'windows': {
           if (!Array.isArray(msg.list)) return;
           const page = pageKey();
           windows = msg.list;
-          const own = windows.find((w: { windowId?: number, id?: number } | null) => (w?.windowId ?? w?.id) === windowId);
-          const before = mode;
+          const own = ownWindow();
+          const before = mode, was = focused;
           if (own) mode = modeOf(own);
-          if (mode !== before || pageKey() !== page) emit();
+          focused = inFrontNow();
+          if (mode !== before || focused !== was || pageKey() !== page) emit();
           return;
         }
         case 'push':

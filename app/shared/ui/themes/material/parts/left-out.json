@@ -1,0 +1,27 @@
+{
+  "top": {
+    "[m-library-swipe]": "The bar keeps its buttons as the Library comes over the list under it."
+  },
+  "favorites": {
+    "[data-sidebar]": "The same group of buttons docked, hidden or out over the page.",
+    "[m-bar-away]": "The same group of buttons with the toolbar hidden."
+  },
+  "title": {
+    "[data-sidebar]": "The same headline docked, hidden or out over the page.",
+    "[m-bar-away]": "The same headline with the toolbar hidden."
+  },
+  "bottom": {
+    "[m-list-more]": "The rail is beside the list, not under it: nothing of the list goes on behind it.",
+    "prefers-color-scheme": "Light and dark are one rule (light-dark) for each color."
+  },
+  "library": {
+    "[aria-checked]": "The colors are the space's form's, wherever it's shown (parts/space-editor.css)."
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is Material's secondary container with its own ink, whatever the site's color.",
+    ".disabled": "A row that can't be chosen is told by its aria-disabled."
+  },
+  "loader": {
+    "[m-with-icon]": "The shape is as large with an icon in it as without."
+  }
+}

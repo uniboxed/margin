@@ -1,0 +1,28 @@
+/* Create a Space, in the viewer's place. */
+.nextstep .nx-new { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; gap: 8px; margin: -2px -1px -1px -2px; padding: 34px 10px 12px; overflow: hidden auto; scrollbar-width: none; background: var(--n-face); }
+.nextstep .nx-new > .nx-pbar2 { margin: 0; }
+.arcadia.nextstep .margin-sidebar.m-swiping .nx-new { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.arcadia.nextstep .margin-sidebar.m-settling .nx-new { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.nextstep .nx-row { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nextstep .nx-lab { flex: none; width: 44px; text-align: right; white-space: nowrap; }
+.nextstep .nx-row > :is(.nx-field, .nx-pop) { flex: 1; min-width: 0; height: 24px; overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .ns-icon-box { position: relative; flex: none; width: 60px; height: 50px; }
+.nextstep .ns-solid { position: absolute; left: 10px; top: 5px; width: 40px; height: 40px; background: var(--p-box) center / contain no-repeat; pointer-events: none; }
+.nextstep .ns-emoji:not(:placeholder-shown) + .ns-solid { display: none; }
+.nextstep .nx-new .nx-wells { flex: none; margin-top: 14px; }
+.nextstep .ns-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.nextstep .ns-create:not(.ready) { color: var(--n-off); }
+.nextstep .ns-cancel:hover { background: var(--n-hot); }
+/* The pull: a tile of the Dock, coming 64 px in as the space goes past the end. */
+.nextstep .margin-sidebar .pull-new { display: none; position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
+.nextstep .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.nextstep .nx-pull { position: absolute; top: calc(50% - 32px); right: -64px; width: 64px; height: 64px; background: linear-gradient(135deg, var(--n-tile1), var(--n-tile2)); box-shadow: var(--n-tile); transform: translateX(calc(-1 * min(76px, var(--m-pull, 0px) * 1.9))); }
+.nextstep .nx-pull svg { position: absolute; left: 12px; top: 8px; width: 40px; height: 40px; fill: #ffffff; stroke: #000000; stroke-width: 1; }
+.nextstep .nx-pull i { position: absolute; left: 7px; right: 7px; bottom: 6px; height: 6px; background: #000000; }
+.nextstep .nx-pull i::before { content: ""; position: absolute; inset: 1px; background: #ffffff; transform-origin: 0 0; transform: scaleX(var(--m-pull-progress, 0)); }
+.nextstep .margin-sidebar[m-pull-armed] .nx-pull { background: #ffffff; }
+.nextstep .margin-sidebar[m-pull-armed] .nx-pull svg { fill: #000000; }
+.nextstep .margin-sidebar[m-pull-leaving] .nx-pull { transform: none; transition: transform 140ms cubic-bezier(0.4, 0, 1, 1); }
+.nextstep[data-side="right"] .nx-pull { right: auto; left: -64px; transform: translateX(min(76px, var(--m-pull, 0px) * 1.9)); }
+.nextstep[data-side="right"] .margin-sidebar[m-pull-leaving] .nx-pull { transform: none; }
+@media (prefers-reduced-motion: reduce) { .nextstep .margin-sidebar[m-pull-leaving] .nx-pull { transition: none; } }

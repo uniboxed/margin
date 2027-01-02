@@ -10,7 +10,7 @@
 //! thread later: a rebuilt `dist/app` is picked up at the next launch.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The overlay's origin. `.invalid` never resolves (RFC 2606), and https makes the page a secure context.
 pub const ORIGIN: &str = "https://margin.invalid";
@@ -68,6 +68,22 @@ pub fn requested_file(uri: &str, method: &str) -> Option<String> {
     ok.then(|| name.to_string())
 }
 
+/// The folder of the theme store's pictures in the overlay's folder (`dist/app/pictures/`).
+pub const PICTURES_DIR: &str = "pictures";
+
+/// The theme store's picture a request asks for: a GET of `https://margin.invalid/pictures/<name>.webp`, `<name>` as a
+/// served file's. Streamed from the disk as it's shown (webview.rs), never among the files kept in memory.
+pub fn requested_theme_picture(uri: &str, method: &str) -> Option<String> {
+    if !method.eq_ignore_ascii_case("GET") {
+        return None;
+    }
+    let name = uri.strip_prefix(ORIGIN)?.strip_prefix('/')?.strip_prefix(PICTURES_DIR)?.strip_prefix('/')?;
+    let ok = name.ends_with(".webp")
+        && !name.starts_with('.')
+        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-.".contains(&b));
+    ok.then(|| name.to_string())
+}
+
 /// The headers of a served file, as WebView2's `CreateWebResourceResponse` takes them (`\r\n` between).
 pub fn headers_ok(content_type: &str, length: usize) -> String {
     format!(
@@ -84,6 +100,8 @@ pub fn headers_refused() -> String {
 #[derive(Clone, Debug, Default)]
 pub struct OverlayFiles {
     files: HashMap<String, Vec<u8>>,
+    /// Where the theme store's pictures are.
+    pictures: Option<PathBuf>,
 }
 
 impl OverlayFiles {
@@ -98,15 +116,20 @@ impl OverlayFiles {
             }
             files.insert(name, std::fs::read(entry.path())?);
         }
-        Ok(Self { files })
+        Ok(Self { files, pictures: Some(dir.join(PICTURES_DIR)) })
     }
 
     pub fn from_map(files: HashMap<String, Vec<u8>>) -> Self {
-        Self { files }
+        Self { files, pictures: None }
     }
 
     pub fn get(&self, name: &str) -> Option<&[u8]> {
         self.files.get(name).map(Vec::as_slice)
+    }
+
+    /// Where a theme's picture is (`name`: `requested_theme_picture`'s).
+    pub fn theme_picture(&self, name: &str) -> Option<PathBuf> {
+        self.pictures.as_ref().map(|dir| dir.join(name))
     }
 
     pub fn has_page(&self) -> bool {
@@ -129,12 +152,17 @@ pub enum Answer<'a> {
     },
     /// A space's picture, by its id: the store's file, streamed (webview.rs).
     Picture(String),
+    /// One of the theme store's pictures, by its name: the overlay's folder's file, streamed (webview.rs).
+    ThemePicture(String),
     Refused,
 }
 
 pub fn answer<'a>(files: &'a OverlayFiles, uri: &str, method: &str) -> Answer<'a> {
     if let Some(id) = requested_picture(uri, method) {
         return Answer::Picture(id);
+    }
+    if let Some(name) = requested_theme_picture(uri, method) {
+        return Answer::ThemePicture(name);
     }
     match requested_file(uri, method) {
         Some(name) => match (files.get(&name), content_type(&name)) {
@@ -174,6 +202,29 @@ mod tests {
             "nothing else of the scheme"
         );
         assert!(POLICY.contains("img-src 'self' data: blob: margin-app:;"));
+    }
+
+    #[test]
+    fn a_themes_picture_by_its_name_alone() {
+        let at = |rest: &str| format!("https://margin.invalid/{rest}");
+        let name = "liquid-glass.card.light.webp";
+        assert_eq!(requested_theme_picture(&at(&format!("pictures/{name}")), "GET").as_deref(), Some(name));
+        for rest in [
+            "pictures/",
+            "pictures/.webp",
+            "pictures/a.png",
+            "pictures/../overlay.webp",
+            "pictures/%2e%2e.webp",
+            "pictures/a/b.webp",
+            "pictures/a.webp?x=1",
+            "a.webp",
+        ] {
+            assert_eq!(requested_theme_picture(&at(rest), "GET"), None, "{rest}");
+        }
+        assert_eq!(requested_theme_picture(&at("pictures/a.webp"), "POST"), None);
+        assert_eq!(requested_theme_picture("https://margin.invalid.evil.test/pictures/a.webp", "GET"), None);
+        let files = OverlayFiles::default();
+        assert_eq!(answer(&files, &at("pictures/a.webp"), "GET"), Answer::ThemePicture("a.webp".to_string()));
     }
 
     #[test]

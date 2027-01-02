@@ -7,7 +7,8 @@
 //   `<m-picker-slider>` (its `m-value`), the `<m-picker-dial>`; mounted as they come and gone with them, their
 //   attributes read as Margin reads them (ui/picker/elements.ts: an unknown variant is the default).
 // - The theme's buttons run `picker.run` with an item's id (runItem: an appearance, a colour more or fewer, the rule,
-//   a preset, a page, a texture, an amount, an intensity, a picture (Margin.app: choose one, how it fits, remove it),
+//   the theme's own ground, a preset, a page, a texture, an amount, an intensity, a picture (Margin.app: choose one, how
+//   it fits, remove it),
 //   Use for All Spaces, Done). Where the host serves pictures, a file dropped on the slot is taken as one.
 // - The slot is placed where the picker was asked from, kept inside the window (`--m-picker-x`, `--m-picker-y`, as
 //   Margin's menus place theirs: ui/behaviors/menus.ts), given the keys as it opens; Escape, ⌘Z and Tab as the panel.
@@ -35,8 +36,8 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
   pictures?: PictureRequests | null,
 }) {
   const win = rt.win;
-  const s = createSession({ win, state: start, events });
-  let ui: PickerUi = { spaceId, state: start, page: pageOf(start), all: false, pictures: !!pictures, note: '', dropping: false };
+  const s = createSession({ win, state: start, events, controlHints: rt.view.options.controlHints });
+  let ui: PickerUi = { spaceId, state: start, page: pageOf(start), all: null, pictures: !!pictures, note: '', dropping: false };
   let offDrop: (() => void) | null = null;
   let allTimer: ReturnType<typeof setTimeout> | null = null;
   let field: Control | null = null;
@@ -51,9 +52,16 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
   /** The view model's `picker` from the state as it is now (drawn by the runtime). */
   function sync() {
     if (gone) return;
-    ui = { ...ui, state: s.state };
+    const keysIn = !!keysOn?.contains((keysOn.getRootNode() as Document | ShadowRoot).activeElement);
+    // (Anything changed since Use for All Spaces: its button is that again.)
+    ui = { ...ui, state: s.state, all: s.state === ui.state ? ui.all : null };
     rt.setUi({ picker: ui });
     mount();
+    // (The button pressed is off now, or gone: the keys stay in the picker, or Escape and ⌘Z were nobody's.)
+    if (keysIn && focused && keysOn?.isConnected) {
+      const on = (keysOn.getRootNode() as Document | ShadowRoot).activeElement;
+      if (!on || !keysOn.contains(on) || on.matches(':disabled')) keysOn.focus({ preventScroll: true });
+    }
   }
   const offDraw = s.onDraw((live) => { if (!live) sync(); });
 
@@ -103,7 +111,9 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
       focused = true;
       sl.tabIndex = -1;
       const key = sl.querySelector('[m-knob="key"]') as HTMLElement | null;
-      const first = key && key.style.display !== 'none' ? key : sl.querySelector('button:not([disabled]), [tabindex="0"]') as HTMLElement | null;
+      // (One that's on screen: with no color yet the field's knobs are there and hidden, and where the field came first in a theme's
+      // panel the keys went to one of those, so to nothing, and Escape didn't close it, 2026-12-29.)
+      const first = key && key.style.display !== 'none' ? key : ([...sl.querySelectorAll('button:not([disabled]), [tabindex="0"]')] as HTMLElement[]).find((x) => x.offsetParent !== null);
       (first ?? sl).focus({ preventScroll: true });
     }
   }
@@ -144,11 +154,11 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
       s.settle();
       if (r.kind === 'choose') { pictures?.choose(); return true; }
       if (r.kind === 'done') { events.done(); return true; }
-      events.all(s.state);
-      ui = { ...ui, all: true };
+      if (r.kind === 'undo') { events.undo(); return true; }
+      ui = { ...ui, state: s.state, all: events.all(s.state) ? 'undo' : 'same' };
       sync();
       if (allTimer) clearTimeout(allTimer);
-      allTimer = setTimeout(() => { allTimer = null; ui = { ...ui, all: false }; sync(); }, 1500);
+      allTimer = ui.all === 'same' ? setTimeout(() => { allTimer = null; ui = { ...ui, all: null }; sync(); }, 1500) : null;
       return true;
     },
     /** Drawn again (the runtime's render): its controls on what's there now. */
@@ -178,7 +188,7 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
         empty: f ? (f.querySelector('[m-picker-empty]') as HTMLElement | null)?.style.display !== 'none' : null,
         sliders: [...sliders.keys()].map((el) => ({ ...box(el), value: el.getAttribute('m-value'), variant: el.getAttribute('m-variant'), now: el.getAttribute('aria-valuenow') })),
         dials: [...dials.keys()].map((el) => ({ ...box(el), value: el.getAttribute('aria-valuetext') })),
-        focused: ((sl?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement as HTMLElement | null)?.getAttribute('aria-label') ?? null,
+        focused: ((on) => on && sl!.contains(on) ? on.getAttribute('aria-label') ?? on.title : null)((sl?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement as HTMLElement | null | undefined),
         page: ui.page,
         note: ui.note ?? '', dropping: !!ui.dropping,
       };

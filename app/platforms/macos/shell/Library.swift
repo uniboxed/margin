@@ -126,6 +126,10 @@ final class Library {
         Library(root: folder(in: dataRoot), background: background)
     }
 
+    // Everything changed so far on disk now: what's saved within two seconds of another save is written with it, later
+    // (margin-core data/store.rs `gathering`). Margin quits, or the Mac sleeps.
+    func flush() { core.flush() }
+
     // ---- reading (each one call of the core's: the start's lines, the tests; never per frame) ----
 
     // A collection's live values: { id: value }.
@@ -139,6 +143,25 @@ final class Library {
     // What the UI draws (library.ts snapshot): its stored values' shape (app/shared/ui/host-app.ts, shared/stored.ts
     // fromStorage), the items as kept tabs with their targets, and `library: { v, imported }`.
     func snapshot() -> JSONObject { core.call(["type": "snapshot"])["snapshot"] as? JSONObject ?? [:] }
+
+    // Read-only. Only the core resolves the model's numbers to real items.
+    func briefPreview(window: Int, space: String, at: Double, digest: Bool, onDevice: Bool, stamp: String = "", answer: JSONObject? = nil, writing: JSONObject? = nil) -> JSONObject {
+        var request: JSONObject = ["type": digest ? "brief.digest" : "brief.preview", "window": window, "space": space,
+                                   "at": at, "stamp": stamp, "onDevice": onDevice, "write": digest]
+        if let writing { request["writing"] = writing }
+        if let answer { request["answer"] = answer }
+        return core.call(request)
+    }
+
+    // Resolve the source again before opening it. Only the native library chooses a destination.
+    func openBriefSource(window: Int, space: String, id: String) -> Bool {
+        let source = core.call(["type": "brief.source", "window": window, "space": space, "at": now(), "source": id])
+        if let tab = source["tabId"] as? String {
+            return perform("activateTab", ["windowId": window, "tabId": tab]).ok
+        }
+        guard let url = source["url"] as? String, let title = source["title"] as? String else { return false }
+        return perform("newTab", ["windowId": window, "spaceId": space, "url": url, "title": title]).ok
+    }
 
     // The actions perform() takes.
     var actions: [String] { core.call(["type": "actions"])["actions"] as? [String] ?? [] }
@@ -161,8 +184,10 @@ final class Library {
         core.call(["type": "item", "collection": collection, "id": id])["value"] as? JSONObject
     }
 
+    func chatItem(_ id: String) -> JSONObject? { item("tabs", id) }
     func address(ofItem id: String) -> String? { item("tabs", id)?["url"] as? String }
     func target(ofItem id: String) -> ItemTarget? { ItemTarget(json: item("tabs", id)?["target"]) }
+    func spaceName(_ id: String) -> String? { (item("spaces", id)?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
     func space(ofItem id: String) -> String? { item("tabs", id)?["spaceId"] as? String }
 
     // A split (docs/PEEK-SPLIT.md §4): its panes (items, in its order: those still there) and its axis; nil: none, or
@@ -188,6 +213,10 @@ final class Library {
     // The theme of the space a Margin window shows (its own space's, else the first's: a window with none of its own
     // shows the first), nil: none of its own (the profile's). Typed, a draw's (the core's `space_theme`).
     func spaceTheme(window: Int) -> String? { core.spaceTheme(window: window) }
+
+    // The theme `id` is drawn with: the built-in one it was made of, for a theme made here; any other is itself (the
+    // core's `base_of`).
+    func themeBase(_ id: String) -> String { core.themeBase(id) }
 
     // The appearance of the space a Margin window shows (M2.9 step 3: its background's light or dark, the space found
     // as its theme is), nil: the system's (no background, or one that follows the system). The core's `space_appearance`.
@@ -241,7 +270,7 @@ final class Library {
         return outcome
     }
 
-    // ---- the import (decided by Tirth, 2026-11-15) ----
+    // ---- the import (decided 2026-11-15) ----
 
     // Once: every profile's data set the app keeps (`profiles`: the shell's store) into the library, each browser's
     // spaces in the person's order (data/<browser>/browser.json, read only: the slots rule), a forgotten profile's too
@@ -252,6 +281,10 @@ final class Library {
         core.importOnce(profiles.corePointer)
     }
 
+    // The themes people added that Margin has, by id: said as its windows are made and at each change of them. A space that
+    // names another is drawn in the next one down, and that one is its theme to the rules (margin-core `Library::set_themes`).
+    func setThemes(_ ids: [String]) { _ = core.call(["type": "themes", "ids": ids]) }
+
     // ---- Margin's own settings and site icons (the core's session/app_settings.rs: kept in the library's set) ----
 
     // The settings a window draws: the set's, each theme's under `themes`, `extra` laid over them (never kept).
@@ -259,15 +292,20 @@ final class Library {
         core.call(["type": "settings.drawn", "extra": extra])["settings"] as? JSONObject ?? [:]
     }
 
-    // The same as each draw's text (`"settings":…,"favicons":…`, which the core splices into the library's state).
+    // The same as each draw's text (`"settings":…`, `"favicons":…`, which the core splices into the library's state).
     func settingsTail(extra: JSONObject = [:]) -> String {
-        core.call(["type": "settings.tail", "extra": extra])["tail"] as? String ?? #""settings":{},"favicons":{}"#
+        core.call(["type": "settings.tail", "extra": extra])["tail"] as? String ?? #""settings":{}"#
     }
+    func iconsTail() -> String { core.call(["type": "icons.tail"])["tail"] as? String ?? #""favicons":{}"# }
 
     // A settings request of the UI's (`updateSettings`, `updateThemeSettings`), kept: true when something changed.
     @discardableResult func performSetting(_ kind: String, _ payload: JSONObject) -> Bool {
         core.call(["type": "settings.perform", "kind": kind, "payload": payload, "at": now()])["changed"] as? Bool == true
     }
+
+    // As Margin opens, once what can be changed of a theme is known (Shell.swift `handFacts`): each theme's list of changes
+    // and its settings brought into line (the core's library/changes.rs `start`). What's written is told as any edit is.
+    @discardableResult func startChanges() -> Bool { core.call(["type": "settings.start"])["changed"] as? Bool == true }
 
     var settingsSeeded: Bool { core.call(["type": "settings.seeded"])["seeded"] as? Bool == true }
 
@@ -373,11 +411,20 @@ final class LibraryCore {
     }
 
     func written() { _ = call(["type": "written"]) }
+    func flush() { _ = call(["type": "flush"]) }
 
     func spaceTheme(window: Int) -> String? {
         var buf = [UInt8](repeating: 0, count: 64)
         let len = buf.withUnsafeMutableBufferPointer { margin_library_space_theme(core, Int64(window), $0.baseAddress, $0.count) }
         guard len >= 0, len <= buf.count else { return nil } // (a theme's id is at most 41 bytes)
+        return String(decoding: buf.prefix(len), as: UTF8.self)
+    }
+
+    func themeBase(_ id: String) -> String {
+        guard id.hasPrefix("made-") else { return id } // (asked for with each state: no other can have one)
+        var buf = [UInt8](repeating: 0, count: 64)
+        let len = KeysCore.bytes(id) { p, n in buf.withUnsafeMutableBufferPointer { margin_library_theme_base(core, p, n, $0.baseAddress, $0.count) } }
+        guard len >= 0, len <= buf.count else { return id }
         return String(decoding: buf.prefix(len), as: UTF8.self)
     }
 

@@ -1,0 +1,19 @@
+/* Split View: the page's plane parted by one more black line. The one in front has red at its edge; the line, taken hold of,
+   shows a red block. */
+.blocks { --m-split-gap: 8px; }
+.blocks m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--line); }
+/* (Round its toolbar and page together where it has a toolbar: `m-pane-card` takes the pane's own shadow.) */
+.blocks m-pane[m-focused][m-tools] { box-shadow: var(--pane-shadow), inset 0 0 0 3px var(--red); }
+.blocks m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 3px var(--red); pointer-events: none; }
+.blocks m-pane[m-focused][m-tools-card]::after { box-shadow: inset 3px 0 0 var(--red), inset -3px 0 0 var(--red), inset 0 -3px 0 var(--red); }
+.blocks m-divider { background: var(--line); }
+.blocks m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 16px); width: 4px; height: 32px; background: #ffffff; }
+.blocks m-divider[m-axis="column"]::after { left: calc(50% - 16px); top: calc(50% - 2px); width: 32px; height: 4px; }
+.blocks m-divider:is(:hover, :focus-visible, [m-dragging])::after { left: 0; top: calc(50% - 30px); width: 100%; height: 60px; background: var(--red); }
+.blocks m-divider[m-axis="column"]:is(:hover, :focus-visible, [m-dragging])::after { left: calc(50% - 30px); top: 0; width: 60px; height: 100%; }
+.blocks m-divider[m-dragging]::after { background: var(--yellow); }
+.blocks m-divider[m-band] { background: var(--paper); color: var(--k-fg); box-shadow: inset 0 var(--l2) 0 var(--line), inset 0 calc(-1 * var(--l2)) 0 var(--line); }
+.blocks m-divider[m-band]:not(:hover, :focus-visible, [m-dragging])::after { background: var(--k-fg); }
+.blocks m-divider > m-band-title { font: 600 14px/20px var(--k-font); }
+.blocks m-pane > m-pane-open { border: 2px solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; color: var(--k-fg); }
+.blocks m-drop-zone { box-sizing: border-box; border: var(--l3) solid var(--line); border-radius: 0; background: color-mix(in srgb, var(--red) 58%, transparent); }

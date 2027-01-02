@@ -197,7 +197,7 @@ final class ThemeStoreClient {
         return (response.body, version, sha)
     }
 
-    // Why the last download didn't come, in the page's words.
+    // Why the last download didn't come, or a file wasn't made, in the page's words.
     private(set) var lastError: String?
 
     // A stored theme (ThemeStore.message: its JSON) shared: uploaded as its .margintheme, its author from its theme.json.
@@ -206,6 +206,18 @@ final class ThemeStoreClient {
         let (result, _) = await signed("upload") { now in ["type": "upload.request", "message": message, "now": now] }
         if result["ok"] as? Bool == true { Diagnostics.note("theme store: a theme shared (\((result["data"] as? JSONObject)?["status"] ?? "?"))") }
         return result
+    }
+
+    // A stored theme as a .margintheme to save (the store needn't be open): the name it's offered under and its bytes, or
+    // why not, in the page's words.
+    func file(message: String) -> (name: String, zip: Data)? {
+        lastError = nil
+        let made = call(["type": "file", "message": message])
+        guard made["ok"] as? Bool == true, let name = made["name"] as? String, let zip = (made["zip"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
+            lastError = made["message"] as? String
+            return nil
+        }
+        return (name, zip)
     }
 
     func report(_ id: String, reason: String) async -> JSONObject {

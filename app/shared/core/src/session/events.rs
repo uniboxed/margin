@@ -6,6 +6,8 @@
 //! The engine tells its events (the Mac: HostEngine `onEvent`, the `hostEvent` input); every choice of what's
 //! forgotten, closed or drawn again is here.
 
+use super::engine_op::EngineOp;
+use super::failed::why;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
@@ -13,14 +15,19 @@ use serde_json::{Value, json};
 use super::hosting::HostTarget;
 use super::state::role_name;
 use super::target::Target;
-use super::{Core, Field, SAFARI_BUNDLE};
+use super::{Core, Field};
+use crate::browsers;
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::page::Pace;
 
+/// How long (s) a Margin window's own Safari window on another Desktop stays with no page in it.
+const OWN_EMPTY: f64 = 60.0;
+
 /// The engine's events the session acts on, by the names the platform gives them; the others (opened, shown, failed,
 /// promoted…) are the engine's own business.
-pub const KINDS: &[&str] = &["unshown", "revealed", "quitByUser", "windowClosed", "closed", "broughtForward"];
+pub const KINDS: &[&str] =
+    &["unshown", "revealed", "quitByUser", "windowClosed", "closed", "broughtForward", "dissolved"];
 
 impl Core {
     /// An event of the hosting engine's about `host` (its id).
@@ -32,7 +39,7 @@ impl Core {
                 let items: Vec<String> =
                     self.read(|s| s.open.iter().filter(|(_, o)| o.host == host).map(|(i, _)| i.clone()).collect());
                 self.edit(Field::Shown, |s| s.shown.retain(|_, i| !items.contains(i)));
-                self.forget_in_layouts(host);
+                self.forget_in_layouts(host, false);
                 self.exec.notify();
             }
             // Its window in place mid-way through its show: the item's name off the page card now, not when the show
@@ -45,10 +52,38 @@ impl Core {
                 }
                 return;
             }
-            "quitByUser" | "windowClosed" | "closed" => self.host_gone(host),
+            "quitByUser" | "windowClosed" | "closed" => {
+                let its: Vec<String> =
+                    self.read(|s| s.open.iter().filter(|(_, o)| o.host == host).map(|(i, _)| i.clone()).collect());
+                for item in &its {
+                    self.pane_why(item, if kind == "quitByUser" { why::QUIT } else { why::CLOSED });
+                }
+                // (A page's browser gone from under it: its window's card says so.)
+                let page = |i: &String| self.open_item(i).is_some_and(|o| o.profile.is_some());
+                let lost: Vec<(i64, String)> = if kind == "quitByUser" {
+                    let shown = self.read(|s| s.shown.clone());
+                    shown.into_iter().filter(|(_, i)| its.contains(i) && page(i)).collect()
+                } else {
+                    Vec::new()
+                };
+                // (Its own window closed by the person: its row goes too.)
+                let own = if kind == "windowClosed" { self.item_window_going(host) } else { None };
+                let private: Vec<i64> =
+                    self.read(|s| s.shown.iter().filter(|(_, i)| its.contains(i)).map(|(w, _)| *w).collect());
+                self.host_gone(host);
+                self.private_gone(host, private);
+                self.browser_quit(lost);
+                if let Some(gone) = own {
+                    self.item_window_gone(gone);
+                }
+            }
             // The person's own open of an app it hosts, its window parked (host/gone.rs `to_margin`): Margin in front,
             // showing its item (outside.rs).
             "broughtForward" => return self.bring_forward(host),
+            // Shown, taken apart from the single Space by macOS into a full-screen Space of its own (the Mac's, until its
+            // windows were ordinary ones, 2026-12-23): the item its hosting window shows, shown again, so its windows are taken back in
+            // at once rather than at the next switch back.
+            "dissolved" => return self.shown_again(host),
             _ => return,
         }
         self.ports.changed();
@@ -60,11 +95,15 @@ impl Core {
     /// A host gone: a profile's main window's pane windows go with it (docs/PEEK-SPLIT.md §4); it's out of every layout
     /// (a layout whose main went is gone with it); its items have no page; a profile's window by that id forgotten, its
     /// copy's loading with it for a main one; the preview card told; the loading drawn again.
-    fn host_gone(&self, host: &str) {
+    pub(crate) fn host_gone(&self, host: &str) {
         let panes: Vec<(String, Role)> = self.read(|s| {
             s.safari_windows
                 .keys()
-                .filter(|(p, r)| matches!(r, Role::Pane(_)) && HostTarget::Safari(p.clone(), Role::Main).id() == host)
+                .filter(|(p, r)| {
+                    matches!(r, Role::Pane(_))
+                        && !super::desks::of_another_desk(*r)
+                        && HostTarget::Safari(p.clone(), Role::Main).id() == host
+                })
                 .cloned()
                 .collect()
         });
@@ -73,42 +112,70 @@ impl Core {
         for (p, role) in panes {
             self.give_back_pane_window(&p, role, true);
         }
-        self.forget_in_layouts(host);
+        self.forget_in_layouts(host, true);
         self.exec.notify();
         let items: Vec<String> =
             self.read(|s| s.open.iter().filter(|(_, o)| o.host == host).map(|(i, _)| i.clone()).collect());
         self.edit(Field::Open, |s| s.open.retain(|i, _| !items.contains(i)));
         self.edit(Field::SafariTabs, |s| s.safari_tabs.retain(|i, _| !items.contains(i)));
         self.edit(Field::SafariAudio, |s| s.safari_audio.retain(|i, _| !items.contains(i)));
+        let lost: Vec<i64> =
+            self.read(|s| s.shown.iter().filter(|(_, i)| items.contains(i)).map(|(w, _)| *w).collect());
         self.edit(Field::Shown, |s| s.shown.retain(|_, i| !items.contains(i)));
+        // (The pane in front of a split gone, the others stay, and the engine gave one of them the keys: that one's in front.
+        // With none, no row was lit, and the page drew no split round the panes still there.)
+        let now = self.ports.engine_shown();
+        for w in lost {
+            let Some(mut l) = self.layout_of(w).filter(|l| l.split.is_some()) else { continue };
+            let next = l.items().find(|i| now.is_some() && self.host_of(i) == now).map(str::to_string);
+            l.focused = next.unwrap_or_else(|| l.main.clone());
+            let item = l.focused.clone();
+            self.set_layout_of(w, Some(l));
+            self.edit(Field::Shown, |s| s.shown.insert(w, item));
+        }
         let windows: Vec<(String, Role)> = self.read(|s| {
             s.safari_windows.keys().filter(|(p, r)| HostTarget::Safari(p.clone(), *r).id() == host).cloned().collect()
         });
         for (p, role) in windows {
-            self.edit(Field::SafariWindows, |s| s.safari_windows.remove(&(p.clone(), role)));
+            let window = self.edit(Field::SafariWindows, |s| s.safari_windows.remove(&(p.clone(), role)));
             if role == Role::Main {
                 self.loading_forget(None, false, false, Some(&p));
             }
+            if let Some(window) = window {
+                self.copy_window_gone(&p, window);
+            }
         }
+        // (A page's own window: its id may be another's in the browser's next run.)
+        let own: Vec<(String, i64)> =
+            self.read(|s| items.iter().filter_map(|i| s.item_windows.get(i).cloned()).collect());
+        for (p, window) in own {
+            self.edit(Field::SafariWindows, |s| {
+                s.item_windows.retain(|i, _| !items.contains(i));
+                s.item_used.retain(|i| !items.contains(i));
+            });
+            self.copy_window_gone(&p, window);
+        }
+        self.made_pages_gone(|i| items.iter().any(|g| g == i));
         self.card_host_gone(host);
+        self.live_ended();
         self.refresh_loading();
     }
 
     /// Which Margin window an engine notice goes to (None: none, dropped): what it shows and whether it's in front
     /// (`hosted`, `hostedTile`, `hostedWindows`, `minimum`, `front`, `drawn`, `coverDrawn`) to the window hosting; a window not shown yet to
-    /// cover (`cover`) to the window hosting or being prepared; another app's window let in front and a hosted app's
-    /// notes (`others`, `routeChanged`) to that window, else the one in front.
+    /// cover (`cover`) to the window hosting or being prepared; another app's window let in front (`others`) to that
+    /// window, else the one in front.
     pub(crate) fn notice_window(&self, kind: &str) -> Option<i64> {
         let hosting = self.hosting();
         let preparing = self.read(|s| s.preparing_window);
         match kind {
-            // (`drawn`: whose page a switch's freeze waits for, HostEngine `untilDrawn`: the window told the holes;
+            // (`drawn`: whose page a switch's freeze waits for, HostEngine `layoutDrawn`: the window told the holes;
             // `coverDrawn`: whose cover a first open waits to be on the screen, HostEngine `coverDrawn`.)
             "hosted" | "hostedTile" | "hostedWindows" | "minimum" | "front" | "drawn" | "coverDrawn" => hosting,
             // (Margin's keys while hosting, and the rows its numbered keys count: app_keys.rs `key_window`.)
             "keys" => self.key_window(),
             "cover" => hosting.or(preparing),
-            "others" | "routeChanged" => hosting.or(preparing).or_else(|| self.ports.window(None)),
+            "others" => hosting.or(preparing).or_else(|| self.ports.window(None)),
             _ => None,
         }
     }
@@ -177,12 +244,33 @@ impl Core {
         });
     }
 
+    /// The item shown in the hosting window shown again (an engine's `dissolved` about `host`, a host of an open item),
+    /// as Margin's window back in full screen shows it (`page_area_back`). Nothing when that window shows nothing or
+    /// another item has been picked since.
+    pub(crate) fn shown_again(&self, host: &str) {
+        let Some(w) = self.hosting() else { return };
+        let Some(item) = self.shown_in(w) else { return };
+        if !self.read(|s| s.open.values().any(|o| o.host == host)) {
+            return;
+        }
+        self.note(format!("Margin's window {w}: {host} taken apart from its Space by macOS: {item} shown again"));
+        let Some(c) = self.rc() else { return };
+        self.exec.enqueue(async move {
+            if c.overtaken(&item, Some(w)) {
+                return;
+            }
+            let target = c.target_of(&item);
+            c.show(&item, None, target, Some(w)).await;
+            c.settle_hosting();
+        });
+    }
+
     /// The engine's one shown parked, not waited for.
     fn park_shown(&self, why: &str) {
         let Some(c) = self.rc() else { return };
         let why = why.to_string();
         self.exec.spawn(async move {
-            c.engine("parkShown", json!({ "why": why })).await;
+            c.engine(EngineOp::ParkShown, json!({ "why": why })).await;
         });
     }
 
@@ -215,29 +303,6 @@ impl Core {
         }
     }
 
-    /// A hosted app's note to its Margin window's notice (shared/notices.ts): moved to a safer way of hosting
-    /// (`route-simpler`, its route); the app's name as Margin's list has it (a web item's host: Safari). (No
-    /// `app-asking` any more: a row's close of an app asking something reveals its window, host/closing.rs `Reveal`.)
-    pub(crate) fn host_note(&self, kind: &str, host: &str, route: Option<&str>) {
-        let (window, note) = match kind {
-            "route-simpler" => {
-                let bundle = host.strip_prefix("app:").unwrap_or(SAFARI_BUNDLE);
-                let name = self
-                    .ports
-                    .app_name(bundle)
-                    .unwrap_or_else(|| if bundle == SAFARI_BUNDLE { "Safari".to_string() } else { bundle.to_string() });
-                (
-                    self.notice_window("routeChanged"),
-                    json!({ "type": "hostNote", "kind": kind, "app": name, "route": route.unwrap_or("") }),
-                )
-            }
-            _ => return self.refused("hostNote", &format!("no such note: {kind:?}")),
-        };
-        if let Some(w) = window {
-            self.ports.push(w, &note.to_string());
-        }
-    }
-
     /// A profile's split-pane window given back, in the session's queue (in use again since: kept): its host closed, the
     /// window closed by its copy, its items left with no page.
     pub(crate) fn close_pane_window(&self, profile: &str, role: Role) {
@@ -251,7 +316,10 @@ impl Core {
         self.exec.enqueue(async move {
             let id = HostTarget::Safari(profile.clone(), role).id();
             let in_use =
-                c.read(|s| s.layouts.values().any(|l| l.items().any(|i| s.open.get(i).is_some_and(|o| o.host == id))));
+                c.read(|s| {
+                    let its = |i: &str| s.open.get(i).is_some_and(|o| o.host == id);
+                    s.shown.values().any(|i| its(i)) || s.layouts.values().any(|l| l.items().any(its))
+                });
             let role_name = role_name(role);
             if in_use {
                 if with_main {
@@ -265,7 +333,7 @@ impl Core {
                 c.note(format!("Safari window of {profile}'s {role_name}: closed with its profile's main window"));
             }
             if c.ports.is_hosted(&id) {
-                c.engine("close", json!({ "host": id })).await;
+                c.engine(EngineOp::Close, json!({ "host": id })).await;
             }
             if let Some(n) = c.read(|s| s.safari_windows.get(&(profile.clone(), role)).copied()) {
                 c.edit(Field::SafariWindows, |s| s.safari_windows.remove(&(profile.clone(), role)));
@@ -295,7 +363,7 @@ impl Core {
             let mut here: BTreeMap<String, u8> = BTreeMap::new();
             for item in &split.panes {
                 let Some(Target::Web { browser, profile }) = self.target_of(item) else { continue };
-                if browser != "safari" {
+                if !browsers::tabbed(&browser) {
                     continue;
                 }
                 let p = self.resolve(profile.as_deref());
@@ -341,19 +409,24 @@ impl Core {
     /// - that no split of the library needs (`panes_needed`: its split closed or broken up, or its pages closed): given
     ///   back at once (`close_pane_window`: its copy closes it, its tabs with it);
     /// - that a split still needs: timed from the first check that finds it so, and given back once unused for
-    ///   `pane_idle` (15 minutes), so going back to that split soon finds it as it was.
+    ///   `pane_idle` (15 minutes), so going back to that split soon finds it as it was;
+    /// - of a Margin window's own on another Desktop (desks.rs), with no page in it: after `OWN_EMPTY`.
     ///
     /// An item of one given back, shown again, opens its page in the window it's shown in. One in a layout again starts
     /// over; one gone is forgotten. Margin's own windows are never counted.
     pub(crate) fn sweep_pane_windows(&self) {
         let now = self.ports.now();
-        let idle = self.options.borrow().pane_idle;
+        let (idle, ahead) = {
+            let o = self.options.borrow();
+            (o.pane_idle, o.ready_ahead)
+        };
         let needed = self.panes_needed();
         let (panes, used) = self.read(|s| {
             let used: std::collections::BTreeSet<String> = s
                 .layouts
                 .values()
                 .flat_map(|l| l.items())
+                .chain(s.shown.values().map(String::as_str))
                 .filter_map(|i| s.open.get(i).map(|o| o.host.clone()))
                 .collect();
             let panes: Vec<(String, Role)> =
@@ -364,11 +437,19 @@ impl Core {
         {
             let mut since = self.pane_idle_since.borrow_mut();
             for k in &panes {
-                if used.contains(&HostTarget::Safari(k.0.clone(), k.1).id()) {
+                let id = HostTarget::Safari(k.0.clone(), k.1).id();
+                // (The one kept ready for the next page put beside another: with nothing open in it, always; with a page a
+                // split broken up left in it, as long as one a split needs, that page as it was meanwhile.)
+                let spare = ahead && k.1 == Role::Pane(1);
+                let ready = spare && !self.read(|s| s.open.values().any(|o| o.host == id));
+                // (A Margin window's own, desks.rs: as long as a page is open in it. Shown in the main one, each goes there.)
+                let own = super::desks::of_another_desk(k.1);
+                let holds = own && self.read(|s| s.open.values().any(|o| o.host == id));
+                if ready || used.contains(&id) || holds && !super::desks::beside_only(k.1) {
                     since.remove(k);
                     continue;
                 }
-                if !needed.contains(k) {
+                if !needed.contains(k) && !spare && !own {
                     since.remove(k);
                     unneeded.push(k.clone());
                     continue;
@@ -377,7 +458,8 @@ impl Core {
                     since.insert(k.clone(), now);
                     continue;
                 };
-                if now - t < idle {
+                // (With nothing in it: its page can still be on the way to it.)
+                if now - t < if own && !holds { idle.min(OWN_EMPTY) } else { idle } {
                     continue;
                 }
                 since.remove(k);
@@ -390,11 +472,13 @@ impl Core {
             self.close_pane_window(&profile, role);
         }
         for (profile, role) in closing {
-            self.note(format!(
-                "Safari window of {profile}'s {} unused for {} minutes: closed",
-                role_name(role),
-                (idle / 60.0) as i64
-            ));
+            let own = super::desks::of_another_desk(role);
+            let how = if own {
+                "no page in it any more".into()
+            } else {
+                format!("unused for {} minutes", (idle / 60.0) as i64)
+            };
+            self.note(format!("Safari window of {profile}'s {} {how}: closed", role_name(role)));
             self.close_pane_window(&profile, role);
         }
     }

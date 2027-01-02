@@ -1,4 +1,4 @@
-//! After a crash (HostEngine `recoverNow`, `giveBack`): what the marker a Margin left behind says, decided the same on
+//! After a crash (the Mac's is HostEngine `recover`): what the marker a Margin left behind says, decided the same on
 //! every OS. Which of its records are still ours (an app Margin started still that launch: `same_marked_launch`; a
 //! person's app or a Safari still that launch: `same_launch`; a pid used again is never taken for it), each one's action
 //! (out of full screen, given back where it was, on the Desktop, closed later by its copy), the apps Margin started quit
@@ -195,12 +195,6 @@ pub fn plan(m: &Marker) -> Plan {
         && m.safari_windows.is_empty()
         && m.tiles == 0;
     Plan { another_margins, alive, kept, windows, safari_windows, clean_last_quit }
-}
-
-/// A kept-active app still that launch: deactivated when it isn't the front one and still takes itself for the active
-/// app (unread: taken as so).
-pub fn releases_kept(front: bool, active: Option<bool>) -> bool {
-    !front && active != Some(false)
 }
 
 /// The apps Margin started still that launch, quit together: each asked at once, then their exits waited for in one
@@ -466,28 +460,6 @@ mod tests {
             s(32, runs("com.apple.Notes", Some(5.0))),
         ];
         assert_eq!(plan(&m).safari_windows, vec![true, false, false, false, false]);
-    }
-
-    #[test]
-    fn a_kept_active_app_still_that_launch_let_go_unless_in_front_or_not_active() {
-        let mut m = marker();
-        let k = |bundle: Option<&str>, at: Option<f64>, now: Option<Running>| MarkedKept {
-            pid: 40,
-            bundle: bundle.map(str::to_string),
-            launched_at: at,
-            now,
-        };
-        m.kept = vec![
-            k(Some("com.apple.Notes"), Some(3.0), runs("com.apple.Notes", Some(3.5))),
-            k(None, Some(3.0), runs("com.apple.Maps", Some(3.0))),
-            k(Some("com.apple.Notes"), Some(3.0), runs("com.apple.Maps", Some(3.0))),
-            k(Some("com.apple.Notes"), Some(3.0), runs("com.apple.Notes", Some(30.0))),
-            k(Some("com.apple.Notes"), Some(3.0), runs("com.apple.Notes", None)),
-            k(Some("com.apple.Notes"), Some(3.0), None),
-        ];
-        assert_eq!(plan(&m).kept, vec![true, true, false, false, true, false]);
-        assert!(releases_kept(false, Some(true)) && releases_kept(false, None), "unread: taken as active");
-        assert!(!releases_kept(true, Some(true)) && !releases_kept(false, Some(false)));
     }
 
     #[test]

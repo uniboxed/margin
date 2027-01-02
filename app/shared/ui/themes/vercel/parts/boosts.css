@@ -1,0 +1,47 @@
+/* The Boost editor, a narrow card of cells, and the gallery, a dialog of cards. */
+@layer margin-boosts {
+  dialog:not(.editor) { background: light-dark(rgb(250 250 250 / 80%), rgb(0 0 0 / 80%)); }
+  .ui-window { border-radius: 12px; background: var(--k-surface); box-shadow: var(--float); }
+  .editor .ui-bar { height: 44px; padding: 0 8px; border-bottom: 1px solid var(--k-surface-line); background: none; }
+  .editor .ui-bar .ui-button, .editor .ui-close { height: 28px; min-height: 28px; border-radius: 6px; background: none; box-shadow: none; }
+  .editor .ui-close { width: 28px; margin: 0; }
+  .editor .ui-bar .ui-button:hover { background: var(--k-hover); }
+  .dismiss svg { padding: 0; background: none; }
+  .dismiss path { stroke: currentColor; stroke-width: 1.5; }
+  .editor section { gap: 12px; padding: 16px; }
+  .editor article { border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--k-surface-line); }
+  .editor .tray { gap: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--k-surface-line); }
+  .editor .well { height: 36px; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 13px; font-weight: 500; }
+  .editor .well + .well { box-shadow: -1px 0 0 var(--k-surface-line); }
+  .editor .well:hover { background: var(--k-hover); }
+  .editor .well.on { background: var(--k-active); }
+  .editor .well svg { width: 16px; height: 16px; }
+  .samples { border-radius: 6px; background: none; box-shadow: none; }
+  .editor .samples:not(.tones) { padding: 0; box-shadow: inset 0 0 0 1px var(--k-surface-line); }
+  .editor .samples button { border-radius: 4px; }
+  .editor .samples .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
+  .editor .field .ui-select { width: 100%; }
+  .editor small, aside > small { opacity: 1; color: var(--k-surface-muted); }
+  label:has(> input[type="checkbox"]) { min-height: 24px; }
+  /* (Its two boxes are switches.) */
+  .editor input[type="checkbox"] { display: block; position: relative; width: 28px; height: 14px; padding: 0; border: 0; border-radius: 7px; background: light-dark(#dcdcdc, #3a3a3a); }
+  .editor input[type="checkbox"]::after { content: ""; position: absolute; left: 1px; top: 1px; width: 12px; height: 12px; margin: 0; border: 0; border-radius: 50%; background: #ffffff; transform: none; }
+  .editor input[type="checkbox"]:checked { background: var(--main); }
+  .editor input[type="checkbox"]:checked::after { left: 15px; background: var(--on-main); transform: none; }
+  .tools { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+  .tools .ui-button { flex: 1; height: 28px; min-height: 28px; padding: 0 8px; font-size: 13px; }
+  .ui-foot { padding: 12px 16px; border-top: 1px solid var(--k-surface-line); background: var(--strip); }
+  /* The gallery. */
+  .gallery-title { font-size: 20px; line-height: 26px; letter-spacing: -.4px; }
+  aside { gap: 12px; padding: 16px; }
+  aside nav:has(> [aria-pressed]) { justify-self: start; gap: 0; padding: 4px; border: 0; border-radius: 6px; background: none; box-shadow: inset 0 0 0 1px var(--k-surface-line); }
+  aside nav > [aria-pressed] { height: 28px; min-height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--k-surface-muted); font-weight: 400; }
+  aside nav > [aria-pressed="true"] { background: var(--k-active); color: var(--k-surface-fg); font-weight: 500; }
+  aside .ui-field { height: 36px; }
+  .gallery { gap: 12px; }
+  .gallery .ui-card { gap: 2px; padding: 12px; border: 0; border-radius: 6px; background: var(--k-surface); box-shadow: inset 0 0 0 1px var(--k-surface-line); }
+  .gallery .ui-card:hover { background: var(--k-surface); box-shadow: inset 0 0 0 1px var(--edge); }
+  .gallery strong { border-radius: 4px; }
+  .gallery b { font-weight: 500; }
+  .gallery small { opacity: 1; color: var(--k-surface-muted); }
+}

@@ -1,12 +1,12 @@
 //! Margin's window's page saying it has drawn what it was told (`fix/split-smooth`, 2026-11-30): a switch between
 //! layouts runs under one freeze of the screen, and the freeze must outlast the page's own drawing of the new holes, or
-//! the frame after it still shows the layout before (Tirth, 2026-11-30: "it shows me the space of the last split tab
-//! for a brief time"). The window's pushes that change what the page area shows (its card's state, the hosted windows'
+//! the frame after it still shows the layout before (2026-11-30: the last split's layout seen for a moment). The
+//! window's pushes that change what the page area shows (its card's state, the hosted windows'
 //! frames, the page hosted or sliding, the panes' minimums, a pane's loader or failure) each carry a number, one more
 //! than the last (`tag`); the page, once the frame with the highest number it applied is on its way (two animation
 //! frames, host-app.ts `drawnAfter`), says that number (`said`), at most once a frame and only after such a push. A
-//! switch waits until the page's word reaches the last number given when it ends (`mark`, `through`), at most the
-//! host's `LAYOUT_DRAWN_WAIT` (host/layout_run.rs).
+//! switch waits until the page's word reaches the last number given when it ends (`mark`, `through`), at most as
+//! long as the shell waits for it.
 
 /// The numbers given to a window's layout pushes, and the last one its page said it drew.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

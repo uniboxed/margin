@@ -1,0 +1,32 @@
+<!-- The title bar (the page's icon, a pin, its title in the window's middle, the window's buttons) and Dolphin's toolbar under it:
+     the sidebar, Back, Forward, Reload, the address, New, Split, search, and the menu of the tab in front. -->
+<header class="top">
+  <div class="cap">
+    <span class="cap-icon" aria-hidden="true">
+      <m-if test="tab.loading"><span class="busy-ring"></span><m-else>
+        <m-if test="tab.icon"><img class="avatar" alt="" m-class:app="{{tab.isApp}}" m-icon="{{tab.icon}}"><m-else><!-- icon: library --><svg class="line-icon cap-mark"></svg></m-else></m-if>
+      </m-else></m-if>
+    </span>
+    <m-if test="tab.id">
+      <m-if test="tab.pinned">
+        <button class="cap-pin pinned" data-help="Pinned" aria-label="Pinned: this tab’s menu" aria-haspopup="menu" m-action="menu.open" m-arg="tab"><!-- icon: pin --><svg class="line-icon"></svg></button>
+        <m-else><button class="cap-pin" data-help="Pin Tab" aria-label="Pin Tab" m-action="tab.pin" m-arg="{{tab.id}}"><!-- icon: pin --><svg class="line-icon"></svg></button></m-else>
+      </m-if>
+    </m-if>
+    <m-drag-region class="spacer"></m-drag-region>
+    <span class="cap-title docked-only" aria-hidden="true"><m-if test="tab.title">{{tab.title}} — Margin<m-else>Margin</m-else></m-if></span>
+    <!-- look: controls --><!-- /look: controls -->
+  </div>
+  <m-if test="window.pinnedOpen">
+    <button class="bar-button keep-open tool" data-help="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle"><!-- icon: sidebar --><svg class="line-icon toggle-icon"></svg></button>
+    <m-else><button class="bar-button keep-open tool" data-help="Keep the sidebar open" aria-label="Keep the sidebar open" aria-pressed="false" m-action="sidebar.toggle"><!-- icon: sidebar --><svg class="line-icon toggle-icon"></svg></button></m-else>
+  </m-if>
+  <button class="bar-button nav tool" data-help="Back" aria-label="Back" m-action="nav.back"><!-- icon: back --><svg class="line-icon"></svg></button>
+  <button class="bar-button nav tool" data-help="Forward" aria-label="Forward" m-action="nav.forward"><!-- icon: forward --><svg class="line-icon"></svg></button>
+  <button class="bar-button nav tool" m-class:loading="{{tab.loading}}" m-attr:data-help="{{window.reloadLabel}}" m-attr:aria-label="{{window.reloadLabel}}" m-action="nav.reloadOrStop"><!-- icon: reload --><svg class="line-icon nav-reload"></svg><!-- icon: close --><svg class="line-icon nav-stop"></svg></button>
+  <!-- part: address -->
+  <button class="bar-button add tool worded" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: tab-new --><svg class="line-icon"></svg><span class="word">New</span><!-- icon: chevron-down --><svg class="line-icon drop"></svg></button>
+  <button class="bar-button tool worded split-new docked-only" data-help="New Split View" aria-label="New Split View" m-action="split.new"><!-- icon: layout --><svg class="line-icon"></svg><span class="word">Split</span></button>
+  <button class="bar-button tool find" data-help="Search" aria-label="Search" m-action="palette.open"><!-- icon: search --><svg class="line-icon"></svg></button>
+  <button class="bar-button tool burger docked-only" data-help="Tab menu" aria-label="Tab menu" aria-haspopup="menu" m-action="menu.open" m-arg="tab"><svg class="line-icon" viewBox="0 0 22 22" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4 5h14v2H4zM4 10h14v2H4zM4 15h14v2H4z"/></svg></button>
+</header>

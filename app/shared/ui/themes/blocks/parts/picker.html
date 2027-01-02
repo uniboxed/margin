@@ -1,0 +1,51 @@
+  <m-picker class="picker-slot"></m-picker>
+  <!-- Edit Theme Color: a small composition of its own. The field of colors is its large plane; everything else is a cell. -->
+  <template m-part="background-picker">
+    <div class="bk-paint" role="dialog" m-attr:aria-label="{{picker.title}}" m-class:dropping="{{picker.picture.dropping}}">
+      <div class="bk-paint-head"><i aria-hidden="true"></i><h2>{{picker.title}}</h2></div>
+      <div class="bk-cells" role="radiogroup" m-attr:aria-label="{{picker.appearanceLabel}}">
+        <m-for each="picker.appearances" as="a" key="id"><button role="radio" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:title="{{a.label}}">{{a.short}}</button></m-for>
+      </div>
+      <m-picker-field class="bk-field" m-variant="cells"></m-picker-field>
+      <div class="bk-cells bk-count-row">
+        <button class="bk-one" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:aria-label="{{picker.colors.remove.label}}"><!-- icon: minus --><svg></svg></button>
+        <button class="bk-said" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
+        <button class="bk-one" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:aria-label="{{picker.colors.add.label}}"><!-- icon: plus --><svg></svg></button>
+        <m-if test="picker.colors.hasRule"><button class="bk-rule" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
+      </div>
+      <div class="bk-cells bk-paints" role="radiogroup" m-attr:aria-label="{{picker.presetsLabel}}">
+        <button class="bk-one" m-action="picker.run" m-arg="{{picker.prev.id}}" m-attr:aria-label="{{picker.prev.label}}"><!-- icon: chevron-left --><svg></svg></button>
+        <m-for each="picker.presets" as="p" key="id"><button class="bk-tube" role="radio" m-action="picker.run" m-arg="{{p.id}}" m-style:--swatch="{{p.color}}" m-attr:aria-checked="{{p.selected}}" m-attr:aria-label="{{p.label}}"></button></m-for>
+        <button class="bk-one" m-action="picker.run" m-arg="{{picker.next.id}}" m-attr:aria-label="{{picker.next.label}}"><!-- icon: chevron-right --><svg></svg></button>
+      </div>
+      <m-if test="picker.picture">
+        <div class="bk-cells" role="group" m-attr:aria-label="{{picker.picture.label}}">
+          <button m-action="picker.run" m-arg="{{picker.picture.choose.id}}">{{picker.picture.choose.label}}</button>
+          <m-if test="picker.picture.has"><button class="bk-one" m-action="picker.run" m-arg="{{picker.picture.remove.id}}" m-attr:aria-label="{{picker.picture.remove.label}}" m-attr:title="{{picker.picture.remove.label}}"><!-- icon: close --><svg></svg></button></m-if>
+        </div>
+        <m-if test="picker.picture.has">
+          <div class="bk-cells" role="radiogroup" m-attr:aria-label="{{picker.picture.fitLabel}}">
+            <m-for each="picker.picture.fits" as="f" key="id"><button role="radio" m-action="picker.run" m-arg="{{f.id}}" m-attr:aria-checked="{{f.selected}}">{{f.label}}</button></m-for>
+          </div>
+        </m-if>
+        <m-if test="picker.picture.hasNote"><p class="bk-note" role="status">{{picker.picture.note}}</p></m-if>
+      </m-if>
+      <div class="bk-line"><span class="bk-word">{{picker.intensity.label}}</span>
+        <div class="bk-steps">
+          <m-for each="picker.intensity.steps" as="v" key="id"><button m-action="picker.run" m-arg="{{v.id}}" m-class:on="{{v.on}}" m-attr:aria-label="{{v.label}}"></button></m-for>
+        </div>
+      </div>
+      <div class="bk-line"><span class="bk-word">{{picker.texture.label}}</span>
+        <button class="bk-one" m-action="picker.run" m-arg="{{picker.texture.prev.id}}" m-attr:aria-label="{{picker.texture.prev.label}}"><!-- icon: chevron-left --><svg></svg></button>
+        <span class="bk-said">{{picker.texture.name}}</span>
+        <button class="bk-one" m-action="picker.run" m-arg="{{picker.texture.next.id}}" m-attr:aria-label="{{picker.texture.next.label}}"><!-- icon: chevron-right --><svg></svg></button>
+      </div>
+      <div class="bk-cells" role="radiogroup" m-attr:aria-label="{{picker.texture.amountLabel}}">
+        <m-for each="picker.amounts" as="m" key="id"><button role="radio" m-action="picker.run" m-arg="{{m.id}}" m-attr:aria-checked="{{m.selected}}">{{m.label}}</button></m-for>
+      </div>
+      <div class="bk-cells bk-end">
+        <button class="bk-go" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
+        <button m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
+      </div>
+    </div>
+  </template>

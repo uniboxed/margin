@@ -1,0 +1,165 @@
+/* The list: a scroller with a gutter of 14 px at the dock's side, for the dots and the pill beside the rows. */
+.ubuntu .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ubuntu .tabs-section { flex: 1; min-height: 0; padding: 4px 8px 12px 14px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia.ubuntu[data-side="right"] .tabs-section { padding: 4px 14px 12px 8px; }
+.ubuntu .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 4px; right: 2px; width: 4px; pointer-events: none; }
+.ubuntu .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--k-fg); opacity: 0; transition: opacity 160ms ease-out; }
+.ubuntu .tab-scroller[m-scrolling]::before { opacity: .45; transition-duration: 60ms; }
+.ubuntu .m-swipe-ghost .tab-scroller { display: none; }
+.ubuntu .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 15px); width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 15px; background: var(--k-surface); color: var(--k-fg); box-shadow: var(--k-shadow); }
+.ubuntu .scroll-jump.up { top: 6px; }
+.ubuntu .scroll-jump.down { bottom: 8px; }
+.ubuntu .scroll-jump:hover { color: var(--u-strong); background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-surface); }
+.ubuntu .scroll-jump:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu .scroll-jump[hidden], .ubuntu .m-dragging .scroll-jump, .ubuntu .m-swipe-ghost .scroll-jump { display: none; }
+.ubuntu .scroll-jump svg { pointer-events: none; }
+
+.ubuntu :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); }
+.ubuntu .pins:is(:not(.has), :not(.expanded)) { display: none; }
+
+/* A row: 34 px, 6 px corners; its fill at once. */
+.ubuntu :is(.tab, .pin, .folder) {
+  position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r);
+  color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; outline: none;
+}
+.ubuntu :is(.tab, .pin, .folder, .split-pane-btn) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ubuntu :is(.tab, .pin, .folder):hover { background: var(--k-hover); }
+.ubuntu :is(.tab, .pin, .folder):active, .ubuntu :is(.tab, .pin).m-pressed { background: var(--k-press); }
+.ubuntu :is(.tab, .pin).active { background: var(--k-active); color: var(--k-active-fg); font-weight: var(--k-active-weight); }
+.ubuntu :is(.tab, .pin).behind { background: var(--k-behind); }
+.ubuntu :is(.tab, .pin).away { opacity: .55; }
+.ubuntu :is(.tab, .pin)[m-selected] { background: color-mix(in srgb, var(--u-orange) 20%, transparent); outline: 1px solid var(--u-orange); outline-offset: -1px; }
+.ubuntu :is(.tab, .pin, .folder):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu :is(.tab, .pin).active:focus-visible { outline-color: light-dark(color-mix(in oklab, var(--u-orange) 80%, #000), color-mix(in oklab, var(--u-orange) 65%, #fff)); }
+/* (The two points between rows are the rows' too.) */
+.arcadia.ubuntu:not(.m-dragging) :is(.tab, .pin, .folder):not(.m-drag-ghost)::after { content: ""; position: absolute; inset: 100% 0 calc(var(--k-gap) * -1); }
+/* In the gutter: a dot beside a pin that's open, the pill beside the one in front, the dock's dot grown. */
+.ubuntu :is(.tab, .pin).active::before, .ubuntu .pin.open:not(.active)::before { content: ""; position: absolute; left: -10px; top: calc(50% - 2.500px); width: 5px; height: 5px; border-radius: 3px; background: var(--u-orange); pointer-events: none; }
+.ubuntu :is(.tab, .pin).active::before { left: -9px; top: calc(50% - 11px); width: 4px; height: 22px; }
+.arcadia.ubuntu[data-side="right"] :is(.tab, .pin)::before { left: auto; right: -10px; }
+.arcadia.ubuntu[data-side="right"] :is(.tab, .pin).active::before { right: -9px; }
+
+/* Its icon; none yet while it loads: a ring in its place. */
+.ubuntu :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; box-sizing: border-box; width: var(--k-icon); height: var(--k-icon); border-radius: 3.500px; }
+.ubuntu :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: calc(var(--k-icon) + 4px); height: calc(var(--k-icon) + 4px); margin: -2px; border-radius: 0; }
+.ubuntu .avatar.letter { display: grid; place-items: center; background: var(--letter, #5d5d5d); color: #ffffff; font-size: 11px; font-weight: 700; line-height: 1; }
+.ubuntu :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .5; }
+.ubuntu :is(.tab, .pin).busy > .avatar.letter { position: relative; background: none; color: transparent; }
+.ubuntu :is(.tab, .pin).busy > .avatar.letter::after { content: ""; position: absolute; inset: 0; border-radius: 9px; border: 2px solid color-mix(in srgb, var(--k-fg) 24%, transparent); border-top-color: var(--u-orange); }
+@media (prefers-reduced-motion: no-preference) { .ubuntu :is(.tab, .pin).busy > .avatar.letter::after { animation: ubuntu-turn 900ms linear infinite; } }
+
+/* Close, in a small round; the speaker at the right end. */
+.ubuntu .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .icon { position: relative; flex: none; order: 3; display: none; place-items: center; width: 22px; height: 22px; margin-right: -3px; padding: 0; border-radius: 11px; background: var(--k-hover); color: var(--k-fg); }
+.ubuntu .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { display: grid; }
+.ubuntu .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .icon:hover { background: color-mix(in srgb, var(--k-fg) 24%, transparent); }
+.ubuntu .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .icon:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -1px; }
+.arcadia.ubuntu .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; }
+.ubuntu .margin-sidebar .row-sound { position: relative; flex: none; order: 2; display: grid; place-items: center; width: 22px; height: 22px; margin-right: -3px; padding: 0; border-radius: 11px; color: var(--k-muted); }
+.ubuntu .margin-sidebar .active > .row-sound { color: inherit; }
+.ubuntu .margin-sidebar .row-sound:hover { background: var(--k-hover); }
+.ubuntu .margin-sidebar .row-sound:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.arcadia.ubuntu .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.ubuntu .row-sound:not(.muted) > .k-off, .ubuntu .row-sound.muted > .k-i:not(.k-off) { display: none; }
+
+/* Folders: filled, squat, in the accent, a light line along the front; the arrow at the right. */
+.ubuntu .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--k-icon-gap); }
+.ubuntu .folder .title { font-weight: 600; }
+.ubuntu .folder-icon { position: relative; flex: none; width: 20px; height: 20px; margin: 0 -1px; translate: -1px -1px; }
+.arcadia.ubuntu :is(.margin-sidebar, .library) .folder-icon svg { position: absolute; inset: 0; width: 20px; height: 20px; fill: none; stroke: none; }
+.ubuntu .folder-back { fill: color-mix(in srgb, var(--u-orange) 76%, #000000); }
+.ubuntu .folder-front { fill: var(--u-orange); }
+.ubuntu .folder-open > .folder-front { fill: color-mix(in srgb, var(--u-orange) 85%, #ffffff); }
+.arcadia.ubuntu :is(.margin-sidebar, .library) .folder-icon .folder-line { fill: none; stroke: color-mix(in srgb, var(--u-orange) 52%, #ffffff); stroke-width: 1; }
+.ubuntu .folder-paper { fill: #ffffff; }
+.ubuntu :is(.folder, .lc-folder).open .folder-shut, .ubuntu :is(.folder, .lc-folder):not(.open) .folder-icon > .folder-open { opacity: 0; }
+.arcadia.ubuntu .folder-mark { position: absolute; inset: 7px 0 0; display: grid; place-items: center; width: auto; height: auto; font: 9px/10px var(--k-font); color: #ffffff; }
+.arcadia.ubuntu .margin-sidebar .folder-arrow.k-i { flex: none; width: 16px; height: 16px; color: var(--k-muted); }
+.ubuntu .folder.open .folder-arrow { rotate: 90deg; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .folder[m-changed] .folder-arrow { transition: rotate 100ms ease-out; } }
+.arcadia.ubuntu[data-side="right"] .folder:not(.open) .folder-arrow { scale: -1 1; }
+.ubuntu .pins :is(.pin.nested, .folder) { padding-left: calc(var(--k-row-pad) + min(var(--depth, 0) * 24px, 40%)); }
+
+/* Today, under a thin line; Clear at its right end. */
+.ubuntu .today-split { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; height: 28px; margin: 4px 0; padding: 3px 0 0 8px; border-top: 1px solid var(--u-rule); color: var(--k-muted); font-size: 13px; font-weight: 600; line-height: 20px; }
+.ubuntu .pins-section:not(:has(> .pins.has.expanded)) + .today-split { margin-top: 0; border-top-color: transparent; }
+.ubuntu .clear { height: 24px; padding: 0 8px; border-radius: 6px; font-size: 13px; font-weight: 500; }
+.ubuntu .clear:hover { background: var(--k-hover); color: var(--k-fg); }
+.ubuntu .clear:active { background: var(--k-press); }
+.ubuntu .clear:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.arcadia.ubuntu.m-dragging .clear { pointer-events: none; }
+
+/* A pin away from its address: the icon is the way back, a dot on it says so; pointed at, the title makes room for the words. */
+.ubuntu .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
+.ubuntu .pin .pin-home { position: absolute; z-index: 0; left: 2px; top: 2px; bottom: 2px; width: 30px; padding: 0; border-radius: 4px; }
+.ubuntu .pin .pin-home:is(:hover, :focus-visible) { background: var(--k-press); outline: none; }
+.ubuntu .pin .pin-home:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu .pin-slash { flex: none; width: 0; height: 14px; margin: 0 -4px 0 -5px; border-left: 1px solid var(--k-muted); rotate: 14deg; }
+.ubuntu .pin-hint { position: absolute; left: 36px; right: 34px; top: calc(50% + 1px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--k-muted); font-size: 12px; font-weight: 473; line-height: 14px; visibility: hidden; pointer-events: none; }
+.ubuntu .pin-hint .apart, .arcadia.ubuntu[m-command] .pin-hint .back { display: none; }
+.arcadia.ubuntu[m-command] .pin-hint .apart { display: inline; }
+.ubuntu .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.ubuntu .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .icon) { visibility: hidden; }
+.ubuntu .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { translate: 0 -7px; }
+
+/* A tab under another one. */
+.ubuntu .tab.child-tab { padding-left: calc(var(--k-row-pad) + min(var(--tab-depth, 1) * 24px, 40%)); }
+
+/* A split: a row of joined halves, the one in front filled. */
+.ubuntu .split-row { position: relative; flex: none; display: flex; gap: 2px; height: var(--k-row); border-radius: var(--k-r); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; }
+.ubuntu .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 4px; height: 100%; padding: 0 5px; background: color-mix(in srgb, var(--k-fg) 6%, transparent); container-type: inline-size; outline: none; }
+.ubuntu .split-pane-btn:first-child { border-radius: 6px 0 0 6px; }
+.ubuntu .split-pane-btn:last-child { border-radius: 0 6px 6px 0; }
+.ubuntu .split-pane-btn:hover { background: var(--k-hover); }
+.ubuntu .split-row.active .split-pane-btn.active { background: var(--k-active); color: var(--k-active-fg); font-weight: var(--k-active-weight); }
+.ubuntu .split-pane-btn:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu .split-row.active::before { content: ""; position: absolute; left: -9px; top: calc(50% - 11px); width: 4px; height: 22px; border-radius: 2px; background: var(--u-orange); }
+.arcadia.ubuntu[data-side="right"] .split-row.active::before { left: auto; right: -9px; }
+.ubuntu .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .close { display: grid; }
+.arcadia.ubuntu[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
+.arcadia.ubuntu[m-option] .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .apart { display: grid; }
+.ubuntu .margin-sidebar .split-pane-btn > .icon { position: absolute; right: 3px; margin: 0; }
+/* In a playing pane the speaker stays put. Close takes the site's place, as it does where it would cut the name. */
+.ubuntu .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+.ubuntu .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: 3px; right: auto; }
+@container (width > 74px) {
+  .ubuntu .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar + .title { margin-right: 22px; }
+}
+@container (max-width: 74px) {
+  .ubuntu .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  .ubuntu .margin-sidebar .split-pane-btn > .icon { left: 3px; right: auto; }
+  .ubuntu .margin-sidebar .split-pane-btn > .row-sound + .title { display: none; }
+  .ubuntu .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; margin: 0 clamp(0px, 50% - 18px, 3px) 0 0; max-width: 50%; object-fit: contain; }
+  .ubuntu .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .ubuntu .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: auto; right: 50%; width: min(50%, 22px); }
+}
+@container (max-width: 45px) {
+  .ubuntu .margin-sidebar .split-pane-btn > .title { display: none; }
+  .ubuntu .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .ubuntu .margin-sidebar .split-pane-btn > .icon { left: calc(50% - 11px); right: auto; }
+}
+
+/* A name edited in place: only marked, nothing round it and nothing moved. */
+.arcadia.ubuntu .margin-sidebar .title.m-renaming { --mark: color-mix(in srgb, var(--u-orange) 30%, transparent); flex: 1; text-overflow: clip; }
+.ubuntu .margin-sidebar .m-renaming ~ :is(.icon, .row-sound, .folder-arrow) { visibility: hidden; }
+
+/* Dragged: the row lifts as a card; where it goes, a line in the accent; a folder it goes into, a ring. */
+.arcadia.ubuntu .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--u-card); color: var(--k-fg); box-shadow: var(--k-shadow); will-change: transform; }
+.ubuntu .m-drag-ghost::before { content: none; }
+.arcadia.ubuntu .margin-sidebar .m-drag-ghost .icon, .arcadia.ubuntu.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { display: none; }
+.arcadia.ubuntu.m-dragging .margin-sidebar :is(.tab, .pin, .folder):is(:hover, :active, .m-pressed):not(.active, .m-drag-ghost) { background: none; }
+.arcadia.ubuntu .margin-sidebar :is(.m-drop-before)::before, .arcadia.ubuntu .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { content: ""; position: absolute; z-index: 1; inset: auto 0; width: auto; height: 2px; border-radius: 1px; background: var(--u-orange); pointer-events: none; }
+.arcadia.ubuntu .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 1px); }
+.arcadia.ubuntu .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { bottom: calc(var(--k-gap) / -2 - 1px); }
+.arcadia.ubuntu .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
+.ubuntu .folder.m-drop-into { background: var(--k-hover); outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu .tabs.m-drop-into { border-radius: 6px; outline: 2px solid var(--u-orange); outline-offset: 0; }
+.ubuntu .drop-hint { display: none; }
+.arcadia.ubuntu.m-drag-tab .pins:not(.has) { display: block; box-sizing: border-box; height: var(--k-row); border: 2px dashed var(--k-line); border-radius: 6px; }
+.arcadia.ubuntu.m-drag-tab .pins:not(.has) .drop-hint { display: block; line-height: calc(var(--k-row) - 4px); text-align: center; color: var(--k-muted); font-size: 13px; }
+.ubuntu .margin-sidebar :is(.tab, .pin, .folder) svg { pointer-events: none; }
+
+/* Starting: the list's shapes, nothing in them yet. */
+.arcadia.ubuntu[m-starting] .tabs::after { content: ""; flex: none; height: 34px; margin-bottom: 72px; border-radius: 6px; background: var(--k-hover); box-shadow: 0 36px 0 color-mix(in srgb, var(--k-fg) 6%, transparent), 0 72px 0 color-mix(in srgb, var(--k-fg) 3%, transparent); }
+.arcadia.ubuntu[m-starting] .today-word { visibility: hidden; }
+@media (prefers-contrast: more) { .ubuntu .margin-sidebar :is(.tab, .pin, .split-row):is(.active, [m-selected]) { outline: 2px solid currentColor; outline-offset: -2px; } }
+@keyframes ubuntu-turn { to { transform: rotate(360deg); } }

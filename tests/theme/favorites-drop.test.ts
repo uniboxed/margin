@@ -5,14 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 import { eventually } from '../support/wait.ts';
 
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['neubrutalism', NEO], ['pixel', PIXEL], ['material', MATERIAL]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 
 for (const [name, engine] of ENGINES) {
@@ -44,7 +44,9 @@ for (const [name, engine] of ENGINES) {
         // Dragging: the target drawn, the rows where they were.
         const zone = await eventually(async () => {
           const z = await ev(() => T.rtRect('.favorites-drop-zone'));
-          assert.ok(z && z.width > 100 && z.height >= 30, `the drop target drawn: ${JSON.stringify(z)}`);
+          // (Ubuntu's favorites are icons in a dock 44 px wide, NeXTSTEP's tiles of 64: the place of one.)
+          const one = ({ ubuntu: 36, nextstep: 56 } as Record<string, number>)[id] ?? Infinity;
+          assert.ok(z && (z.width > 100 && z.height >= 30 || z.width >= one && z.height >= one), `the drop target drawn: ${JSON.stringify(z)}`);
           return z!;
         }, { timeout: 2000 });
         // (The row dragged aside: pressed, a theme may scale it a little.)

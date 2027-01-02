@@ -1,0 +1,7 @@
+<!-- The three keys: Back, Forward, Reload. (The window's buttons are on the page's title bar: sidebar.html.) -->
+<header class="top">
+  <svg class="nx-defs" aria-hidden="true"><defs><linearGradient id="nextstep-ink" x1="0" y1="0" x2="1" y2="1"><stop class="nx-ink-1"/><stop class="nx-ink-2" offset="1"/></linearGradient></defs></svg>
+  <button class="nx-key nav" data-help="Back" aria-label="Back" m-action="nav.back"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="lit" d="M10 4v3h5v5h-5v3L3.5 9.5z"/><path class="ink" d="M9 2.5v3h5v5H9v3L2.5 8z"/></svg></button>
+  <button class="nx-key nav" data-help="Forward" aria-label="Forward" m-action="nav.forward"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="lit" d="M8 4v3H3v5h5v3l6.5-5.5z"/><path class="ink" d="M7 2.5v3H2v5h5v3L13.5 8z"/></svg></button>
+  <button class="nx-key nav" m-class:loading="{{tab.loading}}" m-attr:data-help="{{window.reloadLabel}}" m-attr:aria-label="{{window.reloadLabel}}" m-action="nav.reloadOrStop"><svg class="nx-again" viewBox="0 0 16 16" aria-hidden="true"><path class="lit line" d="M13.6 10.2A5 5 0 1 1 9 4.2"/><path class="ink4 line" d="M12.6 9.2A5 5 0 1 1 8 3.2"/><path class="ink4" d="M7.6 0v6.6L12.8 3.3z"/></svg><svg class="nx-stop" viewBox="0 0 16 16" aria-hidden="true"><path class="lit line" d="M5 5l8 8M13 5l-8 8"/><path class="ink4 line" d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</header>

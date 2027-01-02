@@ -1,0 +1,78 @@
+/* The theme store, as the site: the big round search in parts with its red button, chips for the kinds, listings under their
+   photos; a theme's own page as a listing's: the title, its photos, a card of facts beside them, rows with hairlines. */
+@layer margin-theme-store {
+  :host { border-radius: 0; background: var(--a-raised); box-shadow: none; font: 14px/20px var(--k-font); }
+  .t-top { flex: none; display: grid; gap: 14px; padding: 16px 28px 14px; border-bottom: 1px solid var(--a-hair); }
+  .t-row { display: flex; align-items: center; gap: 12px 16px; }
+  .t-gap { flex: 1; }
+  .ui-title { flex: none; font: 600 26px/32px var(--k-font); }
+  .t-pill { position: relative; flex: 0 1 600px; display: flex; align-items: center; min-width: 0; height: 54px; margin-left: 12px; padding: 0 58px 0 6px; border-radius: 27px; background: var(--a-raised); box-shadow: 0 0 0 1px var(--a-line), var(--a-lift-pill); }
+  .t-pill:not(:has(input)) { display: none; }
+  .t-kinds:not(:has(button)) { display: none; }
+  .find { position: static; flex: 1 1 200px; min-width: 0; }
+  .find input { width: 100%; min-height: 42px; height: 42px; padding: 0 16px; border: 0; border-radius: 21px; background: none; font-size: 14px; font-weight: 500; }
+  .find input:hover { background: var(--a-fill); }
+  .find > svg { left: auto; right: 7px; top: 7px; box-sizing: border-box; width: 40px; height: 40px; padding: 12px; border-radius: 50%; background: var(--a-main); color: #ffffff; stroke-width: 2.1; opacity: 1; }
+  .pick { flex: 0 1 auto; min-width: 0; height: 42px; margin: 0 0 0 1px; border: 0; border-radius: 21px; background: none; }
+  .pick::before { content: ""; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 1px; background: var(--a-line); }
+  .pick:hover { background: var(--a-fill); filter: none; }
+  .pick > svg { display: none; }
+  .pick i { margin-right: -8px; padding: 0 0 0 16px; color: var(--a-gray); font-size: 13px; }
+  .pick select { width: 100%; height: 42px; padding: 0 34px 0 16px; border: 0; border-radius: 21px; background: var(--drop); font-size: 14px; font-weight: 500; text-overflow: ellipsis; }
+  .pick select:hover { background: var(--drop); }
+  /* (Its ground and its ring go round "for" too: the list alone begins in it.) */
+  .pick:has(select:focus-visible) { outline: 2px solid var(--a-ring); outline-offset: -2px; }
+  .pick select:focus-visible { outline: none; }
+  .groups { flex: 1; gap: 8px; margin: 0; }
+  .groups button { height: 34px; padding: 0 14px; border-radius: 17px; background: none; box-shadow: inset 0 0 0 1px var(--a-line); color: var(--a-ink); font-size: 13px; font-weight: 500; }
+  .groups button:hover { background: none; box-shadow: inset 0 0 0 1px var(--a-ink); color: var(--a-ink); }
+  .groups button[aria-pressed="true"] { border-radius: 17px; background: var(--a-black); box-shadow: none; color: var(--a-on-black); font-weight: 600; }
+  .seg { flex: none; align-self: flex-start; }
+  .seg button { height: 28px; padding: 0 14px; font-size: 13px; }
+  .t-top .b { min-height: 40px; padding: 0 18px; }
+  .body { padding: 26px 28px 48px; }
+  .grid { gap: 32px 22px; }
+  .pic,
+.face { border-radius: 18px; }
+  .face { box-shadow: 0 0 0 1px var(--a-line); }
+  .cap { padding-top: 12px; }
+  .cap b { font-size: 15px; font-weight: 600; line-height: 1.333; }
+  .cap .line { font-size: 14px; line-height: 1.357; }
+  .used { font-size: 13px; }
+  .back { padding: 18px 18px 16px; }
+  .back .b { min-height: 34px; padding: 0 14px; border-radius: 8px; }
+  /* A theme's own page. */
+  .crumb { min-height: 40px; height: 40px; margin-left: -10px; padding: 0 14px 0 8px; border-radius: 20px; background: none; color: var(--a-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .crumb:enabled:hover { background: var(--k-hover); }
+  .crumb svg { stroke-width: 2.4; }
+  .head { align-items: center; margin-bottom: 20px; }
+  .head h1 { font-size: 28px; font-weight: 600; line-height: 1.214; }
+  .head p { margin-top: 2px; font-size: 15px; line-height: 1.333; }
+  .head .b { min-height: 46px; padding: 0 22px; border-radius: 10px; font-size: 15px; }
+  .head .b.go { background: var(--a-main); color: #ffffff; }
+  .head .b.go:hover { background: linear-gradient(to right, #d11a45, #cd1955 50%, #c0035a); color: #ffffff; }
+  .big { border-radius: 18px; box-shadow: 0 0 0 1px var(--a-line); }
+  .stage { grid-template-columns: minmax(0, 1fr) 236px; gap: 24px; }
+  .facts { align-self: start; padding: 20px 20px 8px; border-radius: 16px; box-shadow: 0 0 0 1px var(--a-line), var(--a-lift-2); }
+  .facts dt { font-size: 12.5px; line-height: 1.36; }
+  .facts dd { margin-bottom: 13px; font-size: 14px; font-weight: 500; line-height: 1.357; }
+  .th { width: 92px; font-weight: 500; }
+  .th span { margin-bottom: 7px; border-radius: 10px; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--a-raised), 0 0 0 4px var(--a-black); }
+  .lead { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--a-hair); font-size: 16px; line-height: 1.5; }
+  .one h2,
+.foot h2 { font-size: 20px; font-weight: 600; line-height: 1.3; }
+  .opt { min-height: 60px; padding: 12px 0; border-color: var(--a-hair); }
+  .opt .what { font-size: 15px; font-weight: 500; }
+  .opt small { font-size: 13px; font-weight: 400; line-height: 1.385; }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--a-black); }
+  .any { border-radius: 14px; }
+  .spaces li { min-height: 52px; border-color: var(--a-hair); font-size: 15px; }
+  .check { gap: 12px; min-height: 40px; }
+  .check input { width: 22px; height: 22px; }
+  .ui-foot { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--a-hair); }
+  .add .b { min-height: 40px; border-radius: 8px; }
+  @container store (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr); } .pick i { display: none; } }
+  @container store (max-width: 700px) { .t-top { padding: 14px 16px 12px; } .t-row { flex-wrap: wrap; } .t-pill { order: 3; flex: 1 1 100%; margin: 0; } .t-kinds { flex-wrap: nowrap; } .body { padding: 20px 16px 40px; } }
+  @container store (max-width: 460px) { .pick { display: none; } .t-kinds { flex-wrap: wrap; } }
+}

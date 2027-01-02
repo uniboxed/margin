@@ -242,6 +242,59 @@ pub fn place_kept(s: &LibState, kept_id: &str, next_to: &str, side: Side, space_
     if tight(&next) { renumber(&next) } else { next }
 }
 
+/// Place a validated block in display order, taking one gap for the whole block.
+/// Keep unrelated places intact unless the gap has run out of precision.
+pub(in crate::library) fn move_block(
+    s: &LibState,
+    rows: &[&Item],
+    moving: &std::collections::HashSet<&str>,
+    dest: &str,
+    anchor: Option<(&Item, Side)>,
+) -> LibState {
+    let mut next = s.clone();
+    let kept = Rc::make_mut(&mut next.kept);
+    let mut neighbours: Vec<_> = s.kept.values().filter(|k| *k.space_id == *dest && !moving.contains(&*k.id)).collect();
+    neighbours.sort_by(|a, b| js::num_cmp(place_of(b), place_of(a)));
+    let at = anchor
+        .and_then(|(k, side)| {
+            neighbours.iter().position(|r| r.id == k.id).map(|i| i + usize::from(side == Side::After))
+        })
+        .unwrap_or(0);
+    let below = neighbours.get(at).map(|k| place_of(k));
+    let above = at.checked_sub(1).map(|i| place_of(neighbours[i]));
+    let n = rows.len() as f64;
+    let mut step = match (above, below) {
+        (Some(a), Some(b)) => (a - b) / (n + 1.0),
+        _ => 1.0,
+    };
+    let mut top = above.map_or_else(|| below.unwrap_or(-1.0) + n, |a| a - step);
+    if step < TIGHT || !top.is_finite() || top - step == top || above == Some(top) {
+        for (i, &k) in neighbours.iter().enumerate() {
+            let position = (neighbours.len() - 1 - i) as f64 + if i < at { n } else { 0.0 };
+            kept.insert(k.id.clone(), Rc::new(Item { order: position, ..(**k).clone() }));
+        }
+        top = (neighbours.len() - at) as f64 + n - 1.0;
+        step = 1.0;
+    }
+    for k in kept.values_mut() {
+        if k.opener_id.as_deref().is_some_and(|p| moving.contains(p)) {
+            // Skip every moving ancestor, including a selected parent and child.
+            let mut parent = k.opener_id.clone();
+            for _ in 0..rows.len() {
+                let Some(id) = parent.as_deref().filter(|p| moving.contains(p)) else { break };
+                parent = s.kept.get(id).and_then(|p| p.opener_id.clone());
+            }
+            Rc::make_mut(k).opener_id = parent.filter(|id| !moving.contains(&**id) && *id != k.id);
+        }
+    }
+    for (i, k) in rows.iter().enumerate() {
+        let moved =
+            Rc::new(Item { order: top - i as f64 * step, space_id: dest.into(), opener_id: None, ..(**k).clone() });
+        kept.insert(k.id.clone(), held_bindings(s, &moved, dest));
+    }
+    next
+}
+
 /// M:1069 `moveTab(state, tabId, spaceId)`, its kept half (a string id): the item in another space, without a pin's
 /// binding of the space it left ([`held_bindings`]). The state itself for no such item or space, or its own space.
 pub fn move_tab(s: &LibState, tab_id: &str, space_id: &str) -> LibState {

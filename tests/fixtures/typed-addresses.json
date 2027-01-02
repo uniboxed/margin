@@ -1,0 +1,12 @@
+{
+  "about": "What the command bar takes a typed word for: an address to open or words to search. extension/shared/search.ts resolveInput and margin-core session/suggest.rs wanted answer the same for each (tests/search.test.ts, suggest.rs): the engine's suggestions are asked for words only.",
+  "address": [
+    "example.com", "news.ycombinator.com/item?id=1", "müller.de", "例え.テスト", "wiki.corp", "nas.local", "app.localhost:3000", "localhost", "localhost:3000/app",
+    "mybox:8080", "mybox:8080/admin", "192.168.1.1", "10.0.0.2:5000", "https://node.js", "readme.md", "archive.zip", "docs.rs", "install.sh", "Mr.Bean",
+    "node.js/en", "node.js:3000", "chrome://extensions", "edge://settings", "about:blank", "about:config"
+  ],
+  "words": [
+    "weather", "weather nyc", "node.js", "next.js", "package.json", "notes.txt", "index.html", "Report.PDF", "photo.jpeg", "setup.exe", "node.js tutorial", "mybox", "john 3:16", "3:16", "note:5",
+    "c++", "U.S.", "Ph.D.", "e.g."
+  ]
+}

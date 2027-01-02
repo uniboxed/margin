@@ -1,0 +1,24 @@
+.arcadia:where(.carbon) .release-slot { position: relative; z-index: 5; flex: none; height: 48px; margin: 0; }
+.arcadia:where(.carbon) .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; border: 0; border-left: 3px solid var(--c-line); border-radius: 0; background: var(--c-tag); color: var(--c-text); font: 600 14px/18px var(--k-font); text-align: left; }
+.arcadia:where(.carbon) .release-title { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px 0 13px; }
+.arcadia:where(.carbon) .release-title span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+.arcadia:where(.carbon) .release-title svg.k-i { flex: none; width: 16px; height: 16px; color: var(--c-link); opacity: 1; }
+.arcadia:where(.carbon) .release-controls { display: none; }
+.arcadia:where(.carbon) .release-card:is(:hover, :focus-within) { box-shadow: var(--c-lift); }
+.arcadia:where(.carbon) .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.arcadia:where(.carbon) .release-card:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.arcadia:where(.carbon) .release-controls button { display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 40px; padding: 0 16px 0 13px; border-radius: 0; overflow: hidden; background: none; color: inherit; font: 400 14px/18px var(--k-font); text-align: left; white-space: nowrap; }
+.arcadia:where(.carbon) .release-controls button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.arcadia:where(.carbon) .release-controls .restart.restart { height: 48px; background: var(--c-fill); color: #ffffff; }
+.arcadia:where(.carbon) .release-controls .restart.restart:hover { background: var(--c-fillh); }
+.arcadia:where(.carbon) .release-controls .restart.restart:active { background: var(--c-fillp); }
+.arcadia:where(.carbon) .release-controls .restart.restart:focus-visible { outline-color: #ffffff; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.arcadia:where(.carbon) .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.arcadia:where(.carbon) .release-controls .notes { justify-content: center; width: 48px; height: 48px; padding: 0; }
+.arcadia:where(.carbon) .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 8px; right: 8px; width: 32px; height: 32px; }
+.arcadia:where(.carbon) .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.arcadia:where(.carbon) .release-controls .notes:hover, .arcadia:where(.carbon) .release-close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.arcadia:where(.carbon) .release-controls .notes:active, .arcadia:where(.carbon) .release-close:active { background: color-mix(in srgb, currentColor 24%, transparent); }
+.arcadia:where(.carbon) .release-close:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) { .arcadia:where(.carbon) .release-controls { animation: carbon-fade 110ms var(--c-in); } }

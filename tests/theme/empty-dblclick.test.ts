@@ -1,4 +1,4 @@
-// A double-click on an empty part of the sidebar opens the command palette, as Arc's does (docs/SIDEBAR-PRESS.md;
+// A double-click on an empty part of the sidebar opens the command palette (docs/SIDEBAR-PRESS.md;
 // app/shared/ui/empty.ts, app/shared/ui/behaviors/empty.ts), in every built-in theme, in real engines (Playwright's
 // WebKit and Chromium, headless, every network request refused), real mouse input: Margin.app's own window hosting an
 // app (the sidebar docked, the page card shown), the Work space (a few rows: room below them).
@@ -13,21 +13,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
+import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 const BY = 'a double-click on the sidebar';
+// (A look on Arcadia's window with rows taller than Arcadia's: room below them all the same.)
+const height = (id: string) => (Object.hasOwn(ARCADIA_LOOKS, id) ? 1000 : 800);
 
 for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEMES)) {
   test(`${id}: a double-click on the sidebar's empty part opens the palette, nowhere else, in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const context = await browser.newContext({ viewport: { width: 1280, height: height(id) } });
       const page = await context.newPage();
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
@@ -38,7 +41,7 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
       const pkg = themeForPage(dir);
       const mount = async (p = pkg) => {
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p, i: id })).ok, true);
-        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, hosted: true }));
+        await ev((h) => T.mountRuntime({ width: 1280, height: h, mode: 'fullscreen', closed: false, hosted: true }), height(id));
         await ev(() => T.rtChange('switchSpace', 'work'));
         await page.waitForTimeout(80);
       };
@@ -102,11 +105,13 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
       await t.test('the gap between two space chips (the switcher\'s): its double-click doesn\'t open the palette', async () => {
         const chips = await ev(() => T.rtCentres('.chip'));
         assert.ok(chips.length >= 2, 'two chips');
-        const [a, b] = chips.slice().sort((p, q) => p.left - q.left);
-        assert.ok(a.top < b.bottom && b.top < a.bottom, 'side by side');
-        // (Between them: a gap, the bar's; or, where the chips touch or overlap (Arcadia's, as Arc's slots: 2 pt over
+        // (One under another in a column, as Ubuntu's dock and Material's rail have them.)
+        const column = Math.abs(chips[0].x - chips[1].x) < Math.abs(chips[0].y - chips[1].y);
+        const [a, b] = chips.slice().sort((p, q) => column ? p.top - q.top : p.left - q.left);
+        assert.ok(column ? a.left < b.right && b.left < a.right : a.top < b.bottom && b.top < a.bottom, 'in one line');
+        // (Between them: a gap, the bar's; or, where the chips touch or overlap (Arcadia's slots: 2 pt over
         // each other), where they meet: a chip. Neither is ever empty.)
-        const gap = { x: (a.right + b.left) / 2, y: (a.y + b.y) / 2 };
+        const gap = column ? { x: (a.x + b.x) / 2, y: (a.bottom + b.top) / 2 } : { x: (a.right + b.left) / 2, y: (a.y + b.y) / 2 };
         await dbl(gap.x, gap.y);
         assert.deepEqual(await opens(), [], `between the chips at ${gap.x},${gap.y} (${(await ev(({ x, y }) => T.rtBusyAt(x, y), gap)).at})`);
         await settle();
@@ -151,7 +156,8 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
         await settle();
       });
 
-      await t.test('a menu open at its first click (a row\'s right-click menu): nothing', async () => {
+      // (Its point under the menu, as these themes lay it out; a look on Arcadia's window has its rows elsewhere.)
+      if (!Object.hasOwn(ARCADIA_LOOKS, id)) await t.test('a menu open at its first click (a row\'s right-click menu): nothing', async () => {
         const row = (await ev(() => T.rtCentres('[m-drag="tab"]')))[0];
         await page.mouse.click(row.x, row.y, { button: 'right' });
         await page.waitForTimeout(60);
@@ -162,8 +168,20 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
         assert.equal((await ev(() => T.rtUi())).menu, null, 'the menu closed');
       });
 
+      // (Beside the menu: the first press is what closes it, before the page's own click.)
+      await t.test('a menu put away by a double-click beside it: the menu goes and nothing opens', async () => {
+        await ev(() => T.rtOpenMenu({ kind: 'add' }, { x: 700, y: 100 }));
+        await page.locator('m-menu').first().waitFor();
+        assert.ok((await ev(() => T.rtUi())).menu, 'a menu open');
+        assert.equal(await ev(({ x, y }) => T.rtClosestAt(x, y, 'm-menu'), spot!), false, 'the point is beside it');
+        await dbl(spot!.x, spot!.y);
+        assert.equal((await ev(() => T.rtUi())).menu, null, 'gone');
+        assert.deepEqual(await opens(), [], 'and nothing in its place');
+        await settle();
+      });
+
       await t.test('m-empty="never" on the theme\'s root: nothing of it is empty, its double-click opens nothing', async () => {
-        const html = pkg.html.replace(/^(\s*<[a-z][a-z0-9-]*)/i, '$1 m-empty="never"');
+        const html = pkg.html.replace(/^((?:\s*<!--[\s\S]*?-->)*\s*<[a-z][a-z0-9-]*)/i, '$1 m-empty="never"');
         assert.notEqual(html, pkg.html, 'the root marked');
         await mount({ ...pkg, html });
         assert.equal(await ev(() => T.rtEmptySpot()), null, 'no empty point');

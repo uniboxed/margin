@@ -7,6 +7,15 @@ let marginId = "com.unibox.margin"
 // all one bundle id, 2026-11-18: `app(marginId)` took the wrong one, and a step meant for the one hosting went to another).
 func allMargins() -> [NSRunningApplication] { NSRunningApplication.runningApplications(withBundleIdentifier: marginId).filter { !$0.isTerminated } }
 func quitAllMargins() { for a in allMargins() { a.terminate() }; spin(20) { allMargins().isEmpty } }
+
+// A retained NSRunningApplication can still say "running" after the kernel reports the
+// process gone. Check the PID we asked to quit. Signal zero never sends a signal.
+func quitMarginAndWait(_ m: NSRunningApplication, timeout: Double = 25) -> Bool {
+  let pid = m.processIdentifier
+  guard pid > 0, m.bundleIdentifier == marginId else { return false }
+  m.terminate()
+  return spin(timeout) { kill(pid, 0) == -1 && errno == ESRCH }
+}
 // The person's own Margin among them (~/Applications), else the first.
 func personsMargin() -> NSRunningApplication? { let all = allMargins(); return all.first { $0.bundleURL?.path == home("Applications/Margin.app") } ?? all.first }
 nonisolated(unsafe) var logStart = Date()
@@ -42,8 +51,12 @@ func ask(_ info: [String: String], answer: String, within: Double = 8) -> String
 // Margin's two windows as its dev hook says them: `window`, the full-screen base that owns its Space; `panel`, its UI.
 nonisolated(unsafe) var baseN: Int?
 nonisolated(unsafe) var panelN: Int?
+nonisolated(unsafe) var documentSpace: UInt64?
+nonisolated(unsafe) var documentWindow: Int?
 func front() -> String? {
   let line = ask(["say": "front"], answer: "dev hook: front:")
+  documentSpace = word(line, "documentSpace").flatMap(UInt64.init).flatMap { $0 == 0 ? nil : $0 }
+  documentWindow = word(line, "hosted").flatMap(Int.init)
   if let w = match(line, #"window (\d+),"#).flatMap({ Int($0[0]) }) { baseN = w }
   if let p = match(line, #"panel (\d+) \("#).flatMap({ Int($0[0]) }) { panelN = p }
   return line

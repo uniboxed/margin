@@ -1,0 +1,13 @@
+      <!-- The space's name. Under the pointer: a pill, a chevron in the icon's place to fold its pins and the space's
+           menu at the right. -->
+      <div class="space-title" m-class:iconless="{{space.iconless}}">
+        <span class="emoji" aria-hidden="true">{{space.emoji}}</span>
+        <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle">
+          <!-- icon: chevron-down --><svg class="line-icon title-chevron-icon" viewBox="0 0 11.067 6.568" aria-hidden="true"><path stroke-width="1.92" d="M0.96 0.96L5.54 5.65L10.12 0.96"/></svg>
+        </button>
+        <span class="title" m-rename="space">{{space.name}}</span>
+        
+        <button class="title-more" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space">
+          <svg class="adw-menu" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+        </button>
+      </div>

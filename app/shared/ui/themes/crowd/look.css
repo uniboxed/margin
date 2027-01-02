@@ -1,0 +1,160 @@
+/* Transit Map: a city's transit map as the sidebar, its stations' signs as everything that floats. Three materials and no more:
+   the map's paper (light or dark), white on black signs (black in both), and lines in strong colors with white stops on
+   them. The space's color is its line's. DESIGN.md says what each part is modelled on. What's a sign takes `color-scheme:
+   dark`, so every light-dark() below turns to its night side on it. */
+.arcadia.crowd {
+  --m-own-top: 1;
+  --space-default: #0b61c4;
+  --k-font: Barlow, "DIN Alternate", system-ui, sans-serif;
+  --k-tint: 5%;
+  --k-base-light: #f7f7f4;
+  --k-base-dark: #181b20;
+  --k-fg: light-dark(#14171b, #f1f2ef);
+  --k-muted: light-dark(#565c65, #aab0b9);
+  --k-hover: light-dark(rgb(20 23 27 / 8%), rgb(255 255 255 / 11%));
+  --k-press: light-dark(rgb(20 23 27 / 16%), rgb(255 255 255 / 20%));
+  --k-active: light-dark(#14171b, #f4f5f2);
+  --k-active-fg: light-dark(#ffffff, #14171b);
+  --k-behind: light-dark(rgb(20 23 27 / 12%), rgb(255 255 255 / 16%));
+  --k-line: light-dark(#d2d4d0, #363b43);
+  --k-field: light-dark(#ffffff, #22262c);
+  --k-field-hover: light-dark(#ffffff, #2a2f36);
+  --k-surface: light-dark(#ffffff, #14171b);
+  --k-surface-fg: light-dark(#14171b, #ffffff);
+  --k-surface-muted: light-dark(#565c65, #b4bac3);
+  --k-surface-line: light-dark(#d2d4d0, #3a4049);
+  --k-select: light-dark(#e6e8e4, #ffffff);
+  --k-select-fg: light-dark(#14171b, #14171b);
+  --k-shadow: 0 1px 2px rgb(0 0 0 / 24%), 0 10px 28px rgb(0 0 0 / 26%);
+  --k-page: light-dark(#f1f2ee, #14171b);
+  --k-page-card: light-dark(#ffffff, #1e2228);
+  --k-row: 26px;
+  --k-gap: 0px;
+  --k-r: 3px;
+  --k-r-field: 4px;
+  --k-r-card: 6px;
+  --k-size: 14px;
+  --k-weight: 500;
+  --k-active-weight: 600;
+  --k-icon: 15px;
+  --k-tile: 32px;
+  --k-mark: 16px;
+  --k-mark-s: 14px;
+  --k-mark-menu: 16px;
+  --pad: 4px;
+  --frame-inset: 0px;
+  --frame-radius: 0px;
+  --k-strip: 46px;
+  --k-inset: var(--frame-inset);
+  --k-page-top: var(--frame-inset);
+  /* The map: the line's middle from the sidebar's edge, its width, a branch's step; stops are white with a black ring. */
+  --t-x: 20px;
+  --t-w: 6px;
+  --t-step: 13px;
+  --t-ink: #14171b;
+  --t-stop: #ffffff;
+  --t-river: light-dark(#cbe3f1, #1c3a4c);
+  --t-river-ink: light-dark(#1d587f, #9fd0ec);
+  /* The signs: their black, the hairline round one that floats, a way out's yellow, a stop sign's red. */
+  --t-sign: #14171b;
+  --t-sign-2: #2a2f36;
+  --t-out: #ffc917;
+  --t-red: #d6262b;
+  --t-focus: light-dark(#0b56b5, #ffc917);
+  /* What Margin draws itself (ui/own-surfaces.ts): signs, black in both modes; what's a wall or a map is paper in a block of its own. */
+  --own-paper: var(--t-sign); --own-ink: #ffffff; --own-line: #3a4049; --own-surface: var(--t-sign-2);
+  --own-key: var(--t-out); --own-on-key: #14171b; --own-r: 6px; --own-edge: 1px solid #3a4049; --own-lift: var(--k-shadow);
+  --own-font: Barlow, "DIN Alternate", system-ui, sans-serif;
+  --own-button: var(--t-sign-2); --own-on-button: #ffffff; --own-button-r: 4px; --own-button-edge: 0; --own-main: #ffffff; --own-on-main: #14171b;
+  -webkit-font-smoothing: antialiased;
+}
+/* The line's color read as words on the paper it's on, and what's written on the line itself. */
+.arcadia.crowd, .arcadia.crowd :is(.m-swipe-ghost, .m-space-coming), .arcadia.crowd .margin-sidebar { --t-word: light-dark(color-mix(in srgb, var(--accent) 72%, #000), color-mix(in srgb, var(--accent) 72%, #fff)); --t-edge: transparent; }
+@supports (color: oklch(from red min(l, .5) c h)) {
+  .arcadia.crowd, .arcadia.crowd :is(.m-swipe-ghost, .m-space-coming), .arcadia.crowd .margin-sidebar { --t-word: light-dark(oklch(from var(--accent) min(l, .47) c h), oklch(from var(--accent) max(l, .78) min(c, .14) h));
+    /* (A light line on light paper has a thin darker casing, as a yellow one has on a printed map; none on any other.) */
+    --t-edge: light-dark(oklch(from var(--accent) .56 min(c, .13) h / calc((l - .74) * 1000)), transparent); }
+}
+/* (White on a dark line, black on a light one, whichever reads better; where it's written, as a space beside this one has its own color.) */
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.crowd :is(.space-title .emoji, .folder-badge, .scroll-jump, .search-glyph, .quick-letter, .gesture, .pull-tile, m-site-panel) { --on-accent: oklch(from var(--accent) calc((0.59 - l) * 1000) 0 0); }
+}
+@media (prefers-contrast: more) {
+  .arcadia.crowd { --t-sign: #000000; --k-line: light-dark(#5b6068, #a7adb6); --k-surface-line: light-dark(#5b6068, #a7adb6); }
+}
+/* The page: flush under the sign, a hairline toward the map. */
+.arcadia.crowd .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+/* Thinner rows as tabs add up (counted by the view model, space.crowd: a :has() that counts rows styles the whole sidebar
+   again at every tab opened, twice the time of a space's switch in Safari's engine). */
+.crowd .space-pane[data-crowd="1"] { --k-row: 23px; }
+.crowd .space-pane[data-crowd="2"] { --k-row: 20.5px; --k-size: 13.5px; }
+.crowd .space-pane[data-crowd="3"] { --k-row: 18.5px; --k-size: 13px; --k-icon: 14px; }
+
+/* A sign's button with words: white on a lighter black; the main one the other way round; what deletes, red. (One that's off
+   doesn't answer the pointer.) */
+.arcadia.crowd .t-b { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 72px; min-height: 30px; margin: 0; padding: 0 14px; border: 0; border-radius: var(--k-r-field); background: var(--t-sign-2); color: #ffffff; font: 600 14px/20px var(--k-font); white-space: nowrap; cursor: default; }
+.arcadia.crowd .t-b:where(:enabled):hover { background: #3b424b; }
+.arcadia.crowd .t-b:where(:enabled):active { background: #4b535e; }
+.arcadia.crowd .t-b.primary { background: #ffffff; color: #14171b; }
+.arcadia.crowd .t-b.primary:where(:enabled):hover { background: #e3e5e1; }
+.arcadia.crowd .t-b.primary:where(:enabled):active { background: #c9ccc7; }
+.arcadia.crowd .t-b.danger { background: var(--t-red); color: #ffffff; }
+.arcadia.crowd .t-b.danger:where(:enabled):hover { background: #bd1c21; }
+.arcadia.crowd .t-b.danger:where(:enabled):active { background: #9e1418; }
+.arcadia.crowd .t-b:focus-visible { outline: 2px solid var(--t-out); outline-offset: 2px; }
+.arcadia.crowd .t-b:disabled { opacity: 0.45; }
+
+/* How things come: a sign lowered on its rods, a map unfolded a little; and how a stop blinks while its train comes in. */
+@keyframes crowd-lower { from { transform: translateY(-10px); opacity: 0; } }
+@keyframes crowd-rise { from { transform: translateY(10px); opacity: 0; } }
+@keyframes crowd-shown { from { opacity: 0; } }
+@keyframes crowd-gone { to { opacity: 0; } }
+@keyframes crowd-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.18; } }
+
+/* ---- what Margin draws itself ---- */
+
+@layer margin-controls {
+  ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+  input, textarea { caret-color: var(--own-key); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; display: grid; place-content: center; width: 16px; height: 16px; margin: 0; padding: 0; border: 2px solid currentColor; border-radius: 3px; background: none; }
+  input[type="checkbox"]:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+  input[type="checkbox"]:checked { background: currentColor; }
+  input[type="checkbox"]:checked::before { content: ""; width: 12px; height: 12px; background: var(--own-paper); clip-path: polygon(8% 52%, 24% 36%, 42% 54%, 76% 16%, 93% 31%, 43% 87%); }
+  input[type="checkbox"]::after { content: none; }
+  /* A line, its stop where it stands: in color as far as the stop, gray from there on. (Both halves are the stop's own border picture,
+     as wide as the window and cut off by the slider.) */
+  input[type="range"] { appearance: none; height: 24px; background: none; overflow: hidden; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 22px; height: 22px; border: 0; border-image: linear-gradient(90deg, var(--accent) 50%, color-mix(in srgb, var(--own-ink) 32%, var(--own-paper)) 0) 0 1 / calc(50% - 3px) 100vw / 0 100vw; border-radius: 50%; background: radial-gradient(circle closest-side, #ffffff 44%, #14171b 48% 80%, #ffffff 84%); }
+}
+@layer margin-panels {
+  :host { color-scheme: dark; }
+  .ui-window { border: 0; border-radius: var(--k-r-card); background: linear-gradient(var(--own-paper) 0 0) 0 5px no-repeat, linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat; box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); color: var(--own-ink); font: 500 14px/20px var(--k-font); }
+  .ui-bar { gap: 8px; min-height: 48px; padding: 10px 10px 5px 16px; border: 0; background: none; font: 600 14px/20px var(--k-font); letter-spacing: 0; }
+  .ui-title { color: var(--own-ink); font: 600 19px/26px var(--k-font); letter-spacing: 0; }
+  .ui-heading { color: var(--t-out); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-button { min-height: 30px; padding: 0 13px; border: 0; border-radius: 4px; background: var(--own-button); box-shadow: none; color: var(--own-on-button); font: 600 14px/20px var(--k-font); transform: none; }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: color-mix(in srgb, var(--own-on-button) 12%, var(--own-button)); }
+  .ui-button:where(:not(:disabled)):active { background: color-mix(in srgb, var(--own-on-button) 24%, var(--own-button)); transform: none; }
+  .ui-main { background: var(--own-main); color: var(--own-on-main); }
+  .ui-main:where(:not(:disabled)):hover { background: color-mix(in srgb, var(--own-on-main) 12%, var(--own-main)); }
+  .ui-main:where(:not(:disabled)):active { background: color-mix(in srgb, var(--own-on-main) 24%, var(--own-main)); }
+  .ui-danger { color: light-dark(#b0151a, #ff9d99); }
+  .ui-danger:where(:not(:disabled)):is(:hover, :active) { background: var(--t-red); color: #ffffff; }
+  .ui-tool, .ui-close { border-radius: 3px; color: inherit; transform: none; }
+  .ui-tool:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: color-mix(in srgb, var(--own-ink) 15%, transparent); color: inherit; }
+  .ui-tool:where(:not(:disabled)):active, .ui-close:active { background: color-mix(in srgb, var(--own-ink) 28%, transparent); transform: none; }
+  .ui-link { color: var(--own-key); }
+  .ui-tab { border-radius: 3px; }
+  .ui-tab.ui-on, .ui-tab.ui-on:is(:hover, :active) { background: var(--own-ink); box-shadow: none; color: var(--own-paper); font-weight: 600; }
+  .ui-field, .ui-select { height: 32px; min-height: 0; padding: 0 10px; border: 0; border-radius: 4px; background: var(--own-surface); box-shadow: none; color: var(--own-ink); font: 500 14px/20px var(--k-font); letter-spacing: 0; }
+  .ui-field:hover, .ui-select:hover { background: color-mix(in srgb, var(--own-ink) 8%, var(--own-surface)); }
+  .ui-field::placeholder { color: color-mix(in srgb, var(--own-ink) 74%, var(--own-paper)); opacity: 1; }
+  .ui-field:focus-visible, .ui-field:focus { outline: 0; box-shadow: 0 0 0 2px var(--own-ink); }
+  .ui-row { border-radius: 0; color: var(--own-ink); }
+  .ui-row:hover { background: var(--own-surface); }
+  .ui-row:active { background: color-mix(in srgb, var(--own-ink) 14%, var(--own-surface)); }
+  .ui-note { color: color-mix(in srgb, var(--own-ink) 74%, var(--own-paper)); font-size: 13px; line-height: 18px; opacity: 1; }
+  .ui-foot { border-color: var(--own-line); background: none; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-select:focus-visible, .ui-link:focus-visible { outline: 2px solid var(--own-key); outline-offset: -2px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 0.42; }
+}

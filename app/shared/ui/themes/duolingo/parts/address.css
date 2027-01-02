@@ -1,0 +1,35 @@
+/* The address: a field, pale gray in a thick line, its words heavy. */
+.duolingo .margin-sidebar .address-bar { position: relative; flex: none; height: 42px; margin: 0 0 12px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); }
+.duolingo .margin-sidebar .address-bar:has(m-site-tools) { --tools-width: 36px; }
+.duolingo .margin-sidebar .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 70px; }
+.duolingo .margin-sidebar .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 104px; }
+.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { flex: 0 1 560px; min-width: 0; margin: 0; }
+.duolingo .margin-sidebar .address { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 14px; border: 0; border-radius: var(--k-r-field); background: var(--k-field); box-shadow: inset 0 0 0 2px var(--swan); color: var(--k-fg); font-size: 16px; font-weight: 700; text-align: left; outline: none; }
+.duolingo .margin-sidebar .address:hover { box-shadow: inset 0 0 0 2px var(--hare); }
+.duolingo .margin-sidebar .address:active { background: var(--k-press); }
+.duolingo .margin-sidebar .address:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); outline: 3px solid var(--key); outline-offset: 1px; }
+.arcadia.duolingo .margin-sidebar .address svg.d-find { flex: none; width: 18px; height: 18px; opacity: 1; color: var(--k-muted); }
+.duolingo .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 22px; }
+.duolingo .margin-sidebar .address .hint { color: var(--k-muted); }
+.duolingo .margin-sidebar .address-tools { position: absolute; top: 4px; bottom: 4px; right: 5px; display: flex; visibility: hidden; }
+.duolingo .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
+.duolingo .margin-sidebar .address-bar:is(:hover, :focus-within) .address:not(:has(.hint)) { padding-right: 78px; }
+.duolingo .margin-sidebar :is(.address-tool, m-site-tools button) { position: relative; display: grid; place-items: center; width: 34px; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--k-muted); outline: none; }
+.duolingo .margin-sidebar :is(.address-tool, m-site-tools button):hover { background: var(--k-press); color: var(--k-fg); }
+.duolingo .margin-sidebar :is(.address-tool, m-site-tools button):active { transform: translateY(2px); }
+.duolingo .margin-sidebar :is(.address-tool, m-site-tools button):focus-visible { outline: 3px solid var(--key); outline-offset: -2px; }
+.arcadia.duolingo .margin-sidebar :is(.address-tool, m-site-tools button) svg.k-i { width: 20px; height: 20px; opacity: 1; }
+.duolingo .margin-sidebar .address-tool svg.k-copied { position: absolute; inset: 0; margin: auto; }
+.arcadia.duolingo .margin-sidebar .address-tool svg.k-copied, .arcadia.duolingo .margin-sidebar .address-tool[m-copied] svg.addr-link { opacity: 0; animation: none; }
+.duolingo .margin-sidebar .address-tool[m-copied] { background: var(--right); color: var(--right-ink); }
+.arcadia.duolingo .margin-sidebar .address-tool[m-copied] svg.k-copied { opacity: 1; animation: duolingo-pop 240ms linear; }
+/* (Margin's own for the site: they stay.) */
+.duolingo .margin-sidebar .address-bar m-site-tools { top: 4px; bottom: 4px; right: 5px; height: auto; display: flex; align-items: stretch; gap: 0; transform: none; color: var(--k-muted); }
+.duolingo .margin-sidebar :is(.address-tool, m-site-tools button):is([aria-expanded=true], [aria-busy=true]) { background: var(--pick); color: var(--key); }
+.duolingo m-site-tools [data-tool=controls] svg { opacity: 1; }
+.duolingo[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 10px); }
+.duolingo[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address:not(:has(.hint)) { padding-right: calc(var(--tools-width) + 44px); }
+.duolingo[m-site-tools] .margin-sidebar .address-tools { right: calc(var(--tools-width) + 3px); }
+.duolingo[m-site-tools] .address-tool.site { display: none; }
+.arcadia.duolingo[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
+@media (prefers-reduced-motion: reduce) { .arcadia.duolingo .margin-sidebar .address-tool[m-copied] svg.k-copied { animation: none; } }

@@ -1,0 +1,73 @@
+{
+  "sidebar": {
+    "[m-background]": "The picture takes the wallpaper's place between the tiles (look.css), the tiles keep their own ground",
+    "[m-space-blend-background]": "The picture takes the wallpaper's place between the tiles (look.css), the tiles keep their own ground",
+    "[m-sidebar-fixed]": "The Library stands in the sidebar's own box there, as anywhere (library.css)",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "favorites": {
+    ".open": "Omarchy marks what's in front and nothing else: an open favorite is told from a sleeping one by its icon's strength",
+    "[data-sidebar]": "A tile with its own ground, the same docked, hidden, out over the page, on a picture and with the page's toolbar",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "title": {
+    "prefers-reduced-motion": "Nothing in it moves",
+    "[data-sidebar]": "A tile with its own ground, the same docked, hidden, out over the page, on a picture and with the page's toolbar",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "rows": {
+    "[m-changed]": "Rows and folders change at once, as in a terminal"
+  },
+  "bottom": {
+    "class=\"chip-tip\"": "The spaces are in the bar (the top part), and so are their names",
+    ".m-drop-into": "The spaces are in the bar: top.css has it",
+    ".unsure": "The line of what's downloaded is drawn once, for the bar and for here: top.css has it",
+    "prefers-reduced-motion": "The spaces and the line that moves are in top.css",
+    "[m-crowded]": "The spaces are in the bar: top.css has it",
+    "[m-hover-hint]": "The spaces are in the bar: top.css has it",
+    "[aria-expanded]": "Its + is a button of the bar's kind: top.css has the pressed state",
+    "prefers-color-scheme": "The colors are written for light and dark at once, with light-dark()"
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is a light fill with the accent's words, never the space's or the site's color",
+    ".folder": "A space and a folder stand in the same thin box, told apart by the folder's sign"
+  },
+  "folder-card": {
+    "[m-left]": "It's just there, on either side: it grows from nowhere"
+  },
+  "prompt": {
+    ":hover": "Its buttons are the square push button of look.css (.o-b), which has this state for every tile",
+    ".primary": "Its buttons are the square push button of look.css (.o-b), which has this state for every tile",
+    ":focus-visible": "Its buttons are the square push button of look.css (.o-b), which has this state for every tile",
+    ":active": "Its buttons are the square push button of look.css (.o-b), which has this state for every tile",
+    ".danger": "Its buttons are the square push button of look.css (.o-b), which has this state for every tile"
+  },
+  "loader": {
+    ".with-icon": "The spinner stands before the icon and is the same without one"
+  },
+  "toast": {
+    ":hover": "Its buttons are the square push button of look.css (.o-b), which has this state for every tile",
+    ":active": "Its buttons are the square push button of look.css (.o-b), which has this state for every tile",
+    ":focus-visible": "Its buttons are the square push button of look.css (.o-b), which has this state for every tile"
+  },
+  "tooltips": {
+    "prefers-reduced-motion": "Nothing in it moves"
+  },
+  "library": {
+    "[aria-checked]": "the colors' squares are space-editor.css's, on a card too",
+    "[m-background]": "nothing of its own over a background: the tile is opaque, and the picture lies round it as the wallpaper does",
+    "[m-changed]": "a section's icon doesn't move when it's chosen: nothing in a list does here",
+    "[m-page-slides]": "no shadow between the panel and the page to take away: a gap",
+    "[m-grounded]": "a card's words stand on its own opaque tile, not on the background"
+  },
+  "space-editor": {
+    ":disabled": "every push button's (look.css)"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "Nothing in it moves but Margin's own copied mark",
+    "[m-background]": "A tile's bar: opaque, the tile's own ground over a picture too"
+  },
+  "site-panel": {
+    "[m-pointed]": "A menu under its button, without an arrow to it"
+  }
+}

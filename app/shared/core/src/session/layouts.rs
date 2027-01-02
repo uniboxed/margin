@@ -8,25 +8,29 @@
 //!   the preview card) each at its rect and role; a profile's first web item uses its main window, a card its card
 //!   window, the next ones `#pane1`…`#pane3` (a fourth refused). A web item whose window is there already gets its
 //!   tab in front first, out of sight.
-//! - A split's panes' rects are the page's `<m-pane>`s, waited for; room is checked before any window moves (the
-//!   newcomers leave first, main never: layout.rs `no_room`); panes without room leave the split (the library's
-//!   `removeFromSplit`, the person told by a toast), panes whose window didn't open stay in it (their boxes say so,
-//!   `set_panes_unopened`); the pane that had the keys keeps them when the one asked for failed.
+//! - A split's panes' rects are the page's `<m-pane>`s, waited for; room is checked before any window moves: a pane just
+//!   added that has none leaves the split (layout.rs `no_room`, the library's `removeFromSplit`, the person told by a
+//!   toast), one that was in it stays, laid out in what there is; panes whose window didn't open stay in it (their boxes
+//!   say so, `set_panes_unopened`); the pane that had the keys keeps them when the one asked for failed.
 //! - Margin's window is made ready first (`prepare`): one window hosts at a time (the other's item parked, pictured
 //!   and drawn there as a card), in full screen, its page's full-screen layout, hosting, its page area measured.
 
+use super::engine_op::EngineOp;
+use super::failed::why;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
-use super::hosting::HostTarget;
+use super::hosting::{Ended, HostTarget};
 use super::page_area::{placement_json, rect_json};
 use super::state::{Extra, Layout, host_role_name};
 use super::target::Target;
 use super::{Core, Field, OpenItem, SAFARI_BUNDLE, object, swift_int};
+use crate::browsers;
+use crate::data::profiles::DEFAULT_PROFILE;
 use crate::geometry::{Rect, cg};
+use crate::host::layout::Role as HostRole;
 use crate::host::layout::{Placement, Size};
-use crate::host::model::Role as HostRole;
 use crate::hosted_browser::Role;
 use crate::json;
 
@@ -44,6 +48,12 @@ pub(crate) struct PaneOpens {
     /// By Margin window: the split shown there and its panes kept in it whose window didn't open (their boxes say so),
     /// as last told to the window (`set_panes_unopened`).
     unopened: BTreeMap<i64, (String, Vec<String>)>,
+    /// The split being shown is asked for as one (`showSplit`), the only ask that adds a pane to it. Shown by an item of
+    /// it (`activateTab`: a row clicked, the split put back by an undo) it's whole as the library has it.
+    pub(crate) adding: bool,
+    /// Why, by item (failed.rs `why`), and what each window was last told of them.
+    whys: BTreeMap<String, &'static str>,
+    whys_told: BTreeMap<i64, Vec<&'static str>>,
 }
 
 /// One part of a layout (HostedSession `LayoutPart`).
@@ -63,6 +73,8 @@ struct Part {
 pub(crate) struct Result {
     pub(crate) shown: bool,
     pub(crate) why: Option<String>,
+    /// The step it failed at, as the engine names it.
+    pub(crate) step: Option<String>,
     pub(crate) said: String,
     /// Its open given up for another item picked meanwhile (HostEngine `openWanted`: an app waiting for keys let go).
     pub(crate) superseded: bool,
@@ -71,8 +83,10 @@ pub(crate) struct Result {
 impl Result {
     pub(crate) fn read(v: &Value) -> Result {
         let shown = v.get("shown").and_then(Value::as_str).is_some();
-        let superseded = v.get("failed").and_then(Value::as_str) == Some("superseded");
-        Result { shown, why: v.get("why").and_then(Value::as_str).map(str::to_string), said: String::new(), superseded }
+        let step = v.get("failed").and_then(Value::as_str).map(str::to_string);
+        let superseded = step.as_deref() == Some("superseded");
+        let why = v.get("why").and_then(Value::as_str).map(str::to_string);
+        Result { shown, why, step, said: String::new(), superseded }
     }
 }
 
@@ -100,22 +114,49 @@ impl Core {
         self.unopened_follow_layouts();
     }
 
-    /// A split's panes kept in it whose window didn't open, in `w` (`split`'s; none: `[]`): told to the window when
-    /// it changes.
+    /// A split's panes kept in it whose window didn't open, in `w` (`split`'s; none: `[]`), each with why (`pane_why`):
+    /// told to the window when it changes.
     pub(crate) fn set_unopened(&self, w: i64, split: &str, items: Vec<String>) {
-        let next = (!items.is_empty()).then(|| (split.to_string(), items));
-        let changed = {
+        let mut told = Vec::new();
+        {
             let mut p = self.panes.borrow_mut();
-            let was = p.unopened.get(&w).cloned();
-            match &next {
-                Some(n) => p.unopened.insert(w, n.clone()),
-                None => p.unopened.remove(&w),
-            };
-            was.map(|(_, i)| i) != next.as_ref().map(|(_, i)| i.clone())
-        };
-        if changed {
-            self.ports.set_panes_unopened(w, next.as_ref().map_or(&[][..], |(_, i)| i.as_slice()));
+            let was = p.unopened.remove(&w).map(|(_, i)| i).unwrap_or_default();
+            let whys: Vec<&'static str> = items.iter().map(|i| p.whys.get(i).copied().unwrap_or_default()).collect();
+            let as_told = was == items && p.whys_told.get(&w).map_or(items.is_empty(), |t| *t == whys);
+            if items.is_empty() {
+                p.whys_told.remove(&w);
+            } else {
+                p.whys_told.insert(w, whys.clone());
+                p.unopened.insert(w, (split.to_string(), items.clone()));
+            }
+            if as_told {
+                return;
+            }
+            told.extend(items.into_iter().zip(whys));
         }
+        self.ports.set_panes_unopened(w, &told);
+    }
+
+    /// Why `item` has no window in its split, for its pane's box (failed.rs `why`).
+    pub(crate) fn pane_why(&self, item: &str, why: &'static str) {
+        self.panes.borrow_mut().whys.insert(item.to_string(), why);
+    }
+
+    pub(crate) fn why_of_pane(&self, item: &str) -> &'static str {
+        self.panes.borrow().whys.get(item).copied().unwrap_or_default()
+    }
+
+    /// The boxes of `w`'s split told again, a why of theirs another since.
+    pub(crate) fn pane_whys_changed(&self, w: i64) {
+        let its = self.panes.borrow().unopened.get(&w).cloned();
+        if let Some((split, items)) = its {
+            self.set_unopened(w, &split, items);
+        }
+    }
+
+    /// The Margin windows whose split has panes kept unopened, and those.
+    pub(crate) fn unopened_panes(&self) -> Vec<(i64, Vec<String>)> {
+        self.panes.borrow().unopened.iter().map(|(w, (_, i))| (*w, i.clone())).collect()
     }
 
     /// The panes of split `split` kept unopened in `w` (their boxes say so), none when it isn't that split there.
@@ -134,7 +175,11 @@ impl Core {
                 .collect()
         };
         for w in stale {
-            self.panes.borrow_mut().unopened.remove(&w);
+            {
+                let mut p = self.panes.borrow_mut();
+                p.unopened.remove(&w);
+                p.whys_told.remove(&w);
+            }
             self.ports.set_panes_unopened(w, &[]);
         }
     }
@@ -144,7 +189,7 @@ impl Core {
         self.read(|s| s.layouts.iter().filter(|(_, l)| l.has(item)).map(|(w, _)| *w).collect())
     }
 
-    fn host_of(&self, item: &str) -> Option<String> {
+    pub(crate) fn host_of(&self, item: &str) -> Option<String> {
         self.read(|s| s.open.get(item).map(|o| o.host.clone()))
     }
 
@@ -152,10 +197,11 @@ impl Core {
 
     /// A split's item picked in `w`: the whole split shown, `focus` with the keys. Its panes are the split's items
     /// that can be hosted (web pages in Safari, Mac apps: each app once); fewer than two: `Alone` (the item is shown
-    /// alone). Main is the pane that keeps its window (the window's layout of this split already: its main; else the
-    /// split's first web pane, which uses its profile's main window, else its first pane).
+    /// alone). Main is the pane that keeps its window (`split_main`: the window's layout of this split already: its main;
+    /// else the page shown there when it's one of its web panes; else the split's first web pane, which uses its
+    /// profile's main window, else its first pane).
     ///
-    /// Main not shown is never the end of a split made (Tirth, 2026-11-29: a slow window never ends a split made), nor a
+    /// Main not shown is never the end of a split made (2026-11-29: a slow window never ends a split made), nor a
     /// pane of it shown alone under the split's boxes (the page draws the split whenever the item in front is one of its
     /// panes: 2026-12-01 00:12:21, one Safari page across both panes' boxes, the session "one item"):
     /// - its window went while the split was laid out (its host gone: its tab's show answered "Window not found"): laid
@@ -175,7 +221,7 @@ impl Core {
                         self.note(format!("split {}: {id}: {bundle} is in it already (an app is one pane)", split.id));
                     }
                 }
-                Some(Target::Web { browser, .. }) if browser == "safari" => {
+                Some(Target::Web { browser, .. }) if browsers::tabbed(&browser) => {
                     panes.push(id.clone());
                     webs.push(id.clone());
                 }
@@ -198,12 +244,43 @@ impl Core {
             self.set_requested(w, Some(focus));
             self.ports.changed();
         }
-        let had = self
-            .layout_of(w)
-            .and_then(|l| (l.split.as_deref() == Some(split.id.as_str()) && panes.contains(&l.main)).then_some(l.main));
-        let mut main = had.or_else(|| webs.first().cloned()).unwrap_or_else(|| panes[0].clone());
-        // (The panes kept in the split whose window didn't open as main: not asked again this time, their boxes saying so.)
-        let mut kept: Vec<String> = Vec::new();
+        // (The panes kept in the split whose window didn't open as main: not asked again this time, their boxes saying so.
+        // First, where a browser is started for its pages, those of one that couldn't be. Picked over while it was waited
+        // for, or the window closed: that one's show decides.)
+        let hosts = self.hosts_asked.get();
+        let ended = || {
+            let over =
+                self.ports.window(Some(w)).is_none() || self.requested_in(w).is_some_and(|r| !panes.contains(&r));
+            self.wait_ended(w, hosts, over)
+        };
+        let mut kept: Vec<String> = match self.unlinked_browser_items(&webs, &ended).await {
+            Ok(asked) => {
+                for (item, why) in &asked {
+                    self.pane_why(item, why);
+                }
+                asked.into_iter().map(|(i, _)| i).collect()
+            }
+            Err(why) => {
+                if why == Ended::Elsewhere {
+                    self.shows_later(w, focus);
+                }
+                self.settle_hosting();
+                self.ports.changed();
+                return SplitShown::Ended;
+            }
+        };
+        let mut main = self.split_main(w, &split.id, &panes, &webs).unwrap_or_else(|| panes[0].clone());
+        if !kept.is_empty() {
+            let rest: Vec<&String> = panes.iter().filter(|p| !kept.contains(p)).collect();
+            let Some(next) = rest.iter().find(|p| webs.contains(p)).or(rest.first()).map(|p| (*p).clone()) else {
+                self.note(format!("split {}: its browser isn't linked: not shown", split.id));
+                self.split_failed(w, focus).await;
+                return SplitShown::Ended;
+            };
+            if kept.contains(&main) {
+                main = next;
+            }
+        }
         let mut again = false;
         loop {
             // (A web pane's window not made yet is opened at its page, or blank when its tab is open elsewhere (moved in,
@@ -219,7 +296,8 @@ impl Core {
                     self.panes.borrow_mut().item.insert(id.clone(), id.clone());
                 }
             }
-            let extras: Vec<Extra> = panes
+            let extras: Vec<Extra> = self
+                .split_laid_order(w, &split.id, &panes, &main)
                 .iter()
                 .filter(|p| **p != main && !kept.contains(p))
                 .map(|p| Extra { item: p.clone(), role: host_role_name(HostRole::Pane).into(), rect: Rect::ZERO })
@@ -229,6 +307,17 @@ impl Core {
             // (Its defers, in reverse: the addresses, then the items.)
             self.panes.borrow_mut().address.clear();
             self.panes.borrow_mut().item.clear();
+            // (A page's profile found out only now, by its window's open, to be one Margin can't open: laid out once more,
+            // in the default one then, `profile_fallback`. A single page has the same in requests.rs.)
+            let still = self.ports.window(Some(w)).is_some() && self.requested_in(w).is_none_or(|r| panes.contains(&r));
+            if !again && still && self.options.borrow().ready_ahead && webs.iter().any(|id| self.no_profile_for(id)) {
+                again = true;
+                self.note(format!(
+                    "split {}: a page's profile can't be opened: laid out again in the default one",
+                    split.id
+                ));
+                continue;
+            }
             if self.layout_of(w).and_then(|l| l.split).as_deref() == Some(split.id.as_str()) {
                 self.refresh_pane_minimums(w);
                 return SplitShown::Shown;
@@ -257,8 +346,7 @@ impl Core {
             let rest: Vec<&String> = panes.iter().filter(|p| !kept.contains(p)).collect();
             let Some(next) = rest.iter().find(|p| webs.contains(p)).or(rest.first()).map(|p| (*p).clone()) else {
                 self.note(format!("split {}: no pane's window opened: not shown", split.id));
-                self.settle_hosting();
-                self.ports.changed();
+                self.split_failed(w, focus).await;
                 return SplitShown::Ended;
             };
             self.note(format!(
@@ -267,6 +355,70 @@ impl Core {
             ));
             main = next;
         }
+    }
+
+    /// No pane of a split came: one card for the window, by why the one picked didn't.
+    async fn split_failed(&self, w: i64, focus: &str) {
+        let why = self.why_of_pane(focus);
+        match why {
+            why::OUTSIDE | why::QUITTING | why::ASKING => self.browser_outside(w, focus).await,
+            _ => self.failing(w, focus, Some(why)),
+        }
+        self.settle_hosting();
+        self.ports.changed();
+    }
+
+    /// The top band of a Chrome or Edge pane's window in `w` (page points), which the page's gap above a stacked one must
+    /// hold: the one its page draws there (Windows), else the platform's own (`Options::item_band`, the Mac's: its page
+    /// leaves at least a title bar above every stacked web pane).
+    fn item_band(&self, w: i64) -> Option<f64> {
+        self.ports.pane_band(w).or(self.options.borrow().item_band)
+    }
+
+    /// A web item not open whose Safari profile Margin can't open.
+    fn no_profile_for(&self, item: &str) -> bool {
+        let Some(Target::Web { browser, profile }) = self.target_of(item) else { return false };
+        let p = self.resolve(profile.as_deref());
+        browsers::tabbed(&browser)
+            && p != DEFAULT_PROFILE
+            && self.open_item(item).is_none()
+            && self.ports.unopenable(&p)
+    }
+
+    /// The pane split `split`'s layout in `w` keeps in its main window (`show_split`'s main; `panes` the ones it can host,
+    /// `webs` its web panes among them): the window's layout of this split already: its main; else the page shown there
+    /// now when it's one of its web panes (a row dropped beside it on any side, docs/FLEX-SPLIT.md step 2: the page seen
+    /// stays in its window, only the dropped one's window is made, never the page seen moved into a new one); else its
+    /// first web pane (its profile's main window); else its first pane. None: no panes. `cover_list` and `pick_hosts` name
+    /// the windows by it (`laid_order`).
+    pub(crate) fn split_main(&self, w: i64, split: &str, panes: &[String], webs: &[String]) -> Option<String> {
+        let had = self
+            .layout_of(w)
+            .and_then(|l| (l.split.as_deref() == Some(split) && panes.contains(&l.main)).then_some(l.main));
+        had.or_else(|| self.shown_in(w).filter(|s| webs.contains(s)))
+            .or_else(|| webs.first().cloned())
+            .or_else(|| panes.first().cloned())
+    }
+
+    /// The order a split's panes `panes` (in the split's order) are laid out in `w`: `main` first, then the panes this
+    /// split already has laid out there, in the order they were (so each keeps its profile's window: `#pane1`… go by this
+    /// order), then the rest in the split's order. A pane added before one it had (dropped on its left) is never given
+    /// that pane's window, which would move the page it showed into a new one (2026-12-20: "it loaded all split
+    /// tabs").
+    pub(crate) fn split_laid_order(&self, w: i64, split: &str, panes: &[String], main: &str) -> Vec<String> {
+        let had: Vec<String> = self
+            .layout_of(w)
+            .filter(|l| l.split.as_deref() == Some(split))
+            .map(|l| l.extras.iter().filter(|e| e.role != "card").map(|e| e.item.clone()).collect())
+            .unwrap_or_default();
+        let mut out = vec![main.to_string()];
+        out.extend(had.into_iter().filter(|i| i != main && panes.contains(i)));
+        for p in panes {
+            if !out.contains(p) {
+                out.push(p.clone());
+            }
+        }
+        out
     }
 
     /// The split's panes as `w`'s page lays them out now, each pane's rect by its item (`items` in that order: the
@@ -313,11 +465,16 @@ impl Core {
     }
 
     /// An app's known minimum changed (the engine's `onAppMinimums`): told to the Margin window hosting (none: the
-    /// front one, as `window(nil)` is).
+    /// front one, as `window(nil)` is), with its split's panes' floors: an app may say its smallest size only after the
+    /// split is laid out (HostsMachine's, 2026-12-24). A split still being laid out says them itself once it is.
     pub(crate) fn app_minimums_changed(&self) {
         if let Some(w) = self.ports.window(self.hosting()) {
             let m = self.page_app_minimums();
             self.ports.set_app_minimums(w, &m);
+            let laying = self.read(|s| s.panes_laying.contains_key(&w));
+            if !laying && self.layout_of(w).is_some_and(|l| l.split.is_some()) {
+                self.refresh_pane_minimums(w);
+            }
         }
     }
 
@@ -381,6 +538,8 @@ impl Core {
             self.note("layout: no Margin window to lay it out in".into());
             return Laid::Before;
         };
+        // (Another layout: what was placed before it no longer what's there.)
+        self.placed.borrow_mut().remove(&w);
         let mut after = After::default();
         let laid = self.apply_layout_in(w, main, main_rect, extras, focused, split.as_ref(), kept, &mut after).await;
         // (Its defers, in reverse order of declaration, each only if it was reached.)
@@ -410,24 +569,37 @@ impl Core {
         kept: &[String],
         after: &mut After,
     ) -> Laid {
+        if self.away(w) {
+            self.note(format!("layout: w{w}: on another Desktop than the one in use: laid out as it's in front again"));
+            return Laid::Before;
+        }
         let had = self.layout_of(w);
         let had_items: Vec<String> = had.as_ref().map(|l| l.items().map(str::to_string).collect()).unwrap_or_default();
         let had_focus = had.map(|l| l.focused);
+        // (What's on screen as this begins, and the split's panes there whose window didn't open.)
+        let before: Vec<String> = had_items
+            .iter()
+            .cloned()
+            .chain(self.shown_in(w))
+            .chain(split.map(|(id, _)| self.unopened_in(w, id)).unwrap_or_default())
+            .collect();
         let mut parts: Vec<Part> = Vec::new();
-        let (mut main_used, mut panes) = (BTreeSet::<String>::new(), BTreeMap::<String, u8>::new());
         let asked: Vec<(String, HostRole, Option<Rect>)> =
             std::iter::once((main.to_string(), HostRole::Main, main_rect))
                 .chain(
                     extras.into_iter().map(|e| (e.host_role(), e.item, e.rect)).map(|(r, i, rect)| (i, r, Some(rect))),
                 )
                 .collect();
+        self.turns_to(w).await;
+        self.takes(w, &asked.iter().map(|a| a.0.clone()).collect::<Vec<_>>(), &[]).await;
+        let mut roles = self.split_roles(w);
         for (i, (item, role, rect)) in asked.into_iter().enumerate() {
             // (The preview card: its profile's card window at the card's page, HostedPeek.swift.)
             if i > 0 {
                 if let Some((p, url)) = self.card_part(&item) {
                     // (Its profile's browser's card window: Safari's, or Chrome's and Edge's own popup.)
                     let target = self.web_target(&p, Role::Card);
-                    let label = super::hosting::browser_name(&self.browser_of(&p)).to_string();
+                    let label = browsers::name(&self.browser_of(&p)).to_string();
                     self.edit(Field::Labels, |s| s.labels.insert(target.id(), label));
                     parts.push(Part { item, target, profile: Some(p), url, role: HostRole::Card, rect });
                     continue;
@@ -450,11 +622,12 @@ impl Core {
                     parts.push(Part { item, target: HostTarget::App(bundle), profile: None, url, role, rect });
                 }
                 Target::Web { browser, profile } => {
-                    if browser != "safari" {
+                    if !browsers::tabbed(&browser) {
                         // (Chrome's and Edge's: each part its item's own window (`BrowserItem`), the item shown in it
                         // once, then moved alone: issue #43. Never a profile's pane window.)
                         let own = self.hosts_browser(&browser) && self.options.borrow().item_windows.contains(&browser);
-                        let Some(p) = profile.filter(|p| own && !p.is_empty() && role != HostRole::Card) else {
+                        let known = self.browser_profile_now(&item, &browser, profile);
+                        let Some(p) = known.filter(|_| own && role != HostRole::Card) else {
                             self.note(format!("layout: {item}: {browser} isn't laid out beside others here"));
                             if i == 0 {
                                 return Laid::Before;
@@ -463,27 +636,20 @@ impl Core {
                         };
                         self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser.clone()));
                         let target = HostTarget::BrowserItem(browser.clone(), p.clone(), item.clone());
-                        self.edit(Field::Labels, |s| {
-                            s.labels.insert(target.id(), super::hosting::browser_name(&browser).into())
-                        });
+                        self.edit(Field::Labels, |s| s.labels.insert(target.id(), browsers::name(&browser).into()));
                         parts.push(Part { item, target, profile: Some(p), url, role, rect });
                         continue;
                     }
                     let space = self.space_of_item(&item);
-                    let p = self.profile_fallback(&self.resolve(profile.as_deref()), space.as_deref()).await;
+                    let p = self.profile_opened(&self.resolve(profile.as_deref()), space.as_deref()).await;
                     let safari_role = if role == HostRole::Card {
                         Role::Card
-                    } else if !main_used.contains(&p) {
-                        main_used.insert(p.clone());
-                        Role::Main
                     } else {
-                        let n = panes.get(&p).copied().unwrap_or(0) + 1;
-                        if n > 3 {
+                        let Some(its) = roles.next(&p, &item) else {
                             self.note(format!("layout: {item}: a profile's fourth pane: not laid out (three at most)"));
                             continue;
-                        }
-                        panes.insert(p.clone(), n);
-                        Role::Pane(n)
+                        };
+                        its
                     };
                     if let Role::Pane(_) = safari_role {
                         let mut o = self.panes.borrow_mut();
@@ -499,8 +665,8 @@ impl Core {
                     self.edit(Field::Labels, |s| s.labels.insert(target.id(), "Safari".into()));
                     parts.push(Part { item, target, profile: Some(p), url, role, rect });
                 }
-                Target::Margin { .. } => {
-                    self.note(format!("layout: {item}: Margin's own page isn't laid out beside others"));
+                Target::Margin { .. } | Target::Private { .. } => {
+                    self.note(format!("layout: {item}: never laid out beside others"));
                     if i == 0 {
                         return Laid::Before;
                     }
@@ -510,8 +676,20 @@ impl Core {
         if parts.first().is_none_or(|lead| lead.item != main) {
             return Laid::Before;
         }
+        // (The panes just added to what's on screen: none of a split shown afresh or put back, which was whole before.)
+        let was = |p: &Part| before.contains(&p.item);
+        let adding = split.is_some() && self.panes.borrow().adding;
+        let new: Vec<String> = match adding && parts.iter().any(was) {
+            true => parts.iter().filter(|p| p.role == HostRole::Pane && !was(p)).map(|p| p.item.clone()).collect(),
+            false => Vec::new(),
+        };
+        for p in parts.iter().filter(|p| p.role == HostRole::Card).filter_map(|p| p.profile.clone()) {
+            self.card_here(w, &p).await;
+        }
         let mut tabbed: BTreeSet<String> = BTreeSet::new();
-        let items: Vec<String> = parts.iter().map(|p| p.item.clone()).collect();
+        // (With the split's panes whose window didn't open: picked still, one of those isn't another item picked since. The
+        // rest was left where it lay, no split said, after each start with the pane used last not to be had, 2026-12-24.)
+        let items: Vec<String> = parts.iter().map(|p| p.item.clone()).chain(kept.iter().cloned()).collect();
         for part in parts.clone() {
             if part.profile.is_some() && self.ports.is_hosted(&part.target.id()) {
                 // (A pick holding the screen: the tab before the windows move, or the page area's loader once it's
@@ -519,6 +697,13 @@ impl Core {
                 let label = self.title_of(&part.item).unwrap_or_else(|| "Safari".into());
                 if self.tab_under_hold(w, &label, &items, self.show_tab(&part, w, &items)).await {
                     tabbed.insert(part.item.clone());
+                } else if let (Some(p), HostTarget::Safari(_, role)) = (&part.profile, &part.target)
+                    && let Some(old) = self.safari_window(p, *role).filter(|n| self.window_lost(p, *n))
+                    && self.layout_wanted(w, &items)
+                {
+                    // (Its window's id gone for good, every show there refused: given up, and hosted below as one that
+                    // isn't there yet, as `show_web` does for a page alone.)
+                    self.give_up_window(p, *role, old, &part.target, &part.item).await;
                 }
             }
         }
@@ -534,6 +719,8 @@ impl Core {
             self.settle_hosting();
             return Laid::Before;
         };
+        let theirs: Vec<String> = parts.iter().map(|p| p.target.id()).collect();
+        self.takes(w, &items, &theirs).await;
         // (A split: every pane's rect as the page lays the split out, docs/PEEK-SPLIT.md §4.)
         if let Some((split_id, items)) = split {
             let Some(mut rects) = self.pane_rects(w, split_id, items).await else {
@@ -555,15 +742,15 @@ impl Core {
             }
             // (A Chrome or Edge pane below another, stacked: its window's band lies in the gap above it, under Margin's
             // window, once the page draws a band that tall there (`hostBand`); short (the page not told yet), the page
-            // asked to lay out again within its wait; never, refused before anything moves, the item alone (MacPro,
-            // 2026-12-01: a pane's band never shown).)
+            // asked to lay out again within its wait; never, refused before anything moves, the item alone (2026-12-01:
+            // a pane's band never shown).)
             let short_of = |parts: &[Part], rects: &BTreeMap<String, Rect>| {
                 let list: Vec<(Rect, bool)> = parts
                     .iter()
                     .filter(|p| p.role != HostRole::Card)
                     .filter_map(|p| Some((*rects.get(&p.item)?, matches!(p.target, HostTarget::BrowserItem(..)))))
                     .collect();
-                band_short(&list, self.ports.pane_band(w))
+                band_short(&list, self.item_band(w))
             };
             if short_of(&parts, &rects).is_some_and(|(_, band)| band.is_some()) {
                 let wait = self.options.borrow().page_wait;
@@ -592,13 +779,13 @@ impl Core {
                 self.settle_hosting();
                 return Laid::Before;
             }
-            // (Room, before any window moves: every pane within the page area and at its window's known minimum.)
-            let had: Vec<&str> = had_items.iter().map(String::as_str).collect();
+            // (Room, before any window moves: every pane within the page area and at its least, or the ones just added go.)
             let rooms: Vec<PaneRoom<'_>> = parts
                 .iter()
                 .map(|p| PaneRoom { item: &p.item, role: p.role, rect: p.rect, least: Some(PANE_LEAST) })
                 .collect();
-            if let Some(out) = no_room(&rooms, placement.page, &had) {
+            let added: Vec<&str> = new.iter().map(String::as_str).collect();
+            if let Some(out) = no_room(&rooms, placement.page, &added) {
                 let page = cg::standard(&placement.page);
                 let list: Vec<String> = parts
                     .iter()
@@ -664,8 +851,8 @@ impl Core {
             laying = true;
         }
         after.laying = true;
-        // (A pane whose window is made now: its loader kept over its box until its tab is in and its window's own
-        // full-screen toolbar rests: `revealHeld`.)
+        // (A pane whose window is made now: its loader kept over its box until its tab is in and its page has the
+        // keys: `revealHeld`.)
         let made: Vec<String> = if !laying {
             Vec::new()
         } else {
@@ -694,13 +881,22 @@ impl Core {
             "sessionWindow": w,
             "item": self.read(|s| s.requested.get(&w).cloned()),
         });
+        // (A page's own window on another Desktop that can't be brought over alone: made again here.)
+        let mut emptied = Vec::new();
+        for part in parts.iter().filter(|p| matches!(p.target, HostTarget::BrowserItem(..))) {
+            emptied.push((part.item.clone(), self.made_again_here(w, &part.item, &part.target.id()).await));
+        }
         let hosts: Vec<String> = parts.iter().map(|p| p.target.id()).collect();
         self.opening(&hosts, Some(w));
-        let answer = self.engine("setLayout", args).await;
+        let answer = self.engine(EngineOp::SetLayout, args).await;
         self.opening(&hosts, None);
+        for (item, was) in emptied {
+            self.window_emptied(&item, was);
+        }
         let results = read_results(&answer);
         // (Given up for the item picked since: nothing of this layout kept or said; that item's own show lays it out.)
         if results.values().any(|r| r.superseded) {
+            self.failing(w, focused.unwrap_or(main), None);
             self.note(format!("layout: {main}: given up for the item picked since"));
             return Laid::Other;
         }
@@ -710,9 +906,11 @@ impl Core {
             if !r.is_some_and(|r| r.shown) {
                 let said = r.map_or("not laid out".to_string(), |r| r.said.clone());
                 self.note(format!("layout: {}: not shown ({said})", part.item));
+                self.pane_why(&part.item, r.and_then(|r| r.step.as_deref()).map_or(why::NONE, super::failed::of_step));
                 continue;
             }
             if part.profile.is_some() && !tabbed.contains(&part.item) && !self.show_tab(part, w, &items).await {
+                self.pane_why(&part.item, why::SILENT);
                 continue;
             }
             if part.profile.is_none() {
@@ -726,10 +924,8 @@ impl Core {
                 .iter()
                 .filter(|id| parts.iter().any(|p| &p.target.id() == *id && shown_items.contains(&p.item)))
                 .collect();
-            // (Its page given the keys first, under its loader: a window Safari made keeps them in its address field
-            // and its toolbar down over the page whatever made it.)
-            self.engine("focusPages", json!({ "hosts": new })).await;
-            self.engine("toolbarsRest", json!({ "hosts": new })).await;
+            // (Its page given the keys first, under its loader: a window Safari made keeps them in its address field.)
+            self.engine(EngineOp::FocusPages, json!({ "hosts": new })).await;
             self.release_reveal(w);
         }
         let main_failed_why = results.get(&first.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());
@@ -749,8 +945,7 @@ impl Core {
             if let Some((split_id, _)) = split
                 && main_failed_why.as_deref().is_some_and(is_no_room)
             {
-                let incoming: Vec<&Part> =
-                    parts[1..].iter().filter(|p| p.role == HostRole::Pane && !had_items.contains(&p.item)).collect();
+                let incoming: Vec<&Part> = parts[1..].iter().filter(|p| new.contains(&p.item)).collect();
                 let keep = had_focus
                     .as_ref()
                     .filter(|f| parts.iter().any(|p| &p.item == *f) && !incoming.iter().any(|p| &p.item == *f))
@@ -768,18 +963,21 @@ impl Core {
         }
         let focus =
             focused.filter(|f| shown_items.iter().any(|i| i == f)).map_or_else(|| main.to_string(), str::to_string);
-        // (A split's pane that didn't come. No room for it: out of the split, the rest laid out again: `leave_split`.
+        // (A split's pane that didn't come. Just added, and no room for it: out of the split, the rest laid out again:
+        // `leave_split`.
         // Its window didn't open (Safari slow at a launch, its app not starting): kept in the split, its box saying so
         // with a way to try again (the page's `<m-pane-unopened>`), tried again whenever the split is shown; main keeps
-        // its pane's rect (the engine's `layout_end_alone`), never stretched over the box. Tirth, 2026-11-29: a slow
+        // its pane's rect (the engine's `layout_end_alone`), never stretched over the box. 2026-11-29: a slow
         // window never ends a split made.)
         let mut unopened: Vec<String> = Vec::new();
         if let Some((split_id, _)) = split {
             let why_of = |p: &Part| results.get(&p.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());
             let failed: Vec<&Part> =
                 parts[1..].iter().filter(|p| p.role == HostRole::Pane && !shown_items.contains(&p.item)).collect();
-            let (room, stay): (Vec<&Part>, Vec<&Part>) =
-                failed.iter().copied().partition(|p| why_of(p).as_deref().is_some_and(is_no_room));
+            let (out, stay): (Vec<&Part>, Vec<&Part>) = failed
+                .iter()
+                .copied()
+                .partition(|p| new.contains(&p.item) && why_of(p).as_deref().is_some_and(is_no_room));
             // (Kept already as main: never asked this time, its box saying so.)
             if let Some((_, order)) = split {
                 unopened.extend(order.iter().filter(|i| kept.contains(i)).cloned());
@@ -793,10 +991,6 @@ impl Core {
                 unopened.push(p.item.clone());
             }
             self.set_unopened(w, split_id, unopened.clone());
-            // (The ones coming in first: a pane shown before that failed only beside a newcomer goes back to its rect
-            // once the newcomer is out.)
-            let new: Vec<&Part> = room.iter().copied().filter(|p| !had_items.contains(&p.item)).collect();
-            let out = if new.is_empty() { room } else { new };
             // (The pane that had the keys before keeps them, when the one asked to have them is what failed.)
             let asked_failed = focused.is_some_and(|f| out.iter().any(|p| p.item == f));
             let keep = if asked_failed {
@@ -828,6 +1022,31 @@ impl Core {
         });
         let none_left = others.is_empty();
         self.set_layout_of(w, layout);
+        if let Some((id, items)) = split
+            && self.layout_of(w).and_then(|l| l.split).as_ref() == Some(id)
+            && !parts.iter().any(|p| p.role == HostRole::Card)
+            && let Some(latest) = self.pane_rects_now(w, id, items)
+            && let Some((area, _)) = self.ports.hosted_placement(w)
+        {
+            // Safari's toolbar band can disappear while setLayout opens the windows. Compare
+            // with what we sent, in page order (which needn't be main first).
+            let mut sent = super::page_area::HostRects::default();
+            let mut changed = area != placement;
+            for item in items.iter().filter(|item| shown_items.contains(item)) {
+                if let Some(p) = parts.iter().find(|p| &p.item == item)
+                    && let Some(rect) = p.rect
+                {
+                    sent.push(&p.target.id(), rect);
+                    changed |= latest.get(item) != Some(&rect);
+                }
+            }
+            if changed {
+                self.page_rect_changed(w, &super::page_area::Frame::Ports);
+            } else {
+                let now = self.ports.now();
+                self.placed.borrow_mut().insert(w, (super::page_area::placed_key(&placement, &sent), now));
+            }
+        }
         if split.is_some() && none_left {
             self.ports.set_pane_floors(w, &[]);
             self.ports.set_pane_minimums(w, &[]);
@@ -847,8 +1066,7 @@ impl Core {
         };
         self.edit(Field::Shown, |s| s.shown.insert(w, next));
         // (A card the window drew goes: the split is what it shows now, outside.rs `card_item`.)
-        self.clear_outside(w);
-        self.clear_minimized(w);
+        self.clear_cards(w);
         if let Some(r) = self.requested_in(w)
             && (r == main || r == focus)
         {
@@ -929,7 +1147,7 @@ impl Core {
         let o = OpenItem { host: part.target.id(), profile: Some(p.clone()) };
         self.edit(Field::Open, |s| s.open.insert(part.item.clone(), o));
         if let Some(tab) = swift_int(result.get("tabId")) {
-            self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(part.item.clone(), tab));
+            self.tab_known(&part.item, tab);
         }
         true
     }
@@ -956,10 +1174,10 @@ impl Core {
                 return false;
             };
             self.page_color_said(&part.item, &result);
-            if let Some(tab) = swift_int(result.get("tabId")) {
-                self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(part.item.clone(), tab));
-            }
             self.set_open(&part.item, Some(OpenItem { host: id, profile: Some(p.to_string()) }));
+            if let Some(tab) = swift_int(result.get("tabId")) {
+                self.tab_known(&part.item, tab);
+            }
         }
         self.edit(Field::SafariWindows, |s| {
             s.item_used.retain(|i| i != &part.item);
@@ -975,61 +1193,90 @@ impl Core {
         self.requested_in(w).is_none_or(|r| items.contains(&r)) && self.ports.window(Some(w)).is_some()
     }
 
-    /// Panes of a split shown in `w` that didn't come for want of room (below a pane's least or its window's minimum,
-    /// past the page area; one whose window didn't open stays in the split, `apply_layout_in`): out of the split at
+    /// Panes just added to what's shown in `w` that didn't come for want of room (below a pane's least or its window's
+    /// minimum, past the page area; one that was in the split already stays in it, `apply_layout_in`): out of the split at
     /// once, in the library (its `removeFromSplit`), the person told why (a toast), the rest laid out again by the show
     /// the removal asks for, `focus` keeping the keys.
     async fn leave_split(&self, split: &str, failed: &[(String, Option<String>)], focus: &str, w: i64) {
+        // (Its next show is on its way: no card for a moment, for the pane picked neither.)
+        for item in failed.iter().map(|(i, _)| i.as_str()).chain([focus]) {
+            self.failing(w, item, None);
+        }
         let mut room = false;
         let mut names: Vec<String> = Vec::new();
         for (item, why) in failed {
             let why = why.clone().unwrap_or_else(|| "not laid out".into());
             let no_room = is_no_room(&why);
             room = room || no_room;
-            let title = self.title_of(item);
-            names.push(title.unwrap_or_else(|| if no_room { "that pane" } else { "a pane" }.into()));
+            let title = self.title_of(item).filter(|t| !t.is_empty());
+            // (Its 60 Characters counted as Unicode scalars, as step 1's caps.)
+            let named = |t: String| format!("“{}”", t.chars().take(60).collect::<String>());
+            names.push(title.map_or_else(|| if no_room { "that pane" } else { "a pane" }.into(), named));
             let how = if no_room { "no room for it" } else { "it didn't open" };
             self.note(format!("split {split}: {item}: out of the split ({how}: {why}); the rest laid out again"));
             self.perform("removeFromSplit", object(json!({ "windowId": w, "tabId": item, "focus": focus })));
         }
-        // (Its 60 Characters counted as Unicode scalars, as step 1's caps.)
-        let name = if names.len() == 1 {
-            format!("“{}”", names[0].chars().take(60).collect::<String>())
-        } else {
-            format!("{} panes", names.len())
-        };
+        let name = if names.len() == 1 { names.remove(0) } else { format!("{} panes", names.len()) };
         let text = if room {
             format!("Not enough room for {name} in Split View")
         } else {
-            format!("{name} couldn't open in Split View")
+            format!("{name} couldn’t open in Split View")
         };
         self.ports.push(w, &json!({ "type": "toast", "text": text }).to_string());
     }
 
     /// A host gone, or parked with nothing in its place: out of every layout (one that was main ends that layout).
-    pub(crate) fn forget_in_layouts(&self, host: &str) {
+    ///
+    /// A split's pane that's `gone` (its app quit, its window closed by the person) leaves the others as they are: the
+    /// split stays this window's, that pane kept in it unopened (its box says so, with Try Again), another its main one.
+    /// With its layout gone, the pane left of two stayed at its old place when the sidebar was dragged then.
+    pub(crate) fn forget_in_layouts(&self, host: &str, gone: bool) {
+        let mut kept: Vec<(i64, String, Vec<String>)> = Vec::new();
         self.edit(Field::Layouts, |s| {
             let open = &s.open;
             let is = |item: &str| open.get(item).is_some_and(|o| o.host == host);
-            s.layouts.retain(|_, l| !is(&l.main));
-            let mut gone = Vec::new();
+            let mut ended = Vec::new();
             for (w, l) in s.layouts.iter_mut() {
-                let before = l.extras.len();
-                l.extras.retain(|e| !is(&e.item));
-                if l.extras.len() == before {
+                let its: Vec<String> = l.items().filter(|i| is(i)).map(str::to_string).collect();
+                if its.is_empty() {
                     continue;
+                }
+                let split = l.split.clone().filter(|_| gone);
+                l.extras.retain(|e| !is(&e.item));
+                if is(&l.main) {
+                    // (An app before a page: a page's own window goes with its profile's main one.)
+                    let pane = |app: bool| {
+                        l.extras.iter().position(|e| {
+                            e.host_role() == HostRole::Pane
+                                && open.get(&e.item).is_some_and(|o| !app || o.profile.is_none())
+                        })
+                    };
+                    let Some(i) = split.as_ref().and_then(|_| pane(true).or_else(|| pane(false))) else {
+                        ended.push(*w);
+                        continue;
+                    };
+                    let next = l.extras.remove(i);
+                    l.main = next.item;
+                    l.main_rect = Some(next.rect);
                 }
                 if !l.has(&l.focused.clone()) {
                     l.focused = l.main.clone();
                 }
-                if l.extras.is_empty() {
-                    gone.push(*w);
+                match split {
+                    Some(split) => kept.push((*w, split, its)),
+                    None if l.extras.is_empty() => ended.push(*w),
+                    None => {}
                 }
             }
-            for w in gone {
+            for w in ended {
                 s.layouts.remove(&w);
             }
         });
+        for (w, split, its) in kept {
+            let mut all = self.unopened_in(w, &split);
+            all.extend(its.into_iter().filter(|i| !all.contains(i)).collect::<Vec<_>>());
+            self.set_unopened(w, &split, all);
+        }
         self.unopened_follow_layouts();
     }
 
@@ -1038,7 +1285,15 @@ impl Core {
     /// Margin's window ready to host in its page area: in full screen (it always is; asked once more if it isn't, a
     /// safety check), its page drawing its own layout for hosting, its page area measured. None: it couldn't be.
     pub(crate) async fn prepare(&self, w: i64, _target: &HostTarget) -> Option<(Placement, i64, u64)> {
-        if let Some(other) = self.hosting().filter(|o| *o != w)
+        if self.away(w) {
+            self.note(format!("Margin's window {w}: on another Desktop than the one in use: nothing hosted"));
+            return None;
+        }
+        self.turns_to(w).await;
+        // (An engine that puts one window in another's place in one step: the other one is left as it is, below.)
+        let at_once = self.options.borrow().ready_ahead;
+        if !at_once
+            && let Some(other) = self.hosting().filter(|o| *o != w)
             && let Some(was) = self.ports.window(Some(other))
         {
             // (One Margin window hosts at a time: the one shown in the other parked first. That window keeps its item
@@ -1049,7 +1304,7 @@ impl Core {
             if let Some(item) = &item {
                 picture = self.page_picture(item).await;
             }
-            self.engine("parkShown", json!({ "why": "another Margin window hosts" })).await;
+            self.engine(EngineOp::ParkShown, json!({ "why": "another Margin window hosts" })).await;
             self.edit(Field::Shown, |s| s.shown.remove(&other));
             self.set_hosting(None);
             self.ports.set_hosted(was, None);
@@ -1081,12 +1336,18 @@ impl Core {
                 "Margin's window {w}: no full-screen layout from its page in 1.5 s ({mode}): its last one is used"
             ));
         }
+        // (The other one stays as it is, and this one's card too, until what it shows is there: elsewhere.rs `arrived`.)
+        if at_once && let Some(other) = self.hosting().filter(|o| *o != w && self.ports.window(Some(*o)).is_some()) {
+            self.leaves(other);
+        }
         self.ports.window_set_hosting(w, true);
         self.set_hosting(Some(w));
         let m = self.page_app_minimums();
         self.ports.set_app_minimums(w, &m);
         // (Its card, if it had one, goes now that it hosts: straight to the loader, never its launcher for a frame.)
-        self.clear_elsewhere(w);
+        if !at_once {
+            self.clear_elsewhere(w);
+        }
         // (Asked to measure again at every look: a size the window took may not have been drawn yet.)
         let wait = self.options.borrow().page_wait;
         let measured = self

@@ -1,0 +1,20 @@
+/* What's chosen, and what is known of it: a small window in the list. */
+.macintosh .editor { flex: none; margin: 8px; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); container-type: inline-size; }
+.macintosh .editor-body { padding: 12px 11px 13px; }
+.macintosh .editor .row { display: flex; gap: 8px; align-items: center; }
+.macintosh .editor .ed-sign { flex: none; width: 46px; }
+.macintosh .editor .emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 16px 0 0; border: 0; outline: 0; background: none; color: inherit; font: 700 16px/20px var(--k-font); text-align: center; caret-color: transparent; }
+.macintosh .editor .emoji:not(:placeholder-shown) { filter: grayscale(1) contrast(9); }
+.macintosh .editor .emoji::placeholder { color: inherit; opacity: 1; }
+.macintosh .editor .emoji::selection { background: transparent; }
+.macintosh .editor .name { flex: 1; }
+.macintosh .editor .swatches { display: grid; grid-template-columns: repeat(auto-fill, 46px); justify-content: space-between; gap: 9px 6px; margin: 14px 3px 0; }
+.macintosh .editor .swatches .mac-tile { width: 46px; }
+.macintosh .editor .ed-rule { height: 1px; margin: 14px 0; background: var(--dot-h); }
+.macintosh .editor .theme-choice { display: flex; width: 100%; margin: 0 0 12px; }
+.macintosh .editor .theme-choice > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .editor .actions { flex-wrap: wrap; gap: 12px 13px; padding: 3px 4px 4px 0; }
+.macintosh .editor .actions .mb { min-width: 0; padding: 0 9px; }
+.macintosh .editor .actions .spacer { flex: 1; }
+.macintosh .editor .delete.confirming { background: var(--face-on); color: var(--wht); }
+.macintosh .lib-card .editor-slot:not(:empty) { flex: none; padding: 0; }

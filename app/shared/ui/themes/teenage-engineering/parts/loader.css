@@ -1,0 +1,44 @@
+/* Waiting for an app, a pane or Margin itself: tape running from one reel to the other, the app's icon between them. */
+.teenage-engineering .opening { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 22px; overflow: hidden; background: var(--k-page); color: var(--k-fg); -webkit-font-smoothing: antialiased; }
+.teenage-engineering .opening-mark { position: relative; display: flex; align-items: center; justify-content: center; gap: 44px; width: 268px; height: 104px; }
+.teenage-engineering .opening-mark.with-icon { gap: 18px; }
+/* (The tape: along the foot of both.) */
+.teenage-engineering .opening-mark::after { content: ""; position: absolute; left: 68px; right: 68px; bottom: 7px; height: 1px; background: var(--on); }
+.teenage-engineering .te-big { flex: none; width: 88px; height: 88px; }
+.teenage-engineering .te-big svg { display: block; width: 88px; height: 88px; fill: none; stroke: var(--k-fg); stroke-width: 1.25; }
+.teenage-engineering .te-big .tape { stroke: var(--on); stroke-width: 1.5; }
+.teenage-engineering .opening-icon { width: 48px; height: 48px; object-fit: contain; }
+.teenage-engineering .opening-label { max-width: min(560px, 100% - 48px); overflow-wrap: anywhere; text-align: center; text-wrap: balance; font: 300 22px/28px var(--k-font); }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering .te-big { animation: teenage-engineering-reel 3s linear infinite; }
+}
+.arcadia.teenage-engineering:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.teenage-engineering:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .te-big { animation: none; opacity: .4; }
+/* Margin's own over it: the way back to a window, and that something is slow. */
+.teenage-engineering > m-page-restore { padding-top: 236px; }
+.teenage-engineering > m-page-restore[m-with-detail] { padding-top: 0; }
+.teenage-engineering > m-page-restore[m-with-detail]::before { flex-basis: calc(50% + 92px); }
+.teenage-engineering > m-page-restore > [m-restore-detail] { max-width: min(420px, 100% - 48px); color: var(--k-muted); font: 400 14px/20px var(--k-font); opacity: 1; }
+.teenage-engineering > m-page-restore > [m-restore-action], .teenage-engineering > m-startup [m-startup-action], .teenage-engineering m-pane-unopened > m-pane-retry { min-height: 38px; padding: 6px 20px; border: 0; border-radius: 5px; background: var(--on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 40%), 0 1px 1px var(--lo); color: var(--on-ink); font: 500 14px/20px var(--k-font); }
+.teenage-engineering > m-page-restore > [m-restore-action]:hover, .teenage-engineering > m-startup [m-startup-action]:hover, .teenage-engineering m-pane-unopened > m-pane-retry:hover { background: color-mix(in srgb, var(--on) 88%, #fff); }
+.teenage-engineering > m-page-restore > [m-restore-action]:active, .teenage-engineering > m-startup [m-startup-action]:active, .teenage-engineering m-pane-unopened > m-pane-retry:active { box-shadow: var(--down); transform: translateY(1px); }
+.teenage-engineering > m-page-restore > [m-restore-action]:focus-visible, .teenage-engineering > m-startup [m-startup-action]:focus-visible, .teenage-engineering m-pane-unopened > m-pane-retry:focus-visible { outline: 2px solid var(--k-fg); outline-offset: 2px; }
+.teenage-engineering > m-page-slow > [m-slow-label] { padding: 8px 14px; border-radius: 4px; background: var(--glass); box-shadow: none; color: var(--glass-ink); font: 400 13px/18px var(--k-font); }
+
+/* Margin starting, and one pane: one reel. */
+.arcadia.look.teenage-engineering > m-startup { --load-fg: var(--k-fg); align-content: center; row-gap: 22px; background: var(--k-page); color: var(--k-fg); font: 400 14px/20px var(--k-font); }
+.arcadia.look.teenage-engineering > m-startup > [m-startup-spin] { display: none; }
+.arcadia.look.teenage-engineering > m-startup::before { content: none; }
+.arcadia.look.teenage-engineering > m-startup::after { content: ""; grid-area: 1 / 1; place-self: center; }
+.arcadia.look.teenage-engineering > m-startup::after, .teenage-engineering m-pane-loader > m-pane-spinner { display: block; box-sizing: border-box; width: 56px; height: 56px; margin: 0; border: 0; border-radius: 50%; box-shadow: none; opacity: 1; transform: none; animation: none; background: radial-gradient(circle, var(--k-page) 6.5px, var(--k-fg) 7px 8px, transparent 8.5px 17px, var(--on) 17.5px 18.7px, var(--k-page) 19.2px 26px, var(--k-fg) 26.5px 27.5px, transparent 28px), conic-gradient(from -3deg, var(--k-fg) 6deg, transparent 0 120deg, var(--k-fg) 0 126deg, transparent 0 240deg, var(--k-fg) 0 246deg, transparent 0) var(--k-page); }
+.teenage-engineering m-pane > m-pane-loader { gap: 20px; background: var(--k-page); color: var(--k-fg); font: 300 20px/26px var(--k-font); }
+.teenage-engineering m-pane-loader > img[m-pane-icon] { width: 48px; height: 48px; }
+.teenage-engineering m-pane-loader > m-pane-label { max-width: calc(100% - 32px); opacity: 1; }
+.teenage-engineering m-pane > m-pane-unopened { gap: 14px; background: var(--k-page); color: var(--k-fg); font: 300 20px/26px var(--k-font); }
+.teenage-engineering m-pane-unopened > m-pane-label { opacity: 1; }
+.teenage-engineering m-pane-unopened > m-pane-detail { color: var(--k-muted); font: 400 14px/20px var(--k-font); opacity: 1; }
+.teenage-engineering > m-page-picture { background: var(--k-page); }
+.teenage-engineering > m-page-picture > [m-picture-label] { border-radius: 4px; background: var(--glass); color: var(--glass-ink); font: 500 13px/18px var(--k-font); }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering m-pane-loader > m-pane-spinner, .arcadia.look.teenage-engineering > m-startup::after { animation: teenage-engineering-reel 2.4s linear infinite; }
+}

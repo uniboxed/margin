@@ -1,6 +1,6 @@
 # Faster sidebar feedback and swipe previews (`perf/theme-input`, 2026-12-11)
 
-The existing Dia measurements in 2026-12-11-swipe-like-dia.md already informed the travel and spring. Keep both.
+The travel and spring of 2026-12-11-swipe-ends-at-once.md stay.
 Change how the sidebar follows the pointer and how much work happens while a swipe is moving. This supersedes
 the preparation timing in that decision and 2026-12-11-swipe-neighbours-ahead.md.
 
@@ -51,4 +51,4 @@ the immediate fill and skipping queued moves.
 The Mac motion check first reported 1,089 ms with its off-screen polling timer. Time the moving frame's removal
 with a MutationObserver, still require the completed swap and dismissed cover, and keep the 300 ms limit (205 and
 207 ms on reruns). The WebKit catch can still exceed a 60 Hz frame. Check pointer tracking, rapid reversals and actual
-display pacing in the installed app (TESTING.md). No direct comparison with a running Dia was made.
+display pacing in the installed app (TESTING.md).

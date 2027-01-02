@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "dos",
+  "name": "MS-DOS",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "Two text panels and a row of keys, 1990",
+  "description": "Your tabs and the page as two blue panels in text, with a menu bar, a command line and a row of keys.",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-BlockZone.txt. Icons: drawn for Margin, see icons/SOURCES.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "fonts": [
+    { "family": "Text Mode", "file": "fonts/blockzone.woff2", "weight": "400" },
+    { "family": "Text Mode", "file": "fonts/text-mode.woff2", "weight": "400",
+      "unicodeRange": "U+00A4, U+00A6, U+00A9, U+00AE, U+00B3, U+00B9, U+00BE, U+00C0-00C3, U+00C8, U+00CA-00D0, U+00D2-00D5, U+00D7-00DB, U+00DD-00DE, U+00E3, U+00F0, U+00F5, U+00F8, U+00FD-00FE, U+0100-0122, U+0124-0125, U+0128-0131, U+0134-0137, U+0139-013E, U+0141-0148, U+014C-0165, U+0168-017E, U+0218-021B, U+1E80-1E85, U+1EF2-1EF3, U+2011, U+2013-2014, U+201A, U+201E, U+2026, U+2039-203A, U+20AC, U+2122, U+21A9, U+21B5, U+21BB, U+21E5, U+21E7, U+2212, U+2303, U+2318, U+2325-2326, U+232B, U+238B, U+23CE, U+2713-2714" }
+  ],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 288, "min": 207, "max": 495, "step": 9, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 207, "sidebarMax": 495, "sidebarDefault": 288 }
+}

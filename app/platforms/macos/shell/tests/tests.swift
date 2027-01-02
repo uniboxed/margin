@@ -13,6 +13,7 @@ import Carbon
 import Foundation
 import WebKit
 
+let testAppRoot = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MARGIN_APP_ROOT"] ?? "../../dist/app")
 var failures = 0
 var passed = 0
 func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
@@ -71,6 +72,8 @@ final class FakeRegistrar: HotKeyRegistrar {
     let started = Date()
     // (Step 4's baselines, a process each: MARGIN_LIBRARY_BASELINE=<items>, library-vectors-tests.swift.)
     if let n = ProcessInfo.processInfo.environment["MARGIN_LIBRARY_BASELINE"].flatMap({ Int($0) }) { libraryBaseline(items: n); exit(failures == 0 ? 0 : 1) }
+    bringFileTests()
+    updatesTests() // app/platforms/macos/updates/tests/updates-tests.swift: Margin's own updates
     linkMessages()
     appMessages()
     stateMessages()
@@ -87,50 +90,67 @@ final class FakeRegistrar: HotKeyRegistrar {
     passThrough()
     shortcuts()
     pushedNotes()
+    screenAway()
     geometry()
-    pointerWant()
     dataSets() // data-tests.swift (the files themselves: margin-core's tests)
     libraryTests() // library-tests.swift: the app's own spaces, margin-core's library object
     libraryVectorsTests() // library-vectors-tests.swift: the Mac's outcome of a decided change (the cut through an emoji)
     profilesTests()
     safariProfilesTests() // safari-profiles-tests.swift
+    extensionIconTests() // extension-icon-tests.swift: a Safari extension's icon from its app
+    safariBareTests() // safari-bare-tests.swift: Safari's launch arguments for no toolbar
+    geckoSetupTests() // app/engines/gecko/mac/tests/gecko-setup-tests.swift: ...and of Firefox's
+    chromiumSetupTests() // app/engines/chromium/mac/tests/chromium-setup-tests.swift: Settings › Browser's reads of Chrome's and Edge's files
     oneMargin()
+    quitBeat()
+    reopenNote()
     idleQuit()
     privateCallsTests() // private-calls-tests.swift
     quickBarTests() // quick-bar-tests.swift: the quick window's bar: its follower's math, one look's step, its pushes
-    hostTests() // host-tests.swift: the host engine against a stand-in window manager, and its calls' check
-    hostModelTests() // host-model-tests.swift: the hosting core's window kinds, its observed model and its observer
+    hostTests() // host-tests.swift: the host's private calls' check, its marker, ids and window choice, Safari's runs
+    desksEngineTests() // desks-engine-tests.swift: several of Margin's windows, each on a Desktop of its own
+    windowedEngineTests() // windowed-engine-tests.swift: the windowed engine on a stand-in window manager (fake-host-world.swift)
+    engineAppsTests() // engine-apps-tests.swift: the engine with other apps as they are: slow, stuck, asking, quitting, the person's own, other Desktops; Margin's quit and a crash
+    engineBrowsersTests() // engine-browsers-tests.swift: the engine with Safari's, Chrome's and Edge's windows: made ahead, popups, questions, links' small windows, a browser gone
+    pageLiftTests() // page-lift-tests.swift: a page's title bar out of its page: what its app is told, in which order; the engine with it, and where it doesn't work
+    privateWindowTests() // private-window-tests.swift: a browser's private window: asked for, known, closed, never a normal one in its place; one nobody asked for; the keys in it; a private window of Margin's own, its pages, what its page may ask
+    outsideAppsTests() // outside-apps-tests.swift: other apps opened while Margin's own Desktop is shown
+    engineViewsTests() // engine-views-tests.swift: what a person sees of splits, a card, drags, other apps in front, hiding, attached windows, Stage Manager
     hostedTests() // hosted-tests.swift: the library, the host engine and the Safari copies joined 
     marginWindowTests() // margin-window-tests.swift: Margin's own window
+    appCornerTests() // app-corner-tests.swift: a windowed app's round corners filled in its page's (every radius from 0 to 28)
     themeCoverTests() // theme-cover-tests.swift: the old theme's picture over the page while a switch draws another
     sessionRulesTests() // session-rules-tests.swift: the session's rules step 3 moves into the core, pinned against the Swift
+    launchTests() // launch-tests.swift: Margin's start with what it showed last
+    rowsTests() // rows-tests.swift: rows picked fast, closed and what's shown next, an app that quits by itself, the launcher
+    linkAnswersTests() // link-answers-tests.swift: a link from another app and Margin's answers
     devHooksTests() // devhooks-tests.swift (DEV-HOOK: removed with the hook)
     themeTests() // theme-tests.swift
     storeClientTests() // store-client-tests.swift: the theme store's client, a stand-in transport
+    briefAITests() // brief-ai-tests.swift: the Brief's AI: Settings' Test through a stand-in, the runner's processes, the on-device schema
+    askProcessTests()
+    askRunnerTests()
     appsTests() // apps-tests.swift: installed apps for the palette, fake bundles in a temporary folder
+    mediaTests() // media-tests.swift: the Library's Media, the pictures and videos of the folders read
+    downloadsTests() // downloads-tests.swift: a download as each browser writes it, the downloads folder read and watched
+    safariDispatchTests() // safari-dispatch-tests.swift: the Safari a first message waits for, as the last Margin's marker says
     relayTests() // relay-tests.swift: Chrome's and Edge's relay, the real helper
     behaviourWorldTests() // behaviour-world.swift: Chameleon's switches and their stand-ins (tools/screen-tests)
-    hostReconcilerTests() // host-reconciler-tests.swift: the hosting core's reconciler, a table row per case
-    hostBehaviourTests() // host-behaviour-tests.swift: every behaviour class hosted by the engine, the desired state reached
-    liveResizeTests() // live-resize-tests.swift: the hosted windows' tiles in Margin's Space, sized live (docs/HOSTING-CORE.md)
-    multiHostTests() // multi-host-tests.swift: several visible hosts per Margin window, each at its rect (docs/PEEK-SPLIT.md §1)
+    hostBehaviourTests() // host-behaviour-tests.swift: every behaviour class (the real-screen suite's own scenarios) hosted by the engine
+    multiHostTests() // multi-host-tests.swift: several items in view: a card's and a pane's ids, who has the pointer, the ground's cut-outs
     multiHostSessionTests() // multi-host-session-tests.swift: a Margin window's layout of library items, each web item's window in its role
     peekSessionTests() // peek-session-tests.swift: the preview card and Quick Tab, the session's side (docs/PEEK-SPLIT.md §2, §3)
     peekSplitTests() // peek-split-tests.swift: the preview card over a split, both kept (docs/PEEK-SPLIT.md §2, §4)
-    splitTests() // split-tests.swift: a split shown whole by the session, its panes at the page's rects, ⌘W, a drag, idle pane windows (docs/PEEK-SPLIT.md §4)
-    screenCardTests() // screen-card-tests.swift: the real screen's finds of 2026-11-21 with the preview card over a split (the window server's order)
-    splitRealUseTests() // split-real-use-tests.swift: split view as Tirth used it on the real screen, 2026-11-21 (a pane born in full screen, its room, its failure, its raise, a drag of two)
-    launchSplitTests() // launch-split-tests.swift: a split restored at Margin's launch, Safari started by Margin, its copy relinking mid-way (2026-12-01)
-    closedWhilePlacedTests() // closed-while-placed-tests.swift: a window the person closes while Margin places it again closes its item, never unshown (fix/mac-was-shown)
-    closeNextTests() // close-next-tests.swift: a row's close and the next item, a split of hosted windows: held as one change, the closed window's hole never kept (2026-12-01)
-    splitFirstOpenTests() // split-first-open-tests.swift: a split's first open, neither app running: drawn at once with a loader per pane, never the page area's, each pane's hole once its window is in (2026-12-01)
-    chromeTests() // chrome-tests.swift: Safari's own chrome over a hosted window (its address field's keys, Margin's covers)
-    paneFrontingTests() // pane-fronting-tests.swift: a split pane's first open as the real screen had it, 2026-11-21 14:30 (fronted once, revealed once its toolbar rests)
-    screenEngineTests() // screen-engine-tests.swift: the real screen's finds of 2026-11-21 (a layout held through a lone placing, a window out of full screen by itself, Remove from Split View)
-    loopGuardTests() // loop-guard-tests.swift: the hosting core's loop guard against Weather's loop (docs/ARCHITECTURE-PLAN.md)
+    splitTests() // split-tests.swift: Split View as a person has it: made, left and picked again, its keys, divider, a pane that fails or ends (docs/PEEK-SPLIT.md §4)
+    splitFirstOpenTests() // split-first-open-tests.swift: a split's first open, neither app running: drawn at once with a loader in each half, each let through once its own window is there (2026-12-01)
+    paneFrontingTests() // pane-fronting-tests.swift: a page put beside the one that's shown, its window made ahead or not there yet (2026-11-21)
+    loopGuardTests() // loop-guard-tests.swift: the engine never fights an app without end; nothing left to do with nothing hosted
+    stayPutTests() // stay-put-tests.swift: a windowed app stays where Margin put it, whatever is pulled at in it
+    windowedTests() // windowed-tests.swift: what the windowed design works out without a screen
     paneClickTests() // pane-click-tests.swift: the first click in another pane goes through (the tap's decision, its hold, the engine's bookkeeping)
-    panesActiveTests() // panes-active-tests.swift: every pane of a split draws active (the records, their launch check, the keeper, the engine's exits)
-    safariMembersTests() // safari-members-tests.swift: a Safari profile held at members (its window opened in Margin's Space, its toolbar in window mode, a failed open's quit)
+    paneHoverTests() // pane-hover-tests.swift: the pane the pointer comes into has the keys, with no click
+    dockEdgeTests() // dock-edge-tests.swift: the pointer held off the Dock's edge on Margin's Desktop
+    panesActiveTests() // panes-active-tests.swift: the record that gives a window the keys, its launch check, the front app's calls
     print(failures == 0 ? "all \(passed) checks passed" : "\(failures) of \(passed + failures) checks failed", String(format: "(%.2f s)", Date().timeIntervalSince(started)))
     exit(failures == 0 ? 0 : 1)
   }
@@ -140,6 +160,8 @@ final class FakeRegistrar: HotKeyRegistrar {
       check("hello", h.epoch == "e1" && h.profile == "P-1" && h.browser == "safari" && h.key == "safari:P-1" && h.origin == "safari-web-extension://A" && h.since == 1761800000000 && h.ext == "2.0" && h.owner && h.instanceId == "i" && h.pid == nil)
     } else { check("hello decodes", false) }
     if case .hello(let h)? = LinkMessage.decode(#"{"k":"hello","v":2,"epoch":"e1","profile":"p","browser":"chrome","pid":4321}"#) { check("hello: not the owner unless it says so; a pid", !h.owner && h.pid == 4321) } else { check("bare hello decodes", false) }
+    func letIn(_ said: String) -> Bool?? { if case .hello(let h)? = LinkMessage.decode(#"{"k":"hello","v":2,"epoch":"e1","profile":"p","browser":"chrome""# + said + "}") { h.privateAccess } else { nil } }
+    check("hello: whether it's let into its browser's private windows, or not said", letIn(#","privateAccess":true"#) == .some(true) && letIn(#","privateAccess":false"#) == .some(false) && letIn("") == .some(nil))
     check("hello of version 1 (the native panel's): not one", LinkMessage.decode(#"{"k":"hello","v":1,"epoch":"e1","owner":true,"profile":"p","browser":"safari"}"#) == nil)
     check("hello with no profile: not one", LinkMessage.decode(#"{"k":"hello","v":2,"epoch":"e1","browser":"safari"}"#) == nil)
     check("hello with a profile that isn't a plain id: not one", LinkMessage.decode(#"{"k":"hello","v":2,"epoch":"e1","browser":"safari","profile":"a/b"}"#) == nil)
@@ -201,16 +223,6 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("nothing over 1 MB goes from the app", AppMessage.resync(epoch: big).encode() == nil)
     let almost = String(repeating: "x", count: LinkProtocol.maxAppMessage - 200)
     check("just under 1 MB goes", AppMessage.resync(epoch: almost).encode() != nil)
-    let state = HandoffRequest.setWindowState(windowId: 90, state: .fullscreen, focused: true, notAfter: 1_800_000_002_000.4)
-    check("setWindowState: the copy's window, full screen, focused, its notAfter, answered once asked (land: false)", state.type == "setWindowState"
-          && same(state.payload, ["windowId": 90, "state": "fullscreen", "focused": true, "notAfter": 1_800_000_002_000, "land": false]), "\(state.payload)")
-    check("setWindowState out: never focused", same(HandoffRequest.setWindowState(windowId: 90, state: .normal, notAfter: 5).payload, ["windowId": 90, "state": "normal", "notAfter": 5, "land": false]))
-    check("a windows call's answers", WindowCallAnswer(["windowId": 90, "state": "fullscreen", "asked": true]) == .asked(windowId: 90, state: "fullscreen")
-          && WindowCallAnswer(["busy": true]) == .busy && !WindowCallAnswer(["busy": true]).called && WindowCallAnswer(["refused": "late", "pastMs": 3]) == .refused(why: "late", pastMs: 3)
-          && WindowCallAnswer([:]) == .done(state: nil) && WindowCallAnswer(["windowId": 4, "state": "normal", "landedAt": 9]) == .landed(windowId: 4, state: "normal", at: 9))
-    check("newWindow's answer: the window and its bounds", SpaceWindowAnswer(["windowId": 5, "bounds": ["left": 1, "top": 2, "width": 3, "height": 4]]) == SpaceWindowAnswer(["windowId": 5, "bounds": ["left": 1, "top": 2, "width": 3, "height": 4]])
-          && SpaceWindowAnswer(["windowId": 5, "bounds": ["left": 1, "top": 2, "width": 3, "height": 4]])?.bounds == CGRect(x: 1, y: 2, width: 3, height: 4)
-          && SpaceWindowAnswer(["windowId": 5])?.bounds == nil && SpaceWindowAnswer(["state": "normal"]) == nil)
   }
 
   // What the core says a state message did (link_hub.rs StateApplied, as ffi/link.rs writes it), read for the app; the
@@ -253,6 +265,10 @@ final class FakeRegistrar: HotKeyRegistrar {
   }
 
   static func passThrough() {
+    check("a remade drag keeps its target with an empty button mask until release",
+          PointerWatch.held(.leftMouseDragged, buttons: 0) && PointerWatch.held(.rightMouseDragged, buttons: 0)
+          && PointerWatch.held(.otherMouseDragged, buttons: 0) && !PointerWatch.held(.leftMouseUp, buttons: 0)
+          && PointerWatch.held(.leftMouseUp, buttons: 2) && !PointerWatch.held(.mouseMoved, buttons: 0))
     let frame = CGRect(x: 100, y: 50, width: 1280, height: 800)
     let layout = PageLayout(left: 260, top: 8, right: 8, bottom: 8, radius: 10, radii: [10, 10, 10, 10], width: 1280, height: 800, mode: "fullscreen")
     let slot = PassThrough.slot(in: frame, layout: layout)
@@ -270,9 +286,6 @@ final class FakeRegistrar: HotKeyRegistrar {
     var all = slot
     all.captureAll = true
     check("too much over the page to list: Margin's everywhere", !PassThrough.pageGets(CGPoint(x: 800, y: 400), all))
-    check("a button held keeps what it was: a drag from the page stays the page's", PassThrough.decide(CGPoint(x: 200, y: 400), slot, buttonsDown: true, ignoring: true))
-    check("a drag from Margin stays Margin's", !PassThrough.decide(CGPoint(x: 800, y: 400), slot, buttonsDown: true, ignoring: false))
-    check("let go: decided again", PassThrough.decide(CGPoint(x: 800, y: 400), slot, buttonsDown: false, ignoring: false))
     // What the overlay's fill and its catcher take whatever the pointer-following says (CatchRegion): exactly what isn't the page's.
     let region = CatchRegion.of(frame: frame, slot: slot)
     let local = { (p: CGPoint) in CGPoint(x: p.x - frame.minX, y: p.y - frame.minY) }
@@ -323,6 +336,31 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("pushed: a push at the limit kept whole", MarginWindowController.pushedNote(String(repeating: "a", count: 4096)).count == 4096)
   }
 
+  // Locked, or the displays asleep: the shell's regular look comes seldom (Shell `nextLook`), and at once again after.
+  static func screenAway() {
+    var away = ScreenAway()
+    var locked = true, dark = true
+    let still = (locked: { locked }, dark: { dark })
+    check("screen: seen until it's said to be locked or asleep", !away.isAway(at: 0, still: still))
+    away.heard("screen locked", at: 10)
+    away.heard("screen sleep", at: 11)
+    away.heard("screen wake", at: 20)
+    check("screen: awake again but still locked: away", away.isAway(at: 100, still: still))
+    away.heard("app activated", at: 101)
+    check("screen: another app's coming in front says nothing of it", away.isAway(at: 101, still: still))
+    away.heard("screen unlocked", at: 102)
+    check("screen: unlocked: seen", !away.isAway(at: 102, still: still))
+    away.heard("screen sleep", at: 200)
+    dark = false
+    check("screen: asleep is taken as said for a moment", away.isAway(at: 203, still: still))
+    check("screen: its waking never said: asked of macOS, and seen", !away.isAway(at: 206, still: still) && !away.isAway(at: 207, still: still))
+    away.heard("screen locked", at: 300)
+    locked = false
+    check("screen: its unlocking never said: the same", away.isAway(at: 303, still: still) && !away.isAway(at: 306, still: still))
+    check("screen: nobody there: a look every 30 s, not at 1.5; seen: as it was; nothing hosted or linked: none either way",
+          Shell.nextLook(1.5, unseen: true) == 30 && Shell.nextLook(1.5, unseen: false) == 1.5 && Shell.nextLook(nil, unseen: true) == nil && Shell.nextLook(60, unseen: true) == 60)
+  }
+
   static func shortcuts() {
     check("⌃⌘↓", Combo.parse("Ctrl+Meta+ArrowDown") == Combo(keyCode: 125, modifiers: UInt32(0x1000 | 0x0100)))
     check("⌘T", Combo.parse("Meta+KeyT")?.keyCode == 17)
@@ -342,7 +380,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     let ownKeys = ShortcutSet.bindings(from: ["toggle-pin": [], "item-1": ["Alt+Meta+Digit1"], "space-2": []])
     check("the copy's keys: one of Margin.app's own turned off ([]) has none", !ownKeys.values.contains(.togglePin) && ownKeys[Combo.parse("Meta+KeyD")!] == nil && !ownKeys.values.contains(.space2))
     check("the copy's keys: a numbered one moved", ownKeys[Combo.parse("Alt+Meta+Digit1")!] == .item1 && ownKeys[Combo.parse("Meta+Digit1")!] == nil && ownKeys[Combo.parse("Meta+Digit2")!] == .item2)
-    // Which keys are held: a hosted native app keeps ⌘L, ⌘D, ⌘1–9 and its sidebar key; a browser (Safari's window,
+    // Which keys are held: a hosted native app keeps ⌘L, ⌘D and ⌘1–9; a browser (Safari's window,
     // Chrome's or Edge's, any channel) gives Margin the browser ones; a number with nothing behind it isn't held.
     let browsers: Set<String> = ["com.apple.Safari", "com.google.Chrome", "com.microsoft.edgemac"]
     check("a browser host: Safari's window, Chrome, Chrome Beta, Edge", ShortcutSet.hostIsBrowser(target: .safariWindow(nil), safariWindow: nil, bundles: browsers)
@@ -353,13 +391,15 @@ final class FakeRegistrar: HotKeyRegistrar {
           && !ShortcutSet.hostIsBrowser(target: .app("com.apple.Terminal"), safariWindow: nil, bundles: browsers))
     let allKeys = ShortcutSet.bindings
     let heldNative = ShortcutSet.held(allKeys, marginInFront: false, browser: false, spaces: 3, items: 5)
-    check("a native app in front: its ⌘L, ⌘D, ⌘1 and sidebar key stay its own", heldNative[Combo.parse("Meta+KeyL")!] == nil && heldNative[Combo.parse("Meta+KeyD")!] == nil
-          && heldNative[Combo.parse("Meta+Digit1")!] == nil && heldNative[Combo.parse("Alt+KeyS")!] == nil)
+    check("a native app in front: its ⌘L, ⌘D and ⌘1 stay its own", heldNative[Combo.parse("Meta+KeyL")!] == nil && heldNative[Combo.parse("Meta+KeyD")!] == nil
+          && heldNative[Combo.parse("Meta+Digit1")!] == nil)
+    check("a native app in front: the sidebar's key brings it out over it", heldNative[Combo.parse("Alt+KeyS")!] == .toggleSidebar)
     check("a native app in front: Margin's space keys and Add Split still Margin's (up to its spaces)", heldNative[Combo.parse("Ctrl+Digit3")!] == .space3 && heldNative[Combo.parse("Ctrl+Digit4")!] == nil
           && heldNative[Combo.parse("Ctrl+Shift+Equal")!] == .addSplit && heldNative[Combo.parse("Alt+Meta+KeyN")!] == .littleArc)
     let heldChrome = ShortcutSet.held(allKeys, marginInFront: false, browser: true, spaces: 3, items: 5)
     check("a browser in front: ⌘D, ⌘L and ⌘1–5 Margin's, ⌘6–9 the browser's", heldChrome[Combo.parse("Meta+KeyD")!] == .togglePin && heldChrome[Combo.parse("Meta+KeyL")!] == .focusAddress
-          && heldChrome[Combo.parse("Meta+Digit5")!] == .item5 && heldChrome[Combo.parse("Meta+Digit6")!] == nil && heldChrome[Combo.parse("Alt+KeyS")!] == nil)
+          && heldChrome[Combo.parse("Meta+Digit5")!] == .item5 && heldChrome[Combo.parse("Meta+Digit6")!] == nil)
+    check("a browser in front: the sidebar's key is Margin's", heldChrome[Combo.parse("Alt+KeyS")!] == .toggleSidebar)
     let heldOwn = ShortcutSet.held(allKeys, marginInFront: true, browser: false, spaces: nil, items: nil)
     check("Margin in front, counts not said yet: every key held", heldOwn.count == allKeys.count)
     check("Margin in front, no rows: no ⌘digit held", ShortcutSet.held(allKeys, marginInFront: true, browser: false, spaces: 1, items: 0).values.allSatisfy { $0.itemNumber == nil && ($0.spaceNumber ?? 1) <= 1 })
@@ -437,6 +477,17 @@ final class FakeRegistrar: HotKeyRegistrar {
           && !OverlayWebView.isBrowserReload(reloadEvent("r", [.command, .control]))
           && !OverlayWebView.isBrowserReload(reloadEvent("l", .command))
           && !OverlayWebView.isBrowserReload(reloadEvent("r", .command, type: .keyUp)))
+    // The engine's own menu over Margin's pages (Reload over the sidebar's empty part, 2026-12-28): an editing one only.
+    func pageMenu(_ ids: [String?]) -> NSMenu {
+        let menu = NSMenu()
+        for id in ids { let item = NSMenuItem(title: id ?? "-", action: nil, keyEquivalent: ""); item.identifier = id.map { NSUserInterfaceItemIdentifier($0) }; menu.addItem(item) }
+        return menu
+    }
+    check("the engine's menu: none over an empty place or a link, a field's and selected words' kept",
+          !OverlayWebView.keepsMenu(pageMenu(["WKMenuItemIdentifierReload"]))
+          && !OverlayWebView.keepsMenu(pageMenu(["WKMenuItemIdentifierOpenLink", "WKMenuItemIdentifierCopyLink", nil, "WKMenuItemIdentifierShareMenu"]))
+          && OverlayWebView.keepsMenu(pageMenu(["WKMenuItemIdentifierPaste"])) && OverlayWebView.keepsMenu(pageMenu(["WKMenuItemIdentifierLookUp", nil, "WKMenuItemIdentifierCopy"]))
+          && OverlayWebView.keepsMenu(pageMenu([nil, nil])))
     check("quit prompt: Return or Enter quits, Escape cancels, ⌘Q again quits, other keys nothing",
           QuitPrompt.choice(keyCode: 36, command: false) == .quit && QuitPrompt.choice(keyCode: 76, command: false) == .quit
           && QuitPrompt.choice(keyCode: 53, command: false) == .cancel && QuitPrompt.choice(keyCode: 12, command: true) == .quit
@@ -475,6 +526,14 @@ final class FakeRegistrar: HotKeyRegistrar {
               prompt.level == .modalPanel && prompt.level.rawValue > FrontMechanism.raised.rawValue && prompt.level.rawValue > NSWindow.Level.normal.rawValue
               && prompt.collectionBehavior.contains(.fullScreenAuxiliary) && prompt.collectionBehavior.contains(.moveToActiveSpace) && prompt.collectionBehavior.contains(.ignoresCycle)
               && !prompt.collectionBehavior.contains(.fullScreenPrimary) && prompt.styleMask.contains(.nonactivatingPanel) && prompt.canBecomeKey && !prompt.canBecomeMain)
+        let files = NSOpenPanel()
+        files.overMargin()
+        let about = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
+        about.isReleasedWhenClosed = false
+        about.overMargin()
+        check("the About window: above Margin's own too", about.level == files.level && about.collectionBehavior == files.collectionBehavior)
+        check("file panel: above Margin's own window in front of a hosted one, on the Space shown (behind it, it opened unseen)",
+              files.level.rawValue > FrontMechanism.raised.rawValue && files.collectionBehavior.isSuperset(of: [.fullScreenAuxiliary, .moveToActiveSpace]), "\(files.level.rawValue)")
         // (Margin's full-screen window: the display, top left 0,33.)
         let over = QuitPrompt.frame(over: CGRect(x: 0, y: 33, width: 1512, height: 949), size: CGSize(width: 460, height: 236))
         check("quit prompt: centred on Margin's window, a little above the middle", over == CGRect(x: 526, y: 350, width: 460, height: 236), "\(over)")
@@ -501,6 +560,112 @@ final class FakeRegistrar: HotKeyRegistrar {
         other.resignKey()
         check("quit prompt: its keys taken by something else: `left` (cancelled, nothing given back), once", left == [.left] && !other.isUp, "\(left)")
     }
+    // In a theme's look (OwnLook.swift): its colours, title bar, corners; the same words and buttons; nil: Margin's own.
+    do {
+        let shade: JSONObject = ["paper": "#c0c0c0", "ink": "#000000", "muted": "#303030", "line": "#808080", "surface": "#ffffff", "key": "#000080", "onKey": "#ffffff", "button": "#c0c0c0", "onButton": "#000000",
+                                 "main": "#c0c0c0", "onMain": "#000000", "rim": "#000000", "buttonRim": "#000000", "bar": ["#000080", "#1084d0"], "onBar": "#ffffff", "hi": "#ffffff", "lo": "#808080"]
+        var night = shade
+        night["paper"] = "#333336"
+        night["ink"] = "#ececee"
+        let said: JSONObject = ["theme": "gray", "mode": NSNull(), "r": 0, "buttonR": 0, "rim": 1, "buttonRim": 0, "font": ["No Such Type", "Tahoma", "system-ui"], "light": shade, "dark": night]
+        let look = OwnLook(said)
+        check("a theme's look: read as its page said it; one colour that isn't one, or none: no look at all",
+              look != nil && look?.hasBar == true && look?.stands == true && OwnLook(nil) == nil && OwnLook(["theme": "gray"]) == nil
+              && OwnLook(said.merging(["light": shade.merging(["ink": "red"]) { $1 }]) { $1 }) == nil)
+        check("a theme's look: its colours light and dark; its type the first of its families there is, else the system's",
+              look.map { QuitPromptStyle.resolved($0["paper"], dark: true).redComponent < 0.3 && QuitPromptStyle.resolved($0["paper"], dark: false).redComponent > 0.7 } == true
+              && look?.font(13).familyName == "Tahoma" && OwnLook(said.merging(["font": ["No Such Type"]]) { $1 })?.font(13) == NSFont.systemFont(ofSize: 13))
+        // (Ubuntu's two files of its font, the one with the accented letters alone listed first; Go's regular and bold.)
+        do {
+            let themes = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../shared/ui/themes").standardized, had = OwnFonts.package
+            defer { OwnFonts.package = had }
+            func pack(_ theme: String, _ fonts: [(String, String, String)]) -> String? {
+                let files = Dictionary(uniqueKeysWithValues: fonts.map { f in (f.1, (try? Data(contentsOf: themes.appendingPathComponent("\(theme)/\(f.1)")))?.base64EncodedString() ?? "") })
+                return jsonString(["files": files, "manifest": jsonString(["fonts": fonts.map { ["family": $0.0, "file": $0.1, "weight": $0.2] }]) ?? ""] as JSONObject)
+            }
+            OwnFonts.package = { $0 == "t-ubuntu" ? pack("ubuntu", [("Ubuntu Sans", "fonts/ubuntu-sans-latin-ext.woff2", "100 800"), ("Ubuntu Sans", "fonts/ubuntu-sans-latin.woff2", "100 800")])
+                : $0 == "t-aqua" ? pack("aqua", [("Go", "fonts/go-bold.woff2", "700"), ("Go", "fonts/go-regular.woff2", "400")]) : nil }
+            func face(_ theme: String, _ family: String, _ weight: NSFont.Weight = .regular) -> (NSFont?, plain: Bool) {
+                let font = OwnFonts.font(theme, family, 13, weight)
+                var glyphs = [CGGlyph](repeating: 0, count: 3)
+                return (font, font.map { CTFontGetGlyphsForCharacters($0, Array("Quit".utf16.prefix(3)), &glyphs, 3) } == true)
+            }
+            let ubuntu = face("t-ubuntu", "Ubuntu Sans"), thin = face("t-aqua", "Go"), bold = face("t-aqua", "Go", .bold)
+            check("a theme's own font: the file with the plain letters in it, the nearest weight; none of that name, or of no theme's: none",
+                  ubuntu.plain && thin.plain && bold.plain && thin.0?.fontName != bold.0?.fontName && bold.0?.fontName.contains("Bold") == true
+                  && OwnFonts.font("t-ubuntu", "Go", 13, .regular) == nil && OwnFonts.font("t-none", "Go", 13, .regular) == nil,
+                  "\(ubuntu.0?.fontName ?? "-") \(thin.0?.fontName ?? "-") \(bold.0?.fontName ?? "-")")
+        }
+        let plain = QuitPrompt(note: "n", harness: true), prompt = QuitPrompt(note: "n", look: look, harness: true)
+        // (A colour that is light or dark as it's drawn is like no other to AppKit, its twin neither: as each is drawn.)
+        func alike(_ a: NSColor?, _ b: NSColor?) -> Bool { a != nil && b != nil && [false, true].allSatisfy { QuitPromptStyle.resolved(a!, dark: $0) == QuitPromptStyle.resolved(b!, dark: $0) } }
+        check("quit prompt in a theme's look: its colours, taller by its title bar; the same words and buttons, the appearance the theme's when it has one",
+              prompt.view?.title.stringValue == plain.view?.title.stringValue && prompt.view?.buttons.map(\.title) == plain.view?.buttons.map(\.title) && prompt.appearance == nil
+              && alike(prompt.view?.title.textColor, look?["ink"]) && !alike(prompt.view?.title.textColor, plain.view?.title.textColor) && prompt.frame.height > plain.frame.height && QuitPrompt(note: "n", look: OwnLook(said.merging(["mode": "dark"]) { $1 }), harness: true).appearance?.name == .darkAqua,
+              "\(prompt.frame.size) \(plain.frame.size)")
+        // To look at it: MARGIN_LOOKS a file of looks (a list, as `ownLook` says them), each drawn to MARGIN_LOOKS_TO/<theme>-<light or dark>.png.
+        let asked = ProcessInfo.processInfo.environment
+        if let from = asked["MARGIN_LOOKS"], let to = asked["MARGIN_LOOKS_TO"], let data = FileManager.default.contents(atPath: from), let looks = try? JSONSerialization.jsonObject(with: data) as? [JSONObject] {
+            if let packages = asked["MARGIN_LOOKS_PACKAGES"] { OwnFonts.package = { try? String(contentsOfFile: "\(packages)/theme.\($0).json", encoding: .utf8) } }
+            let rows = ["TextEdit", "Calculator", "Music"].enumerated().map { QuitAppRow(app: HostApp(pid: pid_t(50 + $0), bundleId: "b\($0)", launchedAt: 1), name: $1, byMargin: $0 < 2, checked: $0 < 2) }
+            for one in looks { for dark in [false, true] {
+                let p = QuitPrompt(note: "Margin will close 2 open tabs. They stay in their spaces.", tabs: 2, apps: rows, look: OwnLook(one.merging(["mode": dark ? "dark" : "light"]) { $1 }), harness: true)
+                guard let v = p.view, let map = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+                v.cacheDisplay(in: v.bounds, to: map)
+                try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(to)/\(one["theme"] as? String ?? "own")-\(dark ? "dark" : "light").png"))
+            } }
+        }
+    }
+    // The apps listed (2026-12-18): a box each, Margin's checked unless the setting keeps them, the person's unchecked.
+    do {
+        let mine = HostEngine.QuitApp(app: HostApp(pid: 41, bundleId: "com.apple.TextEdit", launchedAt: 1), byMargin: true)
+        let calc = HostEngine.QuitApp(app: HostApp(pid: 42, bundleId: "com.apple.calculator", launchedAt: 2), byMargin: true)
+        let theirs = HostEngine.QuitApp(app: HostApp(pid: 43, bundleId: "com.apple.Music", launchedAt: 3), byMargin: false)
+        let rows = [QuitAppRow(mine, name: "TextEdit", setting: "quit"), QuitAppRow(calc, name: "Calculator", setting: "quit"), QuitAppRow(theirs, name: "Music", setting: "quit")]
+        check("quit prompt list: Margin's apps start checked, the person's unchecked; Keep open starts Margin's unchecked too",
+              rows.map(\.checked) == [true, true, false]
+              && QuitAppRow(mine, name: "", setting: "keep").checked == false && QuitAppRow(theirs, name: "", setting: "keep").checked == false
+              && QuitAppRow(mine, name: "", setting: "unknown").checked == true)
+        check("quit prompt list: the words above it count the tabs only; under it, what happens to the unchecked and the checked",
+              QuitAppRow.words(tabs: 2, rows: rows) == ("Margin will close 2 open tabs. They stay in their spaces.", "Unchecked apps stay open on your desktop. Unsaved work in the others may be lost.")
+              && QuitAppRow.words(tabs: 0, rows: Array(rows.prefix(2))) == ("", "Unsaved work in the checked apps may be lost."), "\(QuitAppRow.words(tabs: 2, rows: rows))")
+        let prompt = QuitPrompt(note: QuitAppRow.words(tabs: 2, rows: rows).note, tabs: 2, apps: rows, harness: true)
+        let view = prompt.view
+        check("quit prompt list: a box per app, the header's box mixed, the footer's words, its own height",
+              view?.checks.map(\.state) == [.on, .on, .off] && view?.all?.state == .mixed && view?.all?.title == "Quit with Margin"
+              && view?.footer?.stringValue == "Unchecked apps stay open on your desktop. Unsaved work in the others may be lost."
+              && prompt.frame.height > 236 && view?.list?.hasVerticalScroller == false && view?.buttons.map(\.title) == ["Always quit", "Cancel", "Quit"],
+              "\(String(describing: view?.checks.map(\.state))) \(prompt.frame.size)")
+        view?.turn(2)
+        check("quit prompt list: a box turned: the app checked, the header's box all, the footer's words follow",
+              prompt.apps.map(\.checked) == [true, true, true] && view?.all?.state == .on && view?.footer?.stringValue == "Unsaved work in the checked apps may be lost.")
+        view?.all?.press()
+        check("quit prompt list: the header's box with all checked: none", prompt.apps.map(\.checked) == [false, false, false] && view?.all?.state == .off
+              && view?.checks.allSatisfy { $0.state == .off } == true && view?.footer?.stringValue == "Unchecked apps stay open on your desktop.")
+        view?.all?.press()
+        check("quit prompt list: and again: all", prompt.apps.allSatisfy(\.checked) && view?.all?.state == .on)
+        view?.checks[0].press()
+        let plan = QuitPlan(rows: prompt.apps)
+        check("quit prompt list: the plan: Margin's unchecked kept open, the person's checked quit (by its launch)",
+              plan.keeping == [41] && plan.alsoQuitting == [theirs.app] && QuitPlan(rows: rows).keeping.isEmpty && QuitPlan(rows: rows).alsoQuitting.isEmpty, "\(plan)")
+        check("quit prompt list: a quit that doesn't ask: the setting's (Keep open keeps every one Margin opened; the person's never quit)",
+              QuitPlan.unasked([mine, calc, theirs], setting: "keep").keeping == [41, 42] && QuitPlan.unasked([mine, calc, theirs], setting: "keep").alsoQuitting.isEmpty
+              && QuitPlan.unasked([mine, calc, theirs], setting: "quit") == QuitPlan())
+        var all = rows; all[2].checked = true
+        var none = rows; none[0].checked = false; none[1].checked = false; none[2].checked = true
+        var some = rows; some[0].checked = false
+        check("quit prompt list: Always quit leaves the setting as Margin's apps' boxes say: all quit, none keep, some of each unchanged (the person's never counted)",
+              QuitAppRow.remembered(all) == "quit" && QuitAppRow.remembered(none) == "keep" && QuitAppRow.remembered(some) == nil && QuitAppRow.remembered([QuitAppRow(theirs, name: "", setting: "quit")]) == nil)
+        let many = (0..<9).map { QuitAppRow(app: HostApp(pid: pid_t(100 + $0), bundleId: "b\($0)", launchedAt: 1), name: "App \($0)", byMargin: true, checked: true) }
+        let long = QuitPrompt(note: "", tabs: 0, apps: many, harness: true)
+        check("quit prompt list: past six apps it scrolls, the card no taller than six rows'", long.view?.list?.hasVerticalScroller == true
+              && long.frame.height < prompt.frame.height + 4 * QuitPromptView.rowHeight && long.view?.note.isHidden == true && long.view?.checks.count == 9, "\(long.frame.size) \(prompt.frame.size)")
+        var picked: [QuitChoice] = []
+        prompt.onChoice = { picked.append($0) }
+        prompt.show(over: CGRect(x: 0, y: 33, width: 1512, height: 949))
+        view?.buttons.first { $0.title == "Quit" }?.press()
+        check("quit prompt list: Quit with the boxes as they are; the boxes still read after", picked == [.quit] && prompt.apps.map(\.checked) == [false, true, true])
+    }
     var quits: [Bool] = []
     keys.onQuit = { quits.append($0) }
     keys.setQuitGuard(active: true)
@@ -517,12 +682,13 @@ final class FakeRegistrar: HotKeyRegistrar {
 
     // A hosted app's own keys that would undo its hosting (⌘W, ⇧⌘W, ⌥⌘W, ⌘M, ⌘H, ⌥⌘H, ⌃⌘F): Margin's only while an app
     // it hosts is in front, never while Margin itself is (its own menu has them) or another app is.
-    func appKeys(quitting: Bool = false, front: pid_t? = 20, hosted: Set<pid_t> = [20, 21], open: Bool = true, here: Bool = true) -> Bool {
-        ShortcutSet.guardsAppKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: hosted, marginWindowOpen: open, marginOnCurrentSpace: here)
+    func appKeys(quitting: Bool = false, front: pid_t? = 20, hosted: Set<pid_t> = [20, 21], persons: pid_t? = nil, open: Bool = true, here: Bool = true) -> Bool {
+        ShortcutSet.guardsAppKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: hosted, personsPid: persons, marginWindowOpen: open, marginOnCurrentSpace: here)
     }
     check("app keys: held with an app Margin hosts in front, Margin's window on the current Space", appKeys() && appKeys(front: 21))
     check("app keys: never with Margin itself in front (its menu's Close Tab, Close Window, Minimize, Hide), another app in front, no Margin window, another Space, or quitting",
           !appKeys(front: 1) && !appKeys(front: 30) && !appKeys(front: nil) && !appKeys(open: false) && !appKeys(here: false) && !appKeys(quitting: true))
+    check("app keys: Safari's own in the one brought up for the person, and Margin's still in another app it hosts", !appKeys(persons: 20) && appKeys(front: 21, persons: 20))
     check("app keys: the seven combinations, each a key with ⌘", AppShortcuts.appKeyCombos.map(\.combo) == ["Meta+KeyW", "Shift+Meta+KeyW", "Alt+Meta+KeyW", "Meta+KeyM", "Meta+KeyH", "Alt+Meta+KeyH", "Ctrl+Meta+KeyF"].compactMap(Combo.parse)
           && AppShortcuts.appKeyCombos.allSatisfy { $0.combo.modifiers & Combo.parse("Meta+KeyA")!.modifiers != 0 })
     var appKeyHits: [AppKey] = []
@@ -541,23 +707,45 @@ final class FakeRegistrar: HotKeyRegistrar {
     if let w { fake.onHit?(w) }
     check("app keys: let go, they're the front app's again", fake.held.isEmpty && appKeyHits.count == 2)
 
-    // A hosted Safari window's ⌘P and ⌘S (Tirth, 2026-11-30): Margin's only while the host in front is a Safari window,
-    // held apart from the others; each press says which, for the engine to pass on under its backdrop.
-    func safariKeys(front: pid_t? = 20, safari: Bool = true, quitting: Bool = false) -> Bool {
-        ShortcutSet.guardsSafariKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: [20, 21], marginWindowOpen: true, marginOnCurrentSpace: true, frontSafari: safari)
+    // By the letter typed, not the key's place (KeyboardLetters.swift): macOS's own layouts, read and never turned on.
+    func letters(_ id: String) -> [String: Int]? {
+        let all = TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.\(id)"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource] ?? []
+        return all.first.flatMap(KeyboardLetters.layout).map { KeyboardLetters.places([$0]) }
     }
-    check("safari keys: held with a hosted Safari window in front; never another hosted app, Margin, another app, or quitting",
-          safariKeys() && !safariKeys(safari: false) && !safariKeys(front: 1) && !safariKeys(front: 30) && !safariKeys(quitting: true))
-    check("safari keys: ⌘P and ⌘S alone, not among the hosted app's other keys",
-          AppShortcuts.safariKeyCombos.map(\.combo) == ["Meta+KeyP", "Meta+KeyS"].compactMap(Combo.parse) && AppShortcuts.safariKeyCombos.map(\.key) == [.print, .save]
-            && !AppShortcuts.appKeyCombos.contains { $0.key.safariOnly } && Combo.parse("Meta+KeyP")?.eventFlags == .maskCommand)
-    keys.setSafariKeyGuard(active: true)
-    let p = fake.held.first { $0.value == Combo.parse("Meta+KeyP") }?.key, sk = fake.held.first { $0.value == Combo.parse("Meta+KeyS") }?.key
-    if let p, let sk { fake.onHit?(p); fake.onHit?(sk) }
-    check("safari keys: both held alone, each press says which", fake.held.count == 2 && appKeyHits.suffix(2) == [.print, .save], "\(appKeyHits)")
-    keys.setSafariKeyGuard(active: false)
-    if let p { fake.onHit?(p) }
-    check("safari keys: let go, Safari's own again", fake.held.isEmpty && appKeyHits.count == 4)
+    if let us = letters("US"), let french = letters("French"), let dvorak = letters("Dvorak"), let german = letters("German"), let both = letters("DVORAK-QWERTYCMD") {
+        func at(_ l: [String: Int]) -> [Int?] { ["KeyW", "KeyQ", "KeyM", "KeyH", "KeyF", "KeyO"].map { l[$0] } }
+        let usual: [Int?] = [kVK_ANSI_W, kVK_ANSI_Q, kVK_ANSI_M, kVK_ANSI_H, kVK_ANSI_F, kVK_ANSI_O]
+        check("letters: a US and a German keyboard's where they were", at(us) == usual && at(german) == usual, "\(us) \(german)")
+        check("letters: a French one's W, Q and M", at(french) == [kVK_ANSI_Z, kVK_ANSI_A, kVK_ANSI_Semicolon, kVK_ANSI_H, kVK_ANSI_F, kVK_ANSI_O], "\(french)")
+        check("letters: Dvorak's, and none moved on the one that is QWERTY with ⌘ held", at(dvorak) == [kVK_ANSI_Comma, kVK_ANSI_X, kVK_ANSI_M, kVK_ANSI_J, kVK_ANSI_Y, kVK_ANSI_S] && at(both) == usual, "\(dvorak) \(both)")
+        keys.setAppKeyGuard(active: true)
+        keys.setQuitGuard(active: true)
+        keys.setLetters(french)
+        let its = Set(fake.held.values)
+        check("letters: on a French keyboard the guards hold its ⌘W and ⌘Q, and its ⌘Z, ⌘A and ⌘, are the app's",
+              [kVK_ANSI_Z, kVK_ANSI_A, kVK_ANSI_Semicolon].allSatisfy { its.contains(Combo(keyCode: UInt32($0), modifiers: UInt32(cmdKey))) }
+              && ![kVK_ANSI_W, kVK_ANSI_Q, kVK_ANSI_M].contains { its.contains(Combo(keyCode: UInt32($0), modifiers: UInt32(cmdKey))) }, "\(its)")
+        if let z = fake.held.first(where: { $0.value == Combo.parse("Meta+KeyZ") })?.key { fake.onHit?(z) }
+        check("letters: ...pressed there: Close Tab", appKeyHits.last == .closeTab && appKeyHits.count == 3)
+        keys.setLetters([:])
+        check("letters: another layout: back at once", fake.held.values.contains(Combo.parse("Meta+KeyW")!) && !fake.held.values.contains(Combo.parse("Meta+KeyZ")!))
+        keys.setAppKeyGuard(active: false)
+        keys.setQuitGuard(active: false)
+        appKeyHits.removeLast()
+        check("letters: the quit prompt's ⌘Q too", QuitPrompt.choice(keyCode: UInt16(kVK_ANSI_A), command: true, q: UInt16(french["KeyQ"] ?? 99)) == .quit
+              && QuitPrompt.choice(keyCode: 12, command: true, q: UInt16(french["KeyQ"] ?? 99)) == nil)
+    } else { check("letters: macOS's own layouts are there to read", false) }
+    // A key that types a letter of the keyboard's own language is left to it over a page: ⌥S is Polish's ś, on a US one it's ß.
+    func leavesSidebarKey(_ id: String) -> Bool? {
+        let all = TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.\(id)"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource] ?? []
+        return all.first.flatMap(KeyboardLetters.Own.init).map { own in own.types(Combo.parse("Alt+KeyS")!) }
+    }
+    let typing = ["PolishPro", "Turkish-QWERTY", "Latvian"].map(leavesSidebarKey), notTyping = ["US", "German", "French", "Russian", "Dvorak"].map(leavesSidebarKey)
+    check("letters: ⌥S is a letter on Polish, Turkish and Latvian keyboards, none of theirs on US, German, French, Russian and Dvorak ones", typing == [true, true, true] && notTyping == [false, false, false, false, false], "\(typing) \(notTyping)")
+    if let polish = (TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.PolishPro"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource])?.first.flatMap(KeyboardLetters.Own.init) {
+        let kept = ShortcutSet.bindings.filter { !polish.types($0.key) }
+        check("letters: on a Polish one ⌥S is the only key of Margin's left to it", Set(ShortcutSet.bindings.keys).subtracting(kept.keys) == [Combo.parse("Alt+KeyS")!], "\(ShortcutSet.bindings.count - kept.count)")
+    }
 
     // A held key repeats at the Mac's repeat (a test clock), until let go.
     var waits: [(TimeInterval, () -> Void)] = []
@@ -637,28 +825,35 @@ final class FakeRegistrar: HotKeyRegistrar {
   // When Margin.app quits by itself (IdleQuit.swift, AppDelegate.swift's 30 s check): never once the person opened
   // it or while anything is hosted; started in the background and never opened, after 60 s with nothing to do.
   static func idleQuit() {
-    let idle = IdleQuit.State(startedInBackground: true, shown: false, hosting: false, linked: false, browserOpen: false)
+    let idle = IdleQuit.State(startedInBackground: true, shown: false, hosting: false, linked: false)
     let t0 = Date(timeIntervalSince1970: 1_000_000)
-    check("idle quit: started in the background, never opened, nothing hosted, no copy, no browser: idle", IdleQuit.idle(idle))
+    check("idle quit: started in the background, never opened, nothing hosted, no copy, no browser: idle", IdleQuit.idle(idle, browserOpen: false))
     var s = idle; s.startedInBackground = false
-    check("idle quit: opened by the person: never", !IdleQuit.idle(s) && IdleQuit.check(s, since: t0, now: t0 + 3600) == (nil, false))
+    check("idle quit: opened by the person: never", !IdleQuit.idle(s, browserOpen: false) && IdleQuit.check(s, browserOpen: false, since: t0, now: t0 + 3600) == (nil, false))
     s = idle; s.shown = true
-    check("idle quit: a window of Margin's shown since (even closed again): never", !IdleQuit.idle(s) && !IdleQuit.check(s, since: t0, now: t0 + 86_400).quit)
+    check("idle quit: a window of Margin's shown since (even closed again): never", !IdleQuit.idle(s, browserOpen: false) && !IdleQuit.check(s, browserOpen: false, since: t0, now: t0 + 86_400).quit)
     s = idle; s.hosting = true
-    check("idle quit: something hosted: never", !IdleQuit.idle(s) && !IdleQuit.check(s, since: t0, now: t0 + 86_400).quit)
+    check("idle quit: something hosted: never", !IdleQuit.idle(s, browserOpen: false) && !IdleQuit.check(s, browserOpen: false, since: t0, now: t0 + 86_400).quit)
     s = idle; s.linked = true
-    check("idle quit: a copy linked: not idle", !IdleQuit.idle(s))
-    s = idle; s.browserOpen = true
-    check("idle quit: a browser open: not idle", !IdleQuit.idle(s))
-    let first = IdleQuit.check(idle, since: nil, now: t0)
+    check("idle quit: a copy linked: not idle", !IdleQuit.idle(s, browserOpen: false))
+    check("idle quit: a browser open: not idle", !IdleQuit.idle(idle, browserOpen: true))
+    var looks = 0
+    func browser() -> Bool { looks += 1; return false }
+    for key in [\IdleQuit.State.shown, \.hosting, \.linked] {
+        s = idle; s[keyPath: key] = true
+        _ = IdleQuit.check(s, browserOpen: browser(), since: t0, now: t0 + 60)
+    }
+    _ = IdleQuit.check(idle, browserOpen: browser(), since: t0, now: t0 + 60)
+    check("idle quit: the list of running apps read only when it decides the answer", looks == 1)
+    let first = IdleQuit.check(idle, browserOpen: false, since: nil, now: t0)
     check("idle quit: first seen idle: counted from now, no quit yet", first.since == t0 && !first.quit)
-    check("idle quit: 30 s idle: not yet", IdleQuit.check(idle, since: t0, now: t0 + 30) == (t0, false))
-    check("idle quit: 60 s idle: quits", IdleQuit.check(idle, since: t0, now: t0 + 60) == (t0, true) && IdleQuit.after == 60)
+    check("idle quit: 30 s idle: not yet", IdleQuit.check(idle, browserOpen: false, since: t0, now: t0 + 30) == (t0, false))
+    check("idle quit: 60 s idle: quits", IdleQuit.check(idle, browserOpen: false, since: t0, now: t0 + 60) == (t0, true) && IdleQuit.after == 60)
     // A browser opened in between: the count starts again.
-    let broken = IdleQuit.check(s, since: t0, now: t0 + 45)
-    let again = IdleQuit.check(idle, since: broken.since, now: t0 + 75)
+    let broken = IdleQuit.check(idle, browserOpen: true, since: t0, now: t0 + 45)
+    let again = IdleQuit.check(idle, browserOpen: false, since: broken.since, now: t0 + 75)
     check("idle quit: a break (a browser opened for a moment) starts the minute again", broken.since == nil && again.since == t0 + 75 && !again.quit
-          && IdleQuit.check(idle, since: again.since, now: t0 + 135).quit)
+          && IdleQuit.check(idle, browserOpen: false, since: again.since, now: t0 + 135).quit)
   }
 
   // One Margin.app at a time (BundleWatch.swift, AppDelegate.swift): a new instance ends the others of its bundle.
@@ -684,6 +879,12 @@ final class FakeRegistrar: HotKeyRegistrar {
                      "/Users/u/Library/Developer/Xcode/DerivedData/Margin-x/Build/Products/Debug/Margin.app",
                      "/Users/u/.Trash/Margin.app", "/private/tmp/t/Margin.app", "/Users/u/Old/Margin.app"], "\(strays)")
     check("registration: never this copy, nor another install in an Applications folder", !strays.contains(me.path) && !strays.contains("/Applications/Margin.app"))
+    check("registration: a normal launch leaves the installed extension alone",
+          !Registration.needsRepair([me, URL(fileURLWithPath: "/Applications/Margin.app")], me: me, strays: [], force: false))
+    check("registration: a missing app, duplicate build or repeated dispatch refusal still repairs the record",
+          Registration.needsRepair([], me: me, strays: [], force: false) &&
+          Registration.needsRepair(registered, me: me, strays: [registered[1]], force: false) &&
+          Registration.needsRepair([me], me: me, strays: [], force: true))
     // The executable's identity, read from a real file (in a temporary folder) as scripts/safari.sh swaps the bundle.
     let fm = FileManager.default
     let dir = fm.temporaryDirectory.appendingPathComponent("margin-bundle-\(UUID().uuidString)", isDirectory: true)
@@ -704,15 +905,26 @@ final class FakeRegistrar: HotKeyRegistrar {
     try? fm.removeItem(at: dir.appendingPathComponent("Margin.app.old"))
     check("its own build in place: no quit", !watch.check("test") && quit == 0)
   }
+}
 
-  static func pointerWant() {
-    let size = CGSize(width: 1280, height: 800)
-    let edges = PointerWant(["mode": "edges", "edges": ["left"], "zone": 24])
-    check("pointer: the reveal zone only while hidden", edges.wants(CGPoint(x: 3, y: 400), in: size) && edges.wants(CGPoint(x: 24, y: 400), in: size) && !edges.wants(CGPoint(x: 25, y: 400), in: size) && !edges.wants(CGPoint(x: 1279, y: 400), in: size))
-    check("a right-hand theme's", PointerWant(["mode": "edges", "edges": ["right"], "zone": 10]).wants(CGPoint(x: 1275, y: 1), in: size))
-    check("none while docked", !PointerWant(["mode": "none"]).wants(CGPoint(x: 0, y: 0), in: size))
-    check("all while out, and before the page says", PointerWant(["mode": "all"]).wants(CGPoint(x: 600, y: 400), in: size) && PointerWant([:]).mode == .all)
-  }
+// Margin's quit beat (QuitBeat.swift): written at once when a quit starts, again every 0.5 s, removed when it's done
+// (scripts/app-swap.sh waits past its 5 s while it's fresh).
+@MainActor func quitBeat() {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("margin-quit-beat-\(ProcessInfo.processInfo.processIdentifier)")
+    let url = dir.appendingPathComponent("Margin").appendingPathComponent(QuitBeat.fileName)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let beat = QuitBeat.start(url: url)
+    let first = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+    check("quit beat: written at once, its folder made", first != nil)
+    RunLoop.main.run(until: Date().addingTimeInterval(QuitBeat.every * 2.5))
+    let later = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+    check("quit beat: written again while the quit goes on", later != nil && first != nil && later! > first!, "\(String(describing: first)) \(String(describing: later))")
+    // (A Margin opened meanwhile waits for that one's end while it's fresh, AppDelegate `waitForOthers`.)
+    check("quit beat: fresh while it goes on, stale 2 s after its last", later.map { QuitBeat.isFresh(url: url, now: $0.addingTimeInterval(1.5)) && !QuitBeat.isFresh(url: url, now: $0.addingTimeInterval(2.5)) } == true)
+    beat.stop()
+    check("quit beat: removed once the quit is done", !FileManager.default.fileExists(atPath: url.path) && !QuitBeat.isFresh(url: url))
+    check("quit beat: Application Support/Margin/quitting, as the installer reads it",
+          QuitBeat.defaultURL.path.hasSuffix("Library/Application Support/Margin/quitting"), QuitBeat.defaultURL.path)
 }
 
 // The overlay's frame rate (issue #14): WebKit's 60 fps feature turned off where it exists, and the probe's script
@@ -879,4 +1091,51 @@ final class FakeRegistrar: HotKeyRegistrar {
     plain.markFailed = { keptOn.append($0) }
     for t in [10.0, 20, 30, 40] { plain.pageStopped(at: t, sinceLoad: 1) }
     check("pages' JIT: with it on, stops never count", keptOn.isEmpty && !plain.failed)
+}
+
+// The note an update's quit leaves with Margin's window open (ReopenNote.swift): the next start opens its window.
+@MainActor func reopenNote() {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("margin-reopen-\(ProcessInfo.processInfo.processIdentifier)")
+    let url = dir.appendingPathComponent("Margin").appendingPathComponent(ReopenNote.fileName)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    check("reopen note: none, nothing to reopen", ReopenNote.take(url: url) == nil)
+    ReopenNote.leave(url: url)
+    check("reopen note: left, its folder made", FileManager.default.fileExists(atPath: url.path))
+    check("reopen note: taken fresh, the window reopened", ReopenNote.take(url: url) == .init())
+    check("reopen note: read once (removed)", !FileManager.default.fileExists(atPath: url.path) && ReopenNote.take(url: url) == nil)
+    ReopenNote.leave(url: url)
+    check("reopen note: one older than \(Int(ReopenNote.fresh)) s is stale (no window), and removed",
+          ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil && !FileManager.default.fileExists(atPath: url.path))
+    // Asked for while it still quits: its Dock icon, then links from other apps, each kept for the one that starts after it.
+    var ending = Ending(note: url)
+    check("ending: asked to quit: once, whatever asks again; nothing left, and not started again", ending.asked(update: false, window: true) && ending.on
+          && !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    ending.wants()
+    ending.wants(["https://a.test/one"])
+    ending.wants(["https://b.test/two?x=1"])
+    ending.wants()
+    let mode = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int
+    check("reopen note: the links that came while it quit, in their order, its owner's alone to read", mode == 0o600 && ReopenNote.take(url: url)?.links == ["https://a.test/one", "https://b.test/two?x=1"], "\(mode ?? 0)")
+    check("reopen note: ...opened once", ReopenNote.take(url: url) == nil)
+    check("ending: asked for meanwhile: started again, its links there however long it took", ending.startsAgain(told: false) && ReopenNote.take(url: url)?.links == ["https://a.test/one", "https://b.test/two?x=1"])
+    check("ending: ...not by itself when an installer or a newer Margin starts the next one", !ending.startsAgain(told: true) && ReopenNote.take(url: url)?.links.count == 2)
+    ending.wants()
+    check("ending: another build in its place meanwhile: still started again", !ending.asked(update: true, window: true) && ending.startsAgain(told: false))
+    check("ending: ...a quit asked for after that: it stays gone, its note too", !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    var put = Ending(note: url)
+    check("ending: a build in its place that nothing else starts: started by this one, unless it's told not to",
+          put.asked(update: true, window: true) && put.startsAgain(told: false, itself: true) && !put.startsAgain(told: true, itself: true) && ReopenNote.take(url: url) == .init())
+    var updated = Ending(note: url), closed = Ending(note: url)
+    check("ending: for another build, Margin's window open: left for that one, which starts by itself", updated.asked(update: true, window: true, spaces: ["b", "a"]) && ReopenNote.take(url: url) == .init(spaces: ["b", "a"]) && !updated.startsAgain(told: true))
+    check("ending: ...each of its windows, however long it took", ReopenNote.take(url: url) == .init(spaces: ["b", "a"]))
+    updated.wants(["https://a.test/one"])
+    check("ending: ...a link meanwhile beside them", ReopenNote.take(url: url) == .init(links: ["https://a.test/one"], spaces: ["b", "a"]))
+    check("ending: ...with no window open: nothing", closed.asked(update: true, window: false) && ReopenNote.take(url: url) == nil)
+    ReopenNote.leave(.init(links: ["https://a.test/one"]), url: url)
+    check("reopen note: ...and never much later", ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil)
+    for (older, links) in [(Data(), []), (Data(#"["https://a.test/one"]"#.utf8), ["https://a.test/one"]), (Data("what".utf8), [])] {
+        try? older.write(to: url)
+        check("reopen note: an older Margin's: \(links.count) link(s)", ReopenNote.take(url: url) == .init(links: links))
+    }
+    check("reopen note: Application Support/Margin/reopen", ReopenNote.defaultURL.path.hasSuffix("Application Support/Margin/reopen"))
 }

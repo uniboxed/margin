@@ -1,0 +1,17 @@
+---
+// The live window: Margin's real page (public/margin/app.js) with made-up tabs under it, and the pages and apps of components/Place.astro. The homepage shows it in a frame of its own;
+// tools/film.ts records its pictures and films from it. Its script: scripts/window.js.
+import '../styles/window.css';
+import Place from '../components/Place.astro';
+import { APPS, PAGES } from '../scripts/live/first.js';
+const places = [...Object.keys(PAGES), ...Object.keys(APPS), 'search', 'plain'];
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"><title>Margin, to try</title><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width">
+    {places.map(is => <template id={is}><Place is={is} /></template>)}
+    <script>import '../scripts/window.js';</script>
+  </head>
+  <body></body>
+</html>

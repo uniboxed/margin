@@ -1,4 +1,4 @@
-// The command bar's ranking (docs/ARC-COMMAND-BAR.md step 6): the page's ranker (extension/shared/ranking.ts) is
+// The command bar's ranking (docs/COMMAND-BAR.md §6): the page's ranker (extension/shared/ranking.ts) is
 // margin-core's rule (library/ranking.rs). The core writes and checks tests/fixtures/ranking.json (its weights and its
 // answer for every case); here every case runs through the TypeScript and must come out the same: the same rows, in
 // the same order, with the same scores, and the same weights. So the two can't drift: either changed alone fails.
@@ -44,6 +44,7 @@ import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
+import { MAC } from './support/app-platform.ts';
 
 const COMMANDS = JSON.parse(readFileSync(new URL('./fixtures/commands.json', import.meta.url), 'utf8'));
 const palette = { windowId: W, tabId: 11, inNewTab: false };
@@ -59,28 +60,28 @@ test('each row\'s key: what a pick of it is learned by (a tab\'s item, open or n
 });
 
 test('a pick learned: the same text again puts it first; typed further too; another text\'s pick, nothing', () => {
-  // Without learning, "do": the Docs tab (its title's start) is the top hit.
-  assert.equal(rankPalette(learnedState([]), 'do', palette)[0].id, 'tab:13');
-  // The Docs pin picked for "do" a moment ago: first.
-  const s = learnedState([['do', 'pin:pc', 1]]);
-  assert.equal(rankPalette(s, 'do', palette)[0].id, 'pin:pc');
-  assert.equal(rankPalette(s, 'doc', palette)[0].id, 'pin:pc', 'typed further than then');
-  assert.equal(rankPalette(learnedState([['xy', 'pin:pc', 1]]), 'do', palette)[0].id, 'tab:13');
+  // Without learning, "wo": the Work board tab (its title's start) is the top hit.
+  assert.equal(rankPalette(learnedState([]), 'wo', palette)[0].id, 'tab:21');
+  // The Wiki pin (work.example/wiki) picked for "wo" a moment ago: first.
+  const s = learnedState([['wo', 'pin:pw', 1]]);
+  assert.equal(rankPalette(s, 'wo', palette)[0].id, 'pin:pw');
+  assert.equal(rankPalette(s, 'wor', palette)[0].id, 'pin:pw', 'typed further than then');
+  assert.equal(rankPalette(learnedState([['xy', 'pin:pw', 1]]), 'wo', palette)[0].id, 'tab:21');
   // Decayed by the core: back as it was.
-  assert.equal(rankPalette(learnedState([['do', 'pin:pc', 0.05]]), 'do', palette)[0].id, 'tab:13');
+  assert.equal(rankPalette(learnedState([['wo', 'pin:pw', 0.05]]), 'wo', palette)[0].id, 'tab:21');
   // A command picked for a text (the Actions scope and the bar both).
   const cmd = learnedState([['new', 'cmd:quick-tab', 1]]);
   assert.equal(rankPalette(cmd, 'new', { ...palette, site: 'actions' })[0].id, 'cmd:quick-tab');
   assert.equal(rankPalette(learnedState([]), 'new', { ...palette, site: 'actions' })[0].id, 'cmd:new-window');
   // The view model draws it so (no badge: no visual change).
-  const vm = buildViewModel({ state: s, ui: { windowId: W, tabId: 11, palette: { open: true, query: 'do' } }, platform: { browser: 'safari', os: 'mac' } } as never);
-  assert.equal(vm.palette.rows[0].id, 'pin:pc');
+  const vm = buildViewModel({ state: s, ui: { windowId: W, tabId: 11, palette: { open: true, query: 'wo' } }, platform: { browser: 'safari', os: 'mac' } } as never);
+  assert.equal(vm.palette.rows[0].id, 'pin:pw');
 });
 
 test('Settings: "Clear what the command bar learned" in Margin.app\'s window, asking the core to forget', () => {
   const field = (features: object) => settingsFields({}, features).find((f) => f.id === 'forgetPalette');
   const f = field({ appSearch: true })!;
-  assert.deepEqual([f.isButton, f.label], [true, 'Clear what the command bar learned']);
+  assert.deepEqual([f.isButton, f.title, f.label], [true, 'What the command bar learned', 'Clear What It Learned']);
   assert.match(f.status, /on this computer only/);
   assert.deepEqual(runField(f), { type: 'paletteForget', payload: {} });
   assert.equal(field({}), undefined, 'not over a browser: nothing learned there');
@@ -91,7 +92,7 @@ test('the app host tells the core a pick (palettePicked), only in Margin\'s own 
     const posts: Record<string, any>[] = [];
     const post = async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return JSON.stringify({ ok: true, result: true }); };
     const stored = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true });
-    const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null, ...(appWindow ? { host: 'app-window' } : {}) };
+    const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored, windows: [], theme: null, ...(appWindow ? { host: 'app-window' } : {}) };
     return { host: createAppHost({ hello, post }), posts };
   };
   const { host, posts } = make(true);

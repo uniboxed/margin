@@ -432,9 +432,10 @@ const REPAIR_RETRY_MS = [350, 1200, 3000];
 const REPAIR_AT_ONCE = 2;
 const GIVE_WAY_POLL_MS = 50;
 let repairOpenTabs: Promise<void> | null = null;
-export function injectIntoOpenTabs({ retry = true }: { retry?: boolean } = {}) {
+type IncludeWindow = (windowId: number) => boolean;
+export function injectIntoOpenTabs({ retry = true, includeWindow }: { retry?: boolean, includeWindow?: IncludeWindow } = {}) {
   if (!repairOpenTabs) {
-    repairOpenTabs = runOpenTabRepair(retry).finally(() => { repairOpenTabs = null; });
+    repairOpenTabs = runOpenTabRepair(retry, includeWindow).finally(() => { repairOpenTabs = null; });
   }
   return repairOpenTabs;
 }
@@ -443,7 +444,7 @@ async function giveWay() {
   while (switchUnderWay() && Date.now() < until) await new Promise<any>((resolve) => setTimeout(resolve, GIVE_WAY_POLL_MS));
 }
 
-async function runOpenTabRepair(retry: boolean) {
+async function runOpenTabRepair(retry: boolean, includeWindow?: IncludeWindow) {
   // The sidebar's entry, whatever the build named its file.
   const files = api.runtime.getManifest().content_scripts?.find((c: { world?: string, js?: string[] }) => c.world !== 'MAIN')?.js;
   if (!files?.length || !api.scripting?.executeScript) return;
@@ -459,7 +460,8 @@ async function runOpenTabRepair(retry: boolean) {
       gaveWay += Date.now() - from;
     };
     await yielded();
-    const tabs = await api.tabs.query({}).catch((): BrowserTab[] => []);
+    const all = await api.tabs.query({}).catch((): BrowserTab[] => []);
+    const tabs = includeWindow ? all.filter((tab) => includeWindow(tab.windowId)) : all;
     const left = tabs.filter((tab) => !checkedCurrent.has(tab.id) && !noPageFound.has(tab.id)).sort((a, b) => Number(!!b.active) - Number(!!a.active));
     // The tabs this pass asked, and found with no page (its line in Margin.app's log).
     const counts = { asked: 0, noPage: 0 };
@@ -486,7 +488,7 @@ async function runOpenTabRepair(retry: boolean) {
     await Promise.all(Array.from({ length: REPAIR_AT_ONCE }, async () => {
       for (let tab = left.shift(); tab; tab = left.shift()) {
         await yielded();
-        await one(tab);
+        if (!includeWindow || includeWindow(tab.windowId)) await one(tab);
       }
     }));
     appLog(`the open-tab repair, pass ${pass}: ${tabs.length} tabs, ${counts.asked} asked, ${counts.noPage} with no page, ${Date.now() - passStart} ms (${gaveWay} ms giving way to switches)`);

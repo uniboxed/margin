@@ -1,0 +1,29 @@
+/* The page's bar: the plate under the sign, the map's paper: what's on the page itself. */
+.arcadia.crowd m-page-toolbar { --m-toolbar-background: light-dark(#ffffff, #20252c); --m-toolbar-color: light-dark(#14171b, #f1f2ef); border-radius: 0; border-bottom-color: var(--k-line); font: 500 14px/20px var(--k-font); }
+:where(.crowd) m-page-toolbar button, .arcadia:where(.crowd) m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 32px; height: 28px; border-radius: var(--k-r-field); }
+.arcadia:where(.crowd).look m-page-toolbar button svg.k-i { width: 17px; height: 17px; }
+.arcadia:where(.crowd) m-page-toolbar button:enabled:is(:hover, [aria-expanded=true]) { background: light-dark(#14171b, #f4f5f2); color: light-dark(#ffffff, #14171b); }
+.arcadia:where(.crowd) m-page-toolbar button:enabled:is(:active, [aria-busy=true]) { background: light-dark(#4b535e, #c9ccc7); color: light-dark(#ffffff, #14171b); }
+.arcadia:where(.crowd) m-page-toolbar button:focus-visible { outline: 2px solid var(--t-focus); outline-offset: -2px; }
+.arcadia:where(.crowd) m-page-toolbar button:disabled { opacity: 0.4; }
+[m-page-toolbar=compact]:where(.crowd) m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 26px; }
+:where(.crowd) m-page-toolbar .m-tool-stop { position: absolute; }
+:where(.crowd) m-page-toolbar:not([m-loading]) .m-tool-stop, :where(.crowd) m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+:where(.crowd).look m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+:where(.crowd).look m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+.arcadia:where(.crowd) m-page-toolbar button.m-tool-url:enabled { background: none; color: inherit; font: 600 15px/20px var(--k-font); }
+.arcadia:where(.crowd) m-page-toolbar button.m-tool-url:enabled:hover { background: light-dark(#eceeea, #2f353d); }
+/* A page being built: works: a yellow and black edge over its tools. */
+:where(.crowd) m-page-toolbar[m-developer] { background: repeating-linear-gradient(-45deg, #14171b 0 7px, var(--t-out) 7px 14px) 0 100% / 100% 4px no-repeat, light-dark(#ffffff, #20252c); }
+.arcadia:where(.crowd) m-page-toolbar[m-developer] button[data-tool="controls"]:not(:hover, :active, [aria-expanded=true]) { color: var(--t-word); }
+:where(.crowd) m-page-toolbar[m-developer] .m-tool-url { box-shadow: none; font: 600 14px/20px var(--k-font); }
+
+/* The bar over a hosted window's own top band. */
+.arcadia:where(.crowd) m-chrome { font: 500 14px/20px var(--k-font); }
+.arcadia:where(.crowd) m-chrome-bar { gap: 14px; padding: 0 12px; border-bottom: 1px solid var(--k-line); border-radius: 0; background: light-dark(#ffffff, #20252c); color: var(--k-fg); }
+.arcadia:where(.crowd) m-chrome-title { font-weight: 600; }
+.arcadia:where(.crowd) m-chrome-host { color: var(--k-muted); opacity: 1; }
+.arcadia:where(.crowd)[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
+@media (prefers-reduced-motion: reduce) { :where(.crowd) m-page-toolbar * { transition: none !important; animation: none !important; } }
+/* (As wide as Copy, which hangs off its left: the address itself is in the middle.) */
+.arcadia.crowd[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -32px; }

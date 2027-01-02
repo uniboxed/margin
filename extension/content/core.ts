@@ -19,9 +19,11 @@ import { startPageScale } from './page-scale.ts';
 import { startMedia } from './media.ts';
 import { createPipSource } from './pip.ts';
 import { readPageColor } from './page-color.ts';
+import { watchToolbarTint } from './toolbar-tint.ts';
+import { watchTabHistory } from './tab-history.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek, startQuickKeys } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
-import { fromStorage, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
+import { fromStorage, MOUSE_WHEEL, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
 import { APP_LINK_KEY, appDraws, drawsWindow } from '../shared/app-link.ts';
 import type { MessageType, Request, Result } from '../../types/margin';
 
@@ -31,6 +33,9 @@ export function startCore() {
   // Load timing, in ms since navigation start (see logTiming below).
   const timing: { injected: number, storage?: number, rendered?: number } = { injected: Math.round(performance.now()) };
   if (location.href.startsWith(api.runtime.getURL(''))) return false;
+  // A page in a private window: nothing of Margin's runs in it, and nothing of it is told. (Where the browser doesn't say so
+  // here, the background's hello does: `apart`, below.)
+  if (api.extension?.inIncognitoContext === true) return false;
 
   const Margin = (globalThis.Margin ??= {});
   // Already running in this page: WebKit runs the content scripts again in
@@ -56,7 +61,8 @@ export function startCore() {
   // this window. Known from storage (appLink, in the page's first read), then
   // from the background (hello, its `appDrawn` messages, appLink's change events).
   let appLink: any; // undefined until the first read
-  const appUi = () => appDraws(appLink);
+  let apart = false; // a private window's page (hello's `private`): Margin isn't there, whatever its link says later
+  const appUi = () => !apart && appDraws(appLink);
   // This page's tab and window, as its background (hello) and the state say.
   let tabId: number | null = null;
   let helloWindowId: number | null = null;
@@ -66,7 +72,7 @@ export function startCore() {
   // the page is as it is without Margin (DECISIONS.md "Nothing outside Margin's windows"): no keys taken, no gesture
   // guarded or made, no ⌘T; only what it tells the background (its loads, icon, media, scroll) goes on.
   function marginHere() {
-    return !dormant && appLink !== undefined && drawsWindow(appLink, windowId ?? helloWindowId);
+    return !dormant && !apart && appLink !== undefined && drawsWindow(appLink, windowId ?? helloWindowId);
   }
 
   // If the background was unloaded and the first message doesn't wake it in
@@ -93,7 +99,7 @@ export function startCore() {
     // id away, and sendMessage throws "Extension context invalidated"): a
     // new copy has the page now, this one stays quiet. So does one a newer
     // copy replaced.
-    if (!api.runtime?.id || dormant) return;
+    if (!api.runtime?.id || dormant || apart) return;
     // A request naming a tab also says the tab's address and place, so the
     // background finds it even if its id is from before (background/tabs.ts
     // resolveTab), and trusts the id only if they're its own. Not for this
@@ -116,7 +122,7 @@ export function startCore() {
       // Never waited on forever: in WebKit a copy left from before Margin
       // was updated sends into nothing, and the message neither arrives nor
       // fails.
-      const reply = api.runtime.sendMessage({ type, ...payload });
+      const reply = api.runtime.sendMessage({ ...payload, type }); // (its name last: no field of the payload's is ever taken for it)
       const res = await Promise.race([
         reply,
         new Promise<any>((_, reject) => { timer = setTimeout(() => reject(new Error(NO_ANSWER)), waitMs); }),
@@ -143,14 +149,10 @@ export function startCore() {
   // Each part reads what it shares through `page`.
 
   let state: import('../../types/margin').State | null = null;
-  // Chrome, "only in full screen" (setting fullscreenOnly, on by default):
-  // in a window that isn't full screen Margin stays out of the way (no keys,
-  // no gestures). Whether the window is in full screen comes from the background
-  // (`hello`, `windowState`), not the page's size; null until it says.
-  const fullscreenOnly = () => !!capabilities?.marginFullscreen && state?.settings?.fullscreenOnly !== false;
-  let fullscreen: boolean | null = null;
-  const active = () => !retired() && (!fullscreenOnly() || fullscreen === true);
-  Margin.content.active = active; // (whether this copy acts here: it hasn't stood back; Chrome: in full screen)
+  // (Whether this copy acts here: it hasn't stood back. Where Margin acts is a window Margin.app draws, `marginHere`;
+  // Chrome's "only in full screen" went with the hosted design: decisions/2026-12-18-chromium-old-fullscreen-removed.md.)
+  const active = () => !retired();
+  Margin.content.active = active;
 
   const page = {
     api, marks, send,
@@ -166,21 +168,6 @@ export function startCore() {
 
   const trackpad = startTrackpad(page);
   // (Next and previous tab and space are Margin.app's keys: a page takes none.)
-  // Going in or out of full screen (Chrome): Margin's keys and gestures come, or go.
-  // The background tells the window's pages; a resize, or coming back to a
-  // tab (moved to another window meanwhile), asks again.
-  function setFullscreen(value: boolean) {
-    if (fullscreen === value) return;
-    fullscreen = value;
-    render();
-  }
-  let recheck: Timer | null = null;
-  const checkFullscreen = () => {
-    if (!capabilities?.marginFullscreen) return;
-    clearTimeout(recheck);
-    recheck = setTimeout(() => send('windowState').then((res) => res && setFullscreen(res.fullscreen)), 200);
-  };
-  addEventListener('resize', checkFullscreen);
   // What the background says of the link, and of what the app draws.
   const appKey = (l: any) => JSON.stringify([l?.state ?? null, l?.drawn ?? null]);
   // What the log last said of the app here, said again as it changes (the window known later too).
@@ -200,6 +187,10 @@ export function startCore() {
   function updateBoost() {
     applyBoost(active() && marginHere() ? state?.settings?.siteBoosts : undefined);
   }
+  const updateTint = capabilities?.toolbarTint
+    ? watchToolbarTint(marginHere, (url, color, spot, pictured) => send('toolbarTint', { url, color, ...(spot ? { spot } : {}), ...(pictured ? { pictured } : {}) })) : null;
+  // (Its place in the tab's history, whether or not the app shows it yet: a tab's first pages count too.)
+  const updateHistory = watchTabHistory((seen) => send('pageHistory', seen, false));
   function setAppLink(next: any) { // (storage's appLink: shared/app-link.ts)
     const value = next && typeof next === 'object' ? next : { state: 'off' };
     if (value.state === 'linked' && value.epoch != null && value.epoch !== linkedEpoch) {
@@ -212,6 +203,8 @@ export function startCore() {
     mark(marks, 'app', String(appLink.state ?? 'off')); // test/debug hook
     sayApp();
     updateBoost();
+    updateTint?.();
+    updateHistory();
     trackpad.update(); // (the gestures follow whether Margin acts here: marginHere)
   }
   Margin.content.appDraws = () => appUi();
@@ -270,6 +263,7 @@ export function startCore() {
   function standDown() {
     if (dormant) return;
     dormant = true;
+    updateTint?.();
     console.info('[margin] a newer copy of Margin runs here: this one stays out of the way');
     updateBoost();
     trackpad.update();
@@ -285,7 +279,6 @@ export function startCore() {
     if (changedWhileHidden && state) render();
     changedWhileHidden = false;
     void refresh();
-    checkFullscreen();
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') shown(); });
   addEventListener('pageshow', (event) => event.persisted && shown());
@@ -294,7 +287,6 @@ export function startCore() {
   let firstRender = true; // until the page first takes the state
   function render() {
     if (!state) return;
-    if (fullscreenOnly() && fullscreen === null) return; // until the background says (above)
     // Known tab → its window. Until the background answers `hello`, guess.
     windowId = state.tabs?.[tabId as number]?.windowId ?? helloWindowId ?? V.guessWindow(state, location.href);
     updateBoost();
@@ -391,7 +383,8 @@ export function startCore() {
     if ('owner' in changes || 'openTabs' in changes) ownerSeen(next.owner, next.openTabsBy);
     // The trackpad's listeners follow the settings now: a swipe right after
     // this page is shown is already guarded.
-    if ('settings' in changes) { updateBoost(); trackpad.update(); }
+    if ('settings' in changes) updateBoost();
+    if ('settings' in changes || MOUSE_WHEEL in changes) trackpad.update();
   };
   api.storage.onChanged.addListener(onStorageChanged);
 
@@ -410,10 +403,28 @@ export function startCore() {
   if (document.readyState === 'complete') setTimeout(logTiming);
   else addEventListener('load', () => setTimeout(logTiming), { once: true });
   void refresh();
-  send('hello').then((ctx) => {
+  // Which tab and window this page is, asked as it starts and again after its background started again (relinked,
+  // below): Safari numbers every tab and window anew then, and a page holding the old ones takes its window for one
+  // Margin.app doesn't draw (no preview's Shift-click, no keys) or, through the stored tabs, another tab's.
+  // (Not answered: the background is starting again, and a page that began just then would never know its window. Asked
+  // again a few times, further apart.)
+  let unanswered = 0;
+  const greet = (): Promise<void> => send('hello').then((ctx) => {
     if (dormant) return;
-    if (!ctx) return setFullscreen(false); // no background: as if in a window, until a resize asks again
+    if (!ctx) {
+      if (++unanswered <= 4) setTimeout(() => { if (!dormant) void greet(); }, 500 * 2 ** unanswered);
+      return render(); // no background: what the state says
+    }
+    if (unanswered) updateHistory(); // (lost with it)
+    unanswered = 0;
     helloAnswered = true;
+    if ((ctx as { private?: boolean }).private === true) {
+      apart = true;
+      updateBoost();
+      updateTint?.();
+      trackpad.update();
+      return;
+    }
     tabId = ctx.tabId;
     Margin.content.instanceId = ctx.instanceId; // see background.ts injectIntoOpenTabs
     // Which copy's tab ids this page may trust: the stored ones are checked
@@ -423,7 +434,6 @@ export function startCore() {
       if (storageSeen) ownerSeen(storedOwner, storedTabsBy);
     }
     helloWindowId = ctx.windowId;
-    fullscreen = ctx.fullscreen;
     cardKeys.set((ctx as { card?: boolean }).card === true);
     quickId = typeof (ctx as { quickId?: unknown }).quickId === 'string' ? (ctx as { quickId: string }).quickId : null;
     quickKeys.set(quickId != null);
@@ -438,7 +448,9 @@ export function startCore() {
     pageScale.check();
     render(); // its window is known now
     reportColor(); // (and whether it's one Margin.app draws: below)
+    updateTint?.();
   });
+  void greet();
 
   // Safari gives extensions no favicons: tell the background which icon this
   // page uses (it fetches and stores it once per site). Again on load, for
@@ -512,8 +524,13 @@ export function startCore() {
       if (!dormant) void send('mediaState', report);
     },
   });
-  // (What it plays said again to a background that started again: the mini player's and picture in picture's.)
-  relinked = () => mediaWatcher.again();
+  // A background that started again: which tab and window this page is asked again (greet), and what it plays said
+  // again (the mini player's and picture in picture's).
+  relinked = () => {
+    void greet();
+    updateHistory(); // (said while the background was gone: lost)
+    mediaWatcher.again();
+  };
   // The preview's link clicks (content/peek.ts): only in a window Margin.app draws, never in a copy that stood back; the
   // card asked of the background (which asks the app: background/peek.ts), the link opening as it would have when
   // the app doesn't take it in time.
@@ -559,9 +576,13 @@ export function startCore() {
     // history entry), for the note on Safari's "New tabs open with"
     // (extension/engines/webkit/safari/newtab-hint.ts: Margin.app's overlay says it).
     if (message?.type === 'newtab-hint') return sendResponse({ fromNothing: !document.referrer && history.length === 1 });
-    if (message?.type === 'windowState') return setFullscreen(!!message.fullscreen);
     // This page's tab in the card's window of Margin.app's Peek, or out of it (background/hosted.ts).
-    if (message?.type === 'cardWindow' && typeof message.on === 'boolean') return cardKeys.set(message.on);
+    if (message?.type === 'cardWindow' && typeof message.on === 'boolean') {
+      cardKeys.set(message.on);
+      // (An item's tab now: its colour and its place, refused while it was the card's, said again.)
+      if (!message.on) { updateTint?.(); updateHistory(); }
+      return;
+    }
     // This page's tab a quick window's, or not any more (background/quick.ts).
     if (message?.type === 'quickWindow') { quickId = typeof message.quickId === 'string' ? message.quickId : null; return quickKeys.set(quickId != null); }
     // ...and which one, asked by the toolbar button's press after the copy's background started again.
@@ -582,6 +603,11 @@ export function startCore() {
     // Whether Margin.app draws over this window, as it changes (background.ts appLink.onDrawn).
     if (message?.type === 'appDrawn' && Number.isInteger(message.windowId) && typeof message.drawn === 'boolean') {
       if (!appLink) return;
+      // (Said to the tab in front of that window: this page's window, though the page held another number for it.)
+      if (helloWindowId !== message.windowId) {
+        helloWindowId = message.windowId;
+        render();
+      }
       setAppLink({ ...appLink, drawn: { ...(appLink.drawn ?? {}), [message.windowId]: message.drawn } });
     }
   };

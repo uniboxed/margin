@@ -1,4 +1,5 @@
-//! The reconciler (HostReconciler.swift; docs/HOSTING-CORE.md, principle 4): what each hosted app should be
+//! The reconciler of Margin for Windows (docs/HOSTING-CORE.md, principle 4; from the Mac's HostReconciler.swift, gone
+//! since 2026-12-23: decisions/2026-12-23-own-desktop.md): what each hosted app should be
 //! (`Desired`), what Margin sees of it now (`Situation`), and the corrections from a fixed menu that bring the one to
 //! the other, most urgent first. Pure: `step` is a function of the two. The caller applies the first, one at a time,
 //! with a budget per app per show, and asks again. No bundle id anywhere.
@@ -6,7 +7,7 @@
 //! The menu (each idempotent: asked again, it does nothing more than once):
 //!   launch, reopen, unhide, wait, placeFromOwnSpace, outThenAsk, askFullScreen, frameWindow, putBack,
 //!   bringForward (activate, then reopen), closeItem, placeAgain, sizeTile, adopt, closeLeftover, parkLeftover,
-//!   parkStrip, putAway, parkAgain, fallback. See HostReconciler.swift's header for each one's meaning.
+//!   parkStrip, putAway, parkAgain, fallback. Each one's meaning at length: that file's header, in git before then.
 
 use std::collections::BTreeMap;
 
@@ -237,6 +238,8 @@ pub struct Situation {
     pub window: Option<i64>,
     pub window_gone: bool,
     pub gone_for: Option<f64>,
+    /// A fixed-size launcher can close before the project it chose has a window.
+    pub fixed_launcher: bool,
     /// It was shown this show and is being placed again (its phase `preparing` again: the Mac's re-placements into full
     /// screen): its window going is the person's close, as when shown (grace, then its item closed), never a reopen.
     pub was_shown: bool,
@@ -279,6 +282,7 @@ impl Default for Situation {
             window: None,
             window_gone: false,
             gone_for: None,
+            fixed_launcher: false,
             was_shown: false,
             place: WindowPlace::Unread,
             on_screen: None,
@@ -403,6 +407,7 @@ impl Situation {
 pub const OFF_SCREEN_AFTER: u32 = 2;
 /// How long a shown window that went is given for its app to show another main window before its item is closed.
 pub const GONE_GRACE: f64 = 1.0;
+pub const LAUNCHER_GRACE: f64 = 3.0;
 /// Reads in a row a parked window has to be seen on screen before it's parked again (a stray).
 pub const STRAY_AFTER: u32 = 2;
 /// Reads in a row a shown member has to be off the page area before it's placed again.
@@ -467,7 +472,8 @@ pub fn step(s: &Situation, d: Desired) -> Vec<Correction> {
                 return out;
             }
         }
-        if s.gone_for.unwrap_or(0.0) < GONE_GRACE {
+        let grace = if s.fixed_launcher { LAUNCHER_GRACE } else { GONE_GRACE };
+        if s.gone_for.unwrap_or(0.0) < grace {
             return vec![Correction::Wait {
                 why: "its window went: another main window of its app's waited for".into(),
             }];

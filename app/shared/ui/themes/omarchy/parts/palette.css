@@ -1,0 +1,66 @@
+/* The layer starts at the sidebar's edge, which stays the person's; the page behind gets half the ground's color. */
+:where(.omarchy) .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
+:where(.omarchy) .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
+.arcadia:where(.omarchy):not(.newtab) .palette-layer .backdrop::before { content: ""; position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: max(0px, calc(var(--card-left) - var(--layer-left))); background: color-mix(in srgb, var(--o-bg) 50%, transparent); }
+.arcadia.omarchy[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--panel-x) - var(--o-out) + var(--width) - var(--frame-inset)); } /* (Its tile is the gap narrower.) */
+.arcadia:where(.omarchy)[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.arcadia:where(.omarchy)[data-side="right"]:not(.newtab) .palette-layer .backdrop::before { left: var(--card-far); right: max(0px, calc(var(--card-left) - var(--layer-left))); }
+
+/* 644 wide, 20 inside, six rows; as high above the middle as it'd need for all of them, so it grows down and never jumps. */
+:where(.omarchy) .palette { --rows: 6; position: absolute; top: max(8px, calc(50% - 187px)); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: flex; flex-direction: column; width: min(644px, calc(100% + var(--layer-left) - 24px)); max-height: calc(100% - max(8px, calc(50% - 187px)) - 8px); padding: 18px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font: 400 16px/22px var(--k-font); direction: ltr; user-select: none; -webkit-font-smoothing: antialiased; }
+.arcadia:where(.omarchy)[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+@media (max-height: 418px) { :where(.omarchy) .palette { --rows: 4; } }
+@media (max-height: 340px) { :where(.omarchy) .palette { --rows: 3; } }
+:where(.omarchy) .palette .search { flex: none; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 10px; }
+:where(.omarchy) .palette .field-icon { flex: none; width: 20px; height: 20px; }
+:where(.omarchy) .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--o-fg); caret-color: var(--o-accent); font: inherit; font-size: 18px; outline: none; }
+:where(.omarchy) .palette .query::placeholder { color: var(--o-muted); opacity: 1; }
+:where(.omarchy) .palette .query::selection { background: var(--o-press); color: var(--o-fg); }
+/* A site chosen to search: its name as a block in its own color; what Tab would do. */
+:where(.omarchy) .palette .site-pill { flex: none; display: flex; align-items: center; height: 26px; padding: 0 9px; background: var(--site); color: var(--site-ink, #fff); font-size: 13px; font-weight: 700; white-space: nowrap; }
+:where(.omarchy) .palette .site-hint { flex: none; display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 4px; color: var(--o-muted); font: inherit; font-size: 12px; white-space: nowrap; }
+:where(.omarchy) .palette .site-hint kbd { display: flex; align-items: center; height: 22px; padding: 0 7px; border: 1px solid var(--o-line); background: var(--o-fill); color: var(--o-fg); font: inherit; }
+:where(.omarchy) .palette .site-hint:hover { color: var(--o-fg); }
+:where(.omarchy) .palette .site-hint:focus-visible { outline: 1px solid var(--o-fg); }
+
+:where(.omarchy) .palette .results { box-sizing: border-box; max-height: calc(var(--rows) * 46px); margin-top: 10px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
+:where(.omarchy) .palette:not(:has(.result)) .results { display: none; }
+:where(.omarchy) .palette .result { position: relative; display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px; }
+:where(.omarchy) .palette .result-section { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 0 0 14px; color: var(--o-muted); font-size: 12px; }
+:where(.omarchy) .palette .result-section span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .palette .result-section::after { content: ""; flex: 1; min-width: 20px; height: 1px; background: var(--o-hair); }
+/* The pointer and the keys choose the same one row. */
+:where(.omarchy) .palette .result[aria-selected="true"] { background: var(--o-hover); color: var(--o-ink); }
+:where(.omarchy) .palette .result[aria-disabled="true"]:not([aria-selected="true"]):hover { background: var(--o-fill); }
+:where(.omarchy) .palette .result.empty { padding: 0 10px; color: var(--o-muted); }
+:where(.omarchy) .palette .result.disabled > * { opacity: 0.42; }
+:where(.omarchy) .palette .avatar { flex: none; width: 20px; height: 20px; }
+:where(.omarchy) .palette .avatar.app { width: 24px; height: 24px; margin: -2px; }
+:where(.omarchy) .palette .avatar.letter { font-size: 12px; }
+:where(.omarchy) .palette .avatar.emoji { display: grid; place-items: center; font-family: system-ui, sans-serif; font-size: 16px; }
+:where(.omarchy) .palette .avatar.search-glyph { display: grid; place-items: center; }
+.arcadia.omarchy .palette .search-glyph svg.k-i { width: 20px; height: 20px; stroke-width: 0; }
+:where(.omarchy) .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--o-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .palette .spacer { flex: 1 0 0; }
+:where(.omarchy) .palette .badge { flex: none; color: var(--o-muted); font-size: 12px; }
+:where(.omarchy) .palette [aria-selected="true"] :is(.badge, .detail, .cap) { color: inherit; }
+:where(.omarchy) .palette .go-button { flex: none; display: none; place-items: center; width: 24px; height: 24px; margin: 0 -6px 0 -4px; padding: 0; color: inherit; }
+:where(.omarchy) .palette :is(.result:hover, [aria-selected="true"]) .go-button { display: grid; }
+.arcadia.omarchy .palette .go-button svg.k-i { width: 14px; height: 14px; }
+:where(.omarchy) .palette .row-x:hover { background: var(--o-press); }
+/* One of Margin's commands: its line drawing in the text's color, its words, a space or a folder in a thin box, its key. */
+:where(.omarchy) .palette .cmd-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; }
+:where(.omarchy) .palette .cmd-icon img { width: 18px; height: 18px; opacity: 0.8; }
+@media (prefers-color-scheme: dark) { .arcadia:where(.omarchy):not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
+.arcadia:where(.omarchy)[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
+:where(.omarchy) .palette .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; white-space: nowrap; }
+:where(.omarchy) .palette .cmd-words { flex: none; }
+:where(.omarchy) .palette .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 7px; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--o-line); font-size: 13px; }
+:where(.omarchy) .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.omarchy) .palette .cmd-chip-icon { font-family: system-ui, sans-serif; flex: none; font-size: 12px; }
+:where(.omarchy) .palette .cmd-chip-dot { flex: none; width: 8px; height: 8px; background: var(--capsule, var(--o-muted)); }
+.arcadia.omarchy .palette .cmd-chip-folder.k-i { flex: none; width: 14px; height: 14px; color: var(--o-blue); }
+:where(.omarchy) .palette .keys { flex: none; display: flex; }
+:where(.omarchy) .palette .cap { color: var(--o-muted); font: 400 12px/20px var(--k-font); }
+:where(.omarchy) .palette .result svg { pointer-events: none; }

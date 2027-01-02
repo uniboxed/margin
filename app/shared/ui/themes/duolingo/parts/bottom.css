@@ -1,0 +1,57 @@
+/* The foot: its tab bar. A thick line over it, the signs large, the one in front in a pale blue box in a blue line. */
+/* (--n: 0 in a sidebar 200 across, 4px from 264 on. With five spaces and more the two ends give way: seven are 20px wide each in both.) */
+.duolingo .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); --end: calc(32px + var(--n)); --edge: calc(4px + var(--n) * 1.5); position: relative; flex: none; display: flex; align-items: center; gap: calc(2px + var(--n) * .5); box-sizing: border-box; height: 46px; margin: 0 calc(-1 * var(--pad)); padding: 2px var(--edge) 0; box-shadow: inset 0 2px 0 var(--k-clear, var(--swan)); }
+.duolingo .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(24px, (var(--width) - 200px) * .24 + 24px, 36px); --edge: clamp(3px, (var(--width) - 200px) * .06 + 3px, 10px); gap: 2px; }
+.duolingo .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 36px); --edge: clamp(0px, (var(--width) - 200px) / 8, 10px); gap: 0; }
+/* Seven spaces take every pixel at 200. With fewer, keep a little room at both ends. */
+.duolingo .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)):not(:has(.chip:nth-of-type(7))) { --edge: clamp(0px, (var(--width) - 180px) / 4, 10px); }
+.arcadia.duolingo .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) .bar-button.add { margin-inline: 0; }
+.duolingo .margin-sidebar .bar > .bar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--end); height: 38px; padding: 0; border-radius: var(--k-r); background: none; color: var(--muted); outline: none; }
+.duolingo .margin-sidebar .bar > .bar-button::before { content: none; }
+.duolingo .margin-sidebar .bar > .bar-button:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
+.duolingo .margin-sidebar .bar > .bar-button:active { background: var(--press); transform: translateY(2px); }
+.duolingo .margin-sidebar :is(.bar > .bar-button, .chip):focus-visible { outline: 3px solid var(--key); outline-offset: -2px; }
+.arcadia.duolingo .margin-sidebar .bar .bar-button svg.k-i { width: min(26px, 100% - 3px); height: 26px; opacity: 1; transform: none; transition: none; }
+.arcadia.duolingo .margin-sidebar .bar .bar-button.add { width: min(var(--end), 30px + var(--n)); height: 32px; margin: 0 calc(1px + var(--n) * .25) 4px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: light-dark(#58a700, #93d333); }
+.arcadia.duolingo .margin-sidebar .bar .bar-button.add:is(:hover, [aria-expanded="true"]) { background: var(--polar); }
+.arcadia.duolingo .margin-sidebar .bar .bar-button.add:is(:active, [aria-expanded="true"]) { box-shadow: inset 0 0 0 2px var(--swan); transform: translateY(2px); }
+.arcadia.duolingo .margin-sidebar .bar .bar-button.add svg.k-i { width: 18px; height: 18px; }
+/* What's coming in: its glossy bar, under the chest. */
+.duolingo .receiving { position: absolute; left: 4px; right: 4px; bottom: -2px; height: 8px; overflow: hidden; border-radius: 4px; background: var(--swan); box-shadow: 0 0 0 2px var(--snow); }
+.duolingo .receiving::before { content: ""; position: absolute; inset: 0; border-radius: 4px; background: var(--macaw); transform: translateX(calc((var(--received, 0) - 1) * 100%)); }
+.duolingo .receiving.unsure::before { transform: translateX(-50%); }
+
+.duolingo .margin-sidebar .spaces { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--n) * .25); height: 100%; }
+.duolingo .margin-sidebar .chip { flex: 0 1 40px; display: grid; grid-template-columns: 100%; place-items: center; min-width: 20px; height: 36px; margin: 0; padding: 0; border-radius: var(--k-r); font-size: 18px; line-height: 1; outline: none; }
+.duolingo .margin-sidebar .chip.active { min-width: calc(20px + var(--n) * 4); }
+.duolingo .margin-sidebar .bar.asking .chip.active { min-width: 20px; }
+@container (max-width: 184px) { .duolingo .margin-sidebar .spaces:has(.chip:nth-of-type(5)) .chip { font-size: 14px; } }
+.duolingo .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip { font-size: 14px; }
+.duolingo .margin-sidebar .chip-face { position: relative; display: grid; grid-template-columns: 100%; place-items: center; overflow: clip; box-sizing: border-box; width: 100%; height: 100%; border-radius: inherit; }
+.duolingo .margin-sidebar .chip-face::before, .duolingo .margin-sidebar .chip-face::after { content: none; }
+/* (Its sign with a hair of the ink round it, so a pale one, ✨, reads on a light foot.) */
+.duolingo .margin-sidebar .chip-icon { position: relative; display: block; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.duolingo .margin-sidebar .chip:not(.active):hover .chip-face { background: var(--hover); }
+.duolingo .margin-sidebar .chip:active .chip-face { transform: translateY(2px); }
+.duolingo .margin-sidebar .chip.active .chip-face { background: var(--pick); box-shadow: inset 0 0 0 2px var(--pick-line); }
+/* (No sign of its own: a coin in its color.) */
+.duolingo .margin-sidebar .chip.iconless .chip-icon { width: min(18px, 100%); height: 16px; margin-bottom: 3px; overflow: hidden; border-radius: 50%; background: var(--chip-color, var(--space-color)); box-shadow: 0 3px 0 color-mix(in srgb, var(--chip-color, var(--space-color)) 78%, #000000), 0 1.5px 0 1.5px color-mix(in srgb, var(--k-fg) 80%, transparent); text-indent: 99px; }
+.duolingo .margin-sidebar .chip.m-drop-into .chip-face { background: var(--pick); box-shadow: inset 0 0 0 3px var(--accent); }
+.duolingo .margin-sidebar .spaces .chip.making { pointer-events: none; }
+.duolingo .margin-sidebar .spaces[m-crowded] .chip.active { margin: 0 1px; }
+.duolingo .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; flex: 1 1 11px; max-width: 30px; }
+.duolingo .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 6 36px; min-width: 30px; max-width: 36px; }
+.duolingo .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { width: min(10px, 100% - 1.5px); height: auto; aspect-ratio: 10 / 9; margin-bottom: 2px; overflow: hidden; border-radius: 50%; background: var(--chip-color, var(--hare)); box-shadow: 0 2px 0 color-mix(in srgb, var(--chip-color, var(--hare)) 78%, #000000); text-indent: 99px; }
+.duolingo[m-starting] .spaces::before { content: ""; width: 42px; height: 42px; border-radius: 12px; background: var(--polar); }
+
+/* A space's name over the row, in the middle of the foot. */
+.duolingo .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: calc(100% + 8px); display: none; align-items: center; gap: 8px; box-sizing: border-box; width: fit-content; margin: 0 auto; max-width: calc(100% - 20px); height: 38px; padding: 0 12px; border: 2px solid var(--swan); border-radius: 12px; background: var(--snow); color: var(--k-fg); font-size: 15px; font-weight: 800; line-height: 20px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.duolingo .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.duolingo .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 120px; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; }
+.duolingo .margin-sidebar .tip-keys { display: flex; gap: 3px; }
+.duolingo .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box; border: 2px solid var(--swan); border-radius: 7px; color: var(--k-muted); font-size: 12px; line-height: 16px; }
+@container (max-width: 200px) {
+  .duolingo .margin-sidebar .chip-tip { left: 6px; right: 6px; max-width: calc(100% - 12px); padding-inline: 8px; gap: 4px; font-size: 14px; }
+  .duolingo .margin-sidebar .tip-profile { display: none; }
+}
+.duolingo .margin-sidebar .chip[m-hover-hint] .chip-tip { display: flex; visibility: inherit; animation: duolingo-shown 1ms linear 470ms backwards; }

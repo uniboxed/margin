@@ -1,8 +1,8 @@
 # While an item opens, the ground under the page area is its loader's colour, not the frame's (`fix/loader-ground`, 2026-12-09)
 
-2026-12-09. Tirth's recording (a swipe from a Neubrutalism space hosting Notes to a Pixel space whose Safari tab was
+Seen 2026-12-09 (a swipe from a Neubrutalism space hosting Notes to a Pixel space whose Safari tab was
 still opening, ripple): as the swipe landed, the page card went black for two frames, then the cream card, then the
-effect. He took it for the switch spilling its ground.
+effect. It looked like the switch spilling its ground.
 
 What it was: as the page leaves `shown` for `loading`, Margin.app closes the hole at once (so whatever the engine does
 next is behind it) and fills the page area with the ground's colour (`MarginWindowController.placeHole`: no hole, the

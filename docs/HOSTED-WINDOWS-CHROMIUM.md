@@ -1,7 +1,17 @@
 # Chrome, Edge and Windows on the hosted design (plan, 2026-11-22)
 
-Asked by Tirth on 2026-11-22: Chrome and Edge hosted exactly as Safari is on the Mac, on the Mac and on Windows, and the
-Windows shell on the hosted design, "properly, without mistakes", with no rise in CPU or memory and no loss of speed.
+**On the Mac since 2026-12-23** (`docs/WINDOWED-HOSTING.md`, `decisions/2026-12-23-mac-chromium-popups.md`): apps and pages are
+ordinary windows on a Desktop of Margin's own, and a page of Chrome's, Edge's, Brave's or Firefox's is a popup window, as on
+Windows. §3.3 is history there, and so is "Not started: step 7" in §12.
+
+**On Windows built, 2026-11-30 to 12-03** (§12): `app/platforms/windows/README.md` says how it works today,
+`docs/windows/UNVERIFIED.md` what a PC has shown. Part B holds but for what the build decided otherwise: a browser's pages take
+the covered route, never the framed one (§4.4), the library's rules are margin-core's, no JavaScript runner (§4.5, §9), and
+§5's "wake counter" was never made; `margin.log` in §5 is `hosted.log`. §5's budgets are what the end-to-end checks'
+`--budgets` holds Margin to. §1 is the state of 2026-11-22: the overlay parts it names are gone.
+
+Asked for on 2026-11-22: Chrome and Edge hosted exactly as Safari is on the Mac, on the Mac and on Windows, and the
+Windows shell on the hosted design, with no rise in CPU or memory and no loss of speed.
 The Mac's hosted design is docs/MARGIN-APP.md, its core docs/HOSTING-CORE.md and docs/ARCHITECTURE-PLAN.md (the core
 decides **what**, each OS's adapter decides **how**), split view and the preview card docs/PEEK-SPLIT.md.
 
@@ -18,7 +28,7 @@ real window behind an item), **park** (a host out of sight, kept), **give back**
 | Library targets | Already browser-generic: `app/shared/library/library.ts` takes `browser` `safari`, `chrome`, `edge` on spaces and web targets, and `importValues` imports Chrome's and Edge's sets with their own targets. On the Mac the import runs **once** (`imports.done`): a Chrome profile first synced after it is never imported. |
 | The copy's helper | `hosted.ts` is written against a tabs API stand-in and uses only `tabs.get/query/create/update/move/remove/sendMessage/captureVisibleTab`, all of which Chromium has. It is wired for every engine (handlers.ts, `APP_REQUESTS` in link.ts): a linked Chrome copy already answers `hostShow`. |
 | Windows shell | The **old design**: margin-core's `shell` (overlay era) draws one overlay per Chrome/Edge window (`overlay.rs`, `planner.rs`, `binder.rs`, `passthrough.rs`), each profile's copy owning its own spaces. `hosting.rs` (2026-11-18) is margin-core's driver with window-mode calls, compile- and unit-checked, not wired. |
-| margin-core `host` | Layout, kinds, choice, reconciler, guard, causes, routes, schedule, front, driver (`HostAdapter`), the JSON API. OS-neutral, tested. The Mac's session (`HostedSession.swift`: library item ↔ hosted windows, layouts and splits, the card, page states, holes, pass-through) is still Swift; it is being moved into margin-core now (the parent work, its steps 2–3). |
+| margin-core `host` | Layout, kinds, choice, reconciler, guard, routes, front, driver (`HostAdapter`), the JSON API. OS-neutral, tested. The Mac's session (`HostedSession.swift`: library item ↔ hosted windows, layouts and splits, the card, page states, holes, pass-through) is still Swift; it is being moved into margin-core now (the parent work, its steps 2–3). |
 
 **Found broken (not fixed here, listed for whoever picks it up):**
 - The Windows shell speaks protocol the extension and page dropped on 2026-11-17 (DECISIONS.md "Hosted only: the
@@ -106,6 +116,7 @@ What a Chromium copy needs beyond what it already does:
    push, the session's to turn into an item: `addItem` after its opener, shown). Popups (`window.open` with features)
    come as windows of type `popup`: left as the browser's (an owned-looking window over the page area: §4.3.4).
    **Built (2026-12-01, feat/new-tab-items):** the copy sees it by `webNavigation.onCreatedNavigationTarget` (its `sourceTabId`; Chromium puts the tab in a normal window, never the popup); the core makes the item below its opener, shown, or opened parked for a background click; a page's sized popup (window type `popup`) is left.
+   **On the Mac since 2026-12-27** the page opens it as a popup from the start, and no ordinary window is made (decisions/2026-12-27-a-pages-new-tab-in-chromium.md); on Windows as before.
 
 Kept exactly as it is for Safari: every hosted.ts behaviour and its tests (`tests/hosted-tabs.test.ts`,
 `tests/peek-card.test.ts`, `tests/split-view.test.ts`, the WebKit host's scenarios). A change to shared code is
@@ -159,9 +170,9 @@ overlay path stays until the hosted path is used daily, then goes (step 9).
   transparent background (`WS_EX_NOREDIRECTIONBITMAP`, as the overlays), loading `dist/app/overlay.html` with the
   hello's `host: 'app-window'`. The page is the Mac's page: the same `extension/ui` and `app/shared/host/overlay.ts`;
   the bridge is WebView2's (`ui/overlay-bridge.ts`).
-- **The theme's buttons and drag regions** (`chrome` op, `chromeRects`): `WM_NCHITTEST` answers `HTCAPTION` over a drag
-  region, `HTMINBUTTON`/`HTMAXBUTTON`/`HTCLOSE` over the theme's buttons (Windows 11's snap layouts show on
-  `HTMAXBUTTON`), the resize edges' `HT*` within 8 px (scaled) of an edge, `HTCLIENT` elsewhere. Pure function of the
+- **The theme's drag regions** (`chrome` op, `chromeRects`): `WM_NCHITTEST` answers `HTCAPTION` over a drag region (the
+  window's buttons are the theme's own since 2026-12-28, pressed in the page: `perform`'s `window.close`, `window.minimize`,
+  `window.fullscreen`; a page that still says their box has it taken in thirds as before), the resize edges' `HT*` within 8 px (scaled) of an edge, `HTCLIENT` elsewhere. Pure function of the
   rects and the point (`chrome_hit`, unit-tested).
 - **Windowed, maximized, full screen:** windowed and maximized are Windows' own (the maximized client area within the
   monitor's work area: `WM_GETMINMAXINFO`'s, and the 8 px overhang removed in `WM_NCCALCSIZE`); full screen is a
@@ -193,7 +204,7 @@ overlay path stays until the hosted path is used daily, then goes (step 9).
   window (the sidebar, the frame) or under the pane beside it: the hole stays the pane. Windows has no tiles; a window
   past the monitor's edge is drawn clipped by the monitor, as on the Mac (to check on a PC: a window partly on a second
   monitor shows there; the hole's region still clips nothing of the other monitor, so a cut pane on a monitor's edge
-  next to another monitor is held within the monitor: `layout::within`).
+  next to another monitor is held within the monitor).
 
 ### 4.3 Hosting another app's window (the Windows adapter)
 
@@ -233,7 +244,7 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
    button is removed while it's hosted (`ITaskbarList::DeleteTab`, given back with `AddTab`); parked ones are hidden
    (no button). Removing the taskbar button takes the shown host out of Alt+Tab too (seen on Windows 11, 2026-12-03:
    docs/windows/UNVERIFIED.md "Alt+Tab"), so Alt+Tab lists Margin's window alone, and picking it brings Margin back
-   with the app it hosts under it. Kept so (Tirth, 2026-12-03, §9's decision 1): no style changed on the app's window.
+   with the app it hosts under it. Kept so (2026-12-03, §9's decision 1): no style changed on the app's window.
 8. **Minimize and restore:** Margin's window minimized (its button, the taskbar, Win+↓) parks every shown host;
    restored, they're shown and placed again under it. A shown host minimized by itself (Win+↓ while it has the keys)
    is taken as Margin's minimize (Margin's window minimized, the host parked, not restored on its own:
@@ -309,7 +320,8 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
   - **window:** as any app (§4.3), the toolbar visible: the last rung.
 - **Tabs, back/forward, the address:** Margin's, through the copy (`hostShow`, `goBack`, `goForward`, `reload`,
   `hostNavigate`), as on the Mac.
-- **The card and panes:** their own windows (`#card`, `#paneN`), made and bound the same way, placed at their rects.
+- **The card and panes:** their own windows (`#card`, `#paneN`), made and bound the same way, placed at their rects. (The Mac's card
+  since 2026-12-27: decisions/2026-12-27-links-in-a-spaces-own-browser.md.)
 - **Profiles:** as on the Mac (§3.3): a `p-…` copy ↔ its profile folder by the mark; names from `Local State`
   (`%LOCALAPPDATA%\Google\Chrome\User Data\Local State`, Edge's `Microsoft\Edge\User Data`).
 
@@ -318,7 +330,7 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
 - The app's flat data set (`data\app\`, the Mac's layout) in margin-core's data store, the profiles' sets beside it as
   today (`data\chrome\…`, `data\edge\…`), synced from the copies as today.
 - The library's rules are library.ts (the one copy of them, DECISIONS.md "Margin.app owns the spaces"). Windows needs a
-  JavaScript runner for `dist/app/library.js`: Tirth's call (§9). Recommended: QuickJS embedded in margin-core
+  JavaScript runner for `dist/app/library.js`: to decide (§9). Recommended: QuickJS embedded in margin-core
   (`rquickjs`, ~1 MB, a call is a JSON round trip of a few ms), so the same runner serves Windows, Linux later and the
   Rust tests on the Mac, independent of the UI's web view.
 - Windows apps as items: `{ kind: 'app', bundleId }` takes a bundle id. Windows' identity is the app's
@@ -351,8 +363,8 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
 - `SetWinEventHook` out of context, per hosted process (`idProcess`): `EVENT_OBJECT_LOCATIONCHANGE` (its
   `OBJID_WINDOW` only), `SHOW`, `HIDE`, `DESTROY`, `NAMECHANGE` (the mark), `REORDER`, `CLOAKED`/`UNCLOAKED`,
   `MINIMIZESTART`/`END`; and one global `EVENT_SYSTEM_FOREGROUND`. Each event is coalesced (one read per 16 ms at most,
-  `READ_GAP`) into one look of the reconciler. Nothing is polled at rest: margin-core's scheduler is told the events
-  are complete on Windows (§10 item 6), so with nothing changing nothing wakes.
+  `READ_GAP`) into one look of the reconciler. Nothing is polled at rest: with nothing changing
+  nothing wakes.
 - Waits are evidence with deadlines (a timer only while something waits, killed when it's answered).
 
 ## 5. Efficiency: the budgets and how each is measured
@@ -364,7 +376,7 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
 | A switch < 16 ms of Margin's work | margin.log's `switch: N ms` (the core's: the request's arrival to its item shown in its window); the browser's own tab switch isn't Margin's | as for Safari |
 | Region and hit-test cost | unit-timed in Rust (`hole::region` for 4 holes: microseconds), set only on change | — |
 
-**WebView2's baseline, held as a regression line** (Tirth, 2026-12-03): Margin's page runs in WebView2 (a browser, a
+**WebView2's baseline, held as a regression line** (2026-12-03): Margin's page runs in WebView2 (a browser, a
 GPU, a renderer and utility processes), whose own baseline is over 150 MB alone, so it isn't in Margin's budget. Its
 measured baseline is a line the e2e's `--budgets` fails over instead, so a change that grows it is caught:
 
@@ -395,7 +407,7 @@ is about 53 MB of mostly shared pages, its private bytes 10 MB.) One environment
   screen stays full screen (no "Margin full screen" flip).
 - **On a real PC:** every check in docs/windows/UNVERIFIED.md "Hosting", with steps; `margin.exe --host-check` (step 5)
   hosts Notepad and a Chrome window in Margin's window for those checks without the session.
-- **On the Mac with real Chrome:** only with Tirth's OK (his Chrome, his profiles): TESTING.md gets the steps.
+- **On the Mac with real Chrome:** only when asked for (the person's Chrome, their profiles): TESTING.md gets the steps.
 
 ## 7. Risks
 
@@ -419,9 +431,9 @@ Alt+Tab; minimize, maximize, Win+D; DPI and a second monitor; virtual desktops; 
 app centred; `--no-startup-window` and no restored session; the mark in Chrome's and Edge's titles; the marker's
 recovery after `taskkill /f`; the budgets.
 
-## 9. Decisions for Tirth (with my recommendation)
+## 9. Decisions (each with what's recommended)
 
-1. **Alt+Tab entries of hosted windows.** *Decided (Tirth, 2026-12-03): as it is.* A hosted app has no Alt+Tab entry of
+1. **Alt+Tab entries of hosted windows.** *Decided (2026-12-03): as it is.* A hosted app has no Alt+Tab entry of
    its own: removing its taskbar button (`ITaskbarList::DeleteTab`) takes it out of Alt+Tab as well, which the plan
    didn't expect (it said both were listed; checked by hand on the PC, docs/windows/UNVERIFIED.md "Alt+Tab"). Margin's
    entry brings it back with Margin. Nothing is set on the app's window (no `WS_EX_TOOLWINDOW`), and its button isn't
@@ -438,7 +450,7 @@ recovery after `taskkill /f`; the budgets.
    can). *Recommend: accept; Safari stays the Dock-less default browser.*
 6. **Old Windows overlay path:** removed once the hosted path is daily use (step 9), as on the Mac. *Recommend: yes.*
 
-**Tirth's answers (2026-11-22):** 1. leave them for now. 2. **neither QuickJS nor a web view: the library's rules move
+**Decided (2026-11-22):** 1. leave them for now. 2. **neither QuickJS nor a web view: the library's rules move
 into margin-core (Rust) right after the current core work** (docs/CORE-REFACTOR.md), so Windows never gets a stopgap;
 until then the Windows hosted session waits for them. 3. the watchdog (~2 MB is fine). 4. quits. 5. accept for now.
 6. yes.
@@ -500,7 +512,7 @@ adapter of its own and no copy of the logic.
    library on Windows (its runner, decision 2), Chrome and Edge started and bound (§4.4), keys, start and quit; behind
    `--hosted` until a real-PC run passes UNVERIFIED's hosting list.
 7. **Chrome and Edge on the Mac:** the Swift engine (or the core session) takes web items of `chrome`/`edge` as Safari's,
-   the copies' windows found by the window server; Tirth's real-Chrome check.
+   the copies' windows found by the window server; a check with a real Chrome.
 8. **The import per set** on both OSes (§3.4); the old Windows profile switch and `across` retired.
 9. **Hosted by default on Windows;** the overlay path (`shell`'s overlays, `planner.rs`, `binder.rs`, `passthrough.rs`,
    `overlay.rs`, `pointer.rs`) removed, as the Mac's was on 2026-11-16.
@@ -520,7 +532,7 @@ adapter of its own and no copy of the logic.
   pointer at the window's edge (6b-3), the copies' links and Chrome's and Edge's windows (6c, its slices), the keys and
   the quit prompt (6d), then splits, the preview card, New Window, spaces' pictures and opening at sign-in. The budgets at
   rest (6f) measured on 2026-12-03 (the e2e's `--budgets`; DECISIONS.md "Windows' budgets at rest, measured"): Margin's
-  own share in budget, WebView2's baseline over both the CPU and the memory budget. Restated the same day (Tirth):
+  own share in budget, WebView2's baseline over both the CPU and the memory budget. Restated the same day:
   Margin's own share budgeted, WebView2's baseline held as a regression line, both checked by `--budgets` (§5).
 - 2026-12-02: step 9, done as written: hosted is margin.exe's only launch (`feat/windows-sign-in`), Windows' overlay
   shell removed (`chore/windows-overlay-removed`, `overlay.rs` kept for the quit prompt) and the overlay's core code

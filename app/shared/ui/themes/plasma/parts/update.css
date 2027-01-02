@@ -1,0 +1,22 @@
+.plasma .release-slot { position: relative; flex: none; }
+.plasma .release-card { display: grid; place-items: center; width: 32px; height: var(--k-tile); color: var(--k-fg); outline: none; }
+.plasma .release-card:hover { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.plasma .release-card:focus-visible { border-radius: 5px; box-shadow: inset 0 0 0 2px var(--accent); }
+.plasma .release-sign { width: 22px; height: 22px; fill: none; stroke: currentColor; }
+.plasma .release-pop { position: absolute; z-index: 6; right: -60px; bottom: calc(100% + 1px); display: none; width: 268px; border-radius: 5px; background: var(--pop); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%), var(--shine); }
+.plasma .release-card:is(:hover, :focus, :focus-within) .release-pop { display: block; }
+.plasma .release-title { padding: 10px 12px 6px; font-size: 13px; font-weight: 700; line-height: 18px; }
+.plasma .release-controls { display: grid; gap: 6px; padding: 4px 12px 12px; }
+.plasma .release-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge); }
+.plasma .release-controls .restart { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--edge)); }
+.plasma .release-controls button:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .release-controls button:active { background: var(--prs); }
+.arcadia.plasma .release-controls button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .release-pop { right: 0; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.plasma .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.plasma .release-controls .notes { width: 32px; }
+.plasma .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 5px; }
+.plasma .release-close:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .release-close:active { background: var(--prs); box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .release-close:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }

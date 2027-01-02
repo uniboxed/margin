@@ -1,0 +1,144 @@
+/* The Library: an inventory. Slots down one side, a window beside them. */
+.pixel .library { --lib-split: 130px; position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px, var(--frame); color: var(--fg); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); font: 15px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.pixel:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
+.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.pixel[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+.pixel .lib-rail { position: absolute; left: 12px; top: 48px; bottom: 56px; width: 110px; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(2px, 1vh, 10px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* Beside the window's buttons, over the rail: a drag there moves the window. */
+.pixel .px-drag { position: absolute; left: 78px; top: 0; width: 46px; height: 44px; }
+.pixel[data-side="right"] .px-drag { left: auto; right: 0; width: 56px; }
+.pixel .lib-section { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 110px; height: clamp(50px, calc(12vh - 8px), 76px); padding: 0; border-radius: 0; background: none; color: var(--fg); }
+.pixel .library .lib-section .li.k-i { width: 36px; height: 36px; }
+.pixel .lib-label { font-size: 15px; line-height: 18px; white-space: nowrap; }
+.pixel .lib-section:hover { background: var(--hover); }
+.pixel .lib-section:active > svg { transform: translateY(2px); }
+.pixel .lib-section.active { background: var(--win); color: var(--k-fg); }
+.pixel .lib-section.active::after {
+  content: ""; position: absolute; inset: 2px; pointer-events: none; --c: var(--accent);
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / 10px 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 10px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 10px 2px, linear-gradient(var(--c), var(--c)) 100% 0 / 2px 10px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 10px 2px, linear-gradient(var(--c), var(--c)) 0 100% / 2px 10px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 10px 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 10px;
+  background-repeat: no-repeat;
+}
+.pixel .library :is(button, a):focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
+.pixel .lib-bottom { position: absolute; left: 12px; bottom: 12px; width: 110px; display: flex; justify-content: center; }
+.pixel .lib-bottom .lib-back { position: relative; display: grid; place-items: center; width: 110px; height: 32px; padding: 0 0 3px; border-radius: 0; background: var(--key); box-shadow: var(--edge), var(--key-lip); color: var(--k-fg); }
+.pixel .lib-bottom .lib-back::before { content: none; }
+.pixel .lib-bottom .lib-back:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-fg)); }
+.pixel .lib-bottom .lib-back:active { padding: 3px 0 0; box-shadow: var(--edge); }
+.pixel .lib-bottom svg.k-i { width: 18px; height: 18px; }
+/* The open section: a window. */
+.pixel .lib-main { position: absolute; top: 12px; bottom: 12px; left: calc(var(--lib-split) + 2px); right: 14px; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; padding: 6px; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); --fg: var(--k-fg); --muted: var(--k-muted); --hover: var(--k-hover); --icon: var(--k-muted); color: var(--k-fg); }
+.pixel .lib-main:focus { outline: none; }
+.pixel .lib-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 6px 8px; }
+.pixel .lib-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; box-sizing: border-box; background: var(--slot); box-shadow: inset 0 4px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); }
+.pixel .lib-search svg.k-i { flex: none; width: 18px; height: 18px; }
+.pixel .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; caret-color: var(--accent); font: inherit; }
+.pixel .lib-search input::placeholder { color: var(--k-muted); opacity: 1; }
+.pixel .lib-search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.pixel :is(.lib-filter, .lib-range) { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 10px 3px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-fg); font: inherit; white-space: nowrap; }
+.pixel .lib-filter svg.k-i { width: 15px; height: 15px; }
+.pixel .lib-ranges { flex: none; display: flex; gap: 4px; padding: 0 6px 10px; }
+.pixel .lib-range { flex: 1 1 auto; height: 28px; padding: 0 3px 3px; white-space: nowrap; }
+.pixel :is(.lib-filter, .lib-range):hover { background: color-mix(in srgb, var(--key) 90%, var(--k-fg)); }
+.pixel :is(.lib-filter, .lib-range).active { background: var(--plate); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 26%); color: #fff; }
+.pixel .lib-list { flex: 1; min-height: 0; padding: 0 2px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.pixel .lib-day { box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 32px; margin: 0; padding: 6px 6px 0; color: var(--k-muted); font: 400 8px/12px var(--tiny); text-transform: uppercase; }
+.pixel .lib-day::after { content: ""; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--k-line) 0 4px, transparent 4px 8px); }
+.pixel .lib-row { position: relative; box-sizing: border-box; display: flex; align-items: center; height: 46px; padding-right: 8px; color: inherit; }
+.pixel .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; padding-left: 24px; color: inherit; }
+.pixel .lib-row::before { content: ""; position: absolute; left: 8px; top: 16px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
+.pixel .lib-row:is(:hover, :focus-within) { background: var(--k-hover); }
+.pixel .lib-row:is(:hover, :focus-within)::before { visibility: inherit; }
+.pixel :is(.lib-row, .lc-row) :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 0; object-fit: contain; }
+.pixel :is(.lib-row, .lc-row) .fav.app { width: 20px; height: 20px; margin: -2px; }
+.pixel .lib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pixel :is(.lib-title, .lib-sub) { overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .lib-sub { color: var(--k-muted); }
+.pixel .lib-tools { flex: none; display: none; }
+.pixel .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; gap: 2px; }
+.pixel .lib-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 0; color: inherit; }
+.pixel .lib-tool:hover { background: var(--k-press); }
+.pixel .lib-tool:active svg { transform: translateY(2px); }
+.pixel .lib-tool svg.k-i { width: 18px; height: 18px; }
+.pixel .lib-note { margin: 0; padding: 14px 20px 6px; color: var(--k-muted); text-align: center; text-wrap: pretty; }
+.pixel .lib-further { height: 32px; margin-top: 16px; padding: 0 12px 3px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-fg); font: inherit; }
+.pixel .lib-further:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-fg)); }
+.pixel .lib-further:active { padding: 3px 12px 0; box-shadow: none; }
+.pixel .lib-empty { margin: auto; padding: 0 20px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--k-muted); }
+.pixel .library .lib-empty .li.k-i { box-sizing: border-box; width: 72px; height: 72px; padding: 12px; background: var(--slot); box-shadow: var(--edge), inset 0 6px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); color: var(--k-fg); }
+.pixel .lib-empty-title { margin: 18px 0 -2px; color: var(--k-fg); font: 400 20px/26px var(--k-font); }
+.pixel .lib-empty-text { margin: 8px 0 0; max-width: 260px; line-height: 20px; }
+.pixel .lib-empty .lib-x.k-i { display: inline-block; width: 15px; height: 15px; margin: 0 3px; vertical-align: -2px; color: var(--k-fg); }
+/* Spaces: across the window, a window each. */
+.pixel.library-wide .lib-main { padding: 0; background: none; box-shadow: none; color: var(--fg); }
+.arcadia.pixel { --lib-step: 276px; --lib-rest: 200px; }
+.pixel .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 20px; padding: 30px 14px 20px 10px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.pixel .lc-new { flex: none; }
+.arcadia.pixel .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 28px; margin-top: 0px; padding: 0; border: 0; border-radius: 0; background: var(--win); box-shadow: var(--edge); color: var(--k-fg); }
+.arcadia.pixel .library .lc-add svg.k-i { width: 18px; height: 18px; }
+.arcadia.pixel .library .lc-add:hover { background: var(--k-hover); }
+.arcadia.pixel .library .lc-add:active { background: var(--k-press); }
+.arcadia.pixel .library .lc-add:focus-visible { outline: 2px solid var(--k-fg); outline-offset: -2px; }
+.pixel .lib-card { --plate: oklch(from var(--card-color) min(l, .5) min(c, .16) h); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 256px; min-height: 168px; max-height: 100%; padding: 0 6px 8px; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); color: var(--k-fg); }
+.pixel .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --k-muted: var(--m-fg-2); --k-hover: var(--m-hover); --k-line: color-mix(in srgb, var(--m-fg) 30%, transparent); box-shadow: var(--edge); color: var(--m-fg); }
+.pixel .lib-card[m-grounded] .editor { margin: 2px 4px 4px; padding: 6px 8px 12px; background-color: light-dark(rgb(255 255 255 / 72%), rgb(20 15 44 / 72%)); }
+.pixel .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 40px; margin-top: -14px; padding: 0 2px 0 4px; }
+.pixel .lc-head .lc-open { margin-bottom: 10px; color: #fff; font-size: 20px; line-height: 24px; cursor: default; }
+.pixel .lc-head .lc-open:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+.pixel .lc-head .lc-open:active { box-shadow: var(--edge); }
+.pixel .lc-emoji { flex: none; font-size: 14px; line-height: 20px; }
+.pixel .lib-card.iconless .lc-emoji { display: none; }
+.pixel .lc-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .lc-profile { flex: none; display: flex; align-items: center; gap: 4px; max-width: 45%; margin-top: 18px; overflow: hidden; color: var(--k-muted); white-space: nowrap; text-overflow: ellipsis; }
+.pixel .lc-profile svg.k-i { flex: none; width: 18px; height: 18px; }
+.pixel .lc-edit { flex: none; display: grid; place-items: center; width: 26px; height: 24px; margin-top: 18px; padding: 0; border-radius: 0; color: inherit; }
+.pixel .lc-edit svg.k-i { width: 18px; height: 18px; }
+.pixel .lc-edit:hover { background: var(--k-hover); }
+.pixel .lc-list { flex: 1; min-height: 0; padding: 4px 0 8px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+.pixel .lc-row { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 calc(20px + min(var(--depth, 0) * 14px, 40%)); color: inherit; }
+.pixel a.lc-row::before { content: ""; position: absolute; left: 6px; top: 9px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
+.pixel a.lc-row:hover { background: var(--k-hover); }
+.pixel a.lc-row:hover::before { visibility: inherit; }
+.pixel .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .lc-row .folder-icon { position: relative; flex: none; width: 16px; height: 16px; }
+.pixel .lc-row .fold-front svg.k-i, .pixel .lc-folder.open .fold-back svg.k-i { opacity: 0; }
+.pixel .lc-folder.open .fold-front svg.k-i { opacity: 1; }
+.pixel .lc-split { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px; }
+.pixel .lc-rule { flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--k-line) 0 4px, transparent 4px 8px); }
+.pixel .lc-clear { flex: none; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px; border-radius: 0; background: none; color: var(--k-muted); font: inherit; }
+.pixel .lc-clear svg.k-i { width: 12px; height: 12px; }
+.pixel .lc-clear:hover { background: var(--k-hover); color: inherit; }
+.pixel .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 2px; }
+.pixel .lc-foot > * { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 0; background: none; color: inherit; }
+.pixel .lc-foot > :hover { background: var(--k-hover); }
+.pixel .lc-foot svg.k-i { width: 18px; height: 18px; }
+.pixel .lib-card .swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--k-fg), inset 0 0 0 4px var(--win); }
+/* A space on its way among the others: its window lifted, the rest stepping aside. */
+.pixel.m-drag-space, .pixel.m-drag-space * { cursor: grabbing; }
+.pixel.m-drag-space .lib-card { transition: transform 160ms steps(4); }
+.pixel.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner), var(--lift); }
+@media (prefers-reduced-motion: reduce) { .pixel.m-drag-space .lib-card { transition: none; } }
+/* As narrow as the sidebar, beside an app that can't move: slots alone. */
+.pixel[m-sidebar-fixed] .library { --lib-split: 56px; }
+.pixel[m-sidebar-fixed] .lib-main { top: 48px; }
+.pixel[m-sidebar-fixed] .lib-rail { top: 48px; bottom: 52px; width: 40px; left: 10px; gap: 4px; }
+.pixel[m-sidebar-fixed] .library .lib-section { width: 40px; height: 40px; }
+.pixel[m-sidebar-fixed] .library .lib-section .li.k-i { width: 30px; height: 30px; }
+.pixel[m-sidebar-fixed] :is(.lib-label, .lib-filter) { display: none; }
+.pixel[m-sidebar-fixed] :is(.lib-bottom, .lib-bottom .lib-back) { left: 10px; width: 40px; }
+.pixel[m-sidebar-fixed] .lib-bottom .lib-back { left: 0; }
+@media (max-height: 680px) { .pixel .library .lib-section .li.k-i { width: 24px; height: 24px; } }
+/* Opening over the window, and the sidebar on the right. */
+.pixel[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.pixel.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.pixel.library-wide:not([m-sidebar-fixed], [m-page-slides]) .library { box-shadow: 2px 0 0 var(--edge-ink); }
+.pixel[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+.pixel[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.pixel[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 12px; }
+.pixel[data-side="right"] .lib-main { left: 14px; right: calc(var(--lib-split) + 2px); }
+.pixel[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+@media (prefers-reduced-motion: no-preference) { .pixel .lib-section.active[m-changed] > .li { animation: pixel-got 360ms steps(1); } }

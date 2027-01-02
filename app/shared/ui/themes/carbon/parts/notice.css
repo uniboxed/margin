@@ -1,0 +1,22 @@
+/* Always on the darkest gray but one, in light and dark: what's said here is said over a page. At the page's top corner, flush. */
+.arcadia:where(.carbon) .notice { position: absolute; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 16px); right: calc(var(--card-far) + 16px); display: grid; grid-template-columns: 20px minmax(0, 1fr) 48px; column-gap: 12px; box-sizing: border-box; width: min(416px, 100vw - 32px); padding: 0 0 0 17px; border: 0; border-left: 3px solid #4589ff; border-radius: 0; background: #393939; box-shadow: var(--c-lift); color: #ffffff; font: 400 14px/18px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.arcadia:where(.carbon)[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 16px); }
+.arcadia:where(.carbon)[m-sidebar-fixed] .notice { top: 138px; }
+.arcadia:where(.carbon) .notice .notice-sign.k-i { width: 20px; height: 20px; margin-top: 14px; color: #78a9ff; opacity: 1; }
+.arcadia:where(.carbon) .notice .text { align-self: center; padding: 15px 0; text-wrap: pretty; }
+.arcadia:where(.carbon) .notice .notice-close { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 0; background: none; color: #ffffff; }
+.arcadia:where(.carbon) .notice .notice-close svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.arcadia:where(.carbon) .notice .notice-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 1px; margin-top: -4px; }
+.arcadia:where(.carbon) .notice .notice-actions button { box-sizing: border-box; min-height: 40px; padding: 0 16px; border: 0; border-radius: 0; background: none; color: #a6c8ff; font: 400 14px/18px var(--k-font); }
+.arcadia:where(.carbon) .notice :is(.notice-actions button, .notice-close):hover { background: #525252; }
+.arcadia:where(.carbon) .notice :is(.notice-actions button, .notice-close):active { background: #6f6f6f; }
+/* (Its main answer: Carbon's primary button, at the end.) */
+.arcadia:where(.carbon) .notice .notice-actions button.primary { order: 1; background: var(--c-fill); color: #ffffff; }
+.arcadia:where(.carbon) .notice .notice-actions button.primary:hover { background: var(--c-fillh); }
+.arcadia:where(.carbon) .notice .notice-actions button.primary:active { background: var(--c-fillp); }
+.arcadia:where(.carbon) .notice .notice-actions button.danger { color: #ffb3b8; }
+.arcadia:where(.carbon) .notice .notice-actions button.danger:hover { background: var(--c-red); color: #ffffff; }
+.arcadia:where(.carbon) .notice button:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+@keyframes carbon-in-right { from { opacity: 0; transform: translateX(24px); } }
+@keyframes carbon-in-left { from { opacity: 0; transform: translateX(-24px); } }
+@media (prefers-reduced-motion: no-preference) { .arcadia:where(.carbon) .notice { animation: carbon-in-right 240ms var(--c-in); } .arcadia:where(.carbon)[data-side="right"] .notice { animation-name: carbon-in-left; } }

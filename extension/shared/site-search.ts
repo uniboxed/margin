@@ -1,13 +1,13 @@
-// Site search in the command bar, as Arc's (docs/ARC-COMMAND-BAR.md, Part 2 "Site search"): typing a site's name or
+// Site search in the command bar (docs/COMMAND-BAR.md §4): typing a site's name or
 // domain offers "Search <site>" with Tab; Tab puts the site's pill in the field, its colour on the bar, and what's
-// typed then is searched on that site. Arc's built-in sites (its `ADK.Engine` table: keyword, search address, brand
-// colour), then the engines Arc offers from Chromium's own list (Google, Bing, DuckDuckGo, Yahoo, Ecosia) and the AI
+// typed then is searched on that site. The sites (keyword, search address, brand colour), then the search
+// engines (Google, Bing, DuckDuckGo, Yahoo, Ecosia) and the AI
 // answers whose address takes a question (Perplexity; ChatGPT, Claude and Grok, asked rather than searched: "Ask ChatGPT"). Each address has `%s` for the
 // encoded query. Pure: the view model and the palette's behaviour use it.
 
 /**
- * A site to search: `color` its brand colour (the pill, the bar's selected row), `ink` the text on it (white unless
- * the colour is too light for it), `verb` what the bar says ("Search YouTube", "Ask ChatGPT").
+ * A site to search: `color` its brand colour (the pill, the bar's selected row), `ink` the text on it (white, 3:1 at
+ * least; dark where the colour is too light for that), `verb` what the bar says ("Search YouTube", "Ask ChatGPT").
  */
 export type Site = { id: string, name: string, keyword: string, url: string, color: string, ink?: string, verb?: 'Search' | 'Ask' };
 
@@ -19,10 +19,10 @@ export const SITES: readonly Site[] = Object.freeze([
   { id: 'twitter', name: 'X', keyword: 'twitter.com', url: 'https://twitter.com/search?q=%s', color: '#000000' },
   { id: 'reddit', name: 'Reddit', keyword: 'reddit.com', url: 'https://www.reddit.com/search/?q=%s', color: '#FF4500' },
   { id: 'wikipedia', name: 'Wikipedia', keyword: 'wikipedia.org', url: 'https://wikipedia.org/w/index.php?search=%s', color: '#636466' },
-  { id: 'amazon', name: 'Amazon', keyword: 'amazon.com', url: 'https://www.amazon.com/s?k=%s', color: '#FF9900' },
+  { id: 'amazon', name: 'Amazon', keyword: 'amazon.com', url: 'https://www.amazon.com/s?k=%s', color: '#FF9900', ink: '#111111' },
   { id: 'drive', name: 'Google Drive', keyword: 'drive.google.com', url: 'https://drive.google.com/drive/search?q=%s', color: '#0F9D58' },
   { id: 'gmail', name: 'Gmail', keyword: 'mail.google.com', url: 'https://mail.google.com/mail/ca/u/0/#apps/%s', color: '#D44638' },
-  { id: 'maps', name: 'Google Maps', keyword: 'maps.google.com', url: 'https://www.google.com/maps/search/%s', color: '#FBBC05' },
+  { id: 'maps', name: 'Google Maps', keyword: 'maps.google.com', url: 'https://www.google.com/maps/search/%s', color: '#FBBC05', ink: '#111111' },
   { id: 'calendar', name: 'Google Calendar', keyword: 'calendar.google.com', url: 'https://calendar.google.com/calendar/u/0/r/search?q=%s', color: '#9C27B0' },
   { id: 'docs', name: 'Google Docs', keyword: 'docs.google.com', url: 'https://docs.google.com/document/u/0/?q=%s', color: '#4285F4' },
   { id: 'dropbox', name: 'Dropbox', keyword: 'dropbox.com', url: 'https://www.dropbox.com/search/personal?&query=%s', color: '#007EE5' },
@@ -31,7 +31,7 @@ export const SITES: readonly Site[] = Object.freeze([
   { id: 'asana', name: 'Asana', keyword: 'asana.com', url: 'https://app.asana.com/0/search?q=%s', color: '#F06A6A' },
   { id: 'linkedin', name: 'LinkedIn', keyword: 'linkedin.com', url: 'https://linkedin.com/search/results/all/?keywords=%s', color: '#0B66C2' },
   { id: 'applemusic', name: 'Apple Music', keyword: 'music.apple.com', url: 'https://music.apple.com/us/search?term=%s', color: '#FA2A44' },
-  { id: 'spotify', name: 'Spotify', keyword: 'spotify.com', url: 'https://open.spotify.com/search/%s', color: '#1DB954' },
+  { id: 'spotify', name: 'Spotify', keyword: 'spotify.com', url: 'https://open.spotify.com/search/%s', color: '#1DB954', ink: '#111111' },
   // Search engines and AI answers (colours from each one's own icon or brand; Ecosia's lime too light for white text,
   // its tree's dark green on it, as its icon).
   { id: 'bing', name: 'Bing', keyword: 'bing.com', url: 'https://www.bing.com/search?q=%s', color: '#106EBE' },

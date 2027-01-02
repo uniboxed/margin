@@ -1,0 +1,33 @@
+/* Two columns of names parted by a line, one in a narrow sidebar: as a file manager's brief view. */
+:where(.dos) .favorites {
+  --half: round(down, (100% - 9px) / 2, 9px);
+  position: relative; z-index: 3; flex: none; display: grid; margin: 0 2px; column-gap: 9px;
+  max-height: round(down, 30vh, var(--k-row)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  grid-auto-rows: var(--k-row); grid-template-columns: repeat(auto-fill, max(var(--half), min(100%, (225px - 100%) * 999)));
+}
+/* Draw the divider in the gutter, one row at a time. A single column has no gutter. */
+:where(.dos) .favorite-tile:only-child { grid-column: 1 / -1; }
+:where(.dos) .favorite-tile:nth-child(odd):not(:only-child)::after { content: ""; position: absolute; top: 0; bottom: 0; right: -5px; width: 2px; background: var(--d-line); pointer-events: none; }
+:where(.dos) .favorite-tile {
+  --sig: var(--d-head);
+  position: relative; display: flex; align-items: center; min-width: 0; height: var(--k-row); box-sizing: border-box; padding: 0 0 0 10px; color: var(--d-ink);
+  text-decoration: none; white-space: nowrap; cursor: default; outline: 0;
+}
+:where(.dos) .favorite-tile > .avatar.avatar.avatar { margin-right: calc(10px - var(--over, 0px)); }
+:where(.dos) .favorite-tile > .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .favorite-tile:is(:hover, :focus-visible) { --sig: currentColor; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) .favorite-tile:active { --sig: currentColor; background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .favorite-tile.active { --sig: currentColor; background: var(--d-cur); color: var(--d-cur-ink); }
+:where(.dos) .favorite-tile > .fav-sound { flex: none; width: 18px; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--sig); }
+.arcadia.dos .margin-sidebar .fav-sound svg.k-i { width: 16px; height: 16px; margin: 2px 0 0 -3px; }
+:where(.dos) .fav-sound:not(.muted) .k-off, :where(.dos) .fav-sound.muted .k-i:not(.k-off) { display: none; }
+:where(.dos) .favorite-tile > .fav-sound:is(:hover, :focus-visible) { outline: 0; background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .favorite-tile > .drift-dot { flex: none; color: var(--sig); }
+:where(.dos) .favorite-tile.muted > .fav-sound { color: var(--d-dim); }
+:where(.dos) .favorites.m-drop-into { background: var(--d-hov); color: var(--d-hov-ink); }
+/* None yet: a place to drop one while a row is dragged, over what follows. */
+:where(.dos) .favorites-drop { display: none; }
+:where(.dos):is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+:where(.dos) .favorites-drop-zone { position: absolute; left: 2px; right: 2px; top: 0; height: 40px; background: var(--d-hov); }
+:where(.dos) .favorites-drop.m-drop-into .favorites-drop-zone { background: var(--d-cur); }
+.arcadia:where(.dos).creating .margin-sidebar .favorites { display: none; }

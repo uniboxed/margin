@@ -1,5 +1,5 @@
-//! The command bar's ranking (docs/ARC-COMMAND-BAR.md Part 2 §2, Part 3 step 6): one flat list ranked as Arc's ASE2
-//! ranks it, a weighted sum of features and boosts per row, with what was picked for a query learned. The rule and its
+//! The command bar's ranking (docs/COMMAND-BAR.md §6): one flat list ranked by a weighted sum of features and boosts
+//! per row, with what was picked for a query learned. The rule and its
 //! weights, one copy: this file. The page ranks on every keystroke (extension/shared/ranking.ts, with no call to the
 //! core between keys), so it carries the same rule in TypeScript; the two are held together by shared vectors
 //! (tests/fixtures/ranking.json: this file's [`WEIGHTS`] and its answers for every case, written by the Rust tests and
@@ -20,39 +20,42 @@
 //!   one of its phrases, its title `TITLE_PHRASE` higher): a word's start (the title's start 160, another word's 120),
 //!   else inside a word (100), else its letters in order (5 per letter next to the last, 1 apart, 3 more at a word's
 //!   start); each + 2 per letter typed − 0.1 per place in − 0.01 per letter of the field. Commands only from three
-//!   letters inside a word (`LOOSE_COMMAND` lower); apps only by a word's start of their name; history rows by a
+//!   letters inside a word (`LOOSE_COMMAND` lower), or when each letter starts a word of the phrase ("nqt": New Quick
+//!   Tab; letters anywhere made "print" offer Picture in Picture); apps only by a word's start of their name; history rows by a
 //!   word's start, or from three letters inside a word, never by letters in order (thousands of pages: scattered
 //!   letters would match most of them).
-//! - `prior` (Arc's archetype prior, the space): an open tab of this space, of another; a tab not open (kept); a pin;
+//! - `prior` (by the row's kind and space): an open tab of this space, of another; a tab not open (kept); a pin;
 //!   a page of Margin's own history (`HISTORY`: library/history.rs); an archived page 0; an app 0; a command, a greyed
 //!   one `COMMAND_OFF` lower.
-//! - `recency` (Arc's `lastNavigated`): `RECENCY × day / (day + age)` of its last use (no use: 0).
-//! - `often` (Arc's `frequencyEver`, `typeTravelUsage`): `OFTEN × f`, f the core's (0 to 1) of how often it was picked.
-//! - `visits` (Arc's `frequencyEver` for a history row; Chromium's visit count): `VISITS × n / (n + 3)`, n the page's
+//! - `recency`: `RECENCY × day / (day + age)` of its last use (no use: 0).
+//! - `often`: `OFTEN × f`, f the core's (0 to 1) of how often it was picked.
+//! - `visits` (a history row's): `VISITS × n / (n + 3)`, n the page's
 //!   visits Margin kept (history.rs); its `recency` is its last visit's.
-//! - `domain` (Arc's `exactBaseDomain`): what's typed is its site's domain, or the domain's first label (a tab, pin,
+//! - `domain`: what's typed is its site's domain, or the domain's first label (a tab, pin,
 //!   archived or history page).
 //! - `app`: an app's name typed in full (`APP_EXACT`), or from its start (`APP_PREFIX`).
-//! - `learned` (Arc's `queriesToSelectedArchetypes`): `LEARN × max(w × rel)` over the picks of this row: w the core's
+//! - `learned`: `LEARN × max(w × rel)` over the picks of this row: w the core's
 //!   weight of the pick now (decayed, the last pick for its query first), rel 1 for the same text typed,
 //!   `LEARN_MORE` when typed further than then, `LEARN_LESS` when typed less.
-//! - `current` (Arc's `derankCurrentItemURL`): the tab in front lowered; `searchPage`: a page of search results lowered.
+//! - `current`: the tab in front lowered; `searchPage`: a page of search results lowered.
 //!
-//! **Order**: a command whose title or alias is typed in full (Arc's exact hot word) first of all; then the top hit (the
-//! best row, when it's a clear match or learned for this text: `LEARN_TOP`); then the typed text's own row (Open… or
+//! **Order**: a command typed in full by its own name (its title or a name of several words: `own_name`; "memory" or
+//! "search", words it's also known by, and a space's or folder's name alone, are
+//! searched, the command right below) first of all; then the top hit (the best row, when it's a clear match or learned
+//! for this text: `LEARN_TOP`; never a command that closes something, which only its words in full put first: "cl" and
+//! Return closed a tab; nor the tab in front, which Return wouldn't change); then the typed text's own row (Open… or
 //! Search for…; none above it when the search was what was picked for this text); the engine's suggestions; the rest by
-//! score (at most `OWN_MAX` with the top hit), then archived pages (`ARCHIVE_MAX`, never a search page). Ties: the
-//! most recently used first, then the order given. Nothing typed: tabs then pins, by prior then last use, the tab in
-//! front left out. The Actions scope: commands only, in the core's order with nothing typed; typed, one typed in full
-//! first, then by score.
+//! score (at most `OWN_MAX` with the top hit), then archived pages (`ARCHIVE_MAX`, never a search page). Ties: the most
+//! recently used first, then the order given. Nothing typed: tabs then pins, by prior then last use, the tab in front
+//! left out. The Actions scope: commands only, in the core's order with nothing typed; typed, one typed in full first,
+//! then by score.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
-/// The weights (Arc's are a remote configuration, not in its binary: these are Margin's, chosen so the rows keep the
-/// order step 5's tests set and the boosts land where Arc's do).
+/// The weights, chosen so the rows keep the order the tests set.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Weights {
     /// A typed word found in the address, against the title.
@@ -149,7 +152,7 @@ impl Weights {
     }
 }
 
-/// A row's kind (Arc's archetype).
+/// A row's kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Tab,
@@ -173,8 +176,8 @@ impl Kind {
             _ => return None,
         })
     }
-    /// The shortest typed word found inside a word, and by its letters in order (`usize::MAX`: never), and how much
-    /// lower such a match is.
+    /// The shortest typed word found inside a word, and by its letters in order (`usize::MAX`: never; a command's each
+    /// starting a word), and how much lower such a match is.
     fn loose(self, w: &Weights) -> (usize, usize, f64) {
         match self {
             Kind::Tab | Kind::Pin | Kind::Archive => (1, 1, 0.0),
@@ -197,12 +200,16 @@ pub struct Candidate {
     pub host: String,
     /// A command's phrases (its title, then its aliases; lower case).
     pub words: Vec<String>,
+    /// The space's or folder's name a command is made for, in its phrases (lower case; '' none).
+    pub of: String,
     /// In the window's space; open (a tab); the tab in front; a command that can't run now; a page of search results.
     pub here: bool,
     pub open: bool,
     pub current: bool,
     pub disabled: bool,
     pub search_page: bool,
+    /// A command that closes tabs or a window (commands.rs `CLOSES`).
+    pub closes: bool,
     /// Its last use (ms; 0 none): a history row's last visit.
     pub used: f64,
     /// A history row's visits (0: not one).
@@ -364,6 +371,24 @@ impl<'a> Text<'a> {
         None
     }
 
+    /// Whether each of the token's letters starts a word of it, in order ("nqt": New Quick Tab).
+    fn initials(&self, token: &str) -> bool {
+        let mut from = 0usize;
+        let mut buf = [0u16; 2];
+        let mut text = [0u8; 4];
+        token.chars().all(|ch| {
+            let c = ch.encode_utf16(&mut buf);
+            let s: &str = ch.encode_utf8(&mut text);
+            while let Some(at) = self.index_of(s, c, from) {
+                from = at + 1;
+                if self.is_word_start(at) {
+                    return true;
+                }
+            }
+            false
+        })
+    }
+
     /// The token's letters in order in it (each code point looked for from just after the last one's first unit).
     fn letters_in_order(&self, token: &str) -> f64 {
         let mut score = 0.0;
@@ -415,7 +440,7 @@ fn field_score(kind: Kind, w: &Weights, field: &Text<'_>, token: &str, t: &[u16]
     {
         return 100.0 + 2.0 * l - 0.1 * at as f64 - 0.01 * n - loose;
     }
-    if t.len() >= scattered {
+    if t.len() >= scattered && (kind != Kind::Command || field.initials(token)) {
         let s = field.letters_in_order(token);
         if s > f64::NEG_INFINITY {
             return s - 0.01 * n - loose;
@@ -646,8 +671,8 @@ pub fn score_one(
 }
 
 /// A clear match of what's typed (at least two characters): a tab's, pin's or history page's title or site typed from
-/// its start, or each of two words or more starting a word of its title; an app's name from its start; a command each typed word
-/// of which starts a word of its title or one alias (one that can run). Never a page of search results.
+/// its start, or each of two words or more starting a word of its title; an app's name from its start; a command that can
+/// run, by its own name (`own_name`). Never a page of search results.
 fn clear(c: &Candidate, typed: &str) -> bool {
     if typed.encode_utf16().count() < 2 || c.search_page {
         return false;
@@ -655,13 +680,7 @@ fn clear(c: &Candidate, typed: &str) -> bool {
     let words: Vec<Vec<u16>> = typed.split(' ').map(units).collect();
     match c.kind {
         Kind::App => c.title.to_lowercase().starts_with(typed),
-        Kind::Command => {
-            !c.disabled
-                && c.words.iter().any(|p| {
-                    let p = units(p);
-                    words.iter().all(|t| word_start_at(&p, t).is_some())
-                })
-        }
+        Kind::Command => !c.disabled && own_name(c, typed),
         Kind::Tab | Kind::Pin | Kind::History => {
             let title = c.title.to_lowercase();
             let t = units(&title);
@@ -671,6 +690,48 @@ fn clear(c: &Candidate, typed: &str) -> bool {
         }
         Kind::Archive => false,
     }
+}
+
+/// Whether what's typed is a command's own name, so that Return may run it: three fifths of its title or of one of its
+/// names of several words, each word typed starting one of theirs (one word: from the title's start), or the first word
+/// of a title of two that is one of its names too ("pin": Pin Tab). An everyday word that's only one of its other
+/// names ("memory", "search"), or the start of one ("the": Themes), isn't. A command made for a space or folder: three
+/// fifths of one of its names, with its verb and some of the name ("go to new york", "pin recipes"); the name alone
+/// ("new york", "recipes") is searched as any other words, however many they are.
+fn own_name(c: &Candidate, typed: &str) -> bool {
+    let n = units(typed).len();
+    let most = |p: &str| n * 5 >= units(p).len() * 3;
+    if !c.of.is_empty() {
+        let of = units(&c.of);
+        let some_of_it = typed.split(' ').any(|t| word_start_at(&of, &units(t)).is_some());
+        let verb = |p: &str| {
+            let rest = p.strip_prefix(&c.of).and_then(|r| r.strip_prefix(' ')).unwrap_or(p);
+            typed.split(' ').any(|t| rest.split(' ').next() == Some(t))
+        };
+        return c.words.iter().any(|p| p == typed || (some_of_it && most(p) && every_word(p, typed) && verb(p)));
+    }
+    let title = c.title.to_lowercase();
+    let title = title.trim_end_matches('…');
+    if !typed.contains(' ') {
+        return (title.starts_with(typed) && most(title))
+            || (title.split(' ').count() == 2
+                && title.split(' ').next() == Some(typed)
+                && c.words.iter().any(|p| p == typed));
+    }
+    std::iter::once(title)
+        .chain(c.words.iter().map(|p| p.trim_end_matches('…')).filter(|p| p.contains(' ')))
+        .any(|p| most(p) && every_word(p, typed))
+}
+
+/// Whether each word typed starts a word of the name.
+fn every_word(name: &str, typed: &str) -> bool {
+    let name = units(name);
+    typed.split(' ').all(|t| word_start_at(&name, &units(t)).is_some())
+}
+
+/// Whether each word typed starts a word of one of a command's names.
+fn any_name(c: &Candidate, typed: &str) -> bool {
+    c.words.iter().any(|p| every_word(p, typed))
 }
 
 fn by_score(a: &Scored<'_>, b: &Scored<'_>) -> std::cmp::Ordering {
@@ -734,10 +795,10 @@ pub fn rank(input: &Input, w: &Weights) -> Vec<Ranked> {
     }
     apps.sort_by(|a, b| b.score.total_cmp(&a.score));
     apps.truncate(w.app_max);
-    // (The command typed in full: first of all, the best if more; one that can't run never.)
+    // (The command typed in full by its own name: first of all, the best if more; one that can't run never.)
     let mut exact: Option<usize> = None;
     for (i, s) in all.iter().enumerate() {
-        if s.exact && !s.c.disabled && exact.is_none_or(|e| s.score > all[e].score) {
+        if s.exact && !s.c.disabled && own_name(s.c, &typed) && exact.is_none_or(|e| s.score > all[e].score) {
             exact = Some(i);
         }
     }
@@ -748,20 +809,35 @@ pub fn rank(input: &Input, w: &Weights) -> Vec<Ranked> {
     let archived: Vec<&Scored<'_>> = archived.iter().filter(|s| !s.c.search_page).take(w.archive_max).collect();
 
     // The top hit: the best row when it's a clear match of the text, or learned for it; a command only when no tab or
-    // pin is one; none above an address typed, nor when the search was what was picked for this text.
+    // pin is one; none above an address typed, nor when the search was what was picked for this text. (Never a command
+    // that closes something, nor the tab in front: a tab or pin that is one may take its place, another command not.)
     let typed_u = units(&typed);
     let go_learned = if input.go == Go::Search { learned_for(w, &input.learned, GO_KEY, &typed_u) } else { 0.0 };
-    let site_hit = own.iter().position(|s| matches!(s.c.kind, Kind::Tab | Kind::Pin) && clear(s.c, &typed));
-    let top = match own.first() {
-        Some(first) if input.go != Go::Url => {
+    let may = |s: &Scored<'_>| !s.c.closes && !s.c.current;
+    let command = |s: &Scored<'_>| s.c.kind == Kind::Command && !s.c.disabled;
+    let site_hit = own.iter().position(|s| may(s) && matches!(s.c.kind, Kind::Tab | Kind::Pin) && clear(s.c, &typed));
+    let top = match own.iter().enumerate().find(|(_, s)| may(s)) {
+        Some((i, first)) if input.go != Go::Url => {
             let learned_top = first.learned >= w.learn_top && !first.c.disabled && !first.c.search_page;
-            if (clear(first.c, &typed) || learned_top) && go_learned <= first.learned {
-                Some(if first.c.kind == Kind::Command && !learned_top { site_hit.unwrap_or(0) } else { 0 })
-            } else {
+            let named = command(first) && any_name(first.c, &typed);
+            if !(named || learned_top || clear(first.c, &typed)) || go_learned > first.learned {
                 None
+            } else if named && !learned_top {
+                site_hit.or((i == 0 && clear(first.c, &typed)).then_some(i))
+            } else {
+                Some(i)
             }
         }
         _ => None,
+    };
+
+    // A command by another of its names (typed in full, or the best row of all): right below the search, never above it.
+    let second = if input.go != Go::Search || exact.is_some() || top.is_some_and(|t| command(&own[t])) {
+        None
+    } else {
+        own.iter().position(|s| command(s) && s.exact).or_else(|| {
+            own.first().filter(|s| top.is_none() && may(s) && command(s) && any_name(s.c, &typed)).map(|_| 0)
+        })
     };
 
     let mut out: Vec<Ranked> = Vec::new();
@@ -774,11 +850,20 @@ pub fn rank(input: &Input, w: &Weights) -> Vec<Ranked> {
     if input.go != Go::None {
         out.push(Ranked { key: GO_KEY.into(), score: None });
     }
+    if let Some(s) = second {
+        out.push(ranked(&own[s]));
+    }
     for i in 0..input.suggestions {
         out.push(Ranked { key: format!("suggest:{i}"), score: None });
     }
-    let room = w.own_max - usize::from(top.is_some());
-    out.extend(own.iter().enumerate().filter(|(i, _)| Some(*i) != top).take(room).map(|(_, s)| ranked(s)));
+    let room = w.own_max - usize::from(top.is_some()) - usize::from(second.is_some());
+    out.extend(
+        own.iter()
+            .enumerate()
+            .filter(|(i, _)| Some(*i) != top && Some(*i) != second)
+            .take(room)
+            .map(|(_, s)| ranked(s)),
+    );
     out.extend(archived.into_iter().map(ranked));
     out
 }
@@ -806,11 +891,13 @@ impl Candidate {
                 .and_then(Value::as_array)
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_default(),
+            of: text(o, "of"),
             here: flag(o, "here"),
             open: flag(o, "open"),
             current: flag(o, "current"),
             disabled: flag(o, "disabled"),
             search_page: flag(o, "searchPage"),
+            closes: flag(o, "closes"),
             used: o.get("used").and_then(Value::as_f64).unwrap_or(0.0),
             visits: o.get("visits").and_then(Value::as_u64).map_or(0, |n| n.min(u64::from(u32::MAX)) as u32),
         })

@@ -1,0 +1,20 @@
+{
+  "title": {
+    ".iconless": "The large name stands alone, with no icon before it, so a space without one looks the same."
+  },
+  "update": {
+    "prefers-reduced-motion": "Nothing in the update's card moves."
+  },
+  "bottom": {
+    "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is dots in the text's color."
+  },
+  "library": {
+    "[aria-checked]": "Its colors to choose from are the space editor's (parts/space-editor.css)."
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is pale gray, its words Margin's ink; a site's color comes with the ink for it (--site-ink)."
+  },
+  "favorites": {
+    "[m-bar-away]": "They're on the taskbar, which stays with the toolbar hidden."
+  }
+}

@@ -85,8 +85,7 @@ extension Runner {
     let kept = focusedCopy().flatMap { f in [a, b].first { $0 != f } }
     let from = Date().timeIntervalSince1970
     let mark = LogMark()
-    m.terminate()
-    let quit = spin(25) { self.m.isTerminated }
+    let quit = quitMarginAndWait(m)
     spin(8) { [a, b].allSatisfy { copyApp($0) == nil } }
     let line = mark.since("(Margin quits").last
     let resigned = kept.map { k in copyLines(k, "appDidResignActive").contains { (copyStamp($0) ?? 0) >= from } } ?? false

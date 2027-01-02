@@ -1,0 +1,52 @@
+/* Settings' fields: white cards of groups, lines of 58, a name with what it does under it, a hair between that stops short of the
+   card's edges; pill switches, values in the accent's ink. */
+.one-ui .settings-form { color: var(--k-surface-fg); font: 500 15px/20px var(--k-font); }
+.one-ui .setting-group + .setting-group { margin-top: 20px; }
+.one-ui .group-label { margin: 0 0 8px; padding: 0 20px; color: var(--k-surface-muted); font-size: 13.5px; font-weight: 700; line-height: 18px; }
+.one-ui .setting-rows { overflow: hidden; border-radius: 24px; background: var(--k-page-card); }
+.one-ui .setting { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; box-sizing: border-box; min-height: 58px; margin: 0; padding: 11px 20px; }
+.one-ui .setting:not(:first-child, .joined)::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; height: 1px; background: var(--k-line); }
+.one-ui label.setting:not(.disabled, .stacked):hover { background: light-dark(#f8f8fa, #212226); }
+.one-ui .setting.joined { min-height: 0; padding-top: 0; }
+.one-ui .setting.stacked { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 20px 18px; }
+.one-ui .setting.disabled > * { opacity: .5; }
+.one-ui .setting.info { justify-content: flex-start; gap: 12px; color: light-dark(#3d3e46, #cbccd4); font-size: 14px; text-wrap: pretty; }
+.arcadia.one-ui .settings-form svg.ready-mark { flex: none; box-sizing: border-box; width: 24px; height: 24px; padding: 4px; border-radius: 12px; background: #1d8a4c; color: #ffffff; }
+.one-ui .setting.info.ready { color: inherit; font-weight: 600; }
+.one-ui .words { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: min(100%, 130px); }
+.one-ui .settings-form .label { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.one-ui .settings-form .help { color: var(--k-surface-muted); font-size: 13px; line-height: 18px; text-wrap: pretty; }
+.one-ui .settings-form ::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.one-ui .settings-form :is(select, input, textarea) { box-sizing: border-box; border: 0; border-radius: 18px; outline: none; background: var(--k-field); color: inherit; font: inherit; }
+.one-ui .settings-form :is(input:not(.toggle), textarea):hover { background: var(--k-field-hover); }
+.one-ui .settings-form :is(select, input:not(.toggle), textarea):focus-visible, .one-ui .settings-form input.recording { box-shadow: inset 0 0 0 2px var(--ring); }
+.one-ui .settings-form .choice-box { position: relative; flex: 0 1 auto; min-width: 0; max-width: 100%; display: inline-flex; margin-right: -12px; color: var(--key); }
+.one-ui .settings-form select { -webkit-appearance: none; appearance: none; max-width: 100%; height: 36px; padding: 0 34px 0 14px; background: none; font-weight: 700; text-align: right; text-align-last: right; text-overflow: ellipsis; cursor: default; }
+.one-ui .settings-form select:hover { background: var(--k-hover); }
+.one-ui .settings-form select option { background: var(--k-surface); color: var(--k-surface-fg); }
+.arcadia.one-ui .settings-form svg.choice-mark { position: absolute; right: 10px; top: calc(50% - 9px); width: 18px; height: 18px; pointer-events: none; }
+.one-ui .settings-form input.number { flex: none; width: 92px; height: 36px; padding: 0 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.one-ui .settings-form input.shortcut { flex: none; width: 136px; height: 36px; padding: 0 12px; font-weight: 600; text-align: center; cursor: default; }
+.one-ui .settings-form input.shortcut.recording { background: var(--wash); color: var(--key); }
+.one-ui .settings-form input.color { flex: none; width: 36px; height: 36px; padding: 0; background: none; cursor: default; }
+.one-ui .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.one-ui .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 18px; }
+.one-ui .settings-form textarea { width: 100%; min-height: 84px; padding: 12px 16px; line-height: 20px; resize: vertical; }
+/* The switch: a pill of 46 by 26, its white knob 20. */
+.one-ui .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: var(--k-switch); height: var(--k-switch-h); margin: 0; padding: 0; border-radius: 13px; background: light-dark(#90929d, #6b6d78); cursor: default; }
+.one-ui .settings-form input.toggle:hover { background: light-dark(#7f818c, #7b7d88); }
+.one-ui .settings-form input.toggle::before { content: ""; position: absolute; top: var(--k-knob-in); left: var(--k-knob-in); width: var(--k-knob); height: var(--k-knob-h); border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgb(10 12 24 / 26%); }
+.one-ui .settings-form input.toggle:checked { background: var(--fill); }
+.one-ui .settings-form input.toggle:checked::before { transform: translateX(20px); }
+.one-ui .settings-form input.toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.one-ui .setting-button { flex: none; box-sizing: border-box; max-width: 100%; height: 36px; padding: 0 18px; overflow: hidden; border-radius: 18px; background: var(--k-field); color: inherit; font: 700 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .setting-button:hover { background: var(--k-field-hover); }
+.one-ui .setting-button:active { background: light-dark(#d5d7df, #4d4e58); }
+.one-ui .setting-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.one-ui .setting-button:disabled { opacity: .5; }
+.one-ui .settings-form .help.error { color: var(--red); font-weight: 600; }
+@media (prefers-contrast: more) { .one-ui .settings-form input.toggle:not(:checked) { box-shadow: inset 0 0 0 1.5px currentColor; } }
+@media (prefers-reduced-motion: no-preference) {
+  .one-ui .settings-form input.toggle { transition: background-color 180ms linear; }
+  .one-ui .settings-form input.toggle::before { transition: transform 260ms var(--spring); }
+}

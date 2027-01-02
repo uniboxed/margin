@@ -1,16 +1,17 @@
 # The hosted app's title bar on Windows: the research (2026-11-30)
 
-Asked by Tirth: can an app shown inside Margin lose its title bar (its caption with minimize, maximize, close and its
+The question: can an app shown inside Margin lose its title bar (its caption with minimize, maximize, close and its
 title), as on the Mac in full screen, while its own content (menus, toolbars, tabs) stays and it keeps working? Measured
 on one PC (Windows 11 build 26300, 3840 × 2160 at 300 %, x64) in `margin.exe --host-check`, with lab switches on the
 `research/host-caption` branch only (`MARGIN_CAPTION=cover|buttons|strip`, `MARGIN_CHECK_SIZE`). Test windows were opened
 for the test and closed after (unchanged, so their saved sizes stay as they were); Chrome and Edge ran with throwaway
-profiles; Tirth's Settings window (single instance) and his running apps were left alone.
+profiles; the Settings window (single instance) and the running apps were left alone.
 
 *Kept as the research's record (2026-12-03).* The lab switches it names lived only on `research/host-caption`, deleted
-once its fixes reached main through later branches. The recommendation below is what was built: the caption covered,
-and a window's caption buttons taken out of its hole where its caption row holds content (`feat/host-caption-buttons`,
-`fix/host-caption-first-read`; DECISIONS.md "The hosting engine on Windows"). Its frame research is
+once its fixes reached main through later branches. What was built is candidate e for every app: its caption stays, and
+Margin covers just its buttons, taken out of the hole (`hosting/caption.rs`; `feat/host-caption-buttons`,
+`fix/host-caption-first-read`; DECISIONS.md "The hosting engine on Windows"). Only a browser's page is covered (a), its tab
+strip and toolbar under Margin's window (`WinRoute::Covered`). Its frame research is
 docs/windows/FRAME-RESEARCH.md on `research/windows-frame`, kept unmerged on purpose.
 
 ## The fact: where an app's caption is
@@ -41,7 +42,7 @@ first hosted, never on a switch; again on a DPI change.
   top right, so Margin covers minimize, maximize and close and the caption row's content stays.
 - **b. Strip:** `WS_CAPTION` taken off the window (`SetWindowLongPtr`, `SWP_FRAMECHANGED`), put back on give-back.
 - **c.** Apps drawing their own caption: covered by a and e above (Chromium, UWP, Notepad, Explorer); Office and
-  Electron apps (other than Tirth's running Claude app) aren't installed. Chrome and Edge also have the plan's framed route
+  Electron apps (other than one left running) aren't installed. Chrome and Edge also have the plan's framed route
   (their own full screen: no tab strip or toolbar at all).
 - **d.** Reparenting (`SetParent`) is out for the same reasons as in the frame research.
 

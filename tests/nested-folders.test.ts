@@ -34,7 +34,7 @@ test('M2.2 nested folders: the tree flattens in order and the menu enforces the 
   s.folders[0].open = false;
   const closed = buildViewModel({ state: s, ui: { windowId: 1 } });
   assert.ok(menuItems({ kind: 'pin', id: 'p-deep' }, { state: s, space: closed.space })
-    .some(i => i.label === 'Move to 📁 Depth 0 › Depth 1 › Depth 2'));
+    .some(i => i.label === 'Move to Depth 0 › Depth 1 › Depth 2'));
 });
 
 test('M2.2 nested folders: collapsing an ancestor hides its descendants except the active pin, peeking under it', () => {
@@ -49,7 +49,9 @@ test('M2.2 nested folders: collapsing an ancestor hides its descendants except t
   });
   // Root closed: Child and p2 hide, but active p1 peeks directly under Root.
   const flat = V.sidebar(s, 1).pinnedFlat;
-  assert.deepEqual(flat.map((x) => x.id), ['f0', 'p1']);
+  assert.deepEqual(flat.map((x) => [x.id, x.depth]), [['f0', 0], ['p1', 1]], 'one step in, however deep it is');
+  const vm = buildViewModel({ state: s, ui: { windowId: 1 } });
+  assert.deepEqual(vm.space.pinnedFlat.map((x) => [x.id, x.depth]), [['f0', 0], ['p1', 1]]);
 });
 
 test('M2.2 nested folders: drag-and-drop nesting respects cycles', () => {

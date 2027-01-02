@@ -1,7 +1,7 @@
 // The library through the app's own path since step 4's switch (docs/CORE-REFACTOR.md step 4, part 9): Library.swift
 // over margin-core's library object. The shared vectors (tests/fixtures/library/) run against the core in Rust, with the
 // Mac's sorter through the same FFI entry the app links (margin-ffi library_tests.rs); here, the Mac's own outcome of a
-// decided change (a title cut through an emoji, Tirth's answer 3) and the costs step 4 must not exceed
+// decided change (a title cut through an emoji, answer 3) and the costs step 4 must not exceed
 // (MARGIN_LIBRARY_BASELINE=<items>: a perform, the snapshot, a draw, the footprint), against commit 0's and commit 6's.
 import Foundation
 
@@ -9,7 +9,7 @@ extension Tests {
   static func libraryVectorsTests() {
     // A title cut through an emoji (step 4's open question 3): JavaScriptCore's rules kept half the pair, which
     // JSONSerialization couldn't read, so the whole action failed with nothing kept. The core drops the broken half
-    // (Tirth's answer 3): the item kept, its title 1,999 units.
+    // (answer 3): the item kept, its title 1,999 units.
     let root = tempFolder("library-cut")
     defer { try? FileManager.default.removeItem(at: root) }
     let lib = Library.open(dataRoot: root, background: false)
@@ -73,7 +73,6 @@ extension Tests {
     // app item open (one open row), the profile's settings and icons (none here) with it, the text pushed.
     let w = FakeHostWorld()
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let session = HostedSession(library: lib, engine: engine, links: FakeHostedLinks())
     session.sleep = { _ in await Task.yield() }
     let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)

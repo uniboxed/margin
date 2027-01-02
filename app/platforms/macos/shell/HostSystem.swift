@@ -1,21 +1,35 @@
-// What the host engine (HostEngine.swift) runs on: the system's (RealHostSystem), or a test's stand-in. Every
-// write here is to a window Margin hosts or a Space Margin made or was given. The one window Accessibility moves or
-// resizes is a window-mode host's (`setFrame`), and only after the engine recorded its frame, which it gives back
-// before that window leaves Margin's Space and before its app is quit (apps save their frames). Nothing posts a click;
-// the one key posted is one Margin's guard took from a hosted Safari window (⌘P, ⌘S), passed on to it as pressed
-// (`passKey`).
+// What the host engine (HostEngine.swift) runs on: the system's (RealHostSystem), or a test's stand-in
+// (tests/fake-host-world.swift). Every write here is to an app or a window Margin holds, or to its own: raised, placed,
+// hidden, told to keep to Margin's Desktop, quit. The frame a window of the person's own had is recorded by the engine, which
+// gives it back. Nothing posts a click or a key a person would.
 
 import AppKit
 import ApplicationServices
+import os
+
+// A window attached to one of a hosted app's (its body for Accessibility: a popover's leaves out its arrow's room all round).
+// What a window attached to an app's own is, by that app's word; a sheet with where it's drawn (its window can be larger).
+enum AttachedWindow: Equatable { case popover, sheet(CGRect?), other }
+
+// A display in the window server's coordinates (top left): whole, what the menu bar and the Dock leave of it, and how high its
+// menu bar is.
+struct HostScreen: Equatable { let all: CGRect, free: CGRect, bar: CGFloat }
+
+// Margin's picture over the screen as an app leaves a full screen of its own (HostEngine `veil`), but for these places (top left).
+enum HostVeil: Equatable { case up(through: [CGRect]), down }
+
+// Which apps go into a full screen by themselves as they start, kept as the ordinary starts left until one is forgotten. Not
+// at the first: Apple TV did at one start and not at the next (2026-12-25), so that one always counts.
+enum FullAtStart {
+    static let key = "MarginFullScreenAtStart", ordinary = 5
+    static func goes(_ bundle: String, _ left: Int?) -> Bool { bundle == "com.apple.TV" || (left ?? 0) > 0 }
+    static func after(_ left: Int?, full: Bool) -> Int { full ? ordinary : max(0, (left ?? 0) - 1) }
+}
 
 protocol HostSystem: AnyObject {
     // ---- time ----
     func now() -> Double // seconds, monotonic
     func sleep(_ seconds: Double) async
-    // A deadline `seconds` from now on this clock, set now: awaiting what it returns ends at it. For a timer the engine
-    // starts in a Task of its own (a cap, a hold's end), its time kept from when it's set, not from when that Task first
-    // runs. Awaited once, always.
-    func deadline(_ seconds: Double) -> () async -> Void
 
     // ---- apps ----
     func running(bundleId: String) -> [HostApp]
@@ -26,36 +40,11 @@ protocol HostSystem: AnyObject {
     func processRuns(pid: pid_t) -> Bool
     func policy(pid: pid_t) -> HostPolicy?
     // Started with no Dock icon (only a fresh launch). True: asked; the engine waits for its pid.
-    func launchDockless(bundleId: String, arguments: [String]) -> Bool
+    func launchDockless(bundleId: String, arguments: [String], hidden: Bool) -> Bool
     // Opened with its Dock icon (docked.rs): a fresh launch, or a running instance started with no Dock icon made a
     // regular app in place. True: asked.
-    func launchDocked(bundleId: String, arguments: [String]) -> Bool
-    // An installed app's version on disk ("short (build)", as `appVersion(pid:)`; nil: unread), before it runs.
-    func appVersion(bundleId: String) -> String?
+    func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool
     func terminate(pid: pid_t) -> Bool // a polite quit (the app may ask about unsaved work), never a forced one
-    // Whether the app keeps its windows across a quit (reopens them at its next launch): its own
-    // NSQuitAlwaysKeepsWindows, else the person's (System Settings › Desktop & Dock › "Close windows when quitting an
-    // application" off). Off, macOS's default, a quit discards its windows anyway: closing one first changes nothing
-    // about its next launch.
-    func keepsWindowsAtQuit(pid: pid_t) -> Bool
-    // Its process's launch arguments, after its executable's own name (the kernel's KERN_PROCARGS2: a process of the same
-    // user); nil: unread. Margin's Safari is told apart by its hosting arguments (margin-core session/restart.rs).
-    func launchArguments(pid: pid_t) -> [String]?
-    // Its app's version ("short (build)"; nil: unread): the hosting core's routes remember a step down per version.
-    func appVersion(pid: pid_t) -> String?
-    // An app Margin just started, its first window waited for: its Accessibility reads wait at most 0.2 s, not 1, for
-    // `seconds` (0: as any again). A launching app can't answer yet, and each read is asked again 20 ms on.
-    func launching(pid: pid_t, for seconds: Double)
-    // One poll's reads (synchronous, nothing moved in between): the Space list read once for all of them. Outside one,
-    // every read is fresh (an operation reads before and after its own moves).
-    func batch(_ body: () -> Void)
-    // The next poll's window-server reads taken off the main thread first, for its `batch`: the window lists, the
-    // managed Spaces, `windows`' Spaces. Each is a round trip to a window server that's busy drawing, and taken on the
-    // main thread they held it 8-26 ms a poll, every 0.1 s after any activity: Margin's own page, whose frames that
-    // thread commits, missed one or two each time (2026-12-07, issue #14). `prefetches` false: none here (the
-    // stand-in's), the poll reads as it goes.
-    var prefetches: Bool { get }
-    func prefetch(windows: [Int]) async
     var onAppQuit: ((pid_t) -> Void)? { get set }
     // Whether it's hidden (nil: not running). An app started with no Dock icon is started hidden (LaunchServices' hide
     // option): a hidden app's windows aren't in Accessibility's list, and some apps make or expose their window only
@@ -68,79 +57,27 @@ protocol HostSystem: AnyObject {
     // orders its main window in, or makes a new one (Maps running with no window, 2026-11-17 15:19). True: sent.
     func reopen(pid: pid_t) -> Bool
 
-    // ---- windows, through Accessibility: read, full screen set, a window-mode host's frame set ----
-    // (Accessibility lists only the current Space's windows: the engine moves a window there before it sets its frame.)
-    func windows(pid: pid_t) async -> [HostWindow]? // its standard windows and the ones that can go full screen; nil: not readable
-    // The window whose number is `number` (the window server's), whatever its role or subrole; nil: not listed (yet).
-    func window(pid: pid_t, number: Int) async -> HostWindow?
-    func setFullScreen(pid: pid_t, window: Int, _ on: Bool) async -> Bool
-    func isFullScreen(pid: pid_t, window: Int) async -> Bool?
-    func mainWindow(pid: pid_t) async -> Int? // the app's main window (its View menu acts on that one)
-    func focusedWindow(pid: pid_t) async -> Int? // the app's focused window (its keyboard's); nil: none or unread
-    func safariSidebar(pid: pid_t) async -> HostSidebar
-    func pressSafariSidebar(pid: pid_t) async -> Bool
-    func safariAutoShowsToolbar() -> Bool? // Safari's own AutoShowToolbarInFullScreen; nil: not readable
-    func frame(pid: pid_t, window: Int) async -> CGRect? // its position and size (top-left coordinates); nil: unread
-    // Its position, and its size too when `size` (a resizable window). True: Accessibility took both.
-    func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool) async -> Bool
-    // Accessibility's error for that window's last frame set that it refused (nil: none, or not known).
-    func frameError(window: Int) -> Int32?
-    // The window's kept Accessibility element dropped and found again by its number (an element kept once found can go
-    // stale once its window has left the current Space: every set through it refused after). True: found again.
-    func refreshWindow(pid: pid_t, window: Int) async -> Bool
-    // Its app in front and the window raised and made its main one (AXRaise, AXMain): never a click. True: asked.
-    // (NSRunningApplication.activate(from: Margin): macOS 14's cooperative activation takes it only while Margin is the
-    // active app, which it never is since its UI is a panel (2026-11-17): `frontmost` is what brings the app forward.)
-    func activate(pid: pid_t, window: Int) async -> Bool
-    // The app made the front app by Accessibility (AXFrontmost on its application element: the app activates itself,
-    // as an app does at a Dock-icon click, so Margin needn't be active). An app started hidden (LaunchServices' hide
-    // option) is unhidden by it; its windows ordered in while it was hidden come on screen only so (2026-11-17, the
-    // Phone: off screen in Margin's Space until its own reopen made it the front process). True: Accessibility took it.
-    func frontmost(pid: pid_t) async -> Bool
+    // ---- what the engine asks beside its own Accessibility (HostAX) ----
+    // Every Safari window's toolbar made again from its saved configuration (View › Tab Layout switched away and back,
+    // SafariAX; SafariBare.swift): whether it was, the person's layout back, and what was done or why not (the log's).
+    func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String)
+    // The other layout alone, with Safari's toolbars in its windows, and the person's back, without them.
+    func showSafariToolbars(pid: pid_t) async -> (done: Bool, said: String)
+    func hideSafariToolbars(pid: pid_t) async -> (done: Bool, said: String)
+    // The arguments a process was started with (its own, after its executable's path); nil: unread.
+    func processArguments(pid: pid_t) -> [String]?
     // The front app's pid now (NSWorkspace's), for the log; nil: unread.
     func frontApp() -> pid_t?
-    // A window's web page given the keys within its window (Accessibility's AXFocused on its AXWebArea): Safari's keys
-    // out of its address field, so its full-screen toolbar rests (a window Safari made keeps them in its address field,
-    // and its toolbar down over the page: the real screen, 2026-11-21). Makes that window key too. True: taken.
-    func focusPage(pid: pid_t, window: Int) async -> Bool
-    // Safari's own chrome over a window (SafariChrome.swift): where its keys are, a sheet, a page dialog, the find
-    // banner; nil: unread. One of Margin's covers acted on through Safari's own control (true: taken). The app's chrome
-    // events (the focused element, a window or sheet created, a followed field's value) heard on the main thread while
-    // watched (true: watched).
-    func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead?
     // The modifier keys held now, by name ("control", "option", "shift", "command"; margin-core host/keys.rs): an app
     // started while some are held reads them as it starts (Music's safe mode with ⌥⌘).
     func heldModifierKeys() -> [String]
-    func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool
-    // A key Margin's guard took (a hosted Safari window's ⌘P or ⌘S: its Carbon hot key swallowed it) passed on to its app
-    // exactly as pressed: key down then key up, posted to its process alone, with `flags` on those two events only (a
-    // source of their own: the session's and the system's modifier state never changed, nothing left held). True: posted.
-    func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool
-    func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool
-    func unwatchChrome(pid: pid_t)
     func pointer() -> CGPoint? // the pointer, top-left coordinates (nil: unread)
-    // Closed as its close button would (AXPress on its AXCloseButton, an action, never a click). True: asked.
-    func close(pid: pid_t, window: Int) async -> Bool
-    // Accessibility's error for that window's last press that it didn't take (nil: none, or not known): the log's, as
-    // the press's word isn't the app's (the real screen, 2026-12-01: Chameleon took a press Accessibility called not
-    // taken, its app-modal alert run just after it returned).
-    func pressError(window: Int) -> Int32?
     // Whether its app asks something over `window` now, by Accessibility's word: a sheet hanging from that window (an
     // AXSheet among its children) or a modal window of its app's up (AXModal: an app-modal alert, a modal dialog). The
     // observed model doesn't see either on macOS 27 (the real screen, 2026-12-01): the NSWindow Accessibility names for a
     // sheet or an alert stays off screen, and what's on screen is another window of its app's, 150 pt bigger, that
     // Accessibility doesn't know (read as "another window of its app"). Nil: unread.
     func asking(pid: pid_t, window: Int) async -> Bool?
-    // Minimized into the Dock as its yellow button would (AXMinimized set, never a click). True: asked.
-    func minimize(pid: pid_t, window: Int) async -> Bool
-    // Brought back from the Dock (AXMinimized cleared, never a click). True: asked. And whether its window lets
-    // Accessibility do that (AXMinimized settable): the minimized card's Show it here (Tirth, 2026-12-03).
-    func restore(pid: pid_t, window: Int) async -> Bool
-    func canRestore(pid: pid_t, window: Int) async -> Bool
-    // AXEnhancedUserInterface on the app's element (what assistive apps set; some apps expose their windows to
-    // Accessibility only with it): read (nil: unread), and set. True: Accessibility took it.
-    func enhancedUserInterface(pid: pid_t) async -> Bool?
-    func setEnhancedUserInterface(pid: pid_t, _ on: Bool) async -> Bool
 
     // ---- the window server ----
     // Every window of `pid` on every Space (CGWindowListCopyWindowInfo .optionAll): Accessibility lists only the
@@ -148,7 +85,7 @@ protocol HostSystem: AnyObject {
     // Space is current) is found here. Nil: no list.
     func serverWindows(pid: pid_t) -> [ServerWindow]?
     // Every app's windows on screen now (the current Spaces'), front to back; nil: no list. One read, for the poll's
-    // look for another app's window in Margin's Space (HostEngine `lookForOthers`).
+    // look for another app's window in Margin's Space (HostEngine `look`).
     func onScreenWindows() -> [ServerWindow]?
     // One window's own word (CGWindowListCopyWindowInfo .optionIncludingWindow): whether it's on screen, and its alpha.
     // Nil: gone or unread. The poll's second read before it acts on a window missing from the on-screen list.
@@ -156,42 +93,45 @@ protocol HostSystem: AnyObject {
     // The screen locked, the display asleep, or the session not the one on the console: the on-screen list says nothing
     // of where Margin's windows should be then.
     func screenAway() -> Bool
-    // Each display's current Space as the window server lists it (for the log), nil: unread.
-    func currentSpaces() -> [String]?
     func bounds(window: Int) -> CGRect? // model bounds, top-left coordinates; nil: gone or unknown
+    // Waits until its bounds are others than `seen`, `seconds` at most: they are, nil: they never were (or it's gone).
+    func changed(window: Int, from seen: CGRect?, within seconds: Double) async -> CGRect?
     func spaces(window: Int) -> [UInt64]? // its user Spaces (a private Space isn't one); nil: unknown
     // Whether a window is ordered in (drawn on some Space) or ordered out (drawn nowhere, whatever Spaces it's listed
     // in: a window its app closed but keeps listed, FaceTime's; a spare never shown). Nil: unread, or gone.
     func orderedIn(window: Int) -> Bool?
+    // The window server's group, including this window. Nil when unknown.
+    func associatedWindows(_ window: Int) -> [Int]?
+    func corners(window: Int) -> [CGFloat]? // its four corners' radii; nil: unknown
+    // What that app has at a point, a window attached to one of its, by its own word (nil: it didn't answer).
+    func attached(pid: pid_t, at point: CGPoint) async -> AttachedWindow?
+
+    // ---- what the windowed engine asks for itself ----
+    func accessibility() -> HostAX // for one app, on a queue of its own (a stand-in's plays its windows)
+    func hide(pid: pid_t) // NSRunningApplication.hide
+    func bundleURL(pid: pid_t) -> URL?
+    // Stage Manager is on; and an app with a Dock icon can be put on every Desktop (StageStay), and told from one without.
+    var stageManager: Bool { get }
+    var marksStages: Bool { get }
+    func screens() -> [HostScreen] // the main one first
+    var spansDisplays: Bool { get } // one Desktop over all of them ("Displays have separate Spaces" off)
+    var typing: Bool { get } // keys pressed until just now (not with ⌘: a ⌘-Tab)
+    func clicked(within seconds: Double) -> CGPoint? // where the pointer's button was let go that lately (nil: it wasn't)
+    func hearsCommand(_ then: @escaping @MainActor (Bool) -> Void) // told when ⌘ goes down and up, from now on
+    func commandKey(within seconds: Double) -> Bool // ⌘ is held, or was let go that lately (⌘-Tab)
+    func order() -> [Int] // the numbers of the windows on the screen, front to back
+    var buttonsDown: Bool { get } // a mouse button is held
+    var trusted: Bool { get } // Accessibility is on for Margin
     func spaceType(_ space: UInt64) -> Int?
     func spaceExists(_ space: UInt64) -> Bool? // listed by the managed displays (what Mission Control shows)
     func currentSpace(onDisplayOf space: UInt64) -> UInt64?
-    func setCurrentSpace(_ space: UInt64) -> Bool
-    func desktop(onDisplayOf space: UInt64) -> UInt64?
-    func ownerlessFullScreenSpaces() -> [UInt64]?
-    // Every full-screen Space with no owner (no pid), its tiles or not: an emptied one, or one whose tiles hold only
-    // windows nobody owns any more. Nil: unread.
-    func unownedFullScreenSpaces() -> [UInt64]?
-    // The pid owning a window (the window server's own for a placeholder of a closed one); nil: not listed.
-    func windowOwner(_ window: Int) -> pid_t?
-    // Every full-screen Space the managed displays list (SLSCopyManagedDisplaySpaces: what Mission Control shows). Nil: unread.
-    func listedFullScreenSpaces() -> [UInt64]?
-    // ...each with its owner's pid (0: none, Margin's or an emptied one). A window asked into full screen gets its new
-    // Space listed here, owned by its app, ~40 ms after the ask, well before the window server says the window is in it
-    // (~600 ms, at macOS's Space switch): measured 2026-11-16 (/tmp/margin-toolbar-test/fsopen/early2.swift). Nil: unread.
-    func fullScreenSpaceOwners() -> [UInt64: pid_t]?
+    var goesToWindows: Bool { get } // macOS goes to the Desktop of an app that comes in front (System Settings › Desktop & Dock)
+    func besides(space: UInt64) -> (left: Bool, right: Bool)? // another one on either side of it on its display
 
-    // ---- a full-screen Space's edges, and its destroy ----
-    func destroyFullScreenSpace(_ space: UInt64) -> Bool
-    func reserve(_ edges: SlotEdges, space: UInt64) -> Bool
-    func reserved(space: UInt64) -> SlotEdges?
-
-    // ---- parking, and members of Margin's Space ----
-    func createPrivateSpace() -> UInt64?
-    // Into `space`, out of every other (the bridge, options 7): parking, a window-mode window into Margin's Space, and a
-    // full-screen window into Margin's Space as a plain member (it stays full screen, at its frame).
-    func move(window: Int, to space: UInt64) -> Bool
-    func destroyPrivateSpace(_ space: UInt64) -> Bool
+    // ---- process placement ----
+    func assign(_ app: HostApp, to space: UInt64) -> Bool
+    func keepsDesktop(bundle: String) -> Bool // the person gave it a Desktop, or all of them (Dock icon › Options)
+    func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool
 
     // ---- the freeze ----
     func freeze() -> Bool
@@ -203,139 +143,85 @@ protocol HostSystem: AnyObject {
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool
     func stopWatchingOpens(pid: pid_t)
 
-    // ---- the tiles (live resize: docs/HOSTING-CORE.md "Live resize: tiles in Margin's Space") ----
-    // A full-screen window lives in a tile of its full-screen Space; a hosted window's own tile moved into Margin's Space
-    // is sized by its rect (`TileRect`, in its display's points from the display's top left, the menu bar's band
-    // included: a full-screen window sits that band below its tile's top), its window following in 10-26 ms, shown or
-    // parked. Every write is through the window manager's bridge (sent: whether it took is the caller's to read).
-    var tilesAvailable: Bool { get } // the tiles part passed its launch check (HostCalls.swift)
-    func tiles(of space: UInt64) -> [UInt64]? // a Space's tiles in its layout's order; nil: unread
-    func tileRect(_ tile: UInt64) -> CGRect? // nil: unread, or not a tile
-    func tileWindow(_ tile: UInt64) -> Int? // the window in it (`TileWindowID`); nil: none or unread
-    // The smallest its window can be, as its app gave its full-screen tile (`SizeConstraints`' `Min`: AppKit's
-    // minimum full-screen content size, what Split View's divider stops at); nil: none said, or unread.
-    func tileMinSize(_ tile: UInt64) -> CGSize?
-    func maxTiles(of space: UInt64) -> Int? // its layout's limit (`Max Tile Config`'s width: 2 for a new full-screen Space)
-    func setMaxTiles(_ space: UInt64, _ count: Int) -> Bool
-    func setTileRect(_ tile: UInt64, _ rect: CGRect) -> Bool
-    // A tile, with its window, into `space`'s layout at `index` (its id kept). Any tile added to or removed from a Space
-    // lays the first two of its layout out again (a split's halves): their rects are set again after (the engine).
-    func moveTile(_ tile: UInt64, to space: UInt64, index: Int) -> Bool
-    func destroyTile(_ tile: UInt64) -> Bool // a tile left with no live window (its app gone: a placeholder) destroyed
-    // The anchors (docs/HOSTING-CORE.md "Anchors"): an empty tile made in `space`, at its layout's end (nil: not made, or
-    // its id not said: the caller reads the Space's tiles).
-    var anchorsAvailable: Bool { get }
-    func createTile(in space: UInt64) -> UInt64?
-    func setLiveResizing(_ space: UInt64, _ on: Bool) -> Bool // a drag under way in that Space's layout (its windows' live resize)
-
-    // ---- all panes active (PanesActive.swift): a split's other apps kept active by the window server's records ----
-    var keepsPanesActive: Bool { get } // its calls and records' layout passed, the setting on, no record refused
-    var paneFronting: PaneFronting? { get } // the window server's front process for the pane click tap (nil: none)
-    // A cut pane's focus without a raise and its presses as records (docs/PEEK-SPLIT.md §4b), whatever the all-panes-
-    // active setting: the records' calls and layout passed, none refused (nil: none, presses routed as before).
-    var paneDelivery: PaneFronting? { get }
+    // ---- the front app, as the window server has it (PanesActive.swift) ----
     func frontProcess() -> pid_t? // the window server's front process (nil: unread)
-    // A kept app made the front one by the window server (its own activation may be taken for done): true, taken.
-    func makeFront(pid: pid_t, window: Int) -> Bool
-    // The app made the front one, `window` its key one, its windows left where they are in the window server's order (a
-    // split's cut pane, kept behind the panes it lies under: docs/PEEK-SPLIT.md §4b). True: taken.
-    func focusWithoutRaise(pid: pid_t, window: Int) -> Bool
-    func keepActive(_ w: PaneWindow) // sent on its own queue, never to the front app
-    func moveActive(_ w: PaneWindow, from: Int) // an app kept: its other window made the key one
-    func releaseActive(_ w: PaneWindow)
-    func releaseActiveNow(_ list: [PaneWindow]) // sent before it returns (Margin quits)
-    func appActive(pid: pid_t) async -> Bool? // AppKit's own word in that app (AXFrontmost: its isActive); nil: unread
+    // That app the front one, none of its windows moved (a raise is one step then). False: not there, or refused.
+    func becomesFront(pid: pid_t, window: Int) -> Bool
+    func allFront(pid: pid_t) -> Bool // the app in front with every window it has, in their order
+    var frontRefusal: String? { get } // what was in the way of the last of the two, for the log
+    func takesKeys(pid: pid_t, window: Int) // its key window, once it's raised
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool // the front app and its key window, every window left where it lies (`from`: its others that may have them)
+    var frontsAtOnce: Bool { get } // both are there
 }
 
 extension HostSystem {
-    // On a real clock: the deadline's time taken now, slept out when awaited (the stand-in's virtual clock registers it
-    // as a sleeper now instead).
-    func deadline(_ seconds: Double) -> () async -> Void {
-        let at = now() + max(0, seconds)
-        return { [self] in await sleep(at - now()) }
-    }
-    func batch(_ body: () -> Void) { body() }
-    var prefetches: Bool { false }
-    func prefetch(windows: [Int]) async {}
-    // (A stand-in that doesn't play it: unread.)
-    func launchArguments(pid: pid_t) -> [String]? { nil }
-    func appVersion(pid: pid_t) -> String? { nil }
-    func appVersion(bundleId: String) -> String? { nil }
+    func assign(_ app: HostApp, to space: UInt64) -> Bool { false }
+    func keepsDesktop(bundle: String) -> Bool { false }
+    func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool { false }
     // (A stand-in that doesn't play it: never given.)
-    func launchDocked(bundleId: String, arguments: [String]) -> Bool { false }
-    func launching(pid: pid_t, for seconds: Double) {}
+    func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool { false }
     // (A stand-in that doesn't play it: not sent.)
     func reopen(pid: pid_t) -> Bool { false }
-    // (A stand-in that doesn't play it: not taken, front app unread.)
-    func frontmost(pid: pid_t) async -> Bool { false }
+    // (A stand-in that doesn't play it: unread.)
     func frontApp() -> pid_t? { nil }
-    func focusPage(pid: pid_t, window: Int) async -> Bool { false }
+    // (A stand-in that doesn't play Safari's toolbars: not made again, unread.)
+    func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) { (false, "not played") }
+    func showSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) { (false, "not played") }
+    func hideSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) { (false, "not played") }
+    func processArguments(pid: pid_t) -> [String]? { nil }
     // (A stand-in that doesn't play the keyboard: nothing held.)
     func heldModifierKeys() -> [String] { [] }
-    // (A stand-in that doesn't play Safari's chrome: unread, never taken, never watched.)
-    func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? { nil }
-    func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool { false }
-    func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool { false }
-    func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool { false }
-    func unwatchChrome(pid: pid_t) {}
-    // (A stand-in that doesn't play it: unread.)
-    func unownedFullScreenSpaces() -> [UInt64]? { nil }
-    func windowOwner(_ window: Int) -> pid_t? { nil }
     func pointer() -> CGPoint? { nil }
-    // (A stand-in that doesn't play it: none.)
-    func focusedWindow(pid: pid_t) async -> Int? { nil }
-    func minimize(pid: pid_t, window: Int) async -> Bool { false }
-    func restore(pid: pid_t, window: Int) async -> Bool { false }
-    func canRestore(pid: pid_t, window: Int) async -> Bool { false }
-    func frameError(window: Int) -> Int32? { nil }
-    func pressError(window: Int) -> Int32? { nil }
-    func refreshWindow(pid: pid_t, window: Int) async -> Bool { false }
     // (A stand-in that doesn't play it: unread, the observed model's word alone.)
     func asking(pid: pid_t, window: Int) async -> Bool? { nil }
-    // (A stand-in that doesn't play it: unread, so the engine's early full screen isn't tried.)
-    func fullScreenSpaceOwners() -> [UInt64: pid_t]? { nil }
     // (A stand-in that doesn't play it: no list, so no other window is ever let in front.)
     func onScreenWindows() -> [ServerWindow]? { nil }
+    func changed(window: Int, from seen: CGRect?, within seconds: Double) async -> CGRect? {
+        let until = now() + seconds
+        while let b = bounds(window: window) {
+            if b != seen { return b }
+            guard now() < until else { break }
+            await sleep(1.0 / 120)
+        }
+        return nil
+    }
     // (A stand-in that doesn't play them: the app's word is the process's; no window's own read.)
     func processRuns(pid: pid_t) -> Bool { app(pid: pid) != nil }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? { nil }
     func orderedIn(window: Int) -> Bool? { nil }
+    func associatedWindows(_ window: Int) -> [Int]? { nil }
+    func corners(window: Int) -> [CGFloat]? { nil }
+    func attached(pid: pid_t, at point: CGPoint) async -> AttachedWindow? { .other }
+    func accessibility() -> HostAX { HostAX() }
+    func hide(pid: pid_t) {}
+    func bundleURL(pid: pid_t) -> URL? { nil }
+    var stageManager: Bool { false }
+    var marksStages: Bool { true }
+    func screens() -> [HostScreen] { [] }
+    var spansDisplays: Bool { false }
+    func besides(space: UInt64) -> (left: Bool, right: Bool)? { nil }
+    var goesToWindows: Bool { false }
+    var typing: Bool { false }
+    func clicked(within seconds: Double) -> CGPoint? { nil }
+    func hearsCommand(_ then: @escaping @MainActor (Bool) -> Void) {}
+    func order() -> [Int] { (onScreenWindows() ?? []).map(\.number) }
+    var buttonsDown: Bool { false }
+    var trusted: Bool { true }
     func screenAway() -> Bool { false }
-    func currentSpaces() -> [String]? { nil }
-    // (A stand-in that doesn't play the tiles: none, the host as before.)
-    var tilesAvailable: Bool { false }
-    func tiles(of space: UInt64) -> [UInt64]? { nil }
-    func tileRect(_ tile: UInt64) -> CGRect? { nil }
-    func tileWindow(_ tile: UInt64) -> Int? { nil }
-    func tileMinSize(_ tile: UInt64) -> CGSize? { nil }
-    func maxTiles(of space: UInt64) -> Int? { nil }
-    func setMaxTiles(_ space: UInt64, _ count: Int) -> Bool { false }
-    func setTileRect(_ tile: UInt64, _ rect: CGRect) -> Bool { false }
-    func moveTile(_ tile: UInt64, to space: UInt64, index: Int) -> Bool { false }
-    func destroyTile(_ tile: UInt64) -> Bool { false }
-    var anchorsAvailable: Bool { false }
-    func createTile(in space: UInt64) -> UInt64? { nil }
-    func setLiveResizing(_ space: UInt64, _ on: Bool) -> Bool { false }
-    var keepsPanesActive: Bool { false }
-    var paneFronting: PaneFronting? { nil }
-    var paneDelivery: PaneFronting? { nil }
     func frontProcess() -> pid_t? { nil }
-    func makeFront(pid: pid_t, window: Int) -> Bool { false }
-    func focusWithoutRaise(pid: pid_t, window: Int) -> Bool { false }
-    func keepActive(_ w: PaneWindow) {}
-    func moveActive(_ w: PaneWindow, from: Int) {}
-    func releaseActive(_ w: PaneWindow) {}
-    func releaseActiveNow(_ list: [PaneWindow]) {}
-    func appActive(pid: pid_t) async -> Bool? { nil }
+    func becomesFront(pid: pid_t, window: Int) -> Bool { false }
+    func allFront(pid: pid_t) -> Bool { false }
+    var frontRefusal: String? { nil }
+    func takesKeys(pid: pid_t, window: Int) {}
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { false }
+    var frontsAtOnce: Bool { false }
 }
 
 // ---- the real one ----
 
 // Accessibility, on a queue of its own (an app answers on its main thread, which may be busy): each window's
 // element kept once found, since an app lists only the active Space's windows.
-@_silgen_name("_AXUIElementGetWindow") nonisolated private func hostWindowNumber(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
-
-nonisolated final class HostAX: @unchecked Sendable {
+nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own windows)
     private let queue = DispatchQueue(label: "margin.host.ax", qos: .userInitiated)
     private var elements: [Int: (pid: pid_t, element: AXUIElement)] = [:] // on the queue only
     private var launchingUntil: [pid_t: Date] = [:] // on the queue only: apps whose reads wait 0.2 s at most (`launching`)
@@ -344,6 +230,9 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
     // How long a read of `pid` waits for its app (on the queue).
     private func timeout(_ pid: pid_t) -> Float { (launchingUntil[pid].map { $0 > Date() } ?? false) ? 0.2 : 1 }
+    // (Each window asked by itself has macOS's own limit otherwise, 6 s, and a switch waits for it: an app that hung held
+    // every switch for 40 s.)
+    static let answers: Float = 1
     let refuses = PrivateCalls.inTests
 
     private func attr(_ e: AXUIElement, _ name: String) -> AnyObject? {
@@ -361,6 +250,7 @@ nonisolated final class HostAX: @unchecked Sendable {
     private func zoomable(_ w: AXUIElement) -> Bool {
         for name in [kAXZoomButtonAttribute as String, kAXFullScreenButtonAttribute as String] {
             guard let v = attr(w, name), CFGetTypeID(v) == AXUIElementGetTypeID() else { continue }
+            AXUIElementSetMessagingTimeout(v as! AXUIElement, Self.answers)
             if (attr(v as! AXUIElement, kAXEnabledAttribute) as? Bool) != false { return true }
         }
         return false
@@ -380,9 +270,10 @@ nonisolated final class HostAX: @unchecked Sendable {
         func loose(_ w: AXUIElement) -> HostWindow {
             let role = [attr(w, kAXRoleAttribute) as? String, attr(w, kAXSubroleAttribute) as? String].compactMap { $0 }.joined(separator: "/")
             return HostWindow(number: number, fullScreen: (attr(w, "AXFullScreen") as? Bool) == true, canFullScreen: settable(w, "AXFullScreen"),
-                              resizable: settable(w, kAXSizeAttribute), zoomable: zoomable(w), minimized: (attr(w, kAXMinimizedAttribute) as? Bool) == true, role: role.isEmpty ? nil : role)
+                              resizable: settable(w, kAXSizeAttribute), zoomable: zoomable(w), minimized: (attr(w, kAXMinimizedAttribute) as? Bool) == true, role: role.isEmpty ? nil : role,
+                              modal: role == "AXWindow/AXDialog" && (attr(w, "AXModal") as? Bool) == true)
         }
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, timeout(pid))
         var candidates = (attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
         for name in [kAXMainWindowAttribute, kAXFocusedWindowAttribute] {
@@ -391,7 +282,8 @@ nonisolated final class HostAX: @unchecked Sendable {
         candidates += (attr(app, kAXChildrenAttribute) as? [AXUIElement]) ?? []
         for w in candidates {
             var n: CGWindowID = 0
-            guard hostWindowNumber(w, &n) == .success, Int(n) == number else { continue }
+            AXUIElementSetMessagingTimeout(w, Self.answers)
+            guard windowNumber(w, &n) == .success, Int(n) == number else { continue }
             elements[number] = (pid, w)
             return loose(w)
         }
@@ -399,18 +291,19 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     func window(pid: pid_t, number: Int) async -> HostWindow? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in queue.async { c.resume(returning: self.find(pid, number)) } }
     }
 
     private func read(_ pid: pid_t) -> [HostWindow]? {
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, timeout(pid))
         guard let list = attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
         var out: [HostWindow] = []
         for w in list {
             var n: CGWindowID = 0
-            guard hostWindowNumber(w, &n) == .success, n > 0, let window = describe(w, Int(n)) else { continue }
+            AXUIElementSetMessagingTimeout(w, Self.answers) // (before its first read)
+            guard windowNumber(w, &n) == .success, n > 0, let window = describe(w, Int(n)) else { continue }
             elements[Int(n)] = (pid, w)
             out.append(window)
         }
@@ -424,16 +317,18 @@ nonisolated final class HostAX: @unchecked Sendable {
     private func element(_ pid: pid_t, _ number: Int) -> AXUIElement? {
         if let kept = elements[number], kept.pid == pid { return kept.element }
         _ = read(pid)
+        // (On a Desktop that isn't the current Space its app lists no windows; its main one is still told.)
+        if elements[number]?.pid != pid { _ = find(pid, number) }
         return elements[number].flatMap { $0.pid == pid ? $0.element : nil }
     }
 
     func windows(pid: pid_t) async -> [HostWindow]? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in queue.async { c.resume(returning: self.read(pid)) } }
     }
 
     func focusPage(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let w = self.element(pid, window) else { return c.resume(returning: false) }
@@ -441,8 +336,11 @@ nonisolated final class HostAX: @unchecked Sendable {
                 // breadth first, at most 64 elements read.)
                 // (The toolbar's own items skipped: the page is under the window's split group.)
                 var queue: [AXUIElement] = [w], read = 0
-                while !queue.isEmpty, read < 64 {
+                // (6 s for each element else, up to 64 of them: Safari hanging midway held every switch to a page of its for minutes.)
+                let until = Date() + 2
+                while !queue.isEmpty, read < 64, Date() < until {
                     let e = queue.removeFirst()
+                    AXUIElementSetMessagingTimeout(e, Self.answers)
                     read += 1
                     let role = self.attr(e, kAXRoleAttribute) as? String
                     if role == "AXWebArea" {
@@ -456,8 +354,95 @@ nonisolated final class HostAX: @unchecked Sendable {
         }
     }
 
+    // A Safari window's head: whether its toolbar is in it (a child of its window), and from its top edge down to its page
+    // (nil: no page to read yet). A toolbar's own children are never read.
+    func safariHead(pid: pid_t, window: Int) async -> (toolbar: Bool, page: CGFloat?)? {
+        guard !refuses, SafariAX.trusted else { return nil }
+        return await withCheckedContinuation { c in
+            queue.async {
+                guard let w = self.element(pid, window), let kids = self.attr(w, kAXChildrenAttribute) as? [AXUIElement], let origin = self.point(w, kAXPositionAttribute) else { return c.resume(returning: nil) }
+                var toolbar = false, page: CGFloat?, read = 0
+                var next: [(AXUIElement, AXUIElement?)] = kids.map { ($0, nil) }
+                let until = Date() + 2 // (as `focusPage`)
+                while !next.isEmpty, read < 96, page == nil {
+                    guard Date() < until else { return c.resume(returning: nil) }
+                    let (e, scroll) = next.removeFirst()
+                    AXUIElementSetMessagingTimeout(e, Self.answers)
+                    let role = self.attr(e, kAXRoleAttribute) as? String
+                    read += 1
+                    if role == "AXToolbar" { toolbar = true; continue }
+                    if role == "AXWebArea" { page = self.point(scroll ?? e, kAXPositionAttribute).map { $0.y - origin.y }; continue }
+                    next += ((self.attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? []).map { ($0, role == "AXScrollArea" ? e : scroll) }
+                }
+                // (The page found first: the toolbar, a child of the window, may not have been reached.)
+                if !toolbar, page != nil { toolbar = kids.contains { (self.attr($0, kAXRoleAttribute) as? String) == "AXToolbar" } }
+                c.resume(returning: (toolbar, page))
+            }
+        }
+    }
+    // Where the inside of an extension's panel lies in its window (Chrome's and Edge's), from its top left corner: they draw
+    // the panel's edge and shadow round it in the same window. The browser's own frames only, never its page, whose tree the
+    // browser builds for whoever asks. Nil: none there (yet).
+    func panelPage(pid: pid_t, window: Int) async -> CGRect? {
+        guard !refuses, SafariAX.trusted else { return nil }
+        return await withCheckedContinuation { c in
+            queue.async {
+                func frame(_ e: AXUIElement) -> CGRect? {
+                    var size = CGSize.zero
+                    guard let at = self.point(e, kAXPositionAttribute), let v = self.attr(e, kAXSizeAttribute), CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, .cgSize, &size) else { return nil }
+                    return CGRect(origin: at, size: size)
+                }
+                guard let w = self.element(pid, window), let all = frame(w) else { return c.resume(returning: nil) }
+                var next = (self.attr(w, kAXChildrenAttribute) as? [AXUIElement]) ?? [], read = 0
+                while !next.isEmpty, read < 24 {
+                    let e = next.removeFirst()
+                    read += 1
+                    guard let its = frame(e), its.width > 0, its.height > 0, self.attr(e, kAXRoleAttribute) as? String == "AXGroup" else { continue }
+                    let left = its.minX - all.minX, top = its.minY - all.minY
+                    if (1...24).contains(left), (1...24).contains(top), abs(all.maxX - its.maxX - left) <= 2, (0...30).contains(all.maxY - its.maxY) {
+                        return c.resume(returning: its.offsetBy(dx: -all.minX, dy: -all.minY))
+                    }
+                    next += (self.attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+                }
+                c.resume(returning: nil)
+            }
+        }
+    }
+    // Whether Safari shows a warning of its own over that window's page ("This Connection Is Not Secure"): nothing is said
+    // of one anywhere, the tab only goes on loading. Its words and buttons are then straight in the page's place (window →
+    // split group → tab group → groups), with no scroll area or page beside them. (A PDF's is a group of its own.)
+    func safariWarns(pid: pid_t, window: Int) async -> Bool {
+        guard !refuses, SafariAX.trusted else { return false }
+        return await withCheckedContinuation { c in
+            queue.async {
+                guard let w = self.element(pid, window) else { return c.resume(returning: false) }
+                let until = Date() + 1
+                func kids(_ e: AXUIElement) -> [(AXUIElement, String)] {
+                    ((self.attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? []).prefix(12).map { k in
+                        AXUIElementSetMessagingTimeout(k, Self.answers)
+                        return (k, Date() < until ? self.attr(k, kAXRoleAttribute) as? String ?? "" : "")
+                    }
+                }
+                var at = kids(w).first { $0.1 == "AXSplitGroup" }?.0
+                at = at.flatMap { kids($0).first { $0.1 == "AXTabGroup" }?.0 }
+                for _ in 0..<4 {
+                    guard let e = at, Date() < until else { break }
+                    let own = kids(e), roles = Set(own.map(\.1))
+                    if roles.contains("AXButton"), roles.contains("AXStaticText") { return c.resume(returning: roles.isDisjoint(with: ["AXScrollArea", "AXWebArea"])) }
+                    at = own.count == 1 && own[0].1 == "AXGroup" ? own[0].0 : nil
+                }
+                c.resume(returning: false)
+            }
+        }
+    }
+    private func point(_ e: AXUIElement, _ name: String) -> CGPoint? {
+        guard let v = attr(e, name), CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
+        var p = CGPoint.zero
+        return AXValueGetValue(v as! AXValue, .cgPoint, &p) ? p : nil
+    }
+
     func setFullScreen(pid: pid_t, window: Int, _ on: Bool) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: false) }
@@ -467,7 +452,7 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     func isFullScreen(pid: pid_t, window: Int) async -> Bool? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: nil) }
@@ -477,90 +462,150 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     func mainWindow(pid: pid_t) async -> Int? { await appWindow(pid, kAXMainWindowAttribute) }
+
     func focusedWindow(pid: pid_t) async -> Int? { await appWindow(pid, kAXFocusedWindowAttribute) }
 
     // The number of the app's window an attribute of its element names (its main or focused window).
     private func appWindow(_ pid: pid_t, _ name: String) async -> Int? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, self.timeout(pid))
                 guard let v = self.attr(app, name), CFGetTypeID(v) == AXUIElementGetTypeID() else { return c.resume(returning: nil) }
                 var n: CGWindowID = 0
-                guard hostWindowNumber(v as! AXUIElement, &n) == .success, n > 0 else { return c.resume(returning: nil) }
+                guard windowNumber(v as! AXUIElement, &n) == .success, n > 0 else { return c.resume(returning: nil) }
                 c.resume(returning: Int(n))
             }
         }
     }
 
-    // Ask only for standard title controls, once on presentation. Relative coordinates follow the
+    // Ask only for standard title controls on a visible window. Relative coordinates follow the
     // hosted window while it moves. No edits to another process's controls or style mask.
-    func titleButtons(pid: pid_t, window: Int) async -> [CGRect] {
-        guard !refuses, AXIsProcessTrusted() else { return [] }
+    // Nil: the app didn't answer (busy), which says nothing of its buttons; empty: it answered and has none.
+    // One thing is read after another, so a window moved meanwhile (another theme's page area came in as it opened) had its
+    // first button right and the others off by the way it went, their covers beside them (2026-12-28): read again then, and
+    // nil for one still on the move after that.
+    func titleButtons(pid: pid_t, window: Int) async -> [CGRect]? {
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
+                var silent = false
+                func value(_ element: AXUIElement, _ name: String) -> AnyObject? {
+                    var v: AnyObject?
+                    let e = silent ? .cannotComplete : AXUIElementCopyAttributeValue(element, name as CFString, &v)
+                    if e != .success, e != .noValue, e != .attributeUnsupported { silent = true }
+                    return e == .success ? v : nil
+                }
                 func position(_ element: AXUIElement) -> CGPoint? {
                     var point = CGPoint.zero
-                    guard let value = self.attr(element, kAXPositionAttribute), CFGetTypeID(value) == AXValueGetTypeID(),
-                          AXValueGetValue(value as! AXValue, .cgPoint, &point) else { return nil }
+                    guard let v = value(element, kAXPositionAttribute), CFGetTypeID(v) == AXValueGetTypeID(),
+                          AXValueGetValue(v as! AXValue, .cgPoint, &point) else { return nil }
                     return point
                 }
-                guard let element = self.element(pid, window), let origin = position(element) else { return c.resume(returning: []) }
+                guard let element = self.element(pid, window), var origin = position(element) else { return c.resume(returning: nil) }
                 let keys = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
-                c.resume(returning: keys.compactMap { key -> CGRect? in
-                    guard let button = self.attr(element, key), CFGetTypeID(button) == AXUIElementGetTypeID() else { return nil }
-                    let control = button as! AXUIElement
-                    var size = CGSize.zero
-                    guard let point = position(control), let value = self.attr(control, kAXSizeAttribute),
-                          CFGetTypeID(value) == AXValueGetTypeID(), AXValueGetValue(value as! AXValue, .cgSize, &size) else { return nil }
-                    return CGRect(x: point.x - origin.x, y: point.y - origin.y, width: size.width, height: size.height)
-                })
+                for _ in 0..<3 {
+                    let listed = keys.compactMap { key -> CGRect? in
+                        guard let button = value(element, key), CFGetTypeID(button) == AXUIElementGetTypeID() else { return nil }
+                        let control = button as! AXUIElement
+                        AXUIElementSetMessagingTimeout(control, Self.answers)
+                        var size = CGSize.zero
+                        guard let point = position(control), let v = value(control, kAXSizeAttribute),
+                              CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, .cgSize, &size) else { return nil }
+                        return CGRect(x: point.x - origin.x, y: point.y - origin.y, width: size.width, height: size.height)
+                    }
+                    guard let now = position(element), !silent else { break }
+                    if now == origin { return c.resume(returning: listed) }
+                    origin = now
+                }
+                c.resume(returning: nil)
             }
         }
     }
 
-    func frame(pid: pid_t, window: Int) async -> CGRect? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
-        return await withCheckedContinuation { c in
-            queue.async {
-                guard let e = self.element(pid, window), let p = self.attr(e, kAXPositionAttribute), let s = self.attr(e, kAXSizeAttribute),
-                      CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID() else { return c.resume(returning: nil) }
-                var origin = CGPoint.zero, size = CGSize.zero
-                guard AXValueGetValue(p as! AXValue, .cgPoint, &origin), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return c.resume(returning: nil) }
-                c.resume(returning: CGRect(origin: origin, size: size))
+    // The cache stays on its own queue. Only the resolved element goes to a worker.
+    // The engine serializes writes to that window and drains them before placement or return.
+    private struct FrameTarget: @unchecked Sendable {
+        let element: AXUIElement
+        // `placed`: told as soon as its place is asked for, before a size its app can take long over.
+        func apply(_ frame: CGRect, size: Bool, from: CGRect?, placed: (@Sendable () -> Void)?) -> AXError {
+            var origin = frame.origin, extent = frame.size
+            guard let p = AXValueCreate(.cgPoint, &origin), let s = AXValueCreate(.cgSize, &extent) else { return .failure }
+            var first = AXError.success
+            func set(_ name: String, _ v: AXValue) {
+                let r = AXUIElementSetAttributeValue(element, name as CFString, v)
+                if r != .success, first == .success { first = r }
             }
+            // Keep the final position write after a resize. AppKit can shift the window to
+            // keep it on screen. Skip redundant initial moves and size writes while dragging.
+            // One that grows is sized first and then moved, one that gets smaller moved first: its far edge never leaves the
+            // page's, and its buttons move in one quick step, not before or after an app's slow layout.
+            let grows = size && from.map { $0.width < extent.width - 0.5 && $0.minX > origin.x } == true
+            if from?.origin != origin, !grows { set(kAXPositionAttribute, p) }
+            if first == .cannotComplete { return first }
+            if !grows { placed?() }
+            if size, from?.size != extent {
+                set(kAXSizeAttribute, s)
+                set(kAXPositionAttribute, p)
+            }
+            if grows {
+                placed?()
+                // (Sized where it was, macOS cut it at the display's edge: right only now.)
+                set(kAXSizeAttribute, s)
+            }
+            return first
         }
     }
 
-    // Position, then size, then position again (an app can move a window it's resizing to keep it on its display).
-    // Accessibility's error for the first set it refused (`.success`: all taken; `.cannotComplete`: not tried here).
-    func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool) async -> AXError {
-        guard !refuses, AXIsProcessTrusted(), frame.width.isFinite, frame.height.isFinite, frame.minX.isFinite, frame.minY.isFinite else { return .cannotComplete }
+    // (`lift`: a place macOS lets none be put, a page's title bar out of it: PageLift. Nil for one that's up there: down again.)
+    func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, live: Bool = false, from: CGRect? = nil, lift: PageLift? = nil, placed: (@Sendable () -> Void)? = nil) async -> AXError {
+        guard !refuses, SafariAX.trusted, frame.width.isFinite, frame.height.isFinite, frame.minX.isFinite, frame.minY.isFinite else { return .cannotComplete }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: .invalidUIElement) }
-                var origin = frame.origin, extent = frame.size
-                guard let p = AXValueCreate(.cgPoint, &origin), let s = AXValueCreate(.cgSize, &extent) else { return c.resume(returning: .failure) }
-                var first = AXError.success
-                func set(_ name: String, _ v: AXValue) {
-                    let r = AXUIElementSetAttributeValue(e, name as CFString, v)
-                    if r != .success, first == .success { first = r }
+                let target = FrameTarget(element: e)
+                @Sendable func puts() -> AXError {
+                    func asks() -> AXError { target.apply(frame, size: size, from: live ? from : nil, placed: placed) }
+                    if let lift { return self.lifts.puts(lift, at: frame, goesOn: live, self.hand(e), asks) }
+                    let said = asks()
+                    self.lifts.down(window) // (after: its app has it at the line with that, a step more on the way)
+                    return said
                 }
-                set(kAXPositionAttribute, p)
-                if size {
-                    set(kAXSizeAttribute, s)
-                    set(kAXPositionAttribute, p)
-                }
-                c.resume(returning: first)
+                guard live else { return c.resume(returning: puts()) }
+                DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: puts()) }
             }
         }
+    }
+    // The windows of its app whose title bar is above the screen's line. As one is brought forward its app has it at that line
+    // again: put back up in the same moment, the screen held still for it (`rises`, waited for `held` at most).
+    // One that's down for a moment as it's sized is held still for the same way.
+    let lifts = PageLifts()
+    var rises: (@MainActor @Sendable (Int, Bool) -> Void)? { didSet { lifts.falls = { [weak self] n, down in DispatchQueue.main.async { self?.rises?(n, down) } } } }
+    private static let held = 0.015
+    private func hand(_ e: AXUIElement) -> PageLift.Hand {
+        .init(puts: { frame, size in
+            var at = frame.origin, its = frame.size
+            func puts(_ name: String, _ v: AXValue?) { if let v { AXUIElementSetAttributeValue(e, name as CFString, v) } }
+            puts(kAXPositionAttribute, AXValueCreate(.cgPoint, &at))
+            if size { puts(kAXSizeAttribute, AXValueCreate(.cgSize, &its)) } // (after: cut at the line)
+        }, says: { self.frame(of: e) })
+    }
+    private func forward(_ e: AXUIElement, _ window: Int, _ asks: () -> Void) {
+        guard lifts.frame(window) != nil else { return asks() }
+        let went = lifts.again(window, hand(e)) {
+            let still = DispatchSemaphore(value: 0)
+            DispatchQueue.main.async { self.rises?(window, true); still.signal() }
+            _ = still.wait(timeout: .now() + Self.held)
+            asks()
+        }
+        if went { DispatchQueue.main.async { self.rises?(window, false) } } else { asks() }
     }
 
     // The window found again by its number (its windows, its main and focused ones, its children: as a first look), the
     // element found kept in place of the old one. Not found (not listed now): the old one kept as it was.
     func refresh(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 let old = self.elements[window]
@@ -573,37 +618,111 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     // The app made the front app: AXFrontmost on its application element (an attribute, never a click).
-    func frontmost(pid: pid_t) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+    func frontmost(pid: pid_t, allowed: @escaping @Sendable () -> Bool) async -> Bool {
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
+                AXUIElementSetMessagingTimeout(app, self.timeout(pid))
+                guard allowed() else { return c.resume(returning: false) }
                 c.resume(returning: AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success)
             }
         }
     }
 
-    // Whether AppKit in that app takes itself for the active app (AXFrontmost read: NSApp.isActive); nil: unread.
-    func isFrontmost(pid: pid_t) async -> Bool? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+    // A window raised only, nobody waiting for it: asked from any queue.
+    func raiseNow(pid: pid_t, window: Int, allowed: @escaping @Sendable () -> Bool) {
+        queue.async {
+            guard !self.refuses, allowed(), let e = self.element(pid, window) else { return }
+            self.forward(e, window) { _ = AXUIElementPerformAction(e, kAXRaiseAction as CFString) }
+        }
+    }
+    // The window raised and made its app's main one (actions and attributes, never a click). (`then`: the moment its app
+    // has answered the raise, on this queue.)
+    func raise(pid: pid_t, window: Int, allowed: @escaping @Sendable () -> Bool, then: (@Sendable () -> Void)? = nil) async -> Bool {
+        guard !refuses, SafariAX.trusted else { return false }
+        let late = DispatchTime.now() + 1.5
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
-                AXUIElementSetMessagingTimeout(app, 0.5)
-                c.resume(returning: self.attr(app, kAXFrontmostAttribute) as? Bool)
+                // (Asked long ago, behind others its app never answered: a dozen of them held the next placing of its window.)
+                guard DispatchTime.now() < late, let e = self.element(pid, window), allowed() else { return c.resume(returning: false) }
+                var raised = false, went = true
+                func raises() { let said = AXUIElementPerformAction(e, kAXRaiseAction as CFString); (raised, went) = (said == .success, said != .cannotComplete) }
+                func main() { if went, allowed() { _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue) } else { went = false } }
+                // (One whose title bar is up there: both at once, either puts it down.)
+                let up = self.lifts.frame(window) != nil
+                if up { self.forward(e, window) { raises(); main() } } else { raises() }
+                if raised { then?() }
+                if !up { main() }
+                c.resume(returning: raised && went)
             }
         }
     }
 
-    // The window raised and made its app's main one (actions and attributes, never a click).
-    func raise(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+    // Made its app's main one: in front of that app's others, where they lie, so it's the one that comes as the app is
+    // brought in front. (A raise puts it right under the active app's window: between a split's two apps, seen beside one of
+    // them for two frames, 2026-12-23.)
+    func makeMain(pid: pid_t, window: Int) async {
+        guard !refuses, SafariAX.trusted else { return }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            queue.async {
+                if let e = self.element(pid, window) { self.forward(e, window) { _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue) } }
+                c.resume()
+            }
+        }
+    }
+
+    // The accessory policy can refuse NSRunningApplication.hide(). Change visibility
+    // on the AX queue, with a bounded timeout and a fresh check of the launch.
+    func setHidden(_ hidden: Bool, for launch: HostApp) async -> Bool {
+        guard !refuses, launch.pid > 1, launch.pid != getpid(), SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
-                guard let e = self.element(pid, window) else { return c.resume(returning: false) }
-                let raised = AXUIElementPerformAction(e, kAXRaiseAction as CFString) == .success
-                _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue)
-                c.resume(returning: raised)
+                guard let running = NSRunningApplication(processIdentifier: launch.pid),
+                      launch.identifies(RealHostSystem.hostApp(running))
+                else { return c.resume(returning: false) }
+                let app = axApp(launch.pid)
+                AXUIElementSetMessagingTimeout(app, 0.35)
+                let ok = AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, hidden ? kCFBooleanTrue : kCFBooleanFalse)
+                c.resume(returning: ok == .success)
+            }
+        }
+    }
+
+    // Public calls only, Stage Manager on: the apps `now` out of hiding, `front` in front, `out` into hiding, in one go.
+    // An app slides only out of the strip: fully back before it's asked to the front, it has nothing to slide from.
+    // AXHidden answers once the app is back (40 to 150 ms); NSRunningApplication's unhide() answers at once, and every
+    // switch slid (0 of 8 against 9 of 9 on the real screen, 2026-12-23).
+    func inPlace(_ now: [pid_t], front: pid_t, out: [pid_t]) async -> Bool {
+        guard !refuses, SafariAX.trusted else { return false }
+        return await withCheckedContinuation { c in
+            // (On no app's own queue: behind what waits there for one that hangs, a second each, it held every switch.)
+            DispatchQueue.global(qos: .userInteractive).async {
+                func app(_ p: pid_t) -> AXUIElement { let a = axApp(p); AXUIElementSetMessagingTimeout(a, 0.6); return a }
+                for p in now.filter({ $0 != front }) { AXUIElementSetAttributeValue(app(p), kAXHiddenAttribute as CFString, kCFBooleanFalse) }
+                // (It doesn't answer: nothing is hidden for it. What was shown went, and nothing came in its place.)
+                if AXUIElementSetAttributeValue(app(front), kAXHiddenAttribute as CFString, kCFBooleanFalse) == .cannotComplete { return c.resume(returning: false) }
+                let ok = AXUIElementSetAttributeValue(app(front), kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
+                // (At once, not once the new one is seen in front: Stage Manager had begun its slide by then, 28 of 28.)
+                // (One after the other: two at once, and one comes straight back as the other goes. But none waited for longer than
+                // 0.2 s: one that hangs can't hide, and held the switch for 0.6 s.)
+                for p in out {
+                    let gone = DispatchSemaphore(value: 0)
+                    DispatchQueue.global(qos: .userInteractive).async { AXUIElementSetAttributeValue(app(p), kAXHiddenAttribute as CFString, kCFBooleanTrue); gone.signal() }
+                    _ = gone.wait(timeout: .now() + 0.2)
+                }
+                // (Hidden while still the active one, macOS may make Margin active in its place: asked again until the
+                // new one is, every 20 ms, not `bring`'s 0.4 s.)
+                let t0 = ProcessInfo.processInfo.systemUptime
+                var steady = 0
+                while steady < 3, ProcessInfo.processInfo.systemUptime - t0 < 0.35 {
+                    if NSWorkspace.shared.frontmostApplication?.processIdentifier == front || (self.attr(app(front), kAXFrontmostAttribute) as? Bool) == true { steady += 1 } else {
+                        steady = 0
+                        AXUIElementSetAttributeValue(app(front), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+                    }
+                    usleep(steady > 0 ? 6000 : 20000)
+                }
+                c.resume(returning: ok)
             }
         }
     }
@@ -611,7 +730,7 @@ nonisolated final class HostAX: @unchecked Sendable {
     // Its close button pressed (an action, never a click): Accessibility's answer (`.success`: taken), or `.noValue`
     // when the window or its close button isn't found.
     func close(pid: pid_t, window: Int) async -> AXError {
-        guard !refuses, AXIsProcessTrusted() else { return .apiDisabled }
+        guard !refuses, SafariAX.trusted else { return .apiDisabled }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window), let b = self.attr(e, kAXCloseButtonAttribute), CFGetTypeID(b) == AXUIElementGetTypeID() else { return c.resume(returning: .noValue) }
@@ -620,44 +739,72 @@ nonisolated final class HostAX: @unchecked Sendable {
         }
     }
 
-    // Whether its app asks something over `window` (HostSystem `asking`): an AXSheet among that window's children, or a
-    // window of its app's that's modal (AXModal) other than it. Its reads wait 0.25 s at most (an app busy elsewhere).
-    // Nil: the app doesn't answer.
+    // Whether its app asks something (HostSystem `asking`): a window of its that's modal (AXModal), or, unless `window` is 0,
+    // a sheet over any of them (an AXSheet among its children). `window`: the one shown, modal or not no question itself
+    // (`anyWindow`: none in particular). Its reads wait 0.25 s at most (an app busy elsewhere). Nil: the app doesn't answer.
+    static let anyWindow = -1
     func asking(pid: pid_t, window: Int) async -> Bool? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, 0.25)
                 guard let list = self.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return c.resume(returning: nil) }
-                var mine: AXUIElement? = self.elements[window].flatMap { $0.pid == pid ? $0.element : nil }
+                func isSheet(_ e: AXUIElement) -> Bool { (self.attr(e, kAXRoleAttribute) as? String) == kAXSheetRole }
+                func hasSheet(_ w: AXUIElement) -> Bool { ((self.attr(w, kAXChildrenAttribute) as? [AXUIElement]) ?? []).contains(where: isSheet) }
+                var listed = Set<Int>()
                 for w in list {
                     var n: CGWindowID = 0
-                    let numbered = hostWindowNumber(w, &n) == .success
-                    if numbered, Int(n) == window { mine = w; continue }
-                    if (self.attr(w, kAXRoleAttribute) as? String) == kAXSheetRole || (self.attr(w, "AXModal") as? Bool) == true { return c.resume(returning: true) }
+                    AXUIElementSetMessagingTimeout(w, 0.25) // (6 s else)
+                    if windowNumber(w, &n) == .success { listed.insert(Int(n)) }
+                    if window == 0 || Int(n) != window, isSheet(w) || (self.attr(w, "AXModal") as? Bool) == true { return c.resume(returning: true) }
+                    if window != 0, hasSheet(w) { return c.resume(returning: true) }
                 }
-                guard let mine else { return c.resume(returning: false) }
-                let sheet = ((self.attr(mine, kAXChildrenAttribute) as? [AXUIElement]) ?? []).contains { (self.attr($0, kAXRoleAttribute) as? String) == kAXSheetRole }
-                c.resume(returning: sheet)
+                // (One on another Desktop, or of an app that's hidden, isn't listed: as it's known here.)
+                c.resume(returning: window != 0 && self.elements.contains { $0.value.pid == pid && !listed.contains($0.key) && hasSheet($0.value.element) })
             }
         }
     }
 
-    // Minimized (AXMinimized, an attribute, never a click).
-    func minimize(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+    private func frame(of e: AXUIElement) -> CGRect? {
+        var size = CGSize.zero
+        guard let p = point(e, kAXPositionAttribute), let s = attr(e, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID(), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
+        return CGRect(origin: p, size: size)
+    }
+    // What its app asks, and where (top left): the sheets on its windows (one on another's too), and its modal windows. Nil:
+    // the app doesn't answer. (An AXSheet's frame is the sheet as drawn, its window's is larger.)
+    func questions(pid: pid_t) async -> [CGRect]? {
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
-                guard let e = self.element(pid, window) else { return c.resume(returning: false) }
-                c.resume(returning: AXUIElementSetAttributeValue(e, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success)
+                let app = axApp(pid)
+                AXUIElementSetMessagingTimeout(app, 0.25)
+                guard let list = self.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return c.resume(returning: nil) }
+                var all: [CGRect] = []
+                func sheets(on w: AXUIElement, _ depth: Int = 0) {
+                    AXUIElementSetMessagingTimeout(w, 0.25)
+                    for e in (self.attr(w, kAXChildrenAttribute) as? [AXUIElement]) ?? [] where (self.attr(e, kAXRoleAttribute) as? String) == kAXSheetRole {
+                        if let f = self.frame(of: e) { all.append(f) }
+                        if depth < 3 { sheets(on: e, depth + 1) }
+                    }
+                }
+                var listed = Set<Int>()
+                for w in list {
+                    var n: CGWindowID = 0
+                    if windowNumber(w, &n) == .success { listed.insert(Int(n)) }
+                    sheets(on: w)
+                    if (self.attr(w, "AXModal") as? Bool) == true, let f = self.frame(of: w) { all.append(f) }
+                }
+                // (One on another Desktop isn't listed: as it's known here.)
+                for (n, e) in self.elements where e.pid == pid && !listed.contains(n) { sheets(on: e.element) }
+                c.resume(returning: all)
             }
         }
     }
 
-    // Brought back (AXMinimized cleared), and whether AXMinimized can be set at all.
+    // Brought back (AXMinimized cleared).
     func restore(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: false) }
@@ -665,45 +812,17 @@ nonisolated final class HostAX: @unchecked Sendable {
             }
         }
     }
-    func canRestore(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
-        return await withCheckedContinuation { c in
-            queue.async {
-                guard let e = self.element(pid, window) else { return c.resume(returning: false) }
-                var settable: DarwinBoolean = false
-                c.resume(returning: AXUIElementIsAttributeSettable(e, kAXMinimizedAttribute as CFString, &settable) == .success && settable.boolValue)
-            }
+    func forget(pid: pid_t) {
+        queue.async {
+            for (n, its) in self.elements where its.pid == pid { self.lifts.gone(n) }
+            self.elements = self.elements.filter { $0.value.pid != pid }
         }
     }
-
-    // The app's AXEnhancedUserInterface (an attribute of its application element, not a window's).
-    func enhancedUserInterface(pid: pid_t) async -> Bool? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
-        return await withCheckedContinuation { c in
-            queue.async {
-                let app = AXUIElementCreateApplication(pid)
-                AXUIElementSetMessagingTimeout(app, 1)
-                c.resume(returning: self.attr(app, "AXEnhancedUserInterface") as? Bool)
-            }
-        }
-    }
-
-    func setEnhancedUserInterface(pid: pid_t, _ on: Bool) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
-        return await withCheckedContinuation { c in
-            queue.async {
-                let app = AXUIElementCreateApplication(pid)
-                AXUIElementSetMessagingTimeout(app, 1)
-                c.resume(returning: AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, on ? kCFBooleanTrue : kCFBooleanFalse) == .success)
-            }
-        }
-    }
-
-    func forget(pid: pid_t) { queue.async { self.elements = self.elements.filter { $0.value.pid != pid } } }
 }
 
 // The quick focus of the pane click tap (PaneClickTap.swift), on the tap's own thread while a press waits: a pane's
-// window made key through Accessibility, never a click: its app made the front app (AXFrontmost) when it isn't, the
+// window made key through Accessibility, never a click: its app made the front app when it isn't (with that window alone,
+// PanesActive.swift; AXFrontmost where that can't be), the
 // window its app's main one (AXMain) and raised (AXRaise); key once its app is the front one with that window focused
 // (both read from the app itself, every 1 ms by the tap). Only ever the pane's own window, found by its number: never
 // a full-screen Safari window's toolbar, which is a window of its own. Each call bounded by the press's time left
@@ -715,29 +834,122 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
     private var elements: [Int: (pid: pid_t, element: AXUIElement)] = [:]
     private let warmQueue = DispatchQueue(label: "margin.pane-click.warm", qos: .utility)
     let refuses = PrivateCalls.inTests
-    // The window server's front process (all panes active, PanesActive.swift); nil: Accessibility's word alone.
-    private let fronting: PaneFronting?
-    // A cut pane's focus without a raise and its presses as records (HostSystem `paneDelivery`); nil: none.
-    private let delivery: PaneFronting?
+    private let activator: PaneActivator?
+    init(activator: PaneActivator? = nil) { self.activator = activator }
 
-    init(fronting: PaneFronting? = nil, delivery: PaneFronting? = nil) { self.fronting = fronting; self.delivery = delivery }
+    // A press in a split's window that lies under the one beside it: its keys and the press itself, with nothing raised.
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { !refuses && activator?.keysOnly(pid: pid, window: window, from: from) == true }
+    func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool {
+        !refuses && activator?.deliver(event, pid: pid, window: window, origin: origin) == true
+    }
 
-    func focusWithoutRaise(pid: pid_t, window: Int) -> Bool { !refuses && delivery?.focusWithoutRaise(pid: pid, window: window) == true }
-    func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool { !refuses && delivery?.deliver(event, pid: pid, window: window, origin: origin) == true }
-    // Its window's top left as the window server has it now (nil: unread).
+    func isUp(_ window: Int) -> Bool { PageLifts.up.contains(window) }
+
     // A press on Margin's own panel: an event made afresh, put in AppKit's own queue in Margin (public calls only: no
     // records, nothing to another app, the window server never told).
     func deliverToPanel(_ event: CGEvent, pid: pid_t, window: Int, content: CGRect) -> Bool {
         !refuses && pid == getpid() && PanelEvents.queue(event, window: window, content: content)
     }
-    func windowOrigin(_ window: Int) -> CGPoint? {
-        guard !refuses, let n = CGWindowID(exactly: window), let info = (CGWindowListCopyWindowInfo(.optionIncludingWindow, n) as? [[String: Any]])?.first,
-              let b = info[kCGWindowBounds as String] as? [String: Double], let x = b["X"], let y = b["Y"] else { return nil }
-        return CGPoint(x: x, y: y)
-    }
 
-    func frontProcess() -> pid_t? { refuses ? nil : fronting?.frontProcess() }
-    func makeFront(pid: pid_t, window: Int) -> Bool { !refuses && fronting?.makeFront(pid: pid, window: window) == true }
+    // A window that stays put (StayPut.swift).
+    func windowBounds(_ window: Int) -> CGRect? {
+        guard !refuses, let n = CGWindowID(exactly: window), let b = (CGWindowListCopyWindowInfo(.optionIncludingWindow, n) as? [[String: Any]])?.first?[kCGWindowBounds as String],
+              CFGetTypeID(b as CFTypeRef) == CFDictionaryGetTypeID() else { return nil }
+        return CGRect(dictionaryRepresentation: b as! CFDictionary)
+    }
+    private let lookQueue = DispatchQueue(label: "margin.stay-put.look", qos: .userInteractive)
+    private let backQueue = DispatchQueue(label: "margin.stay-put.back", qos: .userInteractive)
+    func look(at point: CGPoint, _ its: PaneClickScene.Stay, top: CGFloat) -> GroundLook? {
+        guard !refuses else { return nil }
+        let look = GroundLook()
+        lookQueue.async { look.set(self.under(point, its, top)) }
+        return look
+    }
+    private func under(_ point: CGPoint, _ its: PaneClickScene.Stay, _ top: CGFloat) -> GroundLook.Under {
+        func child(_ v: AnyObject?) -> AXUIElement? { v.flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil } }
+        func role(_ e: AXUIElement) -> String { attr(e, kAXRoleAttribute) as? String ?? "" }
+        func frame(_ e: AXUIElement) -> CGRect? {
+            var at = CGPoint.zero, size = CGSize.zero
+            guard let p = attr(e, kAXPositionAttribute), let s = attr(e, kAXSizeAttribute), CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID(),
+                  AXValueGetValue(p as! AXValue, .cgPoint, &at), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
+            return CGRect(origin: at, size: size)
+        }
+        func kids(_ e: AXUIElement) -> [AXUIElement] { ((attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? []).prefix(60).map { $0 } }
+        // A web app: its window alone is asked, for its title. Shown, level with its buttons: an ordinary title bar, with
+        // nothing else in it.
+        guard its.asks else {
+            guard let w = element(pid: its.pid, window: its.window, until: now() + 0.2) else { return .unknown }
+            AXUIElementSetMessagingTimeout(w, 0.1)
+            if let icon = child(attr(w, kAXProxyAttribute)).flatMap(frame), icon.contains(point) { return .control }
+            guard let title = child(attr(w, kAXTitleUIElementAttribute)).flatMap(frame), title.width > 0, abs(title.midY - top - its.bar / 2) < 6 else { return .unknown }
+            return .ground("AXWindow", sure: true)
+        }
+        let app = axApp(its.pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success, let hit else { return .unknown }
+        var found = GroundLook.Found(), window: AXUIElement?, control: AXUIElement?, at: AXUIElement? = hit
+        while let e = at, found.path.count < 14 {
+            AXUIElementSetMessagingTimeout(e, 0.1)
+            let r = role(e)
+            guard !r.isEmpty else { return .unknown }
+            // (A tab: a radio button of its group's, alone in it or not.)
+            if r == "AXTabGroup", found.path.last == "AXRadioButton" { found.single = kids(e).filter { role($0) == "AXRadioButton" }.count == 1 }
+            // (Its knob and its arrows don't say whether it's on, it does.)
+            if control == nil, r != "AXValueIndicator", GroundLook.pulled.contains(r) { control = e }
+            found.path.append(r)
+            if r == kAXWindowRole { window = e; break }
+            at = child(attr(e, kAXParentAttribute))
+        }
+        guard let window else { return GroundLook.read(found) }
+        func inside(_ e: AXUIElement, _ deep: Int) {
+            guard deep > 0, let k = kids(e).first(where: { frame($0)?.contains(point) == true }) else { return }
+            let r = role(k)
+            found.inside.append(r)
+            if control == nil, GroundLook.pulled.contains(r) { control = k }
+            inside(k, deep - 1)
+        }
+        if control == nil, let first = found.path.first, first != kAXWindowRole, GroundLook.grounds.contains(first), first != "AXStaticText", first != "AXImage" { inside(hit, 2) }
+        if let control { found.on = attr(control, kAXEnabledAttribute) as? Bool != false }
+        // How low its title bar goes: to its toolbar's foot, else twice the middle of its three buttons.
+        let bar = kids(window).first { role($0) == "AXToolbar" }
+        found.toolbar = bar != nil
+        found.below = !found.path.contains("AXToolbar") && point.y >= (bar.flatMap(frame)?.maxY ?? top + its.bar)
+        if let title = child(attr(window, kAXTitleUIElementAttribute)) { found.title = true; found.isTitle = CFEqual(title, hit) }
+        if !found.below, let icon = child(attr(window, kAXProxyAttribute)).flatMap(frame) { found.icon = icon.contains(point) }
+        return GroundLook.read(found)
+    }
+    // (Whether it's the front app: answered on its main thread, and a web app makes nothing more of it.)
+    func asks(pid: pid_t) -> AppAnswer? {
+        guard !refuses else { return nil }
+        let answer = AppAnswer()
+        DispatchQueue.global(qos: .userInteractive).async {
+            let app = axApp(pid)
+            AXUIElementSetMessagingTimeout(app, Float(StayPut.busy))
+            var v: AnyObject?
+            if AXUIElementCopyAttributeValue(app, kAXFrontmostAttribute as CFString, &v) != .cannotComplete { answer.came(self.now()) }
+        }
+        return answer
+    }
+    func putBack(pid: pid_t, window: Int, _ frame: CGRect, size: Bool) {
+        guard !refuses else { return }
+        backQueue.async {
+            guard let w = self.element(pid: pid, window: window, until: self.now() + 0.2) else { return }
+            AXUIElementSetMessagingTimeout(w, 0.2)
+            var origin = frame.origin, extent = frame.size
+            func to(_ p: CGPoint) { var p = p; if let v = AXValueCreate(.cgPoint, &p) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) } }
+            to(origin)
+            // (While the button is down its app still has it where it was, and does nothing: the window server moved it. Put a
+            // point beside its place first, it goes: 27.3, 2026-12-23.)
+            if let at = self.windowBounds(window)?.origin, abs(at.x - origin.x) >= 0.5 || abs(at.y - origin.y) >= 0.5 {
+                to(CGPoint(x: origin.x + (at.x > origin.x ? -1 : 1), y: origin.y))
+                to(origin)
+            }
+            guard size, let s = AXValueCreate(.cgSize, &extent) else { return }
+            AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, s)
+            if let p = AXValueCreate(.cgPoint, &origin) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, p) }
+        }
+    }
 
     func now() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
     func pause(_ seconds: Double) { if seconds > 0 { usleep(useconds_t(seconds * 1e6)) } }
@@ -756,12 +968,12 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
     private func number(_ e: AnyObject?) -> Int? {
         guard let e, CFGetTypeID(e) == AXUIElementGetTypeID() else { return nil }
         var n: CGWindowID = 0
-        return hostWindowNumber(e as! AXUIElement, &n) == .success && n > 0 ? Int(n) : nil
+        return windowNumber(e as! AXUIElement, &n) == .success && n > 0 ? Int(n) : nil
     }
 
     func keyState(pid: pid_t, until: Double) -> (front: Bool, window: Int?)? {
         guard !refuses, let t = timeout(until) else { return nil }
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, t)
         guard let front = attr(app, kAXFrontmostAttribute) as? Bool else { return nil }
         guard let t2 = timeout(until) else { return (front, nil) }
@@ -776,7 +988,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         lock.unlock()
         if let kept, kept.pid == pid { return kept.element }
         guard let t = timeout(until) else { return nil }
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, t)
         guard let list = attr(app, kAXWindowsAttribute) as? [AXUIElement], let found = list.first(where: { number($0) == window }) else { return nil }
         lock.lock()
@@ -787,12 +999,19 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
 
     func focus(pid: pid_t, window: Int, frontmost: Bool, until: Double) -> Bool {
         guard !refuses else { return false }
-        var asked = false
-        if frontmost, let t = timeout(until) {
-            let app = AXUIElementCreateApplication(pid)
+        // (That window alone, as at a switch: Accessibility's way brings every window of its app, and a page made ready ahead for
+        // the other half came over the app there, black, at each click in the page beside it, 2026-12-25.)
+        let alone = frontmost && activator?.becomesFront(pid: pid, window: window) == true
+        var asked = alone
+        if frontmost, !alone, let t = timeout(until) {
+            let app = axApp(pid)
             AXUIElementSetMessagingTimeout(app, t)
             asked = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
         }
+        // (Its app the front one by then with no key window yet: that one has the keys, its element found or not.)
+        defer { if alone { activator?.takesKeys(pid: pid, window: window) } }
+        // (Its title bar above the screen's line: made the main one or raised its app puts it down there, under the press.)
+        if alone, isUp(window) { return true }
         guard let w = element(pid: pid, window: window, until: until) else { return asked }
         if let t = timeout(until) {
             AXUIElementSetMessagingTimeout(w, t)
@@ -818,13 +1037,96 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         for w in list {
             guard let number = (w[kCGWindowNumber as String] as? NSNumber)?.intValue, !except.contains(number) else { continue }
             if let alpha = (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, alpha <= 0 { continue }
-            if PaneClick.overlay(layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0) { continue }
+            let layer = (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
+            if PaneClick.overlay(layer: layer) || PaneClick.away(layer: layer, except) { continue }
             guard let b = w[kCGWindowBounds as String], CFGetTypeID(b as CFTypeRef) == CFDictionaryGetTypeID(),
                   let r = CGRect(dictionaryRepresentation: b as! CFDictionary), r.contains(point) else { continue }
             return PaneClickCover(window: number, pid: (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? 0,
-                                  layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0)
+                                  layer: layer, bounds: r)
         }
         return nil
+    }
+
+    func strange(above window: Int, besides: Set<pid_t>) -> Bool {
+        guard !refuses, let n = CGWindowID(exactly: window), let list = CGWindowListCopyWindowInfo(.optionOnScreenAboveWindow, n) as? [[String: Any]] else { return false }
+        func number(_ w: [String: Any], _ key: CFString) -> Double { (w[key as String] as? NSNumber)?.doubleValue ?? 0 }
+        return list.contains { w in
+            let pid = pid_t(number(w, kCGWindowOwnerPID))
+            return number(w, kCGWindowLayer) == 0 && number(w, kCGWindowAlpha) > 0 && pid != getpid() && !besides.contains(pid)
+        }
+    }
+
+    // (Who the keys are with. Margin knows of itself (`ours`), and only the others are asked, each with a limit of its own: the
+    // whole system asked for it asks Margin too, on this thread, and ended it, 2026-12-27.)
+    func free(_ panes: [PaneClickScene.Pane], ours: Bool, until: Double) -> Bool {
+        guard !refuses, ![CGMouseButton.left, .right, .center].contains(where: { CGEventSource.buttonState(.combinedSessionState, button: $0) }) else { return false }
+        let by = min(until, now() + 0.05), pids = Set(panes.map(\.pid))
+        if !ours {
+            var asked = Set<pid_t>(), its: Int??
+            for p in panes where its == nil && asked.insert(p.pid).inserted { if let s = keyState(pid: p.pid, until: by), s.front { its = .some(s.window) } }
+            guard let its else { return false }
+            // (In a window of that app's own that's no pane: its settings, a question it asks.)
+            if let its, !panes.contains(where: { $0.window == its }) { return false }
+        }
+        let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).map { w in
+            func number(_ key: CFString) -> Double { (w[key as String] as? NSNumber)?.doubleValue ?? 0 }
+            return PaneClick.Over(pid: pid_t(number(kCGWindowOwnerPID)), layer: Int(number(kCGWindowLayer)), alpha: number(kCGWindowAlpha))
+        }
+        guard !PaneClick.menuOpen(list, of: pids.union([getpid()])) else { return false }
+        // (A search field over everything has them while the pane's app stays the front one, and only its own app says so.)
+        for pid in PaneClick.mayHaveKeys(list, besides: pids.union([getpid()])) {
+            guard let t = timeout(by) else { return false }
+            let app = axApp(pid)
+            AXUIElementSetMessagingTimeout(app, min(t, 0.03))
+            guard let w = attr(app, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() else { continue }
+            AXUIElementSetMessagingTimeout(w as! AXUIElement, min(t, 0.03))
+            // (An app that isn't in front names its main window there, with no keys: one that floats would keep them for good.)
+            if (attr(app, kAXFrontmostAttribute) as? Bool) == true || (attr(w as! AXUIElement, kAXMainAttribute) as? Bool) == false { return false }
+        }
+        return true
+    }
+
+    // The tap runs off the main thread. A busy app must never block the
+    // pointer indefinitely. A late reply only signals this one lookup and
+    // cannot deliver an event or approve a subsequent click.
+    func panelHit(at point: CGPoint, panel: PaneClickScene.Panel) -> Bool {
+        guard !refuses, panel.pid == getpid(), panel.window > 0, !Thread.isMainThread else { return false }
+        let done = DispatchSemaphore(value: 0)
+        let hit = OSAllocatedUnfairLock(initialState: false)
+        let until = DispatchTime.now() + .milliseconds(4)
+        let main = CFRunLoopGetMain()
+        CFRunLoopPerformBlock(main, CFRunLoopMode.commonModes.rawValue) {
+            defer { done.signal() }
+            MainActor.assumeIsolated {
+                guard DispatchTime.now() < until,
+                      let target = NSApp.window(withWindowNumber: panel.window) as? MarginPanel,
+                      target.isVisible, target.isOnActiveSpace, !target.ignoresMouseEvents,
+                      MarginWindowGeometry.content(of: target.frame) == panel.content,
+                      NSWindow.windowNumber(at: ScreenGeometry.topLeftPoint(point), belowWindowWithWindowNumber: 0) == panel.window else { return }
+                hit.withLock { $0 = true }
+            }
+        }
+        CFRunLoopWakeUp(main)
+        return done.wait(timeout: until) == .success && hit.withLock { $0 }
+    }
+
+    // (AppKit's hit test, on the main thread, waited for as `panelHit` is.)
+    func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool? {
+        guard !refuses, window > 0, !Thread.isMainThread else { return nil }
+        let done = DispatchSemaphore(value: 0)
+        let hit = OSAllocatedUnfairLock<Int?>(initialState: nil)
+        let until = DispatchTime.now() + .milliseconds(12)
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+            defer { done.signal() }
+            MainActor.assumeIsolated {
+                guard DispatchTime.now() < until else { return }
+                let number = NSWindow.windowNumber(at: ScreenGeometry.topLeftPoint(point), belowWindowWithWindowNumber: 0)
+                hit.withLock { $0 = number }
+            }
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+        guard done.wait(timeout: until) == .success, let number = hit.withLock({ $0 }) else { return nil }
+        return number == window || own.contains(number)
     }
 
     func warm(_ panes: [PaneClickScene.Pane]) {
@@ -833,7 +1135,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         elements = elements.filter { keep[$0.key] == $0.value.pid }
         let missing = panes.filter { elements[$0.window] == nil }
         lock.unlock()
-        guard !refuses, !missing.isEmpty, AXIsProcessTrusted() else { return }
+        guard !refuses, !missing.isEmpty, SafariAX.trusted else { return }
         warmQueue.async {
             for p in missing { _ = self.element(pid: p.pid, window: p.window, until: self.now() + 0.5) }
         }
@@ -844,31 +1146,27 @@ final class RealHostSystem: HostSystem {
     private let calls: HostPrivate
     private let sky: SkyLight
     private let spacesRW: SkyLightSpaces
-    private let slots: SlotSpaces
     private let freezer: Freezer?
+    private let input = InputTimes()
     private let sidebarMenu: () -> SidebarMenu?
-    private let ax = HostAX()
+    private lazy var ax = accessibility()
+    func accessibility() -> HostAX { let ax = HostAX(), sky = sky; ax.lifts.bounds = { sky.modelBounds(of: $0) }; return ax }
     private var listeners: [pid_t: UnsafeRawPointer] = [:]
     private var quitObserver: NSObjectProtocol?
     var onAppQuit: ((pid_t) -> Void)?
-    // All panes active (PanesActive.swift): made when its part passed; `keepsActive` the setting
-    // (`MarginPanesActive` NO: never kept; a crash's leftovers still let go).
-    private let activator: PaneActivator?
-    private let keepsActive: Bool
+    // The front app changed in one step (PanesActive.swift): made when its calls passed.
+    let activator: PaneActivator?
 
     // The screen held still by a freeze (true) and shown again (false), as the freezer reports each (a reveal of Margin's
     // or its watchdog's): Margin's own windows' theme covers hold their reveal meanwhile (ShellHost).
     var screenHeld: ((Bool) -> Void)?
 
-    init(calls: HostPrivate, sky: SkyLight, spaces: SkyLightSpaces, slots: SlotSpaces, freezer: Freezer?,
-         sidebarMenu: @escaping () -> SidebarMenu?, keepsActive: Bool = true) {
+    init(calls: HostPrivate, sky: SkyLight, spaces: SkyLightSpaces, freezer: Freezer?, sidebarMenu: @escaping () -> SidebarMenu?) {
         activator = calls.hasPanesActive && !PrivateCalls.inTests
             ? PaneActivator(calls: calls, said: { line in DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.warn(line) } } }) : nil
-        self.keepsActive = keepsActive
         self.calls = calls
         self.sky = sky
         self.spacesRW = spaces
-        self.slots = slots
         self.freezer = freezer
         self.sidebarMenu = sidebarMenu
         quitObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
@@ -877,6 +1175,7 @@ final class RealHostSystem: HostSystem {
             MainActor.assumeIsolated { self?.onAppQuit?(pid) }
         }
         freezer?.delegate = self
+        _ = heard()
     }
 
     deinit {
@@ -886,9 +1185,12 @@ final class RealHostSystem: HostSystem {
     func now() -> Double { ProcessInfo.processInfo.systemUptime }
     func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000)) }
 
-    nonisolated private static func hostApp(_ a: NSRunningApplication) -> HostApp? {
+    nonisolated fileprivate static func hostApp(_ a: NSRunningApplication) -> HostApp? {
         guard !a.isTerminated, let bundle = a.bundleIdentifier else { return nil }
-        return HostApp(pid: a.processIdentifier, bundleId: bundle, launchedAt: a.launchDate?.timeIntervalSince1970)
+        // LaunchServices doesn't always publish launchDate for accessory
+        // apps. A PID and bundle alone aren't enough for a whole-app write.
+        let started = a.launchDate ?? StartTrace.started(a.processIdentifier)
+        return HostApp(pid: a.processIdentifier, bundleId: bundle, launchedAt: started?.timeIntervalSince1970)
     }
 
     func running(bundleId: String) -> [HostApp] {
@@ -909,18 +1211,75 @@ final class RealHostSystem: HostSystem {
         }
     }
 
-    func launchDockless(bundleId: String, arguments: [String]) -> Bool {
+    // A foreground app shipped inside an agent may not have registered with LaunchServices yet.
+    var embeddedApp: ((String) -> URL?)?
+    private func applicationURL(_ bundleId: String) -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) ?? embeddedApp?(bundleId)
+    }
+
+    // Defaults on argv are an AppKit convention. Other runtimes can reject them or open them as document names. So only for
+    // macOS's own apps and for a sandboxed one that carries none of those runtimes: a sandboxed app has no command line of its
+    // own (a terminal, an editor started from one). The browser has its own contract.
+    nonisolated static func acceptsDefaults(_ url: URL) -> Bool {
+        let path = url.resolvingSymlinksInPath().path
+        if path.hasPrefix("/System/") { return true }
+        return argued.withLock { known in
+            if let its = known[path] { return its }
+            let its = sandboxed(path) && !carriesRuntime(path)
+            known[path] = its
+            return its
+        }
+    }
+    private nonisolated static let argued = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
+    private nonisolated static func sandboxed(_ path: String) -> Bool {
+        var code: SecStaticCode?, info: CFDictionary?
+        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code,
+              SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSRequirementInformation), &info) == errSecSuccess else { return false }
+        return ((info as? [String: Any])?[kSecCodeInfoEntitlementsDict as String] as? [String: Any])?["com.apple.security.app-sandbox"] as? Bool == true
+    }
+    // Electron, a Chromium or Firefox of its own, Qt, Java, Flutter, Unity.
+    nonisolated static func carriesRuntime(_ path: String) -> Bool {
+        let its = (try? FileManager.default.contentsOfDirectory(atPath: path + "/Contents/Frameworks")) ?? []
+        let runs = ["Electron Framework", "Chromium Embedded", "QtCore", "FlutterMacOS", "UnityPlayer", "libjvm", "nwjs"]
+        return its.contains { f in runs.contains { f.hasPrefix($0) } || f.hasSuffix(" Framework.framework") }
+            || ["Contents/MacOS/XUL", "Contents/runtime", "Contents/jre", "Contents/Resources/app.asar"].contains { FileManager.default.fileExists(atPath: path + "/" + $0) }
+    }
+
+    // (Chrome's, Edge's and Firefox's own: their command line, Host.swift `ItemBrowser`.)
+    private func launchArguments(_ arguments: [String], for bundleId: String, at url: URL) -> [String] {
+        bundleId == safariIdentifier || HostTarget.isItemBrowser(bundle: bundleId) || Self.acceptsDefaults(url) ? arguments : []
+    }
+
+    // Since 27.3 we cannot move an individually hidden launch out of its Space.
+    // Keep activation off. An early Safari launch stays hidden until its
+    // normal open, which asks the extension for a new window of our own.
+    func launchDockless(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
         guard !Self.blocksLaunch(running(bundleId: bundleId), runs: { self.processRuns(pid: $0) }),
-              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else { return false }
-        return calls.launchDockless(url, arguments: arguments) { ok in
-            if !ok { Task { @MainActor in Diagnostics.warn("host: LaunchServices didn't start \(bundleId) with no Dock icon") } }
+              let url = applicationURL(bundleId) else { return false }
+        let arguments = launchArguments(arguments, for: bundleId, at: url)
+        return calls.launchDockless(url, arguments: arguments, hidden: hidden) { [weak self] ok in
+            if !ok { Task { @MainActor [weak self] in
+                Diagnostics.warn("host: LaunchServices didn't start \(bundleId) with no Dock icon")
+                self?.startsPublicly(bundleId, url, arguments, hidden)
+            } }
+        }
+    }
+    // Refused and not running: by the public call.
+    private func startsPublicly(_ bundleId: String, _ url: URL, _ arguments: [String], _ hidden: Bool) {
+        guard !PrivateCalls.inTests, !PublicOnly.lost.contains(.open), !Self.blocksLaunch(running(bundleId: bundleId), runs: { self.processRuns(pid: $0) }) else { return }
+        PublicCalls.start(url, arguments: arguments, hidden: hidden) { ok, error in
+            Task { @MainActor in Diagnostics.note("host: \(bundleId) by the public open: \(ok ? "started" : "not started (\((error as NSError?)?.code ?? 0))")") }
         }
     }
 
-    func launchDocked(bundleId: String, arguments: [String]) -> Bool {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else { return false }
-        return calls.launchDocked(url, arguments: arguments) { ok in
-            if !ok { Task { @MainActor in Diagnostics.note("host: LaunchServices' open of \(bundleId) with its Dock icon answered no (a running instance it made a regular app may answer so)") } }
+    func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
+        guard let url = applicationURL(bundleId) else { return false }
+        let arguments = launchArguments(arguments, for: bundleId, at: url)
+        return calls.launchDocked(url, arguments: arguments, hidden: hidden) { [weak self] ok in
+            if !ok { Task { @MainActor [weak self] in
+                Diagnostics.note("host: LaunchServices' open of \(bundleId) with its Dock icon answered no (a running instance it made a regular app may answer so)")
+                self?.startsPublicly(bundleId, url, arguments, hidden)
+            } }
         }
     }
 
@@ -937,111 +1296,44 @@ final class RealHostSystem: HostSystem {
         return a.terminate()
     }
 
-    private var batching = false
-    private var displaysMemo: [DisplaySpaces]??
-    // (One poll's: a running app read once (each a LaunchServices request), the session's state once.)
-    private var appMemo: [pid_t: NSRunningApplication?] = [:]
-    private var awayMemo: Bool?
-    // (One poll's window-server reads, taken off the main thread just before it: `prefetch`. Only a poll's own batch
-    // uses them, and only one taken just now; any read they don't hold is made as it comes.)
-    private var prefetched: PollReads?
-    private var pollReads: PollReads?
-    private var allWindowsMemo: [ServerWindow]?
-    func batch(_ body: () -> Void) {
-        if batching { return body() }
-        batching = true
-        displaysMemo = nil
-        if let p = prefetched, ProcessInfo.processInfo.systemUptime - p.at < PollReads.fresh { pollReads = p }
-        prefetched = nil
-        defer { batching = false; displaysMemo = nil; appMemo = [:]; awayMemo = nil; pollReads = nil; allWindowsMemo = nil }
-        body()
-    }
-    var prefetches: Bool { !PrivateCalls.inTests }
-    func prefetch(windows: [Int]) async {
-        let sky = self.sky, refuses = spacesRW.refuses
-        prefetched = await Task.detached(priority: .userInitiated) { PollReads.read(sky: sky, refuses: refuses, windows: windows) }.value
-    }
-    private func runningApp(_ pid: pid_t) -> NSRunningApplication? {
-        guard batching else { return NSRunningApplication(processIdentifier: pid).flatMap { $0.isTerminated ? nil : $0 } }
-        if let memo = appMemo[pid] { return memo }
-        let a = NSRunningApplication(processIdentifier: pid).flatMap { $0.isTerminated ? nil : $0 }
-        appMemo[pid] = .some(a)
-        return a
-    }
-    // The managed Spaces, parsed (SLSCopyManagedDisplaySpaces): once per poll inside `batch`, else each time.
-    private func readDisplays() -> [DisplaySpaces]? {
-        guard batching else { return spacesRW.displays() }
-        if let memo = displaysMemo { return memo }
-        let read = pollReads?.displays.flatMap(DisplaySpaces.parse) ?? spacesRW.displays()
-        displaysMemo = .some(read)
-        return read
-    }
+    private func runningApp(_ pid: pid_t) -> NSRunningApplication? { NSRunningApplication(processIdentifier: pid).flatMap { $0.isTerminated ? nil : $0 } }
+    // The managed Spaces, parsed (SLSCopyManagedDisplaySpaces).
+    private func readDisplays() -> [DisplaySpaces]? { spacesRW.displays() }
 
-    func launching(pid: pid_t, for seconds: Double) { ax.launching(pid: pid, for: seconds) }
-    func appVersion(pid: pid_t) -> String? {
-        guard let url = NSRunningApplication(processIdentifier: pid)?.bundleURL, let info = Bundle(url: url)?.infoDictionary else { return nil }
-        return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
-    }
-    func appVersion(bundleId: String) -> String? {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId), let info = Bundle(url: url)?.infoDictionary else { return nil }
-        return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
-    }
-    func keepsWindowsAtQuit(pid: pid_t) -> Bool {
-        guard let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { return false }
-        let key = "NSQuitAlwaysKeepsWindows"
-        // A sandboxed app's own preferences are in its container; CFPreferences reads its plain domain, then the global one.
-        let container = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Containers/\(bundle)/Data/Library/Preferences/\(bundle).plist")
-        if let d = NSDictionary(contentsOf: container), let v = d[key] as? NSNumber { return v.boolValue }
-        return (CFPreferencesCopyAppValue(key as CFString, bundle as CFString) as? NSNumber)?.boolValue ?? false
-    }
-    func launchArguments(pid: pid_t) -> [String]? {
-        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
-        var size = 0
-        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return nil }
-        var bytes = [UInt8](repeating: 0, count: size)
-        guard sysctl(&mib, 3, &bytes, &size, nil, 0) == 0 else { return nil }
-        return Self.arguments(procargs: Array(bytes.prefix(size)))
-    }
-    // KERN_PROCARGS2's layout: its argument count (a 32-bit int), the executable's path and its zero padding, then the
-    // arguments, each ended by a zero (the environment after them, never read). Its own name left out. Nil: not that.
-    nonisolated static func arguments(procargs b: [UInt8]) -> [String]? {
-        guard b.count >= 4 else { return nil }
-        let argc = Int(Int32(littleEndian: b.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }))
-        guard argc >= 1, argc < 4096 else { return nil }
-        var i = 4
-        while i < b.count, b[i] != 0 { i += 1 } // (the executable's path)
-        while i < b.count, b[i] == 0 { i += 1 } // (its padding)
-        var args: [String] = []
-        while args.count < argc, i < b.count {
-            var j = i
-            while j < b.count, b[j] != 0 { j += 1 }
-            args.append(String(decoding: b[i..<j], as: UTF8.self))
-            i = j + 1
-        }
-        return args.count == argc ? Array(args.dropFirst()) : nil
-    }
-
-    private var pressErrors: [Int: Int32] = [:]
-    func close(pid: pid_t, window: Int) async -> Bool {
-        let r = await ax.close(pid: pid, window: window)
-        if r == .success { pressErrors[window] = nil } else { pressErrors[window] = r.rawValue }
-        return r == .success
-    }
-    func pressError(window: Int) -> Int32? { pressErrors[window] }
     func asking(pid: pid_t, window: Int) async -> Bool? { await ax.asking(pid: pid, window: window) }
-    func minimize(pid: pid_t, window: Int) async -> Bool { await ax.minimize(pid: pid, window: window) }
-    func restore(pid: pid_t, window: Int) async -> Bool { await ax.restore(pid: pid, window: window) }
-    func canRestore(pid: pid_t, window: Int) async -> Bool { await ax.canRestore(pid: pid, window: window) }
 
     func isHidden(pid: pid_t) -> Bool? {
         guard let a = runningApp(pid) else { return nil }
         return a.isHidden
     }
 
+    func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool {
+        await ax.setHidden(hidden, for: app)
+    }
+
     func unhide(pid: pid_t) -> Bool {
         guard !PrivateCalls.inTests, let a = NSRunningApplication(processIdentifier: pid), !a.isTerminated else { return false }
         return a.unhide()
     }
+    func hide(pid: pid_t) { if !PrivateCalls.inTests { NSRunningApplication(processIdentifier: pid)?.hide() } }
+    func bundleURL(pid: pid_t) -> URL? { NSRunningApplication(processIdentifier: pid)?.bundleURL }
+    var stageManager: Bool { StageStay.stageManager }
+    var marksStages: Bool { StageStay.allowed }
+    var spansDisplays: Bool { !NSScreen.screensHaveSeparateSpaces }
+    func screens() -> [HostScreen] { NSScreen.screens.map { HostScreen(all: ScreenGeometry.appKitRect($0.frame), free: ScreenGeometry.appKitRect($0.visibleFrame), bar: DesktopLook.line(of: $0)) } }
+    // (Only with Accessibility on: without it no key is heard, and macOS could ask the person for one more permission. Given
+    // while Margin runs, it listens from the next question on.)
+    private func heard() -> InputTimes { if !input.listens, trusted { input.start() }; return input }
+    func clicked(within seconds: Double) -> CGPoint? { heard().clicked(within: seconds) }
+    func hearsCommand(_ then: @escaping @MainActor (Bool) -> Void) { heard().commandChanged = { down in MainActor.assumeIsolated { then(down) } } }
+    func commandKey(within seconds: Double) -> Bool {
+        CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) || heard().command(within: seconds)
+    }
+    // (Its count is brought up to date once a second only.)
+    var typing: Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 1.1 && !commandKey(within: 1.5) }
+    func order() -> [Int] { MarginWindowController.serverOrder() }
+    var buttonsDown: Bool { PointerWatch.buttonsDown }
+    var trusted: Bool { SafariAX.trusted }
 
     // Sent off the main thread, its answer waited for (at most `reopenAnswerWait`), never interacting, and what came of
     // it said in the log: answered (the app took it: its handler ran), sent and not answered in time, refused by the
@@ -1078,159 +1370,125 @@ final class RealHostSystem: HostSystem {
         DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.note("host: a reopen (kAEReopenApplication) to \(bundle) (pid \(pid)): \(said)") } }
     }
 
-    func enhancedUserInterface(pid: pid_t) async -> Bool? { await ax.enhancedUserInterface(pid: pid) }
-    func setEnhancedUserInterface(pid: pid_t, _ on: Bool) async -> Bool { await ax.setEnhancedUserInterface(pid: pid, on) }
-
-    func windows(pid: pid_t) async -> [HostWindow]? { await ax.windows(pid: pid) }
-    func window(pid: pid_t, number: Int) async -> HostWindow? { await ax.window(pid: pid, number: number) }
-    func setFullScreen(pid: pid_t, window: Int, _ on: Bool) async -> Bool { await ax.setFullScreen(pid: pid, window: window, on) }
-    func isFullScreen(pid: pid_t, window: Int) async -> Bool? { await ax.isFullScreen(pid: pid, window: window) }
-    func mainWindow(pid: pid_t) async -> Int? { await ax.mainWindow(pid: pid) }
-    func focusedWindow(pid: pid_t) async -> Int? { await ax.focusedWindow(pid: pid) }
-    func frame(pid: pid_t, window: Int) async -> CGRect? { await ax.frame(pid: pid, window: window) }
-    private var frameErrors: [Int: Int32] = [:]
-    func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool) async -> Bool {
-        let r = await ax.setFrame(pid: pid, window: window, frame, size: size)
-        if r == .success { frameErrors[window] = nil } else { frameErrors[window] = r.rawValue }
-        return r == .success
-    }
-    func frameError(window: Int) -> Int32? { frameErrors[window] }
-    func refreshWindow(pid: pid_t, window: Int) async -> Bool { await ax.refresh(pid: pid, window: window) }
-
-    func activate(pid: pid_t, window: Int) async -> Bool {
-        guard !PrivateCalls.inTests, let a = NSRunningApplication(processIdentifier: pid), !a.isTerminated else { return false }
-        let raised = await ax.raise(pid: pid, window: window)
-        return a.activate(from: NSRunningApplication.current, options: []) || raised
-    }
-    func frontmost(pid: pid_t) async -> Bool {
-        guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
-        return await ax.frontmost(pid: pid)
-    }
     func frontApp() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
 
-    // ---- all panes active ----
-    var keepsPanesActive: Bool { keepsActive && activator.map { !$0.refused } == true }
-    var paneFronting: PaneFronting? { keepsPanesActive ? activator : nil }
-    var paneDelivery: PaneFronting? { activator.flatMap { $0.refused ? nil : $0 } }
+    // ---- the front app, as the window server has it ----
     func frontProcess() -> pid_t? { activator?.frontProcess() }
-    func makeFront(pid: pid_t, window: Int) -> Bool { activator?.makeFront(pid: pid, window: window) ?? false }
-    func focusWithoutRaise(pid: pid_t, window: Int) -> Bool { activator?.focusWithoutRaise(pid: pid, window: window) ?? false }
-    func keepActive(_ w: PaneWindow) { activator?.keep(w) }
-    func moveActive(_ w: PaneWindow, from: Int) { activator?.move(w, from: from) }
-    func releaseActive(_ w: PaneWindow) { activator?.release(w) }
-    func releaseActiveNow(_ list: [PaneWindow]) { if !list.isEmpty { activator?.releaseAll(list) } }
-    func appActive(pid: pid_t) async -> Bool? {
-        guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return nil }
-        return await ax.isFrontmost(pid: pid)
-    }
+    func becomesFront(pid: pid_t, window: Int) -> Bool { activator?.becomesFront(pid: pid, window: window) ?? false }
+    func allFront(pid: pid_t) -> Bool { activator?.allFront(pid: pid) ?? false }
+    var frontRefusal: String? { activator.map(\.frontRefusal) ?? "its calls are off" }
+    func takesKeys(pid: pid_t, window: Int) { activator?.takesKeys(pid: pid, window: window) }
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { activator?.keysOnly(pid: pid, window: window, from: from) ?? false }
+    var frontsAtOnce: Bool { activator?.refused == false }
 
-    func focusPage(pid: pid_t, window: Int) async -> Bool {
-        guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
-        return await ax.focusPage(pid: pid, window: window)
-    }
     func heldModifierKeys() -> [String] {
         // (The session's state: what apps read as they start, the window server's own keys included.)
         let f = CGEventSource.flagsState(.combinedSessionState)
         return [(CGEventFlags.maskControl, "control"), (.maskAlternate, "option"), (.maskShift, "shift"), (.maskCommand, "command")]
             .filter { f.contains($0.0) }.map(\.1)
     }
-    private let chrome = SafariChromeAX()
-    func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? {
-        guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return nil }
-        return await chrome.read(pid: pid, window: window)
-    }
-    func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool {
-        guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
-        return await chrome.act(pid: pid, window: window, action)
-    }
-    func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool {
-        guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
-        // (Posted to its process, never at the HID tap: the system's modifier state isn't touched (simulated keys with
-        // modifier flags posted there left Control and Fn held for the whole Mac, 2026-11-14). A private source: the
-        // session's combined state isn't either.)
-        let modifiers: CGEventFlags = [.maskCommand, .maskShift, .maskAlternate, .maskControl, .maskSecondaryFn]
-        let before = CGEventSource.flagsState(.hidSystemState).intersection(modifiers)
-        let source = CGEventSource(stateID: .privateState)
-        guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else { return false }
-        down.flags = flags
-        up.flags = flags
-        down.postToPid(pid)
-        up.postToPid(pid)
-        // (Nothing left held that wasn't before: the person's own ⌘, still down, was.)
-        let left = CGEventSource.flagsState(.hidSystemState).intersection(modifiers).subtracting(before)
-        if !left.isEmpty { Diagnostics.warn("host: a key passed on to pid \(pid) left modifiers held (\(left.rawValue)): not ours to post at the HID tap, check") }
-        return true
-    }
-    func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool { chrome.watch(pid: pid, heard) }
-    func unwatchChrome(pid: pid_t) { chrome.unwatch(pid: pid) }
     func pointer() -> CGPoint? { PointerWatch.location }
 
-    // The View › Show Sidebar item's title (SafariAX, ShellSafariSidebar.swift): "Hide Sidebar" while it's open,
-    // "Show Sidebar" while it's closed; in another language, unknown.
-    func safariSidebar(pid: pid_t) async -> HostSidebar {
-        guard let menu = sidebarMenu() else { return .unknown }
-        let title: String? = await withCheckedContinuation { c in menu.title(pid: pid) { c.resume(returning: $0) } }
-        guard let title, !title.isEmpty else { return .unknown }
-        if title == "Hide Sidebar" { return .open }
-        if title == "Show Sidebar" { return .closed }
-        return .unknown
+    func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        guard let menu = sidebarMenu() else { return (false, "Safari's menus aren't pressed here") }
+        guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return (false, "Safari isn't running") }
+        return await withCheckedContinuation { c in menu.rebuildToolbars(pid: pid) { c.resume(returning: ($0, $1)) } }
     }
-
-    func pressSafariSidebar(pid: pid_t) async -> Bool {
-        guard let menu = sidebarMenu() else { return false }
-        return await withCheckedContinuation { c in menu.press(pid: pid) { c.resume(returning: $0) } }
+    func showSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        guard let menu = sidebarMenu() else { return (false, "Safari's menus aren't pressed here") }
+        return await withCheckedContinuation { c in menu.showToolbars(pid: pid) { c.resume(returning: ($0, $1)) } }
     }
-
-    // Safari's own preference (in its container, or the old place); never written.
-    func safariAutoShowsToolbar() -> Bool? {
-        guard !PrivateCalls.inTests else { return nil }
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        for path in ["Library/Containers/com.apple.Safari/Data/Library/Preferences/com.apple.Safari.plist", "Library/Preferences/com.apple.Safari.plist"] {
-            if let d = NSDictionary(contentsOf: home.appendingPathComponent(path)), let v = d["AutoShowToolbarInFullScreen"] as? NSNumber { return v.boolValue }
+    func hideSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        guard let menu = sidebarMenu() else { return (false, "Safari's menus aren't pressed here") }
+        return await withCheckedContinuation { c in menu.hideToolbars { c.resume(returning: ($0, $1)) } }
+    }
+    // KERN_PROCARGS2: its argument count, its executable's path, then each argument, NUL-ended (a process of the same
+    // user's: no permission).
+    func processArguments(pid: pid_t) -> [String]? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 4, size < 1 << 22 else { return nil }
+        var buf = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buf, &size, nil, 0) == 0, size > 4 else { return nil }
+        let argc = Int(buf.withUnsafeBytes { $0.load(as: Int32.self) })
+        var i = 4
+        while i < size, buf[i] != 0 { i += 1 } // its executable's path
+        while i < size, buf[i] == 0 { i += 1 }
+        var out: [String] = []
+        while i < size, out.count < argc {
+            let start = i
+            while i < size, buf[i] != 0 { i += 1 }
+            out.append(String(decoding: buf[start..<i], as: UTF8.self))
+            i += 1
         }
-        return nil
+        return out.count == argc ? Array(out.dropFirst()) : nil
     }
 
-    func serverWindows(pid: pid_t) -> [ServerWindow]? {
-        if batching, let all = pollReads?.all {
-            if allWindowsMemo == nil { allWindowsMemo = CGWindowSource().parse(all, of: nil) }
-            return allWindowsMemo?.filter { $0.pid == pid }
-        }
-        return CGWindowSource().read(of: [pid])?.filter { $0.pid == pid }
-    }
-    func onScreenWindows() -> [ServerWindow]? {
-        if batching, let list = pollReads?.onScreen { return CGWindowSource().parse(list, of: []) }
-        return CGWindowSource().onScreen()
-    }
+    func serverWindows(pid: pid_t) -> [ServerWindow]? { CGWindowSource().read(of: [pid])?.filter { $0.pid == pid } }
+    func onScreenWindows() -> [ServerWindow]? { CGWindowSource().onScreen() }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? {
         guard number > 0, let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]],
               let w = list.first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number }) else { return nil }
         return ((w[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false, (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1)
     }
     func screenAway() -> Bool {
-        if batching, let memo = awayMemo { return memo }
-        let away = readScreenAway()
-        if batching { awayMemo = away }
-        return away
-    }
-    private func readScreenAway() -> Bool {
         if CGDisplayIsAsleep(CGMainDisplayID()) != 0 { return true }
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
         if session["CGSSessionScreenIsLocked"] as? Bool == true { return true }
         return session[kCGSessionOnConsoleKey as String] as? Bool == false
     }
-    func currentSpaces() -> [String]? {
-        readDisplays()?.map { d in "\(d.current.map { "\($0)" } ?? "none")\(d.current.map { c in d.spaces.contains { $0.id == c } } == false ? " (not listed)" : "")" }
-    }
     func bounds(window: Int) -> CGRect? { sky.modelBounds(of: window) }
-    func spaces(window: Int) -> [UInt64]? {
-        if batching, let read = pollReads?.spaces[window] ?? nil { return read }
-        return spacesRW.spaces(of: window)
+    // Read each millisecond, off the main thread: what follows it is on the screen in the same frame as the window. (Read
+    // each 8 ms on the main thread it was a frame behind at every step, the real Mac 2026-12-22. A read is some 10 µs.)
+    // (Several windows at once, a split's: one after the other the second was up to 0.2 s behind.)
+    nonisolated private static let watching = DispatchQueue(label: "margin.window-sizes", qos: .userInteractive, attributes: .concurrent)
+    func changed(window: Int, from seen: CGRect?, within seconds: Double) async -> CGRect? {
+        let sky = self.sky, every = useconds_t(PublicOnly.lost.contains(.bounds) ? 8000 : 2000), until = DispatchTime.now().uptimeNanoseconds + UInt64(max(0, seconds) * 1e9)
+        return await withCheckedContinuation { done in
+            Self.watching.async {
+                while let now = sky.modelBounds(of: window) {
+                    if now != seen { return done.resume(returning: now) }
+                    guard DispatchTime.now().uptimeNanoseconds < until else { break }
+                    usleep(every)
+                }
+                done.resume(returning: nil)
+            }
+        }
     }
+    func spaces(window: Int) -> [UInt64]? { spacesRW.spaces(of: window) }
     func orderedIn(window: Int) -> Bool? { sky.orderedIn(window) }
-    func spaceType(_ space: UInt64) -> Int? { calls.spaceType(space) }
+    func associatedWindows(_ window: Int) -> [Int]? { sky.associatedWindows(window) }
+    func corners(window: Int) -> [CGFloat]? { sky.cornerRadii(of: window) }
+    func attached(pid: pid_t, at point: CGPoint) async -> AttachedWindow? {
+        await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .userInteractive).async {
+                func value(_ e: AXUIElement, _ name: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil }
+                let app = axApp(pid)
+                AXUIElementSetMessagingTimeout(app, 0.3)
+                var hit: AXUIElement?, role = ""
+                let t0 = DispatchTime.now().uptimeNanoseconds
+                AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit)
+                for _ in 0..<60 { // (a page in a popover lies deep)
+                    guard let e = hit, DispatchTime.now().uptimeNanoseconds - t0 < 500_000_000 else { role = ""; break }
+                    AXUIElementSetMessagingTimeout(e, 0.1)
+                    role = value(e, kAXRoleAttribute) as? String ?? ""
+                    if role.isEmpty || role == kAXWindowRole || role == kAXPopoverRole || role == kAXSheetRole { break }
+                    hit = value(e, kAXParentAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
+                }
+                guard role == kAXSheetRole, let e = hit else { return done.resume(returning: role == kAXPopoverRole ? .popover : role == kAXWindowRole ? .other : nil) }
+                var p = CGPoint.zero, s = CGSize.zero
+                func read(_ name: String, _ type: AXValueType, _ into: UnsafeMutableRawPointer) -> Bool { value(e, name).flatMap { CFGetTypeID($0) == AXValueGetTypeID() ? ($0 as! AXValue) : nil }.map { AXValueGetValue($0, type, into) } ?? false }
+                done.resume(returning: .sheet(read(kAXPositionAttribute, .cgPoint, &p) && read(kAXSizeAttribute, .cgSize, &s) ? CGRect(origin: p, size: s) : nil))
+            }
+        }
+    }
+    func spaceType(_ space: UInt64) -> Int? { calls.spaceType(space) ?? display(of: space)?.spaces.first { $0.id == space }?.type }
 
+    var goesToWindows: Bool { OwnDesktop.goesToWindows }
+    func besides(space: UInt64) -> (left: Bool, right: Bool)? {
+        guard let all = display(of: space)?.spaces, let at = all.firstIndex(where: { $0.id == space }) else { return nil }
+        return (at > 0, at < all.count - 1)
+    }
     private func display(of space: UInt64) -> DisplaySpaces? {
         readDisplays()?.first { $0.spaces.contains { $0.id == space } }
     }
@@ -1242,66 +1500,17 @@ final class RealHostSystem: HostSystem {
 
     func currentSpace(onDisplayOf space: UInt64) -> UInt64? { display(of: space)?.current }
 
-    func setCurrentSpace(_ space: UInt64) -> Bool {
-        guard let d = display(of: space) else { return false }
-        return calls.setCurrent(space, display: d.display)
+    func assign(_ launch: HostApp, to space: UInt64) -> Bool {
+        guard !PrivateCalls.inTests, launch.launchedAt != nil, launch.identifies(app(pid: launch.pid)) else { return false }
+        // (0: none in particular any more.)
+        if space != 0 { guard let kind = spaceType(space), kind == ManagedSpace.desktopType || kind == ManagedSpace.fullScreenType else { return false } }
+        return sky.assignProcess(launch.pid, to: space)
     }
-
-    func desktop(onDisplayOf space: UInt64) -> UInt64? { display(of: space)?.desktops.first }
-
-    // Full-screen Spaces with no owner (an emptied one keeps neither a pid nor a tile).
-    func ownerlessFullScreenSpaces() -> [UInt64]? {
-        guard let raw = sky.managedDisplaySpaces() else { return nil }
-        var out: [UInt64] = []
-        for d in raw {
-            for s in (d["Spaces"] as? [[String: Any]]) ?? [] {
-                guard (s["type"] as? NSNumber)?.intValue == ManagedSpace.fullScreenType, let id = (s["id64"] as? NSNumber)?.uint64Value else { continue }
-                let tiles = ((s["TileLayoutManager"] as? [String: Any])?["TileSpaces"] as? [Any])?.count ?? 0
-                if s["pid"] == nil, tiles == 0 { out.append(id) }
-            }
-        }
-        return out
+    func keepsDesktop(bundle: String) -> Bool {
+        guard !PrivateCalls.inTests else { return false }
+        let its = CFPreferencesCopyValue("app-bindings" as CFString, "com.apple.spaces" as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String: Any]
+        return its?.keys.contains { $0.caseInsensitiveCompare(bundle) == .orderedSame } == true
     }
-
-    func unownedFullScreenSpaces() -> [UInt64]? {
-        guard let raw = sky.managedDisplaySpaces() else { return nil }
-        var out: [UInt64] = []
-        for d in raw {
-            for s in (d["Spaces"] as? [[String: Any]]) ?? [] {
-                guard (s["type"] as? NSNumber)?.intValue == ManagedSpace.fullScreenType, let id = (s["id64"] as? NSNumber)?.uint64Value, s["pid"] == nil else { continue }
-                out.append(id)
-            }
-        }
-        return out
-    }
-
-    func windowOwner(_ window: Int) -> pid_t? {
-        guard window > 0, let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window)) as? [[String: Any]],
-              let d = info.first(where: { ($0[kCGWindowNumber as String] as? Int) == window }) else { return nil }
-        return (d[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
-    }
-
-    func listedFullScreenSpaces() -> [UInt64]? { readDisplays()?.flatMap(\.fullScreen) }
-
-    func fullScreenSpaceOwners() -> [UInt64: pid_t]? {
-        guard let raw = sky.managedDisplaySpaces() else { return nil }
-        var out: [UInt64: pid_t] = [:]
-        for d in raw {
-            for s in (d["Spaces"] as? [[String: Any]]) ?? [] {
-                guard (s["type"] as? NSNumber)?.intValue == ManagedSpace.fullScreenType, let id = (s["id64"] as? NSNumber)?.uint64Value else { continue }
-                out[id] = (s["pid"] as? NSNumber)?.int32Value ?? 0
-            }
-        }
-        return out
-    }
-
-    func destroyFullScreenSpace(_ space: UInt64) -> Bool { calls.destroyFullScreenSpace(space) }
-    func reserve(_ edges: SlotEdges, space: UInt64) -> Bool { slots.reserve(edges, space: space) }
-    func reserved(space: UInt64) -> SlotEdges? { slots.reserved(space: space) }
-
-    func createPrivateSpace() -> UInt64? { spacesRW.createSpace() }
-    func move(window: Int, to space: UInt64) -> Bool { spacesRW.add(window, to: space) }
-    func destroyPrivateSpace(_ space: UInt64) -> Bool { spacesRW.destroySpace(space) }
 
     func freeze() -> Bool {
         guard let freezer else { return false }
@@ -1330,66 +1539,6 @@ final class RealHostSystem: HostSystem {
         guard let token = listeners.removeValue(forKey: pid) else { return }
         calls.stopListening(token, pid: pid)
     }
-
-    // ---- the tiles ----
-    var tilesAvailable: Bool { calls.hasTiles }
-    func tiles(of space: UInt64) -> [UInt64]? { calls.tiles(of: space) }
-    func tileRect(_ tile: UInt64) -> CGRect? {
-        guard let r = calls.values(of: tile)?["TileRect"] as? [String: Any] else { return nil }
-        func v(_ k: String) -> CGFloat? { (r[k] as? NSNumber).map { CGFloat($0.doubleValue) } }
-        guard let x = v("X"), let y = v("Y"), let w = v("Width"), let h = v("Height"), [x, y, w, h].allSatisfy(\.isFinite) else { return nil }
-        return CGRect(x: x, y: y, width: w, height: h)
-    }
-    func tileWindow(_ tile: UInt64) -> Int? { (calls.values(of: tile)?["TileWindowID"] as? NSNumber)?.intValue }
-    func tileMinSize(_ tile: UInt64) -> CGSize? {
-        guard let m = (calls.values(of: tile)?["SizeConstraints"] as? [String: Any])?["Min"] as? [String: Any],
-              let w = (m["Width"] as? NSNumber)?.doubleValue, let h = (m["Height"] as? NSNumber)?.doubleValue, w.isFinite, h.isFinite, w >= 1, h >= 1 else { return nil }
-        return CGSize(width: w, height: h)
-    }
-    func maxTiles(of space: UInt64) -> Int? {
-        let manager = calls.values(of: space)?["TileLayoutManager"] as? [String: Any]
-        return ((manager?["Max Tile Config"] as? [String: Any])?["Width"] as? NSNumber)?.intValue
-    }
-    func setMaxTiles(_ space: UInt64, _ count: Int) -> Bool {
-        count > 0 && calls.setValues(space, ["Max Tile Config": ["Width": count, "Height": 1]])
-    }
-    func setTileRect(_ tile: UInt64, _ rect: CGRect) -> Bool {
-        guard [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite), rect.width >= 1, rect.height >= 1 else { return false }
-        return calls.setValues(tile, ["TileRect": ["X": Double(rect.minX), "Y": Double(rect.minY), "Width": Double(rect.width), "Height": Double(rect.height)]])
-    }
-    func moveTile(_ tile: UInt64, to space: UInt64, index: Int) -> Bool { calls.moveTile(tile, to: space, index: index) }
-    func destroyTile(_ tile: UInt64) -> Bool { calls.hasTiles && calls.destroyFullScreenSpace(tile) }
-    var anchorsAvailable: Bool { calls.hasAnchors }
-    func createTile(in space: UInt64) -> UInt64? {
-        let (sent, tile) = calls.createTile(in: space)
-        return sent ? (tile ?? 0) : nil // (0: sent, its id not said)
-    }
-    // (Set false at the end, never removed: a key taken away doesn't end the live resize, the kit's lead 4.)
-    func setLiveResizing(_ space: UInt64, _ on: Bool) -> Bool { calls.setValues(space, ["LiveResizing": on]) }
-}
-
-// One poll's window-server reads, taken off the main thread (RealHostSystem `prefetch`): every window (`.optionAll`, as
-// `serverWindows` reads them), the ones on screen (as `onScreenWindows`), the managed Spaces (raw, as `readDisplays`
-// parses them) and some windows' Spaces (as `spaces(window:)`, mask 7). Nil: that read gave nothing (read again as it
-// comes). Used by the poll only within `fresh` of being taken.
-nonisolated struct PollReads: @unchecked Sendable {
-    static let fresh = 0.25
-    let at: Double
-    let all: [[String: Any]]?
-    let onScreen: [[String: Any]]?
-    let displays: [[String: Any]]?
-    let spaces: [Int: [UInt64]?]
-
-    static func read(sky: SkyLight, refuses: Bool, windows: [Int]) -> PollReads {
-        let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-        let onScreen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-        var spaces: [Int: [UInt64]?] = [:]
-        if !refuses {
-            for w in Set(windows) { if let n = UInt32(exactly: w), n > 0 { spaces[w] = .some(sky.spaces(forWindows: [n], mask: 7)) } }
-        }
-        return PollReads(at: ProcessInfo.processInfo.systemUptime, all: all, onScreen: onScreen,
-                         displays: refuses ? nil : sky.managedDisplaySpaces(), spaces: spaces)
-    }
 }
 
 // (The freezer's reports, on the main actor: a freeze held, or revealed by Margin or by its own watchdog.)
@@ -1397,7 +1546,12 @@ extension RealHostSystem: FreezerDelegate {
     func freezer(_ freezer: Freezer, reported: FreezeReport) {
         switch reported {
         case .froze: screenHeld?(true)
-        case .revealed, .revealFailed: screenHeld?(false)
+        case let .revealed(_, why, heldMs), let .revealFailed(_, why, _, _, heldMs):
+            // (Its watchdog's reveal said, with how long it held: what was under way after it was seen.)
+            if why == .watchdog { Diagnostics.warn("host: the freeze let go by its watchdog after \(heldMs) ms: what came after it was seen") }
+            // (A watchdog's report comes a moment late, on its way from the freezer's queue: a freeze taken again
+            // meanwhile (another split picked) is still holding the screen.)
+            if !freezer.isLive { screenHeld?(false) }
         case .freezeFailed: break
         }
     }

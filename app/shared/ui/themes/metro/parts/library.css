@@ -1,0 +1,157 @@
+/* The Library: the phone's hub. A row of small live tiles, the chosen one's name large under them, its things below, and
+   the application bar at its foot. (How far it's come in: --lib-p, and Spaces across the window: --lib-wide, Arcadia's.) */
+.metro .library { position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); background: var(--ground); box-shadow: inset -1px 0 0 var(--k-line); color: var(--fg); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); font: 400 15px/1.333 var(--k-font); -webkit-font-smoothing: antialiased; }
+.metro:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
+.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.metro[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+/* The window's buttons where the sidebar has them, still while the Library comes in behind them. */
+.metro .library > .window-controls { position: absolute; z-index: 1; top: 6px; left: calc(var(--width) - 92px); }
+.metro:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.metro[data-side="right"] .library > .window-controls { left: auto; right: 40px; }
+/* (Beside them a drag moves the window. The sidebar's own place for it is out of sight, but would still count.) */
+.metro .library > .lib-drag { position: absolute; top: 0; left: 0; width: calc(var(--width) - 92px); height: 40px; }
+.metro .library > .lib-drag.end { left: calc(var(--width) - 8px); right: 0; width: auto; }
+.metro[data-side="right"] .library > .lib-drag { width: calc(100% - 124px); }
+.metro[data-side="right"] .library > .lib-drag.end { left: auto; width: 40px; }
+.metro.library-open:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { height: 0; align-self: start; }
+.metro .lib-rail { position: absolute; top: 44px; left: var(--pad); width: calc(var(--library-width) - 2 * var(--pad)); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.metro .lib-section { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 0; background: var(--k-field); color: var(--fg); }
+.metro .lib-section:hover { background: var(--k-field-hover); }
+.metro .lib-section.active { background: var(--fill); color: #fff; }
+.metro .lib-section:active { background: color-mix(in srgb, var(--fill) 80%, #000); color: #fff; }
+.metro .lib-section:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.metro .lib-section .li.k-i { width: clamp(18px, 50%, 26px); height: auto; aspect-ratio: 1; }
+/* The name of the chosen one, or of the one under the pointer in its place. */
+.metro .lib-label { position: absolute; left: -2px; top: calc(100% + 4px); font-size: 46px; font-weight: 300; line-height: 1.304; letter-spacing: -.035em; text-transform: lowercase; white-space: nowrap; color: var(--muted); visibility: hidden; pointer-events: none; }
+.metro .lib-section:is(.active, :hover) .lib-label { visibility: visible; }
+.metro .lib-section.active .lib-label { color: var(--fg); }
+.metro .lib-rail:has(.lib-section:not(.active):hover) .active .lib-label { visibility: hidden; }
+.metro .lib-main { position: absolute; top: 166px; right: 0; bottom: 54px; left: 0; display: flex; flex-direction: column; min-width: 0; }
+.metro .lib-bottom { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; height: 54px; background: var(--chrome); color: var(--chrome-ink); }
+.metro .library .lib-bottom .bar-button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 2px solid currentColor; border-radius: 50%; color: inherit; }
+.metro .library .lib-bottom .bar-button::before { display: none; }
+.metro .library .lib-bottom .lib-back:hover { background: var(--box-hover); }
+.metro .library .lib-bottom .lib-back:active { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
+.metro .library .lib-bottom .lib-back:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.metro .library .lib-bottom svg.k-i { width: 18px; height: 18px; }
+
+.metro .lib-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 var(--pad) 10px; }
+.metro .lib-search { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; height: 38px; padding: 0 8px; border: 2px solid var(--box-line); border-radius: 0; background: var(--box); color: var(--box-ink); box-sizing: border-box; }
+.metro .lib-search:focus-within { border-color: var(--fill); }
+.metro .lib-search svg.k-i { order: 2; flex: none; width: 18px; height: 18px; }
+.metro .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.metro .lib-search input::placeholder { color: var(--box-muted); opacity: 1; text-transform: lowercase; }
+.metro .lib-filter { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 12px; border: 2px solid currentColor; border-radius: 0; color: var(--fg); font-size: 15px; }
+.metro .lib-filter svg.k-i { width: 18px; height: 18px; }
+.metro .lib-filter:hover { background: var(--hover); }
+.metro .lib-filter.active { background: var(--fill); border-color: var(--fill); color: #fff; }
+.metro .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 0 18px; padding: 0 var(--pad) 10px; }
+.metro .lib-range { height: 32px; padding: 0; color: var(--muted); font-size: 20px; font-weight: 300; text-transform: lowercase; white-space: nowrap; }
+.metro .lib-range:hover { color: var(--fg); }
+.metro .lib-range.active { color: var(--accent-ink); font-weight: 400; }
+.metro .lib-main { outline: none; }
+.metro :is(.lib-filter, .lib-range, .lib-link, .lib-tool, .lib-further, .lc-row, .lc-edit, .lc-open, .lc-clear, .lc-more):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.metro .lib-list { flex: 1; min-height: 0; padding: 0 0 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.metro .lib-day { display: flex; align-items: end; box-sizing: border-box; height: 40px; margin: 0; padding: 0 var(--pad) 6px; color: var(--accent-ink); font-size: 17px; font-weight: 400; text-transform: lowercase; }
+.metro .lib-row { display: flex; align-items: center; gap: 4px; height: 54px; padding: 0 calc(var(--pad) - 6px) 0 0; border-radius: 0; }
+.metro .lib-link { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; padding-left: var(--pad); color: inherit; text-decoration: none; }
+.metro .lib-row:is(:hover, :focus-within) { background: var(--hover); }
+.metro .lib-row:has(> .lib-link:active) { background: var(--fill); color: #fff; }
+.metro .lib-row :is(.fav, .avatar) { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 38px; height: 38px; margin: 0; padding: 9px; border-radius: 0; background: light-dark(#ececec, #fff); object-fit: contain; }
+.metro .lib-row .fav.app { padding: 2px; background: none; }
+.metro .lib-row .avatar.letter { padding: 0; background: var(--fill); color: #fff; font-size: 22px; font-weight: 300; text-transform: lowercase; }
+.metro .lib-text { flex: 1; display: block; min-width: 0; }
+.metro :is(.lib-title, .lib-sub) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.metro .lib-title { font-size: 19px; font-weight: 300; line-height: 1.263; text-transform: lowercase; }
+.metro .lib-sub { color: var(--muted); font-size: 13px; line-height: 1.308; }
+.metro .lib-link:active .lib-sub { color: inherit; }
+.metro .lib-tools { flex: none; display: none; }
+.metro .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.metro .library .lib-tool { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 0; color: inherit; }
+.metro .library .lib-tool:hover { background: var(--k-press); }
+.metro .library .lib-tool:active { background: var(--fill); color: #fff; }
+.metro .lib-tool svg.k-i { width: 20px; height: 20px; }
+.metro .lib-note { margin: 14px var(--pad) 8px; color: var(--muted); font-size: 14px; line-height: 1.357; }
+.metro .library .lib-further { margin-top: 16px; height: 40px; padding: 0 16px; border: 2px solid currentColor; border-radius: 0; background: none; color: var(--fg); font-size: 16px; text-transform: lowercase; }
+.metro .library .lib-further:hover { background: var(--hover); }
+.metro .library .lib-further:active { background: var(--fg); border-color: var(--fg); color: var(--k-page); }
+/* Nothing there yet: the words at the top, where the list would begin, as the phone's were. */
+.metro .lib-empty { display: flex; flex-direction: column; align-items: flex-start; padding: 6px var(--pad) 0; }
+.metro .lib-empty .li.k-i { display: none; }
+.metro .lib-empty-title { font-size: 25px; font-weight: 300; line-height: 1.28; text-transform: lowercase; }
+.metro .lib-empty-text { max-width: 320px; margin: 6px 0 0; color: var(--muted); font-size: 17px; line-height: 1.353; }
+.metro .lib-empty .lib-x.k-i { display: inline-block; width: 16px; height: 16px; margin: 0 2px; vertical-align: -3px; }
+
+.metro[m-sidebar-fixed] .lib-rail { gap: 4px; }
+.metro[m-sidebar-fixed] .lib-label { font-size: 38px; line-height: 1.316; }
+.metro[m-sidebar-fixed] .lib-main { top: 132px; }
+.metro[m-sidebar-fixed] .lib-filter { display: none; }
+@media (max-height: 520px) {
+  .metro .lib-label { font-size: 28px; line-height: 1.357; }
+  .metro .lib-main { top: 142px; }
+}
+
+.metro[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.metro.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.metro[m-page-slides].library-wide:not([m-sidebar-fixed]) .library { box-shadow: inset -1px 0 0 var(--k-line); }
+.metro[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+.arcadia.metro { --lib-step: 276px; --lib-rest: 68px; }
+.metro .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 32px; padding: 6px var(--pad) 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.metro .lc-new { flex: none; }
+.arcadia.metro .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; margin-top: 16px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
+.arcadia.metro .library .lc-add svg.k-i { width: 22px; height: 22px; }
+.arcadia.metro .library .lc-add:hover { background: var(--k-hover); }
+.arcadia.metro .library .lc-add:active { background: var(--fg); color: var(--ground); }
+.arcadia.metro .library .lc-add:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.metro .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 244px; min-height: 168px; max-height: 100%; overflow: hidden; --card-fill: color-mix(in srgb, var(--card-color) 80%, #000); color: var(--fg); }
+@supports (color: oklch(from red min(l, .5) c h)) { .metro .lib-card { --card-fill: oklch(from var(--card-color) min(l, .54) c h); } }
+.metro .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
+.metro .lc-head { flex: none; display: flex; align-items: flex-end; gap: 8px; box-sizing: border-box; height: 84px; padding: 0 4px 6px 10px; background: var(--card-fill); color: #fff; }
+.metro .lib-card.active .lc-head { box-shadow: inset 0 0 0 3px var(--fg); }
+.metro .lc-emoji { position: absolute; left: 11px; top: 10px; font-size: 18px; line-height: 1.222; }
+.metro .lib-card.iconless .lc-emoji { display: none; }
+.metro .lc-open { flex: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; color: inherit; text-decoration: none; }
+.metro .lc-head:has(> .lc-open:hover) { background: color-mix(in srgb, var(--card-fill) 86%, #000); }
+.metro .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 28px; font-weight: 300; line-height: 1.286; text-transform: lowercase; white-space: nowrap; text-overflow: ellipsis; }
+.metro .lc-profile { position: absolute; right: 10px; top: 10px; display: flex; align-items: center; gap: 4px; max-width: 60%; font-size: 14px; line-height: 1.429; text-transform: lowercase; }
+.metro .lc-profile svg.k-i { width: 16px; height: 16px; }
+.metro .lc-edit { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 0; color: #fff; }
+.metro .lc-edit:hover { background: rgb(0 0 0 / 20%); }
+.metro .lc-edit:active { background: #fff; color: var(--card-fill); }
+.metro .library .lc-edit svg.k-i { width: 20px; height: 20px; }
+.metro .lc-list { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 0; overflow-y: auto; scrollbar-width: none; }
+.metro .lc-row { flex: none; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px 0 calc(10px + min(var(--depth, 0) * 17px, 40%)); border-radius: 0; color: inherit; font-size: 18px; font-weight: 300; line-height: 1.444; text-decoration: none; text-transform: lowercase; }
+.metro a.lc-row:hover { background: var(--hover); }
+.metro a.lc-row:active { background: var(--card-fill); color: #fff; }
+.metro .lc-row :is(.fav, .avatar) { flex: none; width: 18px; height: 18px; margin: 0; border-radius: 0; object-fit: contain; }
+.metro .lc-row .avatar.letter { background: var(--card-fill); color: #fff; font-size: 13px; line-height: 1.385; text-align: center; }
+.metro .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.metro .lc-folder { font-weight: 400; }
+.metro .lc-row .folder-icon { --k-icon: 18px; --k-mark: 14px; position: relative; flex: none; display: grid; place-items: center; background: var(--card-fill); color: #fff; }
+.metro .lc-row .folder-mark { position: static; font: 400 11px/1.636 var(--k-font); }
+.metro .lc-row .folder-icon:has(.folder-mark) i { display: none; }
+.metro .lc-folder .folder-icon i { grid-area: 1 / 1; }
+.metro .lc-row .folder-icon svg.k-i.k-i { opacity: 1; }
+.metro .lc-folder:not(.open) .fold-front svg.k-i.k-i, .metro .lc-folder.open .fold-back svg.k-i.k-i { opacity: 0; }
+.metro .lc-folder.open .folder-icon { background: none; box-shadow: inset 0 0 0 2px var(--card-fill); color: inherit; }
+.metro .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 6px 4px 0 10px; box-sizing: border-box; color: var(--muted); font-size: 14px; line-height: 1.429; }
+.metro .library .lc-clear { height: 24px; padding: 0 6px; border-radius: 0; color: inherit; font-size: 14px; }
+.metro .library .lc-clear:hover { background: var(--hover); color: var(--fg); }
+.metro .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; color: var(--muted); }
+.metro .library .lc-foot > * { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 0; color: inherit; }
+.metro .library .lc-foot > :hover { background: var(--hover); color: var(--fg); }
+.metro .lc-foot svg.k-i { width: 20px; height: 20px; }
+.metro .lib-card .editor-slot:not(:empty) { flex: none; padding: 10px 3px 0; --fill: var(--card-fill); }
+/* A page moved among the others (Margin's drag): framed and over them; they make room. */
+.metro :is(.lc-move, .lc-head) { cursor: grab; }
+.metro.m-drag-space, .metro.m-drag-space * { cursor: grabbing; }
+.metro.m-drag-space .lib-card.m-dragging { z-index: 1; overflow: visible; background: var(--ground); outline: 3px solid var(--card-fill); }
+@media (prefers-reduced-motion: no-preference) { .metro.m-drag-space .lib-card:not(.m-dragging) { transition: transform 240ms var(--metro-out); } }
+
+.metro[data-side="right"] .library { left: auto; right: 0; box-shadow: inset 1px 0 0 var(--k-line); transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.metro[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+@media (prefers-reduced-motion: no-preference) {
+  .metro .lib-section { transition: transform 220ms var(--metro-out); }
+  .metro .lib-section:active { transform: perspective(300px) rotateX(-9deg) rotateY(7deg) scale(.95); transition-duration: 60ms; }
+}

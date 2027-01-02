@@ -49,8 +49,12 @@ pub(super) fn pump(s: &Session, world: &World, first: Out, answer: &mut dyn FnMu
 /// What the engine shows after an operation (its `shown`, read by the hosting's settle): what an open or show showed,
 /// nothing after a park; the rest leave it.
 pub(super) fn engine_after(world: &World, c: &Command, a: &Value) {
-    if let Command::Engine { op, .. } = c {
-        match op.as_str() {
+    if let Command::Engine { op, args } = c {
+        match op.name() {
+            "turn" => world.turned(args["window"].as_i64().unwrap_or(0)),
+            "leave" => {
+                world.shown_on.borrow_mut().remove(&args["desk"].as_i64().unwrap_or(0));
+            }
             "open" | "show" | "prepare" => {
                 if let Some(id) = a.get("shown").and_then(Value::as_str)
                     && op != "prepare"
@@ -86,12 +90,24 @@ pub(super) fn usual(c: &Command) -> Value {
     }
 }
 
+/// As `usual`, with the profile's Safari window there once the engine opened it: its copy makes it as the engine asks.
+fn safari_opens(s: &Session, c: &Command) -> Value {
+    if let Command::Engine { op, args } = c
+        && op == "open"
+        && args["target"]["kind"] == json!("safari")
+    {
+        let p = args["target"]["profile"].as_str().unwrap_or("").to_string();
+        s.core().edit(Field::SafariWindows, |st| st.safari_windows.insert((p, Role::Main), 90));
+    }
+    usual(c)
+}
+
 pub(super) fn kinds(cs: &[Command]) -> Vec<String> {
     cs.iter()
         .map(|c| match c {
             Command::Ask { kind, .. } => format!("ask {kind}"),
             Command::Run { .. } => "run".into(),
-            Command::Engine { op, .. } => format!("engine {op}"),
+            Command::Engine { op, .. } => format!("engine {}", op.name()),
             Command::Waker { op, .. } => format!("waker {op}"),
             Command::Reply { .. } => "reply".into(),
             Command::Done { .. } => "done".into(),
@@ -201,7 +217,7 @@ fn a_switch_said_in_the_log_with_its_time_from_the_request_to_its_window_shown()
 }
 
 #[test]
-fn a_show_overtaken_before_it_started_is_skipped_and_a_failed_one_draws_the_one_before() {
+fn a_show_overtaken_before_it_started_is_skipped_and_a_failed_one_has_its_card() {
     let (s, world, lib) = session();
     item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
     item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
@@ -212,7 +228,14 @@ fn a_show_overtaken_before_it_started_is_skipped_and_a_failed_one_draws_the_one_
         c => usual(c),
     });
     assert_eq!(kinds(&seen), ["engine open"]);
-    assert_eq!(s.done(), ["a1: not shown, a2 asked for since", "app:com.b: launch failed: no such app"]);
+    assert_eq!(
+        s.done(),
+        [
+            "a1: not shown, a2 asked for since",
+            "app:com.b: launch failed: no such app",
+            "Margin's window 1: a2 couldn't be shown: its card (start)"
+        ]
+    );
     assert_eq!(s.core().shown_in(1), None);
     assert_eq!(s.core().requested_in(1), None, "no longer asked for");
     let a = acts(&world);
@@ -292,13 +315,14 @@ fn a_pins_open_and_reset_the_four_paths_as_one() {
     space(&lib, "sp", 1);
     lib.put("pins", "pin1", json!({ "spaceId": "sp", "url": "https://p/", "title": "P", "folderId": null, "pos": 0 }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "openPin", "url": "https://p/", "pin": "pin1", "windowId": 1, "spaceId": "sp" } }));
-    let seen = pump(&s, &world, out, &mut usual);
-    assert_eq!(kinds(&seen), ["engine open"]);
+    let seen = pump(&s, &world, out, &mut |c| safari_opens(&s, c));
+    assert_eq!(kinds(&seen), ["engine open", "ask hostShow"]);
     assert_eq!(performed(&world).len(), 1);
     let made = lib.lib.live("tabs").into_iter().find(|(_, v)| v["pinnedBy"] == json!("pin1")).map(|(id, _)| id);
     let Command::Engine { args, .. } = &seen[0] else { panic!() };
     assert!(made.as_deref().is_some_and(|m| m.starts_with("t-")), "{made:?}");
     assert_eq!(args["item"].as_str(), made.as_deref(), "{args:?}");
+    assert_eq!(s.core().shown_in(1), made);
     lib.clear();
     // A reset with no address: nothing at all.
     let out = s.input(&json!({ "type": "library", "request": { "type": "resetPin", "item": "w1" } }));
@@ -321,13 +345,14 @@ fn a_pins_open_and_reset_the_four_paths_as_one() {
     assert_eq!(kinds(&seen), ["ask hostNavigate", "ask hostShow"], "a tab switch in the window shown");
     let Command::Ask { payload, .. } = &seen[1] else { panic!() };
     assert_eq!(payload["url"], json!("https://p/"), "the pin's address, not the item's");
-    // Overtaken (Tirth, 2026-11-23): its tab back at its address still, not shown; the item picked after it is.
+    // Overtaken (2026-11-23): its tab back at its address still, not shown; the item picked after it is.
     item(
         &lib,
         "w2",
         json!({ "target": { "kind": "web", "browser": "safari", "profile": "s-default" }, "url": "https://two/" }),
     );
-    for kind in ["resetPin", "resetFavorite"] {
+    // (An edited address, `navigateTab`, goes the same way.)
+    for kind in ["resetPin", "resetFavorite", "navigateTab"] {
         let n = s.done().len();
         s.input(&json!({ "type": "library", "request": { "type": kind, "item": "w1", "url": "https://p/", "windowId": 1 } }));
         let out =
@@ -368,12 +393,161 @@ fn a_cycles_pick_of_an_app_not_running_held_and_never_started_when_passed_over()
     let seen = pump(&s, &world, first, &mut usual);
     assert_eq!(s.done()[0], "a1: passed over by the tab keys (com.a not started)");
     assert_eq!(kinds(&seen), ["engine open"], "only the second (com.b's running state unknown: never held)");
+    // The hold is counted from the key: asked for a quarter of a second after it (the page had a run of them rest on it),
+    // only what's left of it, never a second one.
+    for (late, opens_by) in [(0.0, 100.41), (0.25, 100.41), (0.5, 100.51)] {
+        let (s, world, lib) = session();
+        world.runs.borrow_mut().insert("com.a".into(), false);
+        world.now.set(100.0);
+        item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+        s.input(&json!({ "type": "cycled", "window": 1 }));
+        world.now.set(100.0 + late);
+        let request = json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } });
+        let out = s.input(&request);
+        let mut opened = None;
+        pump(&s, &world, out, &mut |c| {
+            if matches!(c, Command::Engine { .. }) {
+                opened.get_or_insert(world.now.get());
+            }
+            usual(c)
+        });
+        let opened = opened.expect("opened");
+        assert!((100.35..=opens_by).contains(&opened), "{late} after the key: opened at {opened}");
+    }
     // A click (no key) is never held.
     let (s, world, lib) = session();
     world.runs.borrow_mut().insert("com.a".into(), false);
     item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } }));
     assert_eq!(kinds(&pump(&s, &world, out, &mut usual)), ["engine open"]);
+}
+
+/// What's ready run, and what's due by `until`, each command answered as `usual`; the clock is there then. The apps started,
+/// and when.
+fn started_by(s: &Session, world: &World, first: Out, until: f64) -> Vec<(String, f64)> {
+    let mut started = Vec::new();
+    let mut out = first;
+    for _ in 0..10_000 {
+        let starts = std::mem::take(&mut out.start);
+        if starts.is_empty() {
+            match out.deadline {
+                _ if out.ready => out = s.tick(0.0),
+                Some(at) if at <= until => {
+                    world.now.set(at);
+                    out = s.tick(at);
+                }
+                _ => break,
+            }
+            continue;
+        }
+        let mut answers = Vec::new();
+        for (id, c) in starts {
+            let a = usual(&c);
+            engine_after(world, &c, &a);
+            if let Command::Engine { op, args } = &c
+                && op == "open"
+            {
+                let bundle = args["target"]["bundle"].as_str().unwrap_or("").to_string();
+                let id = format!("app:{bundle}");
+                // (One there already is only shown again.)
+                if !world.hosted.borrow().contains(&id) {
+                    world.hosted.borrow_mut().push(id);
+                    started.push((bundle, world.now.get()));
+                }
+            }
+            answers.push((id, a));
+        }
+        out = s.tick(0.0);
+        for (id, a) in answers {
+            let o = s.answer(id, a);
+            out.start.extend(o.start);
+            out.ready |= o.ready;
+            out.deadline = o.deadline;
+        }
+    }
+    world.now.set(until);
+    started
+}
+
+/// Three quick presses of the tab keys in window 1 from 100.0, the page asking for the first row at its press and for `then`
+/// at its time, as it does in a run (ui/behaviors/tab-keys.ts). The apps started, and when.
+fn a_run(s: &Session, world: &World, first: &Value, then: Option<(&Value, f64)>) -> Vec<(String, f64)> {
+    let ask = |r: &Value| s.input(&json!({ "type": "library", "request": r }));
+    world.now.set(100.0);
+    s.input(&json!({ "type": "cycled", "window": 1 }));
+    let mut started = started_by(s, world, ask(first), 100.12);
+    for next in [100.24, 100.4] {
+        started.extend(started_by(s, world, s.input(&json!({ "type": "cycled", "window": 1 })), next));
+    }
+    if let Some((r, at)) = then {
+        started.extend(started_by(s, world, s.tick(0.0), at));
+        started.extend(started_by(s, world, ask(r), 110.0));
+    }
+    started.extend(started_by(s, world, s.tick(0.0), 110.0));
+    started
+}
+
+// Three quick presses started the first app 0.35 s after its key: the page asks for nothing the keys only go past, so
+// nothing newer said they had (2026-12-29).
+#[test]
+fn a_run_of_the_tab_keys_starts_the_app_it_rests_on_and_no_other() {
+    let app = |n: &str| json!({ "type": "activateTab", "item": n, "windowId": 1 });
+    // (The last press at 100.24. Rested on the third, soon or late; back on the first; left with nothing asked for.)
+    for (then, at, expected, by) in [
+        (Some("c"), 100.5, "com.c", 100.66),
+        (Some("c"), 101.1, "com.c", 101.16),
+        (Some("a"), 100.5, "com.a", 100.66),
+        (None, 0.0, "com.a", 101.31),
+    ] {
+        let (s, world, lib) = session();
+        for n in ["a", "b", "c"] {
+            world.runs.borrow_mut().insert(format!("com.{n}"), false);
+            item(&lib, n, json!({ "target": { "kind": "app", "bundleId": format!("com.{n}"), "name": n } }));
+        }
+        let rest = then.map(app);
+        let started = a_run(&s, &world, &app("a"), rest.as_ref().map(|r| (r, at)));
+        let names: Vec<&str> = started.iter().map(|(b, _)| b.as_str()).collect();
+        assert_eq!(names, [expected], "rested on {then:?} at {at}: {:?}", s.done());
+        assert!(started[0].1 > 100.55 && started[0].1 <= by, "rested on {then:?} at {at}: started at {}", started[0].1);
+        assert_eq!(s.core().shown_in(1).as_deref(), Some(then.unwrap_or("a")));
+        assert_eq!(s.core().requested_in(1), None, "nothing left on its way");
+    }
+}
+
+// A pin or favourite never opened has no item, so its open named nothing newer: the one before it was held out and started.
+#[test]
+fn a_run_of_the_tab_keys_over_pins_with_no_item_yet_starts_the_last_only() {
+    let pin = |n: &str| {
+        json!({ "type": "openPin", "windowId": 1, "url": format!("app://com.{n}"), "spaceId": "s1", "pin": n,
+            "target": { "kind": "app", "bundleId": format!("com.{n}"), "name": n } })
+    };
+    let world_of = || {
+        let (s, world, lib) = session();
+        space(&lib, "s1", 1);
+        for n in ["a", "c"] {
+            world.runs.borrow_mut().insert(format!("com.{n}"), false);
+            lib.put(
+                "pins",
+                n,
+                json!({ "spaceId": "s1", "url": format!("app://com.{n}"), "title": n, "folderId": null, "pos": 0 }),
+            );
+        }
+        (s, world, lib)
+    };
+    let names = |started: &[(String, f64)]| started.iter().map(|(b, _)| b.clone()).collect::<Vec<_>>();
+    let (s, world, lib) = world_of();
+    let started = a_run(&s, &world, &pin("a"), Some((&pin("c"), 100.5)));
+    assert_eq!(names(&started), ["com.c"], "{:?}", s.done());
+    let shown = s.core().shown_in(1).unwrap_or_default();
+    assert_eq!(lib.lib.live("tabs").get(&shown).map(|v| v["pinnedBy"].clone()), Some(json!("c")));
+    assert_eq!(s.core().requested_in(1), None);
+    // One whose turn comes after the next was asked for (the queue busy) makes no item at all.
+    let (s, world, lib) = world_of();
+    world.now.set(100.0);
+    s.input(&json!({ "type": "library", "request": pin("a") }));
+    let out = s.input(&json!({ "type": "library", "request": pin("c") }));
+    assert_eq!(names(&started_by(&s, &world, out, 110.0)), ["com.c"], "{:?}", s.done());
+    assert_eq!(lib.lib.live("tabs").len(), 1);
 }
 
 #[test]
@@ -407,9 +581,6 @@ fn closing_its_page_closed_the_next_one_shown_and_the_split_around_it_again() {
     assert_eq!(kinds(&seen), ["engine open", "engine parkShown", "engine open", "ask hostClose"]);
     assert_eq!(s.done()[0], "w1: closed");
     assert_eq!(s.core().open_item("w1"), None);
-    // Clear today: each closed, a list of strings only.
-    let out = s.input(&json!({ "type": "library", "request": { "type": "clearToday", "items": ["a2", 5] } }));
-    assert!(pump(&s, &world, out, &mut usual).is_empty());
     let out = s.input(&json!({ "type": "library", "request": { "type": "unknownKind" } }));
     pump(&s, &world, out, &mut usual);
     assert_eq!(s.done().last().map(String::as_str), Some("unknownKind: nothing to host"));
@@ -442,10 +613,38 @@ fn a_whole_split_closed_with_nothing_next_leaves_the_empty_page_and_shows_nothin
         let out = s.input(&json!({ "type": "library", "request": request }));
         seen.extend(pump(&s, &world, out, &mut usual));
     }
-    assert_eq!(kinds(&seen), ["ask hostClose"], "nothing shown again, w1's tab closed by its copy");
+    assert_eq!(
+        kinds(&seen),
+        ["ask hostClose", "engine close"],
+        "nothing shown again, w1's tab closed by its copy, a2's app by the engine"
+    );
     assert_eq!(s.core().layout_of(1), None, "the split's layout gone: the page draws the empty page");
     assert_eq!(s.core().shown_in(1), None);
     assert!(s.done().iter().any(|d| d == "w1: closed") && s.done().iter().any(|d| d == "a2: closed"), "{:?}", s.done());
+}
+
+#[test]
+fn the_last_page_closed_is_put_away_before_its_copy_closes_its_tab() {
+    // (Its copy leaves the window a blank tab, and that one stayed over Margin's own page, with the keys.)
+    let closed = |shown: &str, front: &str, next: Value| {
+        let (s, world, lib) = session();
+        world.profiles.borrow_mut().push("s-default".into());
+        item(&lib, "w1", json!({ "target": { "kind": "web", "browser": "safari", "profile": "s-default" } }));
+        item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
+        s.core().edit(Field::Open, |st| {
+            st.open.insert("w1".into(), OpenItem { host: "safari:s-default".into(), profile: Some("s-default".into()) })
+        });
+        s.core().edit(Field::Shown, |st| st.shown.insert(1, front.into()));
+        *world.shown.borrow_mut() = Some(shown.into());
+        let request = json!({ "type": "closeTab", "item": "w1", "next": next, "windowId": 1 });
+        let out = s.input(&json!({ "type": "library", "request": request }));
+        kinds(&pump(&s, &world, out, &mut usual))
+    };
+    let own = "safari:s-default";
+    assert_eq!(closed(own, "w1", Value::Null), ["engine parkShown", "ask hostClose"]);
+    assert_eq!(closed("app:com.b", "w1", Value::Null), ["ask hostClose"], "another one's shown: that stays");
+    assert_eq!(closed(own, "w9", Value::Null), ["ask hostClose"], "its window shows another item's tab: that stays");
+    assert!(!closed(own, "w1", json!("a2")).contains(&"engine parkShown".to_string()), "what's next takes over");
 }
 
 #[test]
@@ -538,7 +737,7 @@ fn a_window_asked_of_a_stale_copy_asked_again_once_its_link_is_back() {
     });
     assert_eq!(kinds(&seen), ["ask newWindow", "ask newWindow", "waker closeWoken", "reply"]);
     let Command::Ask { payload, .. } = &seen[0] else { panic!() };
-    assert_eq!(Value::Object(payload.clone()), json!({ "fullscreen": true, "url": "HTTPS://pane/", "itemId": "w2" }));
+    assert_eq!(Value::Object(payload.clone()), json!({ "fullscreen": false, "url": "HTTPS://pane/", "itemId": "w2" }));
     let Command::Reply { value, .. } = &seen[3] else { panic!() };
     assert_eq!(value, &json!({ "id": 93, "bounds": { "x": 1.0, "y": 2.0, "width": 3.0, "height": 4.0 } }));
     assert_eq!(
@@ -710,14 +909,13 @@ fn an_app_picked_in_the_palette() {
     space(&lib, "sp", 1);
     item(&lib, "old", json!({ "url": "app://com.b", "spaceId": "sp" }));
     for (bundle, want, line) in [
-        ("com.google.Chrome.beta", vec![], Some("com.google.Chrome.beta: Chrome and Edge aren't hosted yet")),
         ("COM.unibox.margin", vec!["newTab"], Some("Margin picked in its own palette: the surprise")),
         ("com.apple.Safari", vec!["newTab"], None),
         ("com.b", vec!["activateTab"], None),
     ] {
         let n = s.done().len();
         let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": null } }));
-        pump(&s, &world, out, &mut usual);
+        pump(&s, &world, out, &mut |c| safari_opens(&s, c));
         // (Not auto-archive's writes of an item out of use: archive_tests.)
         let edits: Vec<Value> =
             performed(&world).iter().filter(|e| e[2].get("usedAt").is_none()).map(|e| e[1].clone()).collect();
@@ -726,6 +924,31 @@ fn an_app_picked_in_the_palette() {
         let own = s.done()[n..].iter().find(|l| !l.starts_with("t-")).cloned();
         assert_eq!(own.as_deref(), line, "{bundle}");
     }
+    // A browser Margin opens pages in: a new page in that one, whichever the space's own is (the space's own as it is).
+    for (bundle, target) in [
+        ("com.apple.Safari", Value::Null),
+        ("com.google.Chrome", json!({ "kind": "web", "browser": "chrome", "profile": null })),
+        ("com.microsoft.edgemac", json!({ "kind": "web", "browser": "edge", "profile": null })),
+        ("com.brave.Browser", json!({ "kind": "web", "browser": "brave", "profile": null })),
+        ("org.mozilla.firefox", json!({ "kind": "web", "browser": "firefox", "profile": null })),
+    ] {
+        performed(&world);
+        let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+        pump(&s, &world, out, &mut |c| safari_opens(&s, c));
+        let edit = performed(&world).into_iter().find(|e| e[1] == json!("newTab")).expect(bundle);
+        assert_eq!(edit[2]["url"], json!("about:blank"), "{bundle}");
+        assert_eq!(edit[2].get("target").cloned().unwrap_or_default(), target, "{bundle}");
+    }
+    // One it doesn't open pages in, and a web app a browser installed: apps like any other.
+    for bundle in ["com.google.Chrome.canary", "com.google.Chrome.app.abcdef"] {
+        performed(&world);
+        let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+        pump(&s, &world, out, &mut usual);
+        let edit = performed(&world).into_iter().find(|e| e[1] == json!("addItem")).expect(bundle);
+        assert_eq!(edit[2]["target"], json!({ "kind": "app", "bundleId": bundle, "name": bundle }));
+    }
+    let (s, world, lib) = session();
+    space(&lib, "sp", 1);
     let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": "com.c", "window": 1 } }));
     let seen = pump(&s, &world, out, &mut usual);
     assert_eq!(
@@ -741,15 +964,52 @@ fn an_app_picked_in_the_palette() {
     assert!(made.starts_with("t-"));
     assert_eq!(s.done()[s.done().len() - 2], format!("com.c: item {made} added"));
 
-    for (bundle, settings, expected) in
-        [("com.d", json!({"nestWebTabs": false}), Some(made.as_str())), ("com.e", json!({"nestAppTabs": false}), None)]
-    {
+    for (bundle, settings) in [("com.d", json!({})), ("com.e", json!({"nestAppTabs": false}))] {
         *world.settings.borrow_mut() = settings;
-        let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
-        pump(&s, &world, out, &mut usual);
-        let (_, row) = lib.lib.live("tabs").into_iter().find(|(_, v)| v["target"]["bundleId"] == bundle).unwrap();
-        assert_eq!(row["openerId"].as_str(), expected);
+        for _ in 0..2 {
+            let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+            pump(&s, &world, out, &mut usual);
+        }
+        let mut rows = lib.lib.live("tabs").into_iter().filter(|(_, v)| v["target"]["bundleId"] == bundle);
+        let (_, row) = rows.next().unwrap();
+        assert!(row["openerId"].is_null(), "the palette never nests a new app");
+        assert!(rows.next().is_none(), "choosing it again reuses its row");
     }
+}
+
+/// An app's window come long after its row was left to rest: shown only where the page is still the empty one it left.
+#[test]
+fn an_apps_late_window_is_shown_only_where_its_row_left_the_page_empty() {
+    let late = json!({ "type": "call", "id": 7, "flow": "openApp", "args": { "bundle": "com.b", "window": null, "late": true } });
+    let shows = |sets: &dyn Fn(&Session, &TestLibrary)| {
+        let (s, world, lib) = session();
+        space(&lib, "sp", 1);
+        space(&lib, "other", 2);
+        item(&lib, "b", json!({ "url": "app://com.b", "spaceId": "sp" }));
+        item(&lib, "c", json!({ "url": "app://com.c", "spaceId": "sp" }));
+        sets(&s, &lib);
+        let rows = lib.lib.live("tabs").len();
+        let out = s.input(&late);
+        let seen = pump(&s, &world, out, &mut usual);
+        assert_eq!(lib.lib.live("tabs").len(), rows, "never a second row");
+        (
+            seen.iter().find_map(|c| if let Command::Reply { to: 7, value } = c { Some(value.clone()) } else { None }),
+            performed(&world).iter().any(|e| e[1] == json!("activateTab")),
+        )
+    };
+    assert_eq!(shows(&|_, _| {}), (Some(json!(true)), true), "the page still empty");
+    let shown = |s: &Session, _: &TestLibrary| {
+        s.core().edit(Field::Shown, |st| st.shown.insert(1, "c".into()));
+    };
+    assert_eq!(shows(&shown), (Some(json!(false)), false), "another item shown since");
+    let asked = |s: &Session, _: &TestLibrary| s.core().set_requested(1, Some("c"));
+    assert_eq!(shows(&asked), (Some(json!(false)), false), "another one on its way");
+    let settings = |s: &Session, _: &TestLibrary| {
+        s.core().edit(Field::MarginPages, |st| st.margin_pages.insert(1, "settings".into()));
+    };
+    assert_eq!(shows(&settings), (Some(json!(false)), false), "Settings open there");
+    let away = |_: &Session, lib: &TestLibrary| lib.put("windows", "1", json!({ "spaceId": "other" }));
+    assert_eq!(shows(&away), (Some(json!(false)), false), "a space without that row in front");
 }
 
 #[test]
@@ -897,13 +1157,174 @@ pub(super) fn tab_switch_world() -> (Session, Rc<World>, Rc<TestLibrary>) {
     (s, world, lib)
 }
 
+/// Safari quit: none of its windows hosted, nothing shown.
+fn safari_quit(world: &World) {
+    world.hosted.borrow_mut().clear();
+    *world.shown.borrow_mut() = None;
+}
+
 pub(super) fn pick(s: &Session, item: &str, window: i64) -> Out {
     s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": item, "windowId": window } }))
 }
 
 #[test]
+fn closing_a_loading_app_cancels_its_open_and_never_closes_the_previous_page() {
+    for later in [false, true] {
+        let (s, world, lib) = session();
+        let target = json!({ "kind": "app", "bundleId": "com.a", "name": "A" });
+        item(&lib, "a1", json!({ "target": target }));
+        for id in ["old", "next", "later"] {
+            item(&lib, id, json!({ "target": { "kind": "app", "bundleId": id, "name": id } }));
+        }
+        pump(&s, &world, pick(&s, "old", 1), &mut usual);
+        let (_, held) = pump_holding(&s, &world, pick(&s, "a1", 1), 0, &mut |_| None);
+        assert_eq!(held.len(), 1);
+        assert!(s.open_wanted(1, "a1"));
+        let key = s.input(&json!({ "type": "ui", "kind": "closeTab", "payload": { "windowId": 1 } }));
+        assert_eq!(key.reply.unwrap()["payload"]["tabId"], "a1");
+        let close = s.input(&json!({ "type": "library", "request": {
+            "type": "closeTab", "item": "a1", "target": target, "next": "next"
+        } }));
+        assert!(close.start.is_empty() && !s.open_wanted(1, "a1"));
+        if later {
+            pick(&s, "later", 1);
+        }
+        let seen = pump(&s, &world, s.answer(held[0].0, json!({ "failed": "superseded" })), &mut usual);
+        // (The engine told to close the app once it's there: it starts to its end.)
+        assert_eq!(kinds(&seen), ["engine close", "engine open"]);
+        assert_eq!(s.core().shown_in(1).as_deref(), Some(if later { "later" } else { "next" }));
+        assert!(s.core().open_item("a1").is_none() && s.core().open_item("old").is_some());
+        assert!(s.core().closing_apps.borrow().is_empty());
+    }
+}
+
+// ⌘W while a page is still loading: that one, whose row is highlighted, with nothing shown yet (a window's first page: the key
+// did nothing) and with the page before it still there (which was closed instead).
+#[test]
+fn closing_a_loading_page_closes_that_one_and_never_the_one_before_it() {
+    for (before, next, comes) in [None, Some("w1")]
+        .into_iter()
+        .flat_map(|b| [Some("a1"), None].map(|n| (b, n)))
+        .filter(|(b, n)| b.is_none() || n.is_some()) // (one shown before is what's next, or another row is)
+        .flat_map(|(b, n)| [true, false].map(|c| (b, n, c)))
+    {
+        let (s, world, lib) = tab_switch_world();
+        let target = json!({ "kind": "web", "browser": "safari", "profile": "s-default" });
+        item(&lib, "w2", json!({ "target": target, "url": "https://b/", "title": "B page" }));
+        if let Some(b) = before {
+            pump(&s, &world, pick(&s, b, 1), &mut usual);
+        }
+        assert_eq!(s.core().shown_in(1).as_deref(), before);
+        let (_, held) = pump_holding(&s, &world, pick(&s, "w2", 1), 0, &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "hostShow" => None,
+            c => Some(usual(c)),
+        });
+        assert_eq!((held.len(), s.core().requested_in(1).as_deref()), (1, Some("w2")));
+        let key = s.input(&json!({ "type": "ui", "kind": "closeTab", "payload": { "windowId": 1 } }));
+        assert_eq!(key.reply.unwrap()["payload"]["tabId"], "w2", "after {before:?}");
+        lib.delete("tabs", "w2");
+        let close = s.input(&json!({ "type": "library", "request": {
+                "type": "closeTab", "item": "w2", "target": target, "next": next, "windowId": 1
+            } }));
+        let mut seen = pump(&s, &world, close, &mut usual);
+        // (What's next is there at once, whatever its copy does.)
+        assert_eq!(s.core().shown_in(1).as_deref(), next, "{before:?} {comes}");
+        // (Its show was cancelled for what's next, and its answer does nothing then.)
+        if next.is_none() {
+            let answer = if comes { usual(&held[0].1) } else { json!({ "failed": "gone" }) };
+            seen.extend(pump(&s, &world, s.answer(held[0].0, answer), &mut usual));
+        }
+        let c = s.core();
+        assert_eq!((c.shown_in(1).as_deref(), c.requested_in(1)), (next, None), "{before:?} {comes}: what's next");
+        assert!(c.open_item("w2").is_none() && c.card_item(1).is_none() && c.closing_apps.borrow().is_empty());
+        // (A tab its copy made for it meanwhile goes too, with nothing next its window put away first.)
+        let kinds = kinds(&seen);
+        assert!(kinds.contains(&"ask hostClose".to_string()), "{before:?} {next:?} {comes}: {kinds:?}");
+        assert_eq!(
+            world.shown.borrow().as_deref(),
+            next.map(|_| "app:com.a"),
+            "{before:?} {next:?} {comes}: {kinds:?}"
+        );
+    }
+}
+
+#[test]
+fn a_close_releases_the_app_only_after_the_last_open_row() {
+    let (s, world, lib) = session();
+    let target = json!({ "kind": "app", "bundleId": "com.a", "name": "A" });
+    for id in ["first", "second"] {
+        item(&lib, id, json!({ "target": target }));
+        pump(&s, &world, pick(&s, id, 1), &mut usual);
+    }
+    world.hosted.borrow_mut().push("app:com.a".into());
+    for (id, count) in [("first", 0), ("second", 1)] {
+        let close = s.input(&json!({ "type": "library", "request": {
+            "type": "closeTab", "item": id, "target": target
+        } }));
+        let commands = pump(&s, &world, close, &mut usual);
+        assert_eq!(kinds(&commands).iter().filter(|op| *op == "engine close").count(), count);
+    }
+}
+
+#[test]
+fn a_spaces_settings_takes_the_page_before_parking_finishes() {
+    for back in [false, true] {
+        let (s, world, lib) = tab_switch_world();
+        item(&lib, "m", json!({ "target": { "kind": "margin", "page": "settings" } }));
+        let out = s.input(&json!({ "type": "library", "request": {
+            "type": "setSpace", "spaceId": "local", "item": "m", "windowId": 1,
+        }}));
+        let (seen, held) = pump_holding(&s, &world, out, 0, &mut |_| None);
+        assert_eq!(kinds(&seen), ["engine parkShown"]);
+        let a = acts(&world);
+        let page: Vec<_> = a.iter().filter(|v| matches!(v[0].as_str(), Some("setMarginPage" | "setHosting"))).collect();
+        assert_eq!(page, [&json!(["setMarginPage", 1, "settings"]), &json!(["setHosting", 1, false])]);
+        assert_eq!(world.shown.borrow().as_deref(), Some("safari:s-default"), "still parking");
+        assert_eq!(s.core().margin_page(1).as_deref(), Some("settings"));
+
+        // Another choice during the park must still go through the engine in order.
+        if back {
+            assert!(pick(&s, "w1", 1).start.is_empty());
+        }
+        let (id, command) = &held[0];
+        engine_after(&world, command, &Value::Null);
+        pump(&s, &world, s.answer(*id, Value::Null), &mut usual);
+        let a = acts(&world);
+        if back {
+            assert_eq!(s.core().shown_in(1).as_deref(), Some("w1"));
+            assert_eq!(s.core().margin_page(1), None);
+            assert_eq!(s.core().hosting(), Some(1));
+            assert!(named(&a, "setHosting").contains(&json!(["setHosting", 1, true])));
+        } else {
+            assert_eq!(s.core().shown_in(1).as_deref(), Some("m"));
+            assert_eq!(s.core().hosting(), None);
+            assert!(named(&a, "setHosting").is_empty(), "no second handoff: {a:?}");
+            assert!(named(&a, "setMarginPage").is_empty());
+        }
+    }
+}
+
+#[test]
+fn settings_never_takes_another_windows_page_or_a_switch_overtaken_before_it_begins() {
+    let (s, world, lib) = tab_switch_world();
+    item(&lib, "m", json!({ "target": { "kind": "margin", "page": "settings" } }));
+    world.windows.borrow_mut().push(2);
+    let seen = pump(&s, &world, pick(&s, "m", 2), &mut usual);
+    assert!(seen.is_empty());
+    assert_eq!(s.core().hosting(), Some(1));
+    assert_eq!(s.core().margin_page(2).as_deref(), Some("settings"));
+    assert!(named(&acts(&world), "setHosting").is_empty());
+
+    pick(&s, "m", 1);
+    let seen = pump(&s, &world, pick(&s, "w1", 1), &mut usual);
+    assert!(!kinds(&seen).contains(&"engine parkShown".to_string()));
+    assert!(named(&acts(&world), "setMarginPage").is_empty());
+    assert_eq!(s.core().hosting(), Some(1));
+}
+
+#[test]
 fn a_switch_to_an_item_whose_host_is_open_is_said_quick_a_first_open_as_usual() {
-    // (Tirth, 2026-11-25: a switch to Mail "blinks", the loader's 120 ms flash. The page gives a quick switch the
+    // (2026-11-25: a switch to Mail "blinks", the loader's 120 ms flash. The page gives a quick switch the
     // switch grace, page/mod.rs SWITCH_GRACE; the session says which a show is.)
     // An app whose host is open (parked) while Safari is shown: quick.
     let (s, world, _) = tab_switch_world();
@@ -1182,7 +1603,7 @@ fn a_show_whose_link_went_down_asked_again_on_its_copys_next_link_never_a_menu_p
         Command::Ask { kind, .. } if kind == "hostShow" => {
             asks += 1;
             if asks == 1 {
-                world.hosted.borrow_mut().clear();
+                safari_quit(&world);
                 json!({ "error": "down" })
             } else {
                 json!({ "result": { "tabId": 502, "created": false } })
@@ -1202,24 +1623,24 @@ fn a_show_whose_link_went_down_asked_again_on_its_copys_next_link_never_a_menu_p
     let (s, world, _) = tab_switch_world();
     let seen = pump(&s, &world, pick(&s, "w1", 1), &mut |c| match c {
         Command::Ask { kind, .. } if kind == "hostShow" => {
-            world.hosted.borrow_mut().clear();
+            safari_quit(&world);
             json!({ "error": "down" })
         }
         c => usual(c),
     });
     assert_eq!(kinds(&seen), ["ask hostShow", "waker ensureLinked"]);
-    assert_eq!(
-        s.done().last().map(String::as_str),
-        Some("w1: its tab wasn't shown (down: its profile's link not back)")
-    );
+    let card = "Margin's window 1: w1 couldn't be shown: its card (silent)";
+    let last = s.done().split_off(s.done().len() - 2);
+    assert_eq!(last, ["w1: its tab wasn't shown (down: its profile's link not back)", card]);
     // Another error: not asked again, as before.
     let (s, world, _) = tab_switch_world();
     let seen = pump(&s, &world, pick(&s, "w1", 1), &mut |c| match c {
         Command::Ask { kind, .. } if kind == "hostShow" => json!({ "error": "refused" }),
         c => usual(c),
     });
-    assert_eq!(kinds(&seen), ["ask hostShow"]);
-    assert_eq!(s.done(), ["w1: its tab wasn't shown (refused)"]);
+    // (The tab shown before put away for its card: failed.rs.)
+    assert_eq!(kinds(&seen), ["ask hostShow", "engine parkShown"]);
+    assert_eq!(s.done(), ["w1: its tab wasn't shown (refused)", card]);
 }
 
 #[test]
@@ -1653,7 +2074,11 @@ fn an_edge_item_where_edge_is_hosted_its_profiles_window_then_its_tab_shown() {
     assert_eq!(done[1], "w1: shown in Edge window 90");
     assert_eq!(s.core().open_item("w1"), Some(OpenItem { host: "edge:p-e1".into(), profile: Some("p-e1".into()) }));
     let a = acts(&world);
-    assert_eq!(named(&a, "setShowing")[0], json!(["setShowing", 1, "Edge", null, "usual"]), "no title: Edge's name");
+    assert_eq!(
+        named(&a, "setShowing")[0],
+        json!(["setShowing", 1, "Edge", "com.microsoft.edgemac", "usual"]),
+        "no title: Edge's name"
+    );
 }
 
 #[test]
@@ -1693,14 +2118,15 @@ fn a_browser_its_platform_doesnt_host_is_refused_and_safari_stays_the_default() 
     edge_item(&lib);
     let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
     assert!(pump(&s, &world, out, &mut usual).is_empty());
-    assert_eq!(s.done(), ["w1: edge isn't hosted yet"]);
+    let card = "Margin's window 1: w1 couldn't be shown: its card (no reason known)";
+    assert_eq!(s.done(), ["w1: edge isn't hosted yet", card], "never that Margin in it didn't answer");
     // (Windows: Chrome and Edge, not Safari.)
     let (s, world, lib) = session();
     s.input(&json!({ "type": "options", "options": { "browsers": ["chrome", "edge"] } }));
     item(&lib, "w2", json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": "https://a/" }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w2", "windowId": 1 } }));
     assert!(pump(&s, &world, out, &mut usual).is_empty());
-    assert_eq!(s.done(), ["w2: safari isn't hosted yet"]);
+    assert_eq!(s.done(), ["w2: safari isn't hosted yet", &card.replace("w1", "w2")]);
 }
 
 #[test]
@@ -1774,6 +2200,126 @@ fn item_engine(s: &Session, may: fn(&str) -> Value) -> impl FnMut(&Command) -> V
 fn show_item(s: &Session, world: &World, item: &str, answer: &mut dyn FnMut(&Command) -> Value) -> Vec<Command> {
     let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": item, "windowId": 1 } }));
     pump(s, world, out, answer)
+}
+
+#[test]
+fn back_for_an_item_with_a_window_of_its_own_names_that_window() {
+    let (s, world, _) = item_windows_world(2);
+    let mut engine = item_engine(&s, |_| json!({ "result": { "ok": true } }));
+    show_item(&s, &world, "w1", &mut engine);
+    show_item(&s, &world, "w2", &mut engine);
+    let out = s.input(&json!({ "type": "navigate", "kind": "goBack", "window": 1 }));
+    let made = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostShow" => json!({ "result": { "tabId": 501, "created": false } }),
+        c => engine(c),
+    });
+    let asked: Vec<_> = made
+        .iter()
+        .filter_map(|c| match c {
+            Command::Ask { kind, payload, .. } => Some((kind.as_str(), Value::Object(payload.clone()))),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            ("hostShow", json!({ "windowId": 92, "itemId": "w2", "url": "https://2.example/" })),
+            ("goBack", json!({ "tabId": 501 }))
+        ],
+        "never -1: Firefox finds no tab in no window"
+    );
+}
+
+#[test]
+fn an_items_row_goes_back_to_its_page_in_a_full_screen_of_its_own() {
+    let (s, world, _) = item_windows_world(1);
+    let mut engine = item_engine(&s, |_| json!({ "result": { "ok": true } }));
+    show_item(&s, &world, "w1", &mut engine);
+    let opens =
+        |made: &[Command]| made.iter().filter(|c| matches!(c, Command::Engine { op, .. } if op == "open")).count();
+    let again = show_item(&s, &world, "w1", &mut engine);
+    assert_eq!(opens(&again), 0, "shown already: nothing opened");
+    world.not_alone.borrow_mut().push("edge:p-e1@w1".into());
+    let back = show_item(&s, &world, "w1", &mut engine);
+    assert_eq!(opens(&back), 1, "the engine asked for it again: it goes to the page's full screen");
+}
+
+#[test]
+fn an_items_window_made_again_with_its_browsers_toolbar_is_the_items_from_then_on() {
+    let (s, world, _) = item_windows_world(1);
+    let mut engine = item_engine(&s, |_| json!({ "result": { "ok": true } }));
+    show_item(&s, &world, "w1", &mut engine);
+    let its = |s: &Session| s.core().read(|st| st.item_windows.get("w1").cloned());
+    assert_eq!(its(&s), Some(("p-e1".into(), 91)));
+    let ask = |on: Value, bounds: Value, answer: Value| {
+        let out = s.input(&json!({ "type": "call", "id": 7, "flow": "itemToolbar",
+            "args": { "profile": "p-e1", "item": "w1", "on": on, "bounds": bounds } }));
+        let seen = pump(&s, &world, out, &mut |c: &Command| match c {
+            Command::Ask { kind, .. } if kind == "hostToolbar" => answer.clone(),
+            c => usual(c),
+        });
+        let asked = seen.iter().find_map(|c| match c {
+            Command::Ask { kind, payload, .. } if kind == "hostToolbar" => Some(Value::Object(payload.clone())),
+            _ => None,
+        });
+        let Some(Command::Reply { value, .. }) = seen.last() else { panic!() };
+        (asked, value.clone())
+    };
+    let bounds = json!({ "left": 200, "top": 38, "width": 1000, "height": 800 });
+    let (asked, reply) = ask(json!(true), Value::Null, json!({ "result": { "windowId": 140, "bounds": bounds } }));
+    assert_eq!(asked, Some(json!({ "itemId": "w1", "on": true })));
+    assert_eq!(reply["id"], 140);
+    assert_eq!(reply["bounds"]["y"], 38.0);
+    assert_eq!(its(&s), Some(("p-e1".into(), 140)), "its shows, its close and its pushes go to the new one");
+    // Back, where the shell wants it.
+    let at = json!({ "x": 200.0, "y": 6.0, "width": 1000.0, "height": 832.0 });
+    let (asked, reply) = ask(json!(false), at, json!({ "result": { "windowId": 141, "bounds": null, "page": null } }));
+    assert_eq!(asked.unwrap()["bounds"], json!({ "left": 200.0, "top": 6.0, "width": 1000.0, "height": 832.0 }));
+    assert_eq!(reply, json!({ "id": 141, "bounds": null, "page": null, "color": null, "behind": null }));
+    // Only asked how it is.
+    let size = json!({ "width": 700, "height": 760 });
+    let (asked, reply) = ask(
+        Value::Null,
+        Value::Null,
+        json!({ "result": { "windowId": 141, "page": size, "color": "#d5e6ff", "behind": true } }),
+    );
+    assert_eq!((asked, &reply["page"], &reply["color"]), (Some(json!({ "itemId": "w1" })), &size, &json!("#d5e6ff")));
+    assert_eq!(reply["behind"], true, "an extension's own tab in front of it");
+    // Refused by its copy: as it was. An item with no window of its own: nothing asked.
+    let (_, reply) = ask(json!(true), Value::Null, json!({ "result": null }));
+    assert_eq!((reply, its(&s)), (Value::Null, Some(("p-e1".into(), 141))));
+    s.core().edit(Field::SafariWindows, |st| st.item_windows.clear());
+    assert_eq!(ask(json!(true), Value::Null, json!({ "result": null })), (None, Value::Null));
+}
+
+#[test]
+fn whats_on_a_page_held_in_its_place_by_the_copy_its_window_is_shown_by() {
+    let (s, world, _) = item_windows_world(1);
+    let ask = |args: Value, answer: Value| {
+        let out = s.input(&json!({ "type": "call", "id": 7, "flow": "holdPage", "args": args }));
+        let seen = pump(&s, &world, out, &mut |c: &Command| match c {
+            Command::Ask { kind, .. } if kind == "hostHold" => answer.clone(),
+            c => usual(c),
+        });
+        let asked = seen.iter().find_map(|c| match c {
+            Command::Ask { kind, payload, .. } if kind == "hostHold" => Some(Value::Object(payload.clone())),
+            _ => None,
+        });
+        let Some(Command::Reply { value, .. }) = seen.last() else { panic!() };
+        (asked, value.clone())
+    };
+    let (asked, held) =
+        ask(json!({ "profile": "p-e1", "windowId": 91, "on": true }), json!({ "result": { "held": true } }));
+    assert_eq!((asked, held), (Some(json!({ "windowId": 91, "on": true })), json!(true)));
+    // Asked with no `on`: once it's drawn there.
+    let (asked, drawn) =
+        ask(json!({ "profile": "p-e1", "windowId": 91, "on": null }), json!({ "result": { "held": true } }));
+    assert_eq!((asked, drawn), (Some(json!({ "windowId": 91 })), json!(true)));
+    // A page that doesn't scroll; a copy from before it: moves with its window.
+    let let_go = json!({ "profile": "p-e1", "windowId": 91, "on": false });
+    assert_eq!(ask(let_go.clone(), json!({ "result": { "held": false } })).1, json!(false));
+    assert_eq!(ask(let_go, json!({ "error": "unknown request" })).1, json!(false));
+    assert_eq!(ask(json!({ "profile": "p-e1" }), Value::Null), (None, json!(false)), "no window named");
 }
 
 #[test]
@@ -1904,8 +2450,8 @@ fn an_edge_items_profile_not_linked_is_started_by_the_platform_or_the_person_tol
     let Command::Waker { args, .. } = &seen[0] else { panic!() };
     assert_eq!(Value::Object(args.clone()), json!({ "profile": "p-e1", "browser": "edge" }));
     assert!(kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
-    // (Not: the person told, nothing opened.)
-    for (why, kind) in [("profile", "browser-profile"), ("start", "browser-start")] {
+    // (Not: its card says why, nothing opened.)
+    for why in ["profile", "start"] {
         let (s, world, lib) = session();
         s.input(&json!({ "type": "options", "options": { "browsers": ["edge"] } }));
         lib.put(
@@ -1925,12 +2471,8 @@ fn an_edge_items_profile_not_linked_is_started_by_the_platform_or_the_person_tol
             c => usual(c),
         });
         assert_eq!(kinds(&seen), ["waker ensureLinked"], "{why}");
-        let pushed = named(&acts(&world), "push");
-        assert!(
-            pushed.iter().any(|p| p[2].as_str().and_then(|t| serde_json::from_str::<Value>(t).ok())
-                == Some(json!({ "type": "hostNote", "kind": kind, "browser": "Edge", "space": "Work" }))),
-            "{why}: {pushed:?}"
-        );
+        let cards = named(&acts(&world), "setFailed");
+        assert_eq!(cards, [json!(["setFailed", 1, "https://a/", "com.microsoft.edgemac", why])]);
     }
 }
 
@@ -2134,6 +2676,37 @@ fn a_new_tab_a_hosted_items_page_opens_is_an_item_next_to_it_shown_at_once() {
     assert_eq!(s.core().shown_in(1).as_deref(), Some(id.as_str()), "shown at once");
 }
 
+/// Its window made round it by its copy, in its opener's place (`there`): the engine's told so, for that one open alone.
+#[test]
+fn a_new_tab_whose_window_is_there_is_taken_over_where_it_is() {
+    for (there, active, told) in [(true, true, true), (false, true, false), (true, false, false)] {
+        let (s, world, _lib) = new_tab_world();
+        let ok = |_: &str| json!({ "result": { "ok": true } });
+        let mut engine = item_engine(&s, ok);
+        show_item(&s, &world, "t-a1", &mut engine);
+        world.hosted.borrow_mut().push("edge:p-e1@t-a1".into());
+        let mut msg: Value = serde_json::from_slice(&opened("t-a1", 501, active, "normal")).unwrap();
+        if there {
+            msg["there"] = json!(true);
+        }
+        let out = s.copy_message("edge", "p-e1", Some(91), msg.to_string().as_bytes());
+        let seen = pump(&s, &world, out, &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "hostAdoptTab" => json!({ "result": { "ok": true } }),
+            c => engine(c),
+        });
+        let opens = |seen: &[Command]| -> Vec<bool> {
+            seen.iter()
+                .filter_map(|c| match c {
+                    Command::Engine { op, args, .. } if op == "open" => Some(args.get("inPlace") == Some(&json!(true))),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(opens(&seen), [told], "there {there}, in front {active}");
+        assert!(!opens(&show_item(&s, &world, "t-a2", &mut engine)).contains(&true), "the next one's as any");
+    }
+}
+
 #[test]
 fn a_safari_background_tab_shares_its_openers_host_without_taking_focus() {
     let (s, world, lib) = tab_switch_world();
@@ -2253,6 +2826,25 @@ fn an_items_window_asked_in_the_background_is_made_without_the_keys() {
     assert_eq!(asked.borrow()[0]["background"], json!(true));
 }
 
+// A window made as its page opened it (Firefox's): its item's, told on as open before it was asked for.
+#[test]
+fn an_items_window_its_page_opened_is_told_as_there() {
+    for there in [true, false] {
+        let (s, world, _) = item_windows_world(1);
+        s.input(&json!({ "type": "options", "options": { "browsers": ["edge"], "itemWindows": ["edge"], "itemWindowType": "popup" } }));
+        s.core().edit(Field::SafariWindows, |st| st.web_browsers.insert("p-e1".into(), "edge".into()));
+        let call = json!({ "type": "call", "id": 3, "flow": "requestWindow", "args": { "profile": "p-e1", "role": "main", "item": "w1" } });
+        let seen = pump(&s, &world, s.input(&call), &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "newWindow" => {
+                json!({ "result": { "windowId": 90, "state": "normal", "type": "popup", "there": there } })
+            }
+            c => usual(c),
+        });
+        let Some(Command::Reply { value, .. }) = seen.last() else { panic!("answered") };
+        assert_eq!(value.get("there").cloned(), there.then(|| json!(true)));
+    }
+}
+
 #[test]
 fn the_mini_players_button_names_the_items_address_and_keeps_the_tab_its_copy_used() {
     // (A copy started again since has new tab ids; the one the `media` push named may be another tab's now: the copy
@@ -2284,4 +2876,66 @@ fn the_mini_players_button_names_the_items_address_and_keeps_the_tab_its_copy_us
     let out = s.answer(asked[0].0, json!({ "result": { "ok": false } }));
     pump(&s, &world, out, &mut usual);
     assert_eq!(s.core().read(|st| st.safari_tabs.get("w1").copied()), Some(9));
+}
+
+#[test]
+fn a_chrome_item_with_no_profile_opens_in_its_first_copy_linked_where_any_profile_does() {
+    // (The Mac: Settings picks the browser, not its profile; the space names none.)
+    fn shown(s: &Session, world: &Rc<World>, lib: &TestLibrary, waker: Value) -> (Vec<Command>, Vec<Value>) {
+        item(
+            lib,
+            "c1",
+            json!({ "target": { "kind": "web", "browser": "chrome", "profile": null }, "url": "https://a/", "title": "" }),
+        );
+        let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "c1", "windowId": 1 } }));
+        let mut asked = Vec::new();
+        let seen = pump(s, world, out, &mut |c| match c {
+            Command::Waker { op, args, .. } if op == "ensureLinked" => {
+                asked.push(Value::Object(args.clone()));
+                waker.clone()
+            }
+            Command::Engine { op, args, .. } if op == "open" => {
+                json!({ "failed": "window", "why": format!("{}", args["target"]) })
+            }
+            c => usual(c),
+        });
+        (seen, asked)
+    }
+    // Off (Windows): said, never asked, as before.
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["chrome"] } }));
+    let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": false }));
+    assert!(seen.is_empty() && asked.is_empty(), "{seen:?}");
+    assert_eq!(s.done(), ["c1: no chrome profile", "Margin's window 1: c1 couldn't be shown: its card (silent)"]);
+    // On, a copy linked: its first by its id, nothing asked of the waker.
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["safari", "chrome"], "itemWindows": ["chrome"], "anyBrowserProfile": true } }));
+    world.profiles.borrow_mut().extend(["p-c2".into(), "p-c1".into()]);
+    let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": false }));
+    assert!(asked.is_empty(), "{asked:?}");
+    let Command::Engine { args, .. } = &seen[0] else { panic!("{seen:?}") };
+    assert_eq!(args["target"], json!({ "kind": "chrome", "profile": "p-c1", "role": "main", "item": "c1" }));
+    // On, none linked: the waker starts it, its answer's profile taken.
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["safari", "chrome"], "itemWindows": ["chrome"], "anyBrowserProfile": true } }));
+    let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": true, "profile": "p-c9" }));
+    assert_eq!(asked, [json!({ "profile": "", "browser": "chrome" })]);
+    let open = seen.iter().find_map(|c| match c {
+        Command::Engine { op, args, .. } if op == "open" => Some(args["target"].clone()),
+        _ => None,
+    });
+    assert_eq!(open, Some(json!({ "kind": "chrome", "profile": "p-c9", "role": "main", "item": "c1" })));
+    // On, not started: its card says so, nothing opened.
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["safari", "chrome"], "anyBrowserProfile": true } }));
+    let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": false, "why": "start" }));
+    assert_eq!(asked.len(), 1);
+    assert!(!seen.iter().any(|c| matches!(c, Command::Engine { op, .. } if op == "open")), "{seen:?}");
+    assert_eq!(
+        s.done(),
+        [
+            "chrome: a space's profile not linked nor started: start",
+            "Margin's window 1: c1 couldn't be shown: its card (start)"
+        ]
+    );
 }

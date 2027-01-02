@@ -1,0 +1,43 @@
+/* Menus: large corners, pictures at the left, what's chosen on the accent, its corners the menu's less its margin. */
+.liquid-glass .tab-menu { box-sizing: border-box; min-width: min(204px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 6px; border-radius: 15px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+.liquid-glass .tab-menu.child { position: absolute; width: max-content; }
+.liquid-glass m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .liquid-glass m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.liquid-glass m-menu[m-stacked] { visibility: hidden; }
+.liquid-glass m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.liquid-glass .menu-slot:focus { outline: none; }
+.liquid-glass .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 28px; padding: 0 10px 0 9px; border-radius: 9px; outline: none; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; }
+.liquid-glass .tab-menu .menu-item > * { pointer-events: none; }
+.liquid-glass .tab-menu .menu-icon { flex: none; display: flex; width: 26px; color: var(--k-surface-muted); }
+/* (A space's or a folder's own icon is Margin's drawing, not one of the theme's: it has its size and line from here.) */
+.liquid-glass .tab-menu .menu-icon svg:not(.k-i) { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.arcadia.liquid-glass .tab-menu .menu-icon svg.k-i { width: 17px; height: 17px; }
+.liquid-glass .tab-menu .menu-icon:empty { display: none; }
+.liquid-glass .tab-menu:has(.menu-item:not([data-icon=return]) > .menu-icon:not(:empty)) .menu-icon:empty, .liquid-glass m-menu[m-stacked] .tab-menu:has(.menu-icon:not(:empty)) .menu-icon:empty { display: flex; }
+.liquid-glass .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.liquid-glass .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px 0 16px; border: solid currentColor; border-width: 1.500px 1.500px 0 0; border-radius: 1px; transform: rotate(45deg); opacity: .7; }
+.liquid-glass .tab-menu .menu-item[data-icon=return] { font-weight: 600; }
+.liquid-glass .tab-menu .menu-item.danger, .liquid-glass .tab-menu .menu-item.danger .menu-icon { color: var(--danger); }
+.liquid-glass .tab-menu .menu-item.inert { color: var(--k-surface-muted); }
+.liquid-glass .tab-menu .menu-item.confirming { font-weight: 600; }
+.liquid-glass .tab-menu .menu-keys { flex: none; margin-left: 24px; color: var(--k-surface-muted); }
+.liquid-glass m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .liquid-glass m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .liquid-glass m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--blue); color: #ffffff; }
+.liquid-glass m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) :is(.menu-icon, .menu-keys), .liquid-glass m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) :is(.menu-icon, .menu-keys), .liquid-glass m-menu[m-keyboard] .tab-menu .menu-item:focus :is(.menu-icon, .menu-keys) { color: inherit; }
+.liquid-glass m-menu:not([m-keyboard]) .tab-menu .menu-item.danger:hover, .liquid-glass m-menu[m-keyboard] .tab-menu .menu-item.danger:focus { background: #c4162a; }
+.liquid-glass m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--blue) 84%, #000000); color: #ffffff; }
+.liquid-glass .menu-separator { height: 1px; margin: 5px 10px; background: var(--k-surface-line); }
+/* From the + at the foot: taller rows, the pane risen from its button. */
+.liquid-glass m-menu[m-creation] .tab-menu { width: max-content; min-width: 216px; max-height: none; padding: 7px; border-radius: 22px; transform-origin: 100% 100%; }
+.arcadia.liquid-glass[data-side="right"] m-menu[m-creation] .tab-menu { transform-origin: 0 100%; }
+.liquid-glass m-menu[m-creation] .menu-item { height: 38px; padding: 0 14px 0 10px; border-radius: 15px; font-weight: 550; }
+.liquid-glass m-menu[m-creation] .menu-icon { width: 34px; }
+.arcadia.look.liquid-glass m-menu[m-creation] .menu-icon svg.k-i { width: 21px; height: 21px; }
+.liquid-glass m-menu[m-creation] .menu-separator { margin: 6px 12px; }
+@media (max-height: 365px) { .liquid-glass m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; } }
+@media (prefers-contrast: more) { .liquid-glass .tab-menu { box-shadow: 0 0 0 1px var(--k-surface-fg); } }
+@keyframes glass-grow { from { opacity: 0; transform: scale(.92); } }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass m-menu:not([m-closing]) .tab-menu { animation: glass-fade 90ms ease-out; }
+  .liquid-glass m-menu[m-creation]:not([m-closing]) .tab-menu { animation: glass-grow 240ms var(--spring); }
+}
+.liquid-glass m-menu[m-closing] .tab-menu { animation: glass-gone 130ms linear both; }
+@media (prefers-reduced-motion: reduce) { .liquid-glass m-menu .tab-menu { animation: none !important; } }

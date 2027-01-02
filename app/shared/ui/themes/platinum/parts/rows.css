@@ -1,0 +1,166 @@
+/* The list: Finder's, as rows with a white line between; its one column is the sorted one, shaded all the way down. */
+.platinum .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--o-col); }
+.platinum .tabs-section { flex: 1; min-height: 0; scroll-padding-top: 22px; } /* (the bar of the part of the list you are in stays on top) */
+/* (The headers run over the scroll bar, which starts below them: its first piece is drawn as the rest of a header.) */
+.platinum .tabs-section::-webkit-scrollbar-button:vertical:start:decrement { display: block; height: 21px; border: 0; border-bottom: 1px solid var(--o-line); background: var(--o-sorted); box-shadow: inset 0 1px var(--o-solo), inset -1px -1px var(--o-lo); opacity: 1; }
+.platinum .tabs-section::-webkit-scrollbar-button:vertical:start:increment { display: none; }
+.platinum .tabs-section::-webkit-scrollbar-button:vertical:end:increment { height: 31px; border-bottom: 15px solid var(--o-face); }
+.platinum .tab-scroller { display: none; }
+.platinum .pl-pinned, .platinum .today-split { position: sticky; z-index: 2; top: 0; width: 100%; padding-left: 42px; text-align: left; }
+.platinum .today-split { box-shadow: 0 -1px var(--o-line), inset 1px 1px var(--o-solo), inset -1px -1px var(--o-lo); }
+.platinum .pl-pinned { box-shadow: inset 1px 1px var(--o-solo), inset 0 -1px var(--o-lo); }
+.platinum .pl-pinned > .pt-tri { position: absolute; left: 6px; top: 5px; visibility: hidden; }
+.platinum .pl-pinned:is(:hover, :focus-visible, [aria-expanded="false"]) > .pt-tri { visibility: visible; }
+.platinum .pl-pinned[aria-expanded="true"] > .shut, .platinum .pl-pinned[aria-expanded="false"] > .open { display: none; }
+.platinum .pl-pinned:active { background: var(--o-solo); color: #ffffff; }
+.platinum .pl-pinned:focus-visible { outline: 2px solid var(--o-ring); outline-offset: -2px; }
+.platinum .pl-today { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.platinum .today-split { gap: 0; padding-right: 0; }
+.platinum .today-split > :is(.clear, .new-tab-row) { flex: none; align-self: stretch; display: flex; align-items: center; gap: 5px; height: 21px; margin: 0; padding: 1px 7px 1px; border: solid var(--o-line); border-width: 0 0 1px 1px; background: var(--o-head); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-lo2); color: var(--o-ink); font: 12px/16px var(--o-bold); }
+.platinum .today-split > .clear { font-family: var(--k-font); visibility: hidden; }
+.platinum .margin-sidebar:hover .clear, .arcadia.platinum.m-dragging .clear, .platinum .clear:focus-visible { visibility: visible; }
+.arcadia.platinum.m-dragging .clear { pointer-events: none; }
+.platinum .today-split > :is(.clear, .new-tab-row):hover { background: var(--o-hover); }
+.platinum .today-split > :is(.clear:active, .new-tab-row.m-pressed, .new-tab-row:active, .new-tab-row.active) { background: var(--o-on); box-shadow: inset 1px 1px var(--o-on-lo), inset -1px -1px var(--o-lo); color: #ffffff; }
+.platinum .today-split > :is(.clear, .new-tab-row):focus-visible { outline: 2px solid var(--o-ring); outline-offset: -2px; }
+.platinum .new-tab-row > .title { padding-top: 1px; }
+.platinum .pt-sub { flex: none; width: 6px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1; pointer-events: none; }
+.platinum .pt-sub.plus { width: 8px; height: 8px; }
+.platinum .pt-sub.down { width: 8px; height: 4px; }
+/* A disclosure triangle: black, in the accent's tones. */
+.platinum .pt-tri { flex: none; width: 11px; height: 11px; overflow: visible; pointer-events: none; }
+.platinum .t-k { stroke: var(--o-ink); }
+.platinum .t-l { stroke: var(--o-a1); }
+.platinum .t-m { stroke: var(--o-a2); }
+.platinum .t-d { stroke: var(--o-a3); }
+
+.platinum :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); }
+.platinum .tabs { min-height: 48px; padding-bottom: 48px; }
+.platinum .pins:is(:not(.has), :not(.expanded)) { display: none; }
+.arcadia.platinum[m-starting] .tabs::after { content: ""; flex: none; height: 23px; border-bottom: 1px solid var(--o-rule); box-shadow: 0 24px 0 -1px var(--o-col), 0 24px 0 var(--o-rule); }
+.platinum :is(.tab, .pin, .folder, .split-row) { --in: 0px; position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; height: var(--k-row); padding: 0 var(--k-row-pad) 1px calc(20px + var(--in)); border-bottom: 1px solid var(--o-rule); border-radius: 0; color: var(--o-ink); font: var(--k-size)/16px var(--k-font); outline: 0; }
+.platinum .pins :is(.pin.nested, .folder) { --in: min(var(--depth, 0) * 20px, 40%); }
+.platinum .tab.child-tab { --in: min(var(--tab-depth, 1) * 20px, 40%); }
+.platinum .title { white-space: nowrap; }
+.platinum :is(.tab, .pin, .folder-toggle, .split-pane-btn) > .title { flex: 0 1 auto; min-width: 0; padding-top: 1px; overflow: hidden; text-overflow: ellipsis; }
+.platinum .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { margin: 0; flex: none; width: var(--k-icon, 16px); height: var(--k-icon, 16px); border-radius: 0; }
+/* (An app's has air round it: bigger, so it looks as big.) */
+.platinum .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: calc(var(--k-icon, 16px) + 4px); height: calc(var(--k-icon, 16px) + 4px); margin: -2px; }
+.platinum .avatar.letter { display: grid; place-items: center; background: var(--letter, color-mix(in srgb, var(--o-a3) 70%, #000000)); color: #ffffff; font: 12px/16px var(--o-bold); }
+/* Under the pointer: the accent's pale tone, with a box to close it by. Pressed: that and the chip at once. */
+.platinum :is(.tab, .pin, .folder):hover { background: var(--o-hover); }
+/* In front: the icon darkened and the name alone on its chip, as wide as the name. */
+.platinum :is(.tab, .pin, .split-pane-btn):is(.active, .m-pressed) > .title, .platinum .folder.m-pressed .title { margin-left: -3px; padding: 1px 4px 0 3px; background: var(--o-chip); color: var(--o-chip-ink); }
+.platinum .split-row:not(.active) > .split-pane-btn.active:not(.m-pressed) > .title { margin-left: 0; padding: 1px 0 0; background: none; color: inherit; }
+.platinum :is(.tab, .pin, .split-pane-btn):is(.active, .m-pressed) > .avatar, .platinum .folder.m-pressed .folder-icon { filter: brightness(.58); }
+.platinum .split-row:not(.active) > .split-pane-btn.active:not(.m-pressed) > .avatar { filter: none; }
+/* While a new tab is being chosen, the one still on screen: its chip as an outline. In another window: paler. */
+.platinum :is(.tab, .pin).behind > .title { outline: 1px dotted var(--o-ink); outline-offset: 1px; }
+.platinum :is(.tab, .pin).away > :is(.title, .avatar) { opacity: .55; }
+/* Asleep: the icon half way to the paper. Loading: arrows chasing each other in the icon's place. */
+.platinum :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .5; filter: none; }
+.platinum :is(.tab, .pin, .split-pane-btn).asleep:not(.active) > .title { color: var(--o-sub); }
+.platinum :is(.tab, .pin).busy > .avatar { opacity: 0; }
+.platinum :is(.tab, .pin).busy::before { content: ""; position: absolute; left: calc(20px + var(--in)); top: calc((var(--k-row) - 17px) / 2); width: 16px; height: 16px; background: var(--o-chase); }
+@media (prefers-reduced-motion: no-preference) { .platinum :is(.tab, .pin).busy::before { animation: platinum-chase 800ms steps(8) infinite; } }
+@keyframes platinum-chase { to { transform: rotate(360deg); } }
+/* Several chosen: the whole row in the highlight, the one in front still on its chip. */
+.platinum :is(.tab, .pin)[m-selected] { background: var(--o-hl); color: var(--o-hl-ink); box-shadow: inset 0 0 0 1px var(--o-a3); }
+.platinum :is(.tab, .pin, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--o-ring); }
+@media (prefers-contrast: more) {
+  .arcadia.platinum :is(.tab, .pin, .split-row).active { outline: 1px solid var(--o-line); outline-offset: -1px; }
+  .platinum :is(.tab, .pin)[m-selected] { box-shadow: inset 0 0 0 2px var(--o-ink); }
+}
+/* A name being changed stays where it was, only its words marked: a step darker than the row under the pointer. */
+.platinum :is(.folder, .tab, .pin, .split-row) .m-renaming::selection { background: light-dark(color-mix(in srgb, var(--o-hl) 78%, #000000), var(--o-hl)); }
+.platinum .margin-sidebar .title.m-renaming ~ .icon { visibility: hidden; }
+
+/* A folder: its triangle in the gutter, its own lavender drawing, open or shut; a sign of its own on the front. */
+.platinum .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--k-icon-gap); }
+.platinum .folder-toggle > .pt-tri { position: absolute; left: calc(5px + var(--in)); top: calc((var(--k-row) - 13px) / 2); }
+.platinum .folder:not(.open) > .folder-toggle > .open, .platinum .folder.open > .folder-toggle > .shut { display: none; }
+.platinum .folder-icon { position: relative; flex: none; width: 16px; height: 16px; margin: 0; }
+.platinum .folder-icon i { position: static; transform: none; }
+.arcadia.platinum .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; }
+.arcadia.platinum .fold-front svg.k-i, .arcadia.platinum .folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.platinum .folder.open .fold-front svg.k-i { opacity: 1; }
+.arcadia.platinum .folder-mark { position: absolute; inset: 5px 2px auto 0; display: block; width: auto; height: 8px; color: var(--i-n); font: 8px/8px system-ui, sans-serif; text-align: center; }
+
+/* The speaker, and the box that closes a tab: a press on it, the row's height tall. */
+.platinum .row-sound { position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 23px; margin-left: auto; padding: 0; }
+.platinum .row-sound svg { width: 16px; height: 16px; }
+.platinum .row-sound:hover { background: var(--o-on); --i-n: #ffffff; }
+.platinum .row-sound:not(.muted) .k-off, .platinum .row-sound.muted .k-i:not(.k-off) { display: none; }
+.platinum .margin-sidebar .icon { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 24px; height: 23px; padding: 0; border-radius: 0; background: none; visibility: hidden; }
+.platinum .margin-sidebar .icon.close::before { content: ""; width: 13px; height: 13px; box-sizing: border-box; border: 1px solid #222222; outline: 1px solid; outline-color: var(--o-shade);
+  background: linear-gradient(135deg, var(--b1, #999999) 12%, var(--b2, #ffffff) 92%) 1px 1px / 9px 9px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 11px 1px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 1px 11px no-repeat, var(--b4, #888888); outline: 0; }
+.platinum .margin-sidebar .icon.close:hover { --b1: var(--o-a3); --b2: #eeeeff; --b3: var(--o-a1); --b4: var(--o-a3); }
+.platinum .margin-sidebar .icon.close:active { --b1: #444444; --b2: #999999; --b3: #555555; --b4: #888888; }
+.platinum .margin-sidebar .icon:focus-visible { outline: 2px solid var(--o-ring); outline-offset: -2px; }
+.platinum .tab:not(:hover, :focus-within) > .icon.close { display: none; }
+.platinum :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.platinum :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 26px; }
+
+/* A pin away from its address: an alias's arrow at its icon's foot; the icon is the way back, and says so. */
+.platinum .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
+.platinum .pin .pin-home { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: calc(40px + var(--in)); padding: 0; border: 0; background: none; }
+.platinum .pin .pin-home:is(:hover, :focus-visible) { background: var(--o-a2); }
+.platinum .pin-slash { position: absolute; z-index: 2; left: calc(17px + var(--in)); top: calc(var(--k-row) / 2 + 1px); width: 9px; height: 9px; border: 1px solid var(--o-line); pointer-events: none;
+  background: linear-gradient(#000000, #000000) 2px 1px / 4px 1px no-repeat, linear-gradient(#000000, #000000) 5px 1px / 1px 4px no-repeat, linear-gradient(#000000, #000000) 4px 2px / 1px 1px no-repeat, linear-gradient(#000000, #000000) 3px 3px / 1px 1px no-repeat, linear-gradient(#000000, #000000) 2px 4px / 1px 1px no-repeat, linear-gradient(#000000, #000000) 1px 5px / 1px 1px no-repeat, #ffffff; }
+.platinum .pin-hint { position: absolute; left: calc(42px + var(--in)); right: 6px; top: calc((var(--k-row) - 17px) / 2 + 1px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px/16px var(--k-font); color: var(--o-ink); visibility: hidden; pointer-events: none; }
+.platinum .pin-hint .apart, .arcadia.platinum[m-command] .pin-hint .back { display: none; }
+.arcadia.platinum[m-command] .pin-hint .apart { display: inline; }
+.platinum .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.platinum .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.title, .icon, .row-sound) { visibility: hidden; }
+
+/* A split: one row, its panes side by side with a groove between. */
+.platinum .split-row { gap: 0; padding: 0; }
+.platinum .split-pane-btn { position: relative; box-sizing: border-box; flex: 1 1 50%; min-width: 0; display: flex; align-items: center; gap: var(--k-icon-gap); height: 100%; padding: 0 5px 0 7px; border-radius: 0; container-type: inline-size; outline: 0; }
+.platinum .split-pane-btn:first-child:nth-last-child(2) { padding-left: 20px; }
+.platinum .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: linear-gradient(90deg, var(--o-shade) 50%, var(--o-hi) 50%); pointer-events: none; }
+.platinum .split-pane-btn:hover { background: var(--o-hover); }
+.platinum .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--o-ring); }
+.platinum .margin-sidebar .split-pane-btn > .icon { width: 20px; }
+.platinum .split-pane-btn > .apart svg { width: 16px; height: 16px; }
+.platinum .split-pane-btn > .apart, .arcadia.platinum[m-option] .split-pane-btn > .close { display: none; }
+.arcadia.platinum[m-option] .split-pane-btn > .apart { display: grid; }
+.platinum .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.platinum .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > :is(.title:not(:has(+ .row-sound)), .row-sound) { margin-right: 16px; }
+/* The speaker and the close box come first in a short pane. */
+@container (max-width: 68px) {
+  .platinum .split-pane-btn:has(.row-sound):is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { display: none; }
+}
+/* The pane's content box excludes its padding. Keep a few letters beside the icon while they fit. */
+@container (max-width: 44px) {
+  .platinum .split-pane-btn > .title { display: none; }
+  .platinum .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .platinum .split-pane-btn > .row-sound { width: 16px; margin: 0; }
+  .platinum .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { display: none; }
+  .platinum .split-pane-btn:not(:has(.row-sound)) > .icon { right: calc(50% - 10px); }
+}
+
+/* ---- Dragging: a dotted outline of the row goes with the pointer, a black line shows its new place ---- */
+.platinum .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { border: 0; outline: 2px dotted var(--o-ink); outline-offset: -3px; background: none; color: var(--o-sub); opacity: 1; box-shadow: none; transition: none; will-change: transform; }
+.platinum .m-drag-ghost .avatar { opacity: .6; }
+.platinum .m-drag-ghost .icon { visibility: hidden; }
+.arcadia.platinum.m-dragging :is(.tab, .pin, .folder):hover:not(.m-drag-ghost) { background: none; }
+.arcadia.platinum.m-dragging :is(.tab, .pin):hover .icon { visibility: hidden; }
+.arcadia.platinum .margin-sidebar .m-drop-before::before, .arcadia.platinum .margin-sidebar .m-drop-after::after, .arcadia.platinum .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 3; left: 0; right: 0; width: auto; height: 2px; margin: 0; border-radius: 0; background: var(--o-ink); animation: none; opacity: 1; transform: none; pointer-events: none; }
+.arcadia.platinum .margin-sidebar .m-drop-before::before { top: -1px; bottom: auto; }
+.arcadia.platinum .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: -1px; }
+.platinum .folder.m-drop-into { background: var(--o-hl); }
+.platinum .folder.m-drop-into .folder-icon { filter: brightness(.58); }
+.platinum .tabs.m-drop-into { box-shadow: inset 0 0 0 2px var(--o-ink); }
+.platinum .drop-hint { display: none; }
+.arcadia.platinum.m-drag-tab .pins:not(.has) { display: block; box-sizing: border-box; height: var(--k-row); border: 2px dotted var(--o-ink); }
+.arcadia.platinum.m-drag-tab .pins:not(.has) .drop-hint { display: block; line-height: calc(var(--k-row) - 4px); text-align: center; }
+
+/* A narrow list: + alone in its header, Clear beside it. */
+@container (max-width: 196px) { .platinum .new-tab-row > .title { display: none; } .platinum :is(.pl-pinned, .today-split) { padding-left: 26px; } .platinum .pl-pinned > .pt-tri { left: 5px; } }
+@container (max-width: 150px) { .platinum .today-split > .clear { padding-inline: 4px; } .platinum :is(.pl-pinned, .today-split) { padding-left: 8px; } .platinum .pl-pinned > .pt-tri { display: none; } }
+
+/* Back to the tab in front: a bevel over the list's end. */
+.platinum .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 22px); width: 28px; height: 24px; }
+.platinum .scroll-jump.up { top: 26px; }
+.platinum .scroll-jump.down { bottom: 5px; }
+.platinum .scroll-jump[hidden], .platinum.m-dragging .scroll-jump, .platinum .m-swipe-ghost .scroll-jump { display: none; }

@@ -18,6 +18,7 @@ type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p) => `safari-web-extension://test/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
 const { createLink, keyBindings, themePieces, SESSION_KEY, LINK_META, STATE_KEYS, APP_REQUESTS, WINDOW_CALLS, windowCallRefusal } = await import('../extension/background/link.ts');
+const { createPrivateGate } = await import('../extension/background/private-gate.ts');
 const { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow, pageKeysAside } = await import('../extension/shared/app-link.ts');
 
 function area(initial: Record<string, any> = {}) { // stored JSON
@@ -82,11 +83,11 @@ const FAST = { ping: 50, dead: 400, check: 50, linkWait: 500, openWait: 500, kep
 
 type FakeApi = ReturnType<typeof browser>;
 type Link = ReturnType<typeof createLink>;
-function makeLink(api: FakeApi, { route = async (m: Said, sender: unknown) => ({ ok: true, result: { type: m.type, sender } }), owner = () => true, timing = FAST, now = undefined, Socket = globalThis.WebSocket }: { route?: Parameters<Link['start']>[0]['route'], owner?: () => boolean, timing?: Parameters<typeof createLink>[0]['timing'], now?: () => number, Socket?: unknown } = {}) {
+function makeLink(api: FakeApi, { route = async (m: Said, sender: unknown) => ({ ok: true, result: { type: m.type, sender } }), owner = () => true, timing = FAST, now = undefined, Socket = globalThis.WebSocket, gate = undefined }: { route?: Parameters<Link['start']>[0]['route'], owner?: () => boolean, timing?: Parameters<typeof createLink>[0]['timing'], now?: () => number, Socket?: unknown, gate?: Parameters<typeof createLink>[0]['gate'] } = {}) {
   const changed: string[] = [];
   const link = createLink({
     api: fakeBrowser(api), isOwner: owner, copy: () => ({ origin: 'safari-web-extension://test/', since: 1 }), instanceId: 'i1',
-    WebSocket: Socket, ...(now ? { now } : {}), enabled: () => true, canSocket: () => true,
+    WebSocket: Socket, ...(now ? { now } : {}), ...(gate ? { gate } : {}), enabled: () => true, canSocket: () => true,
     theme: async () => THEME, commandKeys: () => ({ nextTab: 'Ctrl+Meta+ArrowDown' }), log: () => {}, timing,
   });
   link.onPageState((s) => changed.push(s));
@@ -99,6 +100,8 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   assert.deepEqual(keys.palette, ['Meta+KeyT']);
   assert.deepEqual(keys['toggle-sidebar'], ['Alt+KeyK']);
   assert.ok(keys['prev-space'].length === 1, 'defaults for the rest');
+  const off = keyBindings({ shortcuts: { nextTab: '' }, sidebarShortcut: '' });
+  assert.deepEqual([off['next-tab'], off['toggle-sidebar'], off['prev-tab'].length], [[], [], 1], 'one turned off: named with none, or the app would hold its default');
   const sha = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
   const pieces = await themePieces(THEME, sha, 512 * 1024);
   const whole = Buffer.concat(pieces.sort((a, b) => a.part - b.part).map((p) => Buffer.from(p.data, 'base64')));
@@ -121,7 +124,8 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   assert.ok(pageKeysAside({ state: 'off', drawn: {} }, 8) && pageKeysAside(null, 8) && pageKeysAside(undefined, 8), 'no app linked, or not known yet: aside');
   assert.ok(pageKeysAside(owns, 8), 'where the app holds them itself: aside');
   assert.ok(STATE_KEYS.includes('openTabs') && !STATE_KEYS.includes('uiTheme'));
-  for (const type of ['goBack', 'goForward', 'reload', 'importSet', 'pageSettings']) assert.ok(APP_REQUESTS.has(type), type);
+  for (const type of ['goBack', 'goForward', 'reload', 'stop', 'importSet', 'pageSettings']) assert.ok(APP_REQUESTS.has(type), type);
+  for (const type of ['hostPrivateWindow', 'privatePage', 'privateAct', 'privatePages', 'privateAccess']) assert.ok(APP_REQUESTS.has(type), type);
   for (const type of ['hello', 'reloadForUpdate', 'getZoom', 'injectPage', 'fetchStyle']) assert.ok(!APP_REQUESTS.has(type), type);
   // The copy's own spaces' requests: the library's (margin-core), never the copy's (the TS copy's retirement, step f).
   for (const type of ['activateTab', 'openHere', 'search', 'newTab', 'closeTab', 'pinTab', 'createSpace', 'setSpace', 'navigate', 'restoreArchive', 'clearToday', 'wakeSleeping']) assert.ok(!APP_REQUESTS.has(type), type);
@@ -602,8 +606,8 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
   try {
     await link.start({ route: async () => ({ ok: true }) });
     const hello = (await app.next('hello'))!;
-    const told: [number, boolean][] = [];
-    link.onDrawn((w, on) => told.push([w, on]));
+    const told: [number, boolean, boolean | undefined][] = [];
+    link.onDrawn((w, on, previous) => told.push([w, on, previous]));
     app.send({ k: 'drawn', epoch: hello.epoch, windowId: 7, on: true, at: 1 });
     app.send({ k: 'drawn', epoch: hello.epoch, windowId: 8, on: false, at: 1 });
     app.send({ k: 'drawn', epoch: 'old', windowId: 8, on: true, at: 1 });
@@ -611,7 +615,7 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
     const stored = () => api.storage.local.data[APP_LINK_KEY];
     assert.ok(await untilOr(() => stored()?.drawn?.[8] === false && stored()?.drawn?.[7] === true, { timeout: 2000 }));
     await elapse(40, 'a negative check: nothing happens within it');
-    assert.deepEqual(told, [[7, true], [8, false]], 'a change only, this epoch\'s only');
+    assert.deepEqual(told, [[7, true, undefined], [8, false, undefined]], 'a change only, this epoch\'s only');
     assert.equal(link.drawn(8), false);
     assert.equal(link.drawn(9), undefined, 'not said');
     assert.ok(link.drawsWindow(7) && !link.drawsWindow(8) && link.drawsWindow(9));
@@ -624,6 +628,7 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
     // A drop and a new epoch: what the epoch before said of the windows goes as the new one says hello.
     app.send({ k: 'drawn', epoch: hello.epoch, windowId: 7, on: false, at: 3 });
     assert.ok(await untilOr(() => stored()?.drawn?.[7] === false, { timeout: 2000 }));
+    assert.deepEqual(told.at(-1), [7, false, true]);
     const from = app.received.length;
     app.drop();
     const again = (await app.next('hello', { from }))!;
@@ -640,6 +645,84 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
     assert.deepEqual(stored().drawn, {});
     assert.ok(!link.drawsWindow(7));
   } finally {
+    link.stop();
+    await app.close();
+  }
+});
+
+test('link: private windows (background/private-gate.ts) — its hello says whether they\'re let in; none listed, drawn or pushed about; Margin\'s own private pages by their one way', async () => {
+  const app = await startFakeApp();
+  const api = browser({ app, local: STATE });
+  api.windowList = [{ ...api.windowList[0]!, incognito: false }, { id: 9, left: 1, top: 2, width: 3, height: 4, state: 'normal', focused: false, incognito: true }];
+  api.tabs.query = async () => [{ id: 13, windowId: 7, active: true, incognito: false }, { id: 19, windowId: 9, active: true, incognito: true }];
+  const gate = createPrivateGate({ ...api, extension: { isAllowedIncognitoAccess: async () => { await elapse(30, 'the browser\'s answer, a while in coming'); return true; } } } as unknown as MarginBrowserApi);
+  // (The browser itself given to the link here, private windows and all: each of these holds by itself.)
+  const { link } = makeLink(api, { gate, timing: { ...FAST, dead: 10_000 } });
+  try {
+    await link.start({ route: async () => ({ ok: true }) });
+    const hello = (await app.next('hello'))!, snap = (await app.next('snapshot'))!;
+    assert.equal(hello.privateAccess, true, 'asked of the browser before it said hello');
+    assert.deepEqual(snap.windows.map((w: Said) => w.windowId), [7]);
+    app.send({ k: 'drawn', epoch: hello.epoch, windowId: 9, on: true, at: 1 });
+    app.send({ k: 'drawn', epoch: hello.epoch, windowId: 7, on: true, at: 1 });
+    assert.ok(await untilOr(() => link.drawn(7) === true, { timeout: 2000 }));
+    assert.deepEqual([link.drawn(9), link.drawsWindow(9), link.drawsWindow(7)], [false, false, true]);
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.drawn?.[7] === true, { timeout: 2000 }));
+    assert.deepEqual(api.storage.local.data[APP_LINK_KEY].drawn, { 7: true }, 'not even its number is kept');
+    const pushes = () => app.received.filter((m) => m.k === 'push' && /^t-/.test(m.msg.type)).map((m) => [m.windowId, m.msg.type]);
+    assert.deepEqual([link.push(9, { type: 't-window' }), link.push(null, { type: 't-its-window', windowId: 9 }), link.push(null, { type: 't-its-tab', tabId: 19 })], [false, false, false]);
+    assert.ok(link.push(7, { type: 't-normal', tabId: 13 }));
+    assert.ok(link.pushPrivate(9, { type: 't-own', id: 'private-1' }));
+    assert.ok(await untilOr(() => pushes().length >= 2, { timeout: 2000 }));
+    assert.deepEqual(pushes(), [[7, 't-normal'], [9, 't-own']]);
+  } finally {
+    link.stop();
+    await app.close();
+  }
+  // As the extension is installed: not let in, and said so.
+  const app2 = await startFakeApp();
+  const { link: l2 } = makeLink(browser({ app: app2, local: STATE }));
+  try {
+    await l2.start({ route: async () => ({ ok: true }) });
+    assert.equal((await app2.next('hello'))!.privateAccess, false);
+  } finally {
+    l2.stop();
+    await app2.close();
+  }
+  // Not known, the browser's answer lost: not said, and the app asks for it (never "not let in", which its pages would go by).
+  const app3 = await startFakeApp();
+  const lost = createPrivateGate({ ...browser({ app: app3, local: STATE }), extension: { isAllowedIncognitoAccess: async () => { throw new Error('lost'); } } } as unknown as MarginBrowserApi);
+  const { link: l3 } = makeLink(browser({ app: app3, local: STATE }), { gate: lost });
+  try {
+    await l3.start({ route: async () => ({ ok: true }) });
+    assert.ok(!('privateAccess' in (await app3.next('hello'))!));
+  } finally {
+    l3.stop();
+    await app3.close();
+  }
+});
+
+test('link: no old drawing to match skips a Safari window read and sends the initial snapshot first', async () => {
+  const app = await startFakeApp();
+  const api = browser({ app, local: { ...STATE, [APP_LINK_KEY]: { state: 'off', drawn: { 7: true } } } });
+  const { link } = makeLink(api);
+  let reads = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  api.windows.getAll = async () => { reads++; await held; return api.windowList; };
+  let started = false;
+  const starting = link.start({ route: async () => ({ ok: true }) }).then(() => { started = true; });
+  try {
+    assert.ok(await untilOr(() => reads > 0, { timeout: 1000 }));
+    assert.ok(api.native.some((m) => m.type === 'wantLink'), 'a window read did not delay the native handshake');
+    assert.equal(started, false, 'the open-tab repair still waits for the snapshot');
+    release();
+    await starting;
+    assert.equal(reads, 1, 'one list for the snapshot');
+    assert.equal((await app.next('snapshot'))?.windows.length, 1);
+  } finally {
+    release();
+    await starting;
     link.stop();
     await app.close();
   }
@@ -890,28 +973,33 @@ const clockOf = (ms: number) => {
   const p = (n: number, w = 2) => String(n).padStart(w, '0');
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
 };
-const ofDay = (hms: string) => { const [h, m, rest] = hms.split(':'); return ((Number(h) * 60 + Number(m)) * 60 + Number(rest)) * 1000; };
-
-test('link: notes made while the native port is down arrive in order once it\'s back, each with the time it was made; the newest 20 kept', async () => {
+test('link: notes made while the native port is down arrive in order once it\'s back, each with the time it was made; the newest 20 kept', async (t) => {
   const api = browser({ app: null, appOpen: () => false });
   const { link } = makeLink(api);
   try {
     await link.start({ route: async () => ({ ok: true }) });
-    await elapse(20, 'unexamined: was a fixed wait');
+    assert.ok(await untilOr(() => api.ports[0]?.posted.some((m) => m.type === 'ping') === true, { timeout: 1000 }));
     api.ports[0].lose();
-    const made = Date.now();
-    link.note('first');
-    await elapse(5, 'unexamined: was a fixed wait');
-    link.note('second');
-    link.note('first'); // already waiting: once
+    // Keep the disconnected interval synchronous. A real timer can let
+    // the next ping reconnect between the two notes on a busy machine.
+    const made = Date.now() - 10;
+    let at = made;
+    const clock = t.mock.method(Date, 'now', () => at);
+    try {
+      link.note('first');
+      at += 5;
+      link.note('second');
+      link.note('first'); // already waiting: once
+    } finally {
+      clock.mock.restore();
+    }
     assert.ok(await untilOr(() => api.ports.length === 2, { timeout: 1000 }), 'a new port at the next ping');
     const lines = api.ports[1].posted.filter((m) => m.type === 'log').map((m) => m.line);
     const held = lines.filter((l) => l.startsWith('(at '));
     assert.match(held[0], /^\(at \d\d:\d\d:\d\d\.\d{3}\) the native port disconnected/, 'the loss itself, first');
     const mine = held.filter((l) => / (first|second)$/.test(l));
     assert.deepEqual(mine.map((l) => l.replace(/^\(at [^)]*\) /, '')), ['first', 'second'], 'in order, once each');
-    const at = mine[0].slice(4, 16);
-    assert.ok(Math.abs(ofDay(at) - ofDay(clockOf(made))) <= 5, `the time it was made (${at}, ${clockOf(made)})`);
+    assert.deepEqual(mine.map((line) => line.slice(4, 16)), [clockOf(made), clockOf(made + 5)]);
     assert.ok(lines.some((l) => /^the native port is back after \d+\.\d s \(1 disconnect since the last such note\)$/.test(l)), 'and the port back');
     assert.ok(lines.indexOf(held.at(-1)) < lines.findIndex((l) => l.startsWith('the native port is back')), 'the held notes before what came after');
     // Sent once: the same line within the minute isn't sent again.
@@ -955,11 +1043,20 @@ test('link: the background\'s start and each try of the kept link are noted, wit
     const began = logLines(api).filter((l) => l.startsWith('background started')).at(-1);
     assert.match(began, /^background started \(kept link: yes, page state before: linked, last stop: none since linked at \d\d:\d\d:\d\d\.\d{3} \(the background before was torn down while linked\)\)$/);
     assert.ok(logLines(api).some((l) => /^kept link at the background's start \(port \d+\): open in \d+ ms$/.test(l)), `${logLines(api)}`);
+    const ends: string[] = [];
+    const save = api.storage.session.set.bind(api.storage.session);
+    api.storage.session.set = async (values) => {
+      for (const value of Object.values(values)) {
+        if (value?.what) ends.push(value.what);
+      }
+      return save(values);
+    };
     second.stop('turned off');
     link.stop();
     const third = start(api, { timing: { ...FAST, dead: 10_000 } });
     await third.start({ route: async () => ({ ok: true }) });
     assert.match(logLines(api).filter((l) => l.startsWith('background started')).at(-1), /last stop: stopped at \d\d:\d\d:\d\d\.\d{3}: turned off\)$/);
+    assert.ok(!ends.includes('dropped'), 'stopping writes only the final reason');
     third.stop();
     await app.close();
     closed = true;
@@ -1120,6 +1217,14 @@ test('link: a req is acked before its handler resolves; a repeated id runs once,
     assert.ok(await untilOr(() => replies(app, from, 1).length === 2, { timeout: 2000 }), 'answered already: its reply again');
     assert.deepEqual(replies(app, from, 1)[1], replies(app, from, 1)[0]);
     assert.equal(routed.length, 1, 'run once');
+    const attach = req(hello.epoch, 3, 'hostChatText', { itemId: 't-example' });
+    app.send(attach);
+    assert.ok(await untilOr(() => replies(app, from, 3).length === 1, { timeout: 2000 }));
+    assert.equal(replies(app, from, 3)[0].ok, true);
+    app.send(attach);
+    assert.ok(await untilOr(() => replies(app, from, 3).length === 2, { timeout: 2000 }));
+    assert.equal(replies(app, from, 3)[1].ok, false, 'an attachment is never cached for replay');
+    assert.equal(routed.length, 2, 'the duplicate cannot ask for text again');
     app.send({ k: 'req', id: 2, epoch: 'old', windowId: 7, type: 'goBack', payload: {} });
     assert.ok(await app.next('ack', { from, test: (m) => m.id === 2 }), 'every req read is acked, even one refused');
     app.send({ k: 'tick', at: 1, seq: 4 });

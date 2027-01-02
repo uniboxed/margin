@@ -1,0 +1,27 @@
+<!-- Create a Space, in the viewer's place: its name, the key for its picture, its profile, the workspace's colour, Cancel and
+     Create. Nothing is made until Create. -->
+<m-if test="newSpace">
+  <section class="new-space nx-new" data-swipe-pane aria-label="Create a Space">
+    <h2 class="nx-pbar2">Create a Space</h2>
+    <label class="nx-row"><span class="nx-lab">Name:</span><input class="ns-input nx-field" type="text" m-input="new-space-name" maxlength="40" aria-label="Space name" autocomplete="off" spellcheck="false"></label>
+    <div class="nx-row"><span class="nx-lab">Icon:</span><span class="ns-icon-box"><input class="ns-emoji nx-solid" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><i class="ns-solid" aria-hidden="true"></i></span></div>
+    <m-if test="newSpace.hasProfiles">
+      <div class="nx-row" title="Where this space’s tabs open"><span class="nx-lab">{{newSpace.placeName}}</span><button class="ns-chip nx-pop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}">{{newSpace.profile}}</button></div>
+    </m-if>
+    <div class="nx-box nx-wells">
+      <span class="nx-legend" aria-hidden="true">Workspace Color</span>
+      <div class="swatches" role="radiogroup" aria-label="Space color">
+        <m-for each="newSpace.colors" as="c">
+          <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+        </m-for>
+      </div>
+    </div>
+    <div class="ns-actions">
+      <button class="ns-cancel nx-key" m-action="newSpace.cancel">Cancel</button>
+      <button class="ns-create nx-key nx-ret" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create</button>
+    </div>
+  </section>
+</m-if>
+
+<!-- A pull past the last space: a Dock tile with a + comes out of the edge, white once letting go makes a space. -->
+<div class="pull-new" aria-hidden="true"><span class="nx-pull"><i></i><svg viewBox="0 0 40 40"><path d="M17 6h6v11h11v6H23v11h-6V23H6v-6h11z"/></svg></span></div>

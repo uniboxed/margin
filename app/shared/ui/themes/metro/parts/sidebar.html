@@ -1,0 +1,32 @@
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- part: top -->
+
+    <!-- The panorama: this space's name, then the others', running off the edge. A swipe takes it with the list. -->
+    <div class="swipes pano">
+      <!-- part: title -->
+      <!-- (Edited from the Library's Spaces: on the space's page there.) -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+    </div>
+
+    <!-- part: favorites -->
+
+    <!-- part: create-space -->
+
+    <div class="space-pane">
+      <!-- part: rows -->
+    </div>
+
+    <!-- part: player -->
+
+    <!-- part: update -->
+
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+
+    <!-- The application bar: the address, and under it the round buttons with the spaces between them. -->
+    <!-- part: address -->
+
+    <!-- part: bottom -->
+
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

@@ -86,7 +86,12 @@ final class RelayHub {
     // names its process as its relay told it, so one that matches none is worth a word in the log (Shell.unheardPid).
     func heardPid(_ pid: pid_t) -> Bool { link?.heardPid(pid) ?? false }
 
-    func start(link: SocketLink) {
+    // The step connector uses a separate socket, with the same peer check. Its bytes must never
+    // reach the browser link (or the other way round).
+    var onBytes: ((UInt64, Data) -> Void)?
+    var onGone: ((UInt64) -> Void)?
+
+    func start(link: SocketLink? = nil) {
         guard listenFD < 0 else { return }
         self.link = link
         let dir = (path as NSString).deletingLastPathComponent
@@ -122,7 +127,7 @@ final class RelayHub {
         source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.accept() } }
         source.resume()
         acceptSource = source
-        Diagnostics.note("relay: listening for Chrome's and Edge's relays")
+        if link != nil { Diagnostics.note("relay: listening for Chrome's and Edge's relays") }
     }
 
     func stop() {
@@ -196,12 +201,14 @@ final class RelayHub {
     // ---- a relay's bytes, to the link's core and back ----
 
     fileprivate func read(_ relay: RelayConnection, _ data: Data) {
-        link?.relayBytes(relay.id, data)
+        if let link { link.relayBytes(relay.id, data) }
+        else { onBytes?(relay.id, data) }
     }
 
     fileprivate func gone(_ relay: RelayConnection) {
         guard relays.removeValue(forKey: relay.id) != nil else { return }
         link?.relayEnded(relay.id)
+        onGone?(relay.id)
     }
 
     // The core's lines to a relay, and its close.

@@ -1,0 +1,21 @@
+/* A boxed row at the list's foot; pointed at, its button comes out. */
+.ubuntu .release-slot { position: relative; z-index: 5; flex: none; height: 36px; margin: 0 8px 8px; }
+.ubuntu .release-card { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); color: var(--k-fg); font-size: 13px; outline: none; }
+.ubuntu .release-title { padding: 0 12px; line-height: 36px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-strong); font-weight: 600; }
+.ubuntu .release-controls { display: none; gap: 6px; padding: 0 8px 8px; }
+.ubuntu .release-card:is(:hover, :focus-visible, :focus-within) { box-shadow: var(--k-shadow); }
+.ubuntu .release-card:is(:hover, :focus-visible, :focus-within) .release-controls { display: grid; }
+.ubuntu .release-controls button { min-height: 32px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; background: color-mix(in srgb, var(--k-fg) 10%, transparent); font-weight: 600; }
+.ubuntu .release-controls .restart { background: var(--u-go); color: #ffffff; }
+.ubuntu .release-controls .restart:hover { box-shadow: inset 0 0 0 20px rgb(0 0 0 / 10%); }
+.ubuntu .release-controls .restart:active { box-shadow: inset 0 0 0 20px rgb(0 0 0 / 20%); }
+.ubuntu .release-controls button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 1px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.ubuntu .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.ubuntu .release-controls .notes { width: 32px; }
+.ubuntu .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 12px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.ubuntu .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.ubuntu .release-controls .notes:hover, .ubuntu .release-close:hover { background: color-mix(in srgb, currentColor 17%, transparent); }
+.ubuntu .release-controls .notes:active, .ubuntu .release-close:active { background: color-mix(in srgb, currentColor 28%, transparent); }
+.ubuntu .release-close:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .release-controls { animation: ubuntu-show 100ms ease-out; } }

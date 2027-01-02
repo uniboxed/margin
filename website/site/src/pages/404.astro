@@ -1,0 +1,20 @@
+---
+// An address that leads nowhere. Cloudflare shows it for each of them (wrangler.toml).
+import Page from '../layouts/Page.astro';
+import Header from '../components/Header.astro';
+---
+<Page title="Nothing here · Margin" description="There’s no page at this address.">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <Header home="/" />
+  <main class="lost"><h1>Nothing here.</h1><p>Just space. There’s no page at this address.</p><a class="go" href="/">Back to Margin</a></main>
+  <style>
+    .lost{min-height:100vh;min-height:100svh;display:grid;align-content:end;justify-items:center;text-align:center;gap:12px;padding:90px 24px 14vh;text-shadow:0 0 18px #030407,0 0 5px #030407}.lost h1{font-size:clamp(46px,5vw,84px)}.lost p{font-size:clamp(20px,1.5vw,26px)}.lost .go{margin-top:16px}
+  </style>
+  <script>
+    // One of the skies, seen whole.
+    import { stage } from '../scripts/sky/stage.js';
+    import { THINGS, LOAD, dress } from '../scripts/sky/skies.js';
+    const canvas = document.querySelector<HTMLCanvasElement>('#sky')!, s: any = await stage(canvas);
+    if (s) { s.spot = () => ({ at: [0, s.aspect < 1 ? .28 : .16], r: Math.min(.26, .36 * s.aspect) }); const look: any = dress(THINGS.find((t: any) => t.name === 'Black hole'), 0); await s.show(look.sim, (LOAD as any)[look.sim], look.preset, look); canvas.classList.add('on'); addEventListener('pointermove', e => s.hover(e.clientX / innerWidth, e.clientY / innerHeight), { passive: true }); }
+  </script>
+</Page>

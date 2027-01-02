@@ -1,0 +1,44 @@
+/* The new tab page: a large search bar, the space's pinned pages in Material's shapes, what was archived as a list. */
+.material .launcher { display: flex; flex-direction: column; align-items: center; gap: 36px; box-sizing: border-box; height: 100%; padding: clamp(32px, 14vh, 144px) 32px 48px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; background: var(--k-page); color: var(--on-surface); font-family: var(--k-font); }
+.material .launcher > * { flex: none; width: min(680px, 100%); }
+.material .launcher .search-field { position: relative; }
+.material .launcher .search-field svg.k-i { position: absolute; left: 22px; top: calc(50% - 13px); width: 26px; height: 26px; color: var(--on-surface-variant); pointer-events: none; }
+.material .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 64px; padding: 0 28px 0 64px; border: 0; border-radius: 32px; outline: none; background: var(--k-page-card); color: inherit; box-shadow: none; font: inherit; font-size: 18px; caret-color: var(--primary); }
+.material .launcher .launcher-query:hover { background: color-mix(in srgb, var(--on-surface) 5%, var(--k-page-card)); }
+.material .launcher .launcher-query::placeholder { color: var(--on-surface-variant); opacity: 1; }
+.material .launcher .launcher-query:focus { box-shadow: inset 0 0 0 3px var(--ring); }
+.material .launcher h2 { margin: 0 0 16px 4px; font-size: 22px; font-weight: 500; line-height: 28px; }
+.material .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 8px; }
+.material .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 10px; box-sizing: border-box; padding: 6px 4px 8px; border-radius: 20px; }
+.material .launcher .tile .avatar { flex: none; box-sizing: border-box; width: 64px; height: 64px; margin: 0; padding: 18px; border-radius: 32px; background: var(--primary-container); object-fit: contain; }
+.material .launcher .tile-item:nth-child(4n+2) .avatar { border-radius: 20px; background: var(--tertiary-container); }
+.material .launcher .tile-item:nth-child(4n+3) .avatar { border-radius: 32px 32px 32px 14px; background: var(--secondary-container); }
+.material .launcher .tile-item:nth-child(4n) .avatar { border-radius: 14px 32px; background: var(--primary-container); }
+.material .launcher .tile img.avatar.app { padding: 14px; }
+.material .launcher .tile .avatar.letter { display: grid; place-items: center; padding: 0; background: var(--letter, var(--primary)); color: #ffffff; font-size: 26px; font-weight: 600; }
+.material .launcher .tile:hover { background: var(--k-hover); }
+.material .launcher .tile:active .avatar { border-radius: 12px; }
+.material .launcher .tile .title { width: 100%; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 18px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.material .launcher .archive-list { display: flex; flex-direction: column; gap: 2px; }
+.material .launcher .archive-row { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 20px 0 18px; border-radius: 6px; background: var(--k-page-card); font-size: 15px; font-weight: 500; }
+.material .launcher .archive-item:first-child .archive-row { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+.material .launcher .archive-item:last-child .archive-row { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+.material .launcher .archive-row:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--k-page-card)); }
+.material .launcher .archive-row:active { border-radius: 28px; }
+.material .launcher .archive-row .avatar { flex: none; width: 20px; height: 20px; border-radius: 6px; }
+.material .launcher .archive-row img.avatar.app { width: 25px; height: 25px; margin: -2.5px; border-radius: 0; }
+.material .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.material .launcher .archive-row .when { flex: none; color: var(--on-surface-variant); font-size: 13px; font-weight: 450; font-variant-numeric: tabular-nums; }
+.material .launcher .archive-more, .material .launcher .settings-summary button { display: block; box-sizing: border-box; height: 40px; margin: 12px 0 0; padding: 0 20px; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 14px; font-weight: 600; }
+.material .launcher .settings-summary button { margin: 0; background: none; color: var(--primary); }
+.material .launcher .archive-more:hover { background: color-mix(in srgb, var(--on-secondary-container) 9%, var(--secondary-container)); }
+.material .launcher .settings-summary button:hover, .material .launcher .settings.open .settings-summary button { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.material .launcher :is(.archive-more, .settings-summary button):active { border-radius: 12px; }
+.material .launcher :is(.tile, .archive-row, .archive-more, .settings-summary button):focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+.material .launcher .settings.open .settings-slot { display: block; margin-top: 16px; }
+.arcadia.material .brief-page { padding: 32px clamp(16px, 4%, 40px) 48px; background: var(--k-page); color: var(--on-surface); font-family: var(--k-font); }
+.arcadia.material .brief-page header { padding: 0 0 20px; border: 0; }
+.arcadia.material .brief-page header span { color: var(--primary); font-size: 14px; font-weight: 600; letter-spacing: 0; line-height: 20px; text-transform: none; opacity: 1; }
+.arcadia.material .brief-page h1 { margin: 4px 0 0; font-size: 32px; font-weight: 500; letter-spacing: 0; line-height: 40px; }
+.arcadia.material .brief-page .settings-form .setting-group { margin: 24px 0 0; padding: 0; border: 0; font: inherit; }
+@media (prefers-reduced-motion: no-preference) { .material .launcher :is(.tile .avatar, .archive-row, .archive-more) { transition: border-radius 260ms var(--spring); } }

@@ -5,14 +5,14 @@
 // 7% margins at least 420×320 under a bar), covered while it loads and clear once it's in place, never the pointer's
 // then; the bar's buttons sending their requests; the open and close in 150 ms (transform and opacity; a fade with
 // Reduce Motion); Quick Tab's field taking an address or a search; light and dark. And out of the clicked link and
-// back into it (ui/card-motion.ts, Arc's Peek): the card's box played from the link's to its place, the whole page area
+// back into it (ui/card-motion.ts): the card's box played from the link's to its place, the whole page area
 // dimmed meanwhile, the app told once it's over; its close held until the app took the window away, then into the
 // link. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 import { motion } from '../support/motion.ts';
@@ -20,9 +20,12 @@ import { motion } from '../support/motion.ts';
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL], ['default', ARCADIA]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE], ['default', ARCADIA]] as const;
 const script = harnessScript();
 const W = 1280, H = 800;
+// Under Reduce Motion a card fades in, or is there at once: nothing of it moves or scales. (Runs in the page.)
+const fadesOnly = (selector: string) => document.querySelector(selector)!.getAnimations()
+  .every((a) => (a.effect as KeyframeEffect).getKeyframes().every((k) => ['transform', 'scale', 'translate'].every((p) => !(p in k) || k[p] === 'none')));
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
@@ -49,7 +52,7 @@ for (const [name, engine] of ENGINES) {
         const bar = id === 'default' ? '[m-preview-bar]' : '.preview-bar';
         // (A theme's buttons by what they say: Margin's labels; Expand by its look, the bar's one primary button.)
         const LABELS: Record<string, string> = { 'preview.back': 'Back', 'preview.forward': 'Forward', 'preview.copyUrl': 'Copy URL', 'preview.close': 'Close' };
-        const button = (action: string) => (id === 'default' ? `[m-preview-button="${action}"]` : action === 'preview.expand' ? '.preview-bar .primary' : `.preview-bar [aria-label="${LABELS[action]}"]`);
+        const button = (action: string) => (id === 'default' ? `[m-preview-button="${action}"]` : action === 'preview.expand' ? '.preview-bar :is(.primary, [aria-label="Open in Space"]:not([tabindex="-1"]))' : `.preview-bar [aria-label="${LABELS[action]}"]`);
         assert.equal(await ev(() => T.rtCount('m-preview-page')), 0, 'no card: nothing drawn');
         // The card's motion over, and the card gone, waited on (bounded) rather than slept: a slow machine (GitHub's
         // virtual Macs) draws a frame in 100 ms or more and runs a timer late, which says nothing of the card. Its
@@ -84,17 +87,26 @@ for (const [name, engine] of ENGINES) {
         const barBox = (await ev((s) => T.rtRect(s), bar))!;
         const near = (a: number, b: number, d = 3) => Math.abs(a - b) <= d;
         assert.ok(near(r.x - pageArea.x, pageArea.x + pageArea.width - (r.x + r.width), 2), `centred across the page area: ${JSON.stringify({ r, pageArea, slot: await ev(() => T.rtRect('.preview-slot, m-preview')), pg: await ev(() => T.rtRect('m-page')), card: await ev((c) => T.rtRect(c), card), L: (await ev(() => T.rtLayouts())).at(-1) })}`);
-        assert.ok(near(cardBox.left - pageArea.x, Math.round(pageArea.width * 0.08), 4), `8% beside it: ${cardBox.left - pageArea.x} of ${pageArea.width}`);
-        assert.ok(near(cardBox.top - pageArea.y, Math.round(pageArea.height * 0.07), 4), `7% above it: ${cardBox.top - pageArea.y} of ${pageArea.height}`);
+        // (A theme's own window may leave a little more or less of the page round it, never all of it covered.)
+        const beside = (cardBox.left - pageArea.x) / pageArea.width, over = (cardBox.top - pageArea.y) / pageArea.height;
+        if (['arcadia', 'default'].includes(id)) {
+          assert.ok(near(cardBox.left - pageArea.x, Math.round(pageArea.width * 0.08), 4), `8% beside it: ${cardBox.left - pageArea.x} of ${pageArea.width}`);
+          assert.ok(near(cardBox.top - pageArea.y, Math.round(pageArea.height * 0.07), 4), `7% above it: ${cardBox.top - pageArea.y} of ${pageArea.height}`);
+        } else assert.ok(beside >= 0.05 && beside <= 0.12 && over >= 0.04 && over <= 0.12, `some of the page round it: ${JSON.stringify({ beside, over })}`);
         assert.ok(r.width >= 420 && r.height >= 320 - 60, `at least 420 wide: ${JSON.stringify(r)}`);
-        assert.ok(barBox.bottom <= r.y + 1 && barBox.height >= 40 && barBox.height <= 60, `the bar above the card's page: ${JSON.stringify({ barBox, r })}`);
+        // Its lower corners: as round as the card draws them where its page ends at the card's own (Margin.app fills them there).
+        const [round, edge, seen] = await ev((c) => ['border-bottom-left-radius', 'border-bottom-width', 'overflow-x'].map((n) => T.rtComputed(c, n)), card);
+        const flush = near(r.y + r.height + parseFloat(edge!), cardBox.bottom, 1.5) && seen !== 'visible';
+        if (flush) assert.ok(near(r.radius, parseFloat(round!) - parseFloat(edge!), 0.6), `as round as its card: ${JSON.stringify({ r, round, edge })}`);
+        assert.ok(barBox.bottom <= r.y + 1 && barBox.height >= 40 && barBox.height <= ((id as string) === 'beos' ? 82 : 60), `the bar above the card's page: ${JSON.stringify({ barBox, r })}`);
         // The card window's own full-screen toolbar window rests just above its page (Safari's, 52 pt; on the real screen
         // 2026-11-21 it showed through the dim above a 44 pt bar): the bar covers those 52 pt across the page's width,
         // opaque, so nothing of it is seen (nor hovered: the bar takes the pointer).
         assert.ok(barBox.top <= r.y - 52 + 1 && barBox.bottom >= r.y - 1 && barBox.left <= r.x + 1 && barBox.right >= r.x + r.width - 1,
           `the bar covers the 52 pt above the card's page: ${JSON.stringify({ barBox, r })}`);
-        // (The bar's own fill, else the card's under it: Margin's default card is filled, its bar clear.)
-        const ownFill = (await ev((s) => T.rtComputed(s, 'background-color'), bar))!;
+        // (The bar's own fill, else the card's under it: Margin's default card is filled, its bar clear. BeOS's is its tools' line, as high as that; its tab over it stands free.)
+        const ownFill = (await ev((s) => T.rtComputed(s, 'background-color'), (id as string) === 'beos' ? '.preview-bar .b-line' : bar))!;
+        if ((id as string) === 'beos') assert.ok((await ev(() => T.rtRect('.preview-bar .b-line')))!.top <= r.y - 52 + 1, 'its line of tools over all of the 52');
         const barFill = ownFill === 'rgba(0, 0, 0, 0)' ? (await ev((s) => T.rtComputed(s, 'background-color'), card))! : ownFill;
         // (rgb(r, g, b), rgba(r, g, b, a) or color(space r g b / a): no alpha, or 1.)
         const alpha = /^rgba\([^)]*,\s*([\d.]+)\)$/.exec(barFill)?.[1] ?? /\/\s*([\d.]+)\)$/.exec(barFill)?.[1];
@@ -110,24 +122,43 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtFrames(2));
         assert.equal((await ev(() => T.rtPeekVm()))!.ready, true);
         // (Its cover clears in a short crossfade once the window's there: 100 ms, declared; then clear.)
-        assert.match(String(await ev(() => T.rtComputed('m-preview-page', 'transition-duration'))), /^0\.1s/);
+        // (Macintosh's and MS-DOS's go in one frame: nothing of theirs is drawn part of the way.)
+        // (Arcadia's 100 ms; another theme's as its system closes a window, or at once: never longer than the closing card stays, 150 ms.)
+        const fade = String(await ev(() => T.rtComputed('m-preview-page', 'transition-duration')));
+        assert.ok(id === 'arcadia' ? /^0\.1s/.test(fade) : parseFloat(fade) <= 0.15, `the cover's fade: ${fade}`);
         await page.waitForFunction(() => T.rtComputed('m-preview-page', 'background-color') === 'rgba(0, 0, 0, 0)', undefined, { timeout: scaled(2000) }).catch(() => {});
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'clear: the card\'s window shows through');
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'pointer-events')), 'none', 'never the theme\'s: a click there is the page\'s');
-        assert.equal(await ev((s) => T.rtComputed(s, 'pointer-events'), bar), 'auto', 'the bar takes the pointer');
+        assert.equal(await ev((s) => T.rtComputed(s, 'pointer-events'), (id as string) === 'beos' ? '.preview-bar .b-line' : bar), 'auto', 'the bar takes the pointer');
+        // What Margin draws in the page area is cut away under the card's page, as round as the card is there: cut square, whatever
+        // lies under it showed as a light speck beside the card's lower corners.
+        // (As the page's own corners are, said above: inside a frame, as Windows 7's, they are square and the frame's alone are round.)
+        assert.deepEqual(await ev((radius) => {
+          const area = document.querySelector('m-page')!, at = area.getBoundingClientRect(), its = document.querySelector('m-preview-page')!.getBoundingClientRect();
+          const path = new Path2D(/"(.*)"/.exec(getComputedStyle(area).clipPath)![1]), draw = document.createElement('canvas').getContext('2d')!;
+          const there = (x: number, y: number) => draw.isPointInPath(path, x - at.left, y - at.top, 'evenodd');
+          return { middle: there(its.left + its.width / 2, its.top + its.height / 2), corners: [its.left + 0.6, its.right - 0.6].map((x) => there(x, its.bottom - 0.6)), inside: [its.left + radius + 1, its.right - radius - 1].map((x) => there(x, its.bottom - 0.6)), round: radius > 2.1 };
+        }, (await ev(() => T.rtPeekPage()))!.radius).then(({ round, corners, ...at }) => ({ ...at, corners: corners.every((c) => c === round) })), { middle: false, inside: [false, false], corners: true });
         // The page area around the card: dimmed (main shows through, darker), the dim never taking the pointer now.
         if (id !== 'default') {
           const dim = await ev(() => T.rtComputed('.preview-dim', 'box-shadow'));
-          assert.match(dim ?? '', /(rgba?|color)\(.*\b\d{3,}px/, `the dim: ${dim}`);
+          // (Macintosh has no gray and no veil: the page's own title bar goes plain instead; BeOS's yellow tab goes gray, NeXTSTEP's black bar.)
+          if (String(id) === 'macintosh') assert.deepEqual([dim, await ev(() => T.rtCount('.lid-bar.behind'))], [null, 1]);
+          else if (['beos', 'nextstep'].includes(id)) assert.equal(dim, null, 'BeOS and NeXTSTEP dim nothing');
+          else assert.match(dim ?? '', /(rgba?|color)\(.*\b\d{3,}px/, `the dim: ${dim}`);
           assert.equal(await ev(() => T.rtComputed('.preview-backdrop > button', 'pointer-events')), 'none', 'the scrim never the pointer\'s once the window is in place');
         }
         const sizeAgain = (await ev(() => T.rtPeekPage()))!;
         assert.deepEqual([sizeAgain.x, sizeAgain.y, sizeAgain.width, sizeAgain.height], [r.x, r.y, r.width, r.height], 'the same place, ready or not');
 
-        // The open's motion: 150 ms, a scale and a fade (compositor only).
+        // The open's motion: 150 ms, a scale and a fade (compositor only); a theme's own way as its system opens a window,
+        // Windows 11's in 167 ms (only a card on its way out has to be done in 150: it's gone then).
+        // (MS-DOS's and NeXTSTEP's are there at once; MS-DOS's is gone at once too: a text screen draws its boxes whole.)
+        const atOnce = ['dos', 'nextstep'].includes(id);
         const anim = await ev((s) => [T.rtComputed(s, 'animation-name'), T.rtComputed(s, 'animation-duration')], card);
-        assert.match(String(anim[0]), /preview-in$/, `the card comes in: ${anim[0]}`);
-        assert.equal(anim[1], '0.15s');
+        assert.match(String(anim[0]), ['arcadia', 'default'].includes(id) ? /preview-in$/ : atOnce ? /^none$/ : /^(?!none)[\w-]+$/, `the card comes in: ${anim[0]}`);
+        const lasts = parseFloat(String(anim[1]));
+        assert.ok(['arcadia', 'default'].includes(id) ? lasts === 0.15 : atOnce || lasts > 0 && lasts <= 0.2, `its open lasts ${anim[1]}`);
 
         // Its buttons, really pressed (once its open's motion is over: never a scaled button's place).
         const press = async (sel: string) => { await settled(); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };
@@ -169,9 +200,17 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtFrames(2));
         const closed = await pressToDismiss('preview.close');
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
-        assert.match(closed.animation, /preview-out$/);
+        assert.match(closed.animation, ['arcadia', 'default'].includes(id) ? /preview-out$/ : String(id) === 'dos' ? /^none$/ : /^(?!none)[\w-]+$/, 'the card goes in a motion of its own');
         assert.ok(closed.cover && closed.cover !== 'rgba(0, 0, 0, 0)', 'covered as it goes');
         await gone('closed: gone');
+        // Over a page that said its colour, that colour covers it (a dark page isn't a light sheet as it goes); another
+        // site's word, or the last card's, never does.
+        for (const [words, want] of [[[['https://docs.example.org/other', '#101214']], 'rgb(16, 18, 20)'], [[], closed.cover], [[['https://news.example.org/', '#101214'], ['https://docs.example.org/', 'red']], closed.cover]] as const) {
+          await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
+          await ev((words) => { for (const [url, color] of words) (window as any).__rt.runtime.card.color(url, color); }, words as unknown as [string, string][]);
+          assert.equal((await pressToDismiss('preview.close')).cover, want, JSON.stringify(words));
+          await gone('closed: gone');
+        }
         // The app closing it (its null): the same, nothing asked of the app.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
         const asked = (await ev(() => T.rtPerformedFull())).length;
@@ -244,7 +283,7 @@ for (const [name, engine] of ENGINES) {
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
         await ev(() => T.rtFrames(2));
-        assert.match(String(await ev((s) => T.rtComputed(s, 'animation-name'), card)), /preview-fade-in$/, 'Reduce Motion: no scale');
+        assert.ok(await ev(fadesOnly, card), 'Reduce Motion: no scale');
         assert.equal(await ev((s) => T.rtVisible(s), bar), true, 'dark: the bar drawn');
         assert.deepEqual(errors, []);
         assert.deepEqual(await ev(() => T.rtWarnings()), []);
@@ -349,7 +388,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual([held.left, held.top, held.width, held.height], [rest.left, rest.top, rest.width, rest.height], 'held in its place while its window is there');
         if (id === 'default') {
           assert.notEqual(await ev(() => getComputedStyle(document.querySelector('m-preview[m-default]')!, '::before').content), 'none', 'the page area dimmed whole');
-        } else {
+        } else if (!['macintosh', 'beos', 'nextstep'].includes(id)) { // (they dim nothing: above)
           assert.deepEqual(await ev(() => [T.rtComputed('.preview-dim', 'left'), T.rtComputed('.preview-dim', 'box-shadow')]), ['0px', 'none'], 'the page area dimmed whole');
         }
         // ...then, the app's word that its window is gone, into the link and gone.
@@ -403,7 +442,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await ev(() => T.rtPeekMorph()), { morphing: false, grown: 3 });
         await ev(() => T.rtFrames(2));
         assert.ok(await ev((c) => document.querySelector(c)!.getAnimations().every((a) => (a.effect as KeyframeEffect).getKeyframes().length <= 5), card), 'no grow');
-        assert.match(String(await ev((c) => T.rtComputed(c, 'animation-name'), card)), /preview-fade-in$/);
+        assert.ok(await ev(fadesOnly, card), 'a fade at the most');
         assert.deepEqual(errors, []);
         assert.deepEqual(await ev(() => T.rtWarnings()), []);
       } finally {
@@ -413,3 +452,108 @@ for (const [name, engine] of ENGINES) {
   }
 }
 
+// Where the app draws over the card's own title bar (`bareCards`: Margin.app on the Mac), Arcadia's card has no bar,
+// its three round buttons beside it, over the page's own toolbar too, and the sidebar's address and buttons its page's.
+for (const [name, engine] of ENGINES) {
+  for (const [id, dir] of themesInScope([['arcadia', ARCADIA]] as const)) {
+    for (const toolbar of [true, false]) {
+      // (A theme may keep its card's own bar there: a window of its system's, title and all. It says so in left-out.json.)
+      const barred = !themeForPage(dir).html.includes('preview.bare');
+      test(`${id}: the preview card without a bar, the page's toolbar ${toolbar ? 'on' : 'off'}, in ${name}`, { skip: absent(engine) || (barred && 'its card keeps its bar') }, async () => {
+        const browser = await engine.launch({ headless: true });
+        try {
+          const context = await browser.newContext({ viewport: { width: W, height: H } });
+          const page = await context.newPage();
+          const errors: string[] = [];
+          page.on('pageerror', (e) => errors.push(e.message));
+          await context.route('**/*', (route) => route.abort());
+          await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+          await page.addScriptTag({ content: script });
+          const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
+          assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
+          await ev((pageToolbar) => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'fullscreen', closed: false, appWindow: true, hosted: true,
+            settings: { pageToolbar }, platform: { browser: 'safari', os: 'mac', app: true, features: { bareCards: true, pageToolbar: true } } }), toolbar);
+          await page.waitForFunction(() => T.rtLayouts().length > 0);
+          const URL_ = 'https://docs.example.org/guide', from = [140, 420, 160, 24];
+          const area = (await ev(() => T.rtRect('m-page')))!; // (the toolbar with it)
+          const clip = () => ev(() => T.rtComputed('m-page', 'clip-path'));
+          const own = (await ev(() => T.rtText('.address .host')))[0];
+
+          // Out of its link: the toolbar dimmed with the page, and nothing cut out of it while the card isn't over it.
+          const grows = await ev(async ({ u, f }) => {
+            T.rtCard({ url: u, title: 'The Guide', loading: true, from: f, growing: true });
+            await T.rtFrames(1);
+            return { morphing: T.rtPeekMorph().morphing, clip: T.rtComputed('m-page', 'clip-path'), dim: T.rtRect('.preview-dim'), tools: T.rtComputed('.preview-tools', 'opacity') };
+          }, { u: URL_, f: from });
+          assert.deepEqual([grows.morphing, grows.clip], [true, 'none']);
+          // (Macintosh, BeOS and NeXTSTEP dim nothing: above.)
+          if (!['macintosh', 'beos', 'nextstep'].includes(id)) assert.ok(Math.abs(grows.dim!.top - area.top) < 1 && Math.abs(grows.dim!.bottom - area.bottom) < 1, `the whole of it dimmed: ${JSON.stringify({ dim: grows.dim, area })}`);
+          await page.waitForFunction(() => T.rtPeekMorph().grown > 0 && !T.rtPeekMorph().morphing, undefined, { timeout: scaled(3000) });
+          await ev(({ u, f }) => T.rtCard({ url: u, title: 'The Guide', loading: false, from: f }), { u: URL_, f: from });
+          await ev(() => T.rtFrames(2));
+
+          // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it. (Omarchy's,
+          // Mac OS 9's, Ubuntu's, MS-DOS's, NeXTSTEP's and Transit Map's are windows of their own: their bar stands over the page there too, with the three buttons in it.)
+          const card = (await ev(() => T.rtRect('.preview-card')))!, r = (await ev(() => T.rtPeekPage()))!;
+          const bar = ['omarchy', 'platinum', 'ubuntu', 'dos', 'nextstep', 'crowd'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
+          assert.equal(await ev(() => T.rtCount('.preview-bar')), bar ? 1 : 0, 'no bar');
+          if (!bar) {
+            assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);
+            assert.ok(Math.abs(card.width / area.width - 0.81) < 0.01, `${card.width} of ${area.width}`);
+          }
+          // (MS-DOS's has its frame round it: a column of its screen at each side, the last line under it.)
+          const [side, foot] = String(id) === 'dos' ? [9, 15] : [0, 0];
+          assert.deepEqual([r.x, r.y, r.width, r.height], [card.left + side, card.top + bar, card.width - 2 * side, card.height - bar - foot]);
+          // (What the app may keep of its window's title bar above it: Margin's own there, the toolbar and the frame.)
+          assert.equal(r.above, bar || (toolbar ? Math.min(24, card.top) : 0));
+          assert.equal(r.radius, await ev(() => parseFloat(T.rtComputed('.preview-card', 'border-top-left-radius')!)), 'its corners said');
+          if (id === 'arcadia') assert.ok(r.radius >= 6, `its corners: ${r.radius}`); // (a look has its own, square ones too)
+          assert.match(String(await clip()), /^path\(/, 'the page cut under it');
+          const its = (action: 'close' | 'expand') => page.locator(bar ? { close: '.preview-close', expand: String(id) === 'ubuntu' ? '.preview-open' : '.preview-btn.primary' }[action] : '.preview-round').nth(bar || action === 'close' ? 0 : 1);
+          // Its buttons beside it, each by its name.
+          if (bar) assert.ok(await page.locator('.preview-bar [aria-label="Open in Split View"]').isVisible(), 'and its split, in the bar');
+          else {
+            const labels = await ev(() => [...document.querySelectorAll('.preview-round')].map((b) => b.getAttribute('aria-label')));
+            assert.ok(labels.length === 3 && labels[0] === 'Close' && /^Open in /.test(labels[1]!) && labels[2] === 'Open in Split View', JSON.stringify(labels));
+            const rounds = await ev(() => [0, 1, 2].map((i) => T.rtRect('.preview-round', i)!));
+            const apart = [rounds[1].top - rounds[0].top, rounds[2].top - rounds[1].top];
+            if (id === 'arcadia') {
+              for (const b of rounds) assert.deepEqual([Math.round(b.width), Math.round(b.height), Math.round(b.left - card.right)], [34, 34, 13]);
+              assert.deepEqual(apart, [43, 43]);
+            } else { // (its system's own size and gap: big enough to press, one above the other in an even column)
+              for (const b of rounds) assert.ok(b.width >= 24 && b.height >= 24 && b.width <= 48 && b.left - card.right >= 4 && b.left - card.right <= 24, JSON.stringify({ b, card }));
+              assert.ok(Math.abs(apart[0] - apart[1]) < 0.6 && apart[0] >= rounds[0].height - 1, JSON.stringify(apart));
+            }
+            assert.ok(rounds[2].right < area.right, 'inside the page card');
+          }
+
+          // The address its page's, and what goes with it; its own again once it's closed.
+          if (!toolbar) {
+            assert.equal((await ev(() => T.rtText('.address .host')))[0], String(id) === 'plasma' ? 'docs.example.orgguide' : 'docs.example.org'); // (Dolphin's way of writing it: a crumb for each part.)
+            await page.click('[aria-label="Reload"]');
+            assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.reload');
+          }
+          // Expand's right-click: the other spaces, its split and its address.
+          await its('expand').click({ button: 'right' });
+          await page.waitForFunction(() => T.rtCount('m-menu [role^="menuitem"]') > 0, undefined, { timeout: scaled(2000) });
+          const items = await ev(() => T.rtText('m-menu [role^="menuitem"]'));
+          assert.ok(items.includes('Copy URL') && items.includes('Open in Split View') && items.some((t) => t.includes('Open in ') && t !== 'Open in Split View'), JSON.stringify(items));
+          await page.keyboard.press('Escape');
+          await page.waitForFunction(() => T.rtCount('m-menu [role^="menuitem"]') === 0, undefined, { timeout: scaled(2000) });
+
+          // A press on the toolbar round it closes it, as one on the page round it does (the app's to hear, there).
+          if (toolbar) await page.mouse.click(area.left + 40, area.top + 14); else await its('close').click();
+          assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
+          assert.equal(await clip(), 'none', 'nothing cut as it goes');
+          await ev(() => T.rtCard(null, { gone: true }));
+          await page.waitForFunction(() => T.rtCount('.preview-backdrop') === 0, undefined, { timeout: scaled(3000) });
+          assert.equal((await ev(() => T.rtText('.address .host')))[0], own);
+          assert.deepEqual(errors, []);
+          assert.deepEqual(await ev(() => T.rtWarnings()), []);
+        } finally {
+          await browser.close();
+        }
+      });
+    }
+  }
+}

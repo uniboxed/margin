@@ -1,0 +1,51 @@
+/* The bubble: beside the dock, at its space's icon where the engine can tell (anchor), else at the list's head. */
+.ubuntu .margin-sidebar .chip.active > .chip-face { anchor-name: --ubuntu-space; }
+.ubuntu .editor { box-sizing: border-box; display: flex; flex-direction: column; padding: 16px; border-radius: 16px; background: var(--k-surface); color: var(--k-fg); font: 473 14px/20px var(--k-font); }
+.ubuntu .margin-sidebar .editor { position: absolute; z-index: 6; left: 4px; top: 4px; width: min(344px, 100vw - var(--u-dock) - 24px); box-shadow: var(--k-shadow); }
+.arcadia.ubuntu[data-side="right"] .margin-sidebar .editor { left: auto; right: 4px; }
+.ubuntu .margin-sidebar .editor::before { content: ""; position: absolute; left: -7px; top: 24px; width: 8px; height: 16px; background: var(--k-surface); clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.arcadia.ubuntu[data-side="right"] .margin-sidebar .editor::before { left: auto; right: -7px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+@supports (anchor-name: --a) {
+  .ubuntu .margin-sidebar:not(.m-swiping, .m-settling) .editor { position: fixed; left: calc(var(--u-dock) + 14px); top: clamp(var(--k-strip) + 10px, anchor(--ubuntu-space center, 0px) - 40px, 100vh - 330px); }
+  .arcadia.ubuntu[data-side="right"] .margin-sidebar:not(.m-swiping, .m-settling) .editor { left: auto; right: calc(var(--u-dock) + 14px); }
+  .ubuntu .margin-sidebar:not(.m-swiping, .m-settling) .editor::before { position: fixed; left: calc(var(--u-dock) + 7px); top: max(var(--k-strip) + 22px, anchor(--ubuntu-space center, 0px) - 8px); }
+  .arcadia.ubuntu[data-side="right"] .margin-sidebar:not(.m-swiping, .m-settling) .editor::before { left: auto; right: calc(var(--u-dock) + 7px); }
+}
+.ubuntu .lib-card .editor-slot:not(:empty) { flex: none; padding: 0; }
+.ubuntu .lib-card .editor { padding: 12px 10px; border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); }
+.ubuntu .editor .row { display: flex; align-items: center; gap: 8px; }
+.ubuntu .editor input { box-sizing: border-box; min-width: 0; height: 34px; padding: 0 9px; border: 0; border-radius: 6px; outline: none; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--u-rule); color: var(--u-strong); font: inherit; }
+.ubuntu .editor input:focus { box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .editor .name { flex: 1; }
+.ubuntu .editor .name::selection { background: color-mix(in srgb, var(--u-orange) 30%, transparent); color: var(--u-strong); }
+.ubuntu .editor .emoji { flex: none; width: 44px; padding: 0; text-align: center; font-size: 16px; cursor: default; caret-color: transparent; }
+.ubuntu .editor .emoji::selection { background: transparent; }
+.ubuntu .editor .emoji:hover { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-field); }
+.ubuntu .editor input::placeholder { color: var(--k-muted); }
+.ubuntu .editor-word { margin: 14px 0 9px; color: var(--u-strong); font-size: 13px; font-weight: 700; }
+.ubuntu .editor .swatches { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 4px; }
+.arcadia.ubuntu .margin-sidebar .editor .swatch { flex-basis: 24px; }
+.arcadia.ubuntu .margin-sidebar .editor .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--chip-color); }
+.ubuntu .choices { margin: 16px 0; border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); overflow: clip; }
+.ubuntu .choices:empty { display: none; }
+.ubuntu .theme-choice { box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 10px 0 14px; text-align: left; }
+.ubuntu .theme-choice > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.ubuntu .theme-choice > svg.k-i { flex: none; width: 16px; height: 16px; color: var(--k-muted); }
+.ubuntu .theme-choice + .theme-choice { border-top: 1px solid var(--u-card-line); }
+.ubuntu .theme-choice:hover { background: var(--k-hover); }
+.ubuntu .theme-choice:active { background: var(--k-press); }
+.ubuntu .editor .actions { flex-wrap: wrap; justify-content: flex-end; }
+.ubuntu .editor .actions .spacer { flex: 1; }
+.ubuntu .editor .actions button { height: 34px; padding: 0 16px; border-radius: 6px; background: var(--k-hover); color: var(--u-strong); font-weight: 600; }
+.ubuntu .lib-card .editor .actions button { padding: 0 11px; }
+.ubuntu .editor .actions button:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .editor .actions button:active { background: color-mix(in srgb, var(--k-fg) 30%, transparent); }
+.ubuntu .editor .actions .delete { margin-left: -6px; padding: 0 12px; background: none; color: var(--u-danger); }
+.ubuntu .editor .actions .delete:enabled:hover, .ubuntu .editor .actions .delete.confirming { background: color-mix(in srgb, var(--u-danger) 14%, transparent); }
+.ubuntu .editor .actions .delete:disabled { opacity: .4; }
+.ubuntu .editor .actions .primary { background: var(--u-go); color: #ffffff; }
+.ubuntu .editor .actions .primary:hover { background: color-mix(in srgb, var(--u-go) 90%, #000000); }
+.ubuntu .editor .actions .primary:active { background: color-mix(in srgb, var(--u-go) 80%, #000000); }
+.ubuntu .editor button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 1px; }
+.ubuntu .editor .theme-choice:focus-visible { outline-offset: -3px; border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .margin-sidebar .editor { animation: ubuntu-show 150ms ease-out; } }

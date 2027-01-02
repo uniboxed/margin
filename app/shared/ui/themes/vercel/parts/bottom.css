@@ -1,0 +1,21 @@
+/* The foot: a cell of the grid. The Library with its name; Settings and + as signs. */
+.vercel .margin-sidebar > .bar { container: foot / inline-size; position: relative; flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 48px; margin: 0 calc(-1 * var(--pad)); padding: 0 8px; box-shadow: inset 0 1px 0 var(--rule); }
+.vercel .v-fill { flex: 1; }
+.arcadia.vercel .margin-sidebar .bar .archive { display: flex; align-items: center; gap: 10px; width: auto; height: 32px; padding: 0 8px; font-size: 14px; line-height: 20px; }
+.vercel .bar .archive > * { pointer-events: none; }
+.arcadia.vercel .margin-sidebar .bar .archive .archive-icon.k-i { flex: none; opacity: 1; transform: none; }
+/* At the narrow end the Library keeps its sign and gives the buttons the room its name took. */
+@container foot (max-width: 180px) {
+  .vercel .bar:has(.ask) .v-name { display: none; }
+}
+@container foot (max-width: 150px) {
+  .vercel .bar .v-name { display: none; }
+}
+/* (With the bar over the page, + is the button at its end.) */
+.arcadia.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .bar .add { display: none; }
+@media (max-width: 640px) { .arcadia.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .bar .add { display: grid; } }
+.vercel .receiving { position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; overflow: hidden; border-radius: 1px; background: var(--rule); }
+.vercel .receiving::before { content: ""; position: absolute; inset: 0; background: var(--ring); transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
+.vercel .receiving.unsure::before { transform: scaleX(.3); animation: vercel-unsure 1.4s linear infinite; }
+@keyframes vercel-unsure { from { translate: -30% 0; } to { translate: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .vercel .receiving.unsure::before { animation: none; } }

@@ -1,0 +1,13 @@
+/* A plain box in the page's corner, under its title bar and Margin's toolbar: a line round it, a shadow of two points, its words, its buttons, a box to close it. */
+.macintosh .notice { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); z-index: 3; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; gap: 12px 10px; width: round(down, min(300px, 100vw - 24px), 2px); padding: 12px 12px 12px 14px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 2px 2px 0 var(--blk); font: 400 16px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; }
+.macintosh .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px 14px; padding: 0 2px 2px 1px; }
+.macintosh .notice .mb:focus-visible::after { content: ""; position: absolute; inset: -4px; background: var(--blk); clip-path: var(--ring); pointer-events: none; }
+.macintosh .notice .mb:focus-visible { outline: 0; }
+.macintosh .notice .notice-close { align-self: start; width: 19px; height: 19px; margin: -4px -4px 0 0; padding: 4px; border: 0; border-radius: 0; background: none; color: var(--blk); }
+.macintosh .notice .notice-close svg { display: block; width: 11px; height: 11px; }
+.macintosh .notice .notice-close > .pr, .macintosh .notice .notice-close:active > .up { display: none; }
+.macintosh .notice .notice-close:active > .pr { display: block; }
+.macintosh .notice .notice-close:hover > .up { box-shadow: inset 0 0 0 2px var(--blk); }
+.macintosh .notice .notice-close:focus-visible { outline: 1px dotted currentColor; outline-offset: -1px; }
+.macintosh[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+.macintosh[m-sidebar-fixed] .notice { top: 56px; }

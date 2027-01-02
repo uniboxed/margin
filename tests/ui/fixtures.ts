@@ -65,3 +65,26 @@ export function smallState() {
 }
 
 export { icon };
+
+/** A private page's row as Margin.app's core says it (docs/PROTOCOL.md "Private windows"), `n` its number there. */
+export const privatePage = (n: number, url: string, title: string, extra: Record<string, unknown> = {}) => ({
+  id: `private-${n}`, name: title || new URL(url).host, browser: 'Safari', app: 'com.apple.Safari', spaceId: 'private', active: false, private: true, bare: true,
+  url, title, back: false, forward: false, ...extra,
+});
+/** The browser's own whole private window as one row (Margin isn't allowed in private windows there). */
+export const privateWhole = (n: number, extra: Record<string, unknown> = {}) =>
+  ({ id: `private-${n}`, name: 'Private Window', browser: 'Safari', app: 'com.apple.Safari', spaceId: 'private', active: false, private: true, bare: false, ...extra });
+
+/** A private window's state (⇧⌘N): one space and nothing of the library, its pages and what's said of it. */
+export function privateWindowState({ windowId = W, rows = [], access = true, commands = [], theme = 'arcadia', settings = {}, more = {} }: {
+  windowId?: number, rows?: Record<string, unknown>[], access?: boolean | null, commands?: unknown[], theme?: string,
+  settings?: Record<string, unknown>, more?: Record<string, unknown>,
+} = {}) {
+  return {
+    spaces: [{ id: 'private', name: 'Private', emoji: '', color: '', order: 0, theme }],
+    activeSpaceByWindow: { [windowId]: 'private' },
+    tabs: {}, tabSpace: {}, pins: [], favorites: [], folders: [], splits: [], archive: [],
+    settings: { sidebarPinnedOpen: true, theme, themes: {}, ...settings },
+    private: rows, privateWindow: { access, browser: 'Safari', ...more }, commands: { item: null, row: null, list: commands },
+  };
+}

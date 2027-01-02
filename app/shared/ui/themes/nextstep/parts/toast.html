@@ -1,0 +1,4 @@
+<!-- A toast: a small panel with a light gray bar (it never takes the keys), its words, its answer as a button. -->
+<template m-part="toast">
+  <div class="toast-pill" role="status" aria-live="polite"><span class="nx-tbar" aria-hidden="true"></span><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action" m-action="toast.run">{{toast.action}}</button></m-if></div>
+</template>

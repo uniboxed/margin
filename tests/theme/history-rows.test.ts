@@ -1,4 +1,4 @@
-// Margin's own history in the command bar (docs/ARC-COMMAND-BAR.md Part 3 step 7, margin-core library/history.rs), in
+// Margin's own history in the command bar (docs/COMMAND-BAR.md §7, margin-core library/history.rs), in
 // every built-in theme, in Playwright's WebKit and Chromium (headless), light and dark: what's typed is asked of the
 // host (Margin.app's core answers with its best pages: here, the state's `history` set by hand); a history row draws
 // its title, its address after it and "History"; its ✕ ("Delete Suggestion") shows on the selected or hovered row only,
@@ -11,7 +11,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -20,10 +20,7 @@ declare const T: Harness;
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = themesInScope([
   ['arcadia', ARCADIA, []],
-  ['liquid-glass', GLASS, []],
-  ['material', MATERIAL, ['Google Sans Flex']],
-  ['neubrutalism', NEO, ['Archivo Black', 'Space Grotesk']],
-  ['pixel', PIXEL, ['Press Start 2P', 'Pixelify Sans']],
+  ['my-theme', EXAMPLE, ['Press Start 2P', 'Pixelify Sans']],
 ] as const);
 const script = harnessScript();
 const SHOTS = process.env.MARGIN_SHOTS ?? '';
@@ -67,7 +64,7 @@ for (const [engineName, engine] of ENGINES) {
                 text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
                 selected: el.getAttribute('aria-selected') === 'true' || el.classList.contains('on'),
                 x: x && box && cs ? {
-                  shown: cs.visibility === 'visible' && Number(cs.opacity) > 0.5,
+                  shown: box.width > 0 && cs.visibility === 'visible' && Number(cs.opacity) > 0.5,
                   w: box.width, h: box.height,
                   inRow: box.left >= row.left && box.right <= row.right + 0.5 && box.top >= row.top - 0.5 && box.bottom <= row.bottom + 0.5,
                   color: cs.color, bg: cs.backgroundColor, shadow: cs.boxShadow,
@@ -93,7 +90,7 @@ for (const [engineName, engine] of ENGINES) {
             assert.equal(top.selected, true, 'often visited, its title typed from its start: the top hit');
             assert.match(top.text, /Rust Programming Language/);
             assert.match(top.text, /History/i, 'says where it\'s from');
-            if (id !== 'neubrutalism' && id !== 'pixel') assert.match(top.text, /rust-lang\.org/, 'its address after its title');
+            if (id !== 'my-theme') assert.match(top.text, /rust-lang\.org/, 'its address after its title');
             const untitled = rows.find((r) => r.id === 'history:00000000000000a3')!;
             assert.match(untitled.text, /crates\.io/, 'no title: its address');
             assert.ok(top.x, 'a ✕ in the row');

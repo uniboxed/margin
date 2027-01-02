@@ -26,6 +26,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::browsers;
 use crate::chunks::{ChunkAssembler, Outcome};
 use crate::json::Object;
 use crate::link::{Action, ConnId, Level, LinkError, Timing};
@@ -106,6 +107,10 @@ pub enum HubOut {
     Up {
         conn: ConnId,
         hello: Hello,
+    },
+    /// A copy too new for this app, by its link's version: no link comes of it ([`Action::Newer`]).
+    Newer {
+        browser: String,
     },
     /// A snapshot, a delta or a window list, applied to the link's mirror (or not: [`StateApplied::outcome`]).
     State {
@@ -424,7 +429,8 @@ impl LinkHub {
                 Out::End { conn } => out.push(HubOut::End { which: Which::Tcp, conn }),
                 Out::Dispatch { to, name, info, n } if to.is_safari() => out.push(HubOut::Safari { name, info, n }),
                 Out::Dispatch { to, name, info, n } => {
-                    let (relays, sent) = self.relays.dispatch(&name, &info, to.pid);
+                    // (Its clock is `relay_bytes`'s, the wall's: a link kept for a hello to come is timed by both.)
+                    let (relays, sent) = self.relays.dispatch(&name, &info, to.pid, now + self.wall);
                     self.relay_outs(relays, now, out);
                     let why = (!sent).then(|| format!("no relay of {} (pid {})", to.browser, to.pid));
                     let said = self.link.dispatched(&name, n, why.as_deref());
@@ -492,6 +498,7 @@ impl LinkHub {
                 out.push(HubOut::Down { conn, key, why });
             }
             Action::Answer { conn, id, answer, .. } => out.push(HubOut::Answer { conn, id, answer }),
+            Action::Newer { browser } => out.push(HubOut::Newer { browser }),
             Action::Log { level, text } => out.push(HubOut::Log { level, text }),
             // (The socket link writes these itself.)
             Action::Send { .. } | Action::Close { .. } => {}
@@ -504,7 +511,7 @@ impl LinkHub {
 /// process, or a hello not as its relay said). `heard`: whether a connector named that pid. Safari's copies find the
 /// app through its extension handler, never a connector: never said. Shell.swift's `unheardPid`, word for word.
 pub fn unheard_pid(key: &str, hello: &Hello, heard: impl Fn(u32) -> bool) -> Option<String> {
-    if hello.browser == "safari" {
+    if !browsers::by_connector(&hello.browser) {
         return None;
     }
     let pid = hello.pid.and_then(|p| u32::try_from(p).ok()).filter(|p| *p > 0)?;
@@ -527,12 +534,15 @@ mod tests {
             profile: "p".into(),
             browser: browser.into(),
             ext: None,
+            build: None,
             owner: true,
             instance_id: None,
             origin: None,
             since: None,
             pid,
             sockets_off: None,
+            private_access: None,
+            needs_app: None,
         };
         let said = unheard_pid("edge:p", &h("edge", Some(42)), |_| false).expect("said");
         assert!(said.contains("browser process 42") && said.starts_with("edge:p: "), "{said}");
@@ -750,6 +760,15 @@ mod tests {
         assert!(logged(&out, "wantLink: link handed to Edge (port 5555, #1)"));
         assert!(logged(&out, "link #1 reached the extension"));
         assert!(!out.iter().any(|o| matches!(o, HubOut::Safari { .. })), "never into Safari");
+        // Another of its browser's just after (its lasting port's, as Chrome starts): told the link too, by the wall's clock
+        // as this one was; one 4 s after isn't.
+        let hello = json!({"k":"relay","v":1,"version":"7","pid":42,"browser":"edge","waited":false});
+        for (conn, now, told) in [(8, 2.3, 2), (9, 6.0, 1)] {
+            h.relay_open(conn);
+            let said = texts(&h.relay_bytes(conn, &line(hello.clone()), now), Which::Relay, conn);
+            assert_eq!(said.len(), told, "{now}: {said:?}");
+            h.relay_ended(conn);
+        }
         // The relay gone: the next one has nowhere to go.
         h.relay_ended(7);
         assert!(h.relay_bytes(7, &line(json!({"msg":{"type":"ping"}})), 3.0).is_empty());

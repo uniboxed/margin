@@ -1,0 +1,23 @@
+{
+  "title": {
+    "[aria-expanded]": "Nothing in the switcher folds: the arrow is on the pinned tabs' label (parts/rows.css).",
+    "prefers-reduced-motion": "Nothing in the switcher moves."
+  },
+  "favorites": {
+    "[data-sidebar]": "Their box has the same place under the New Tab button wherever the sidebar is.",
+    "[m-bar-away]": "Their box has the same place under the New Tab button with the toolbar hidden."
+  },
+  "bottom": {
+    "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is a line in the text's color."
+  },
+  "library": {
+    "[aria-checked]": "The colors are the space's form's, wherever it's shown (parts/space-editor.css)."
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is a light grey, never the space's color, so its icon keeps its ink.",
+    ".disabled": "A row that can't be chosen is told by its aria-disabled."
+  },
+  "split": {
+    "prefers-reduced-motion": "The grip only changes its color, at once: nothing in a split moves."
+  }
+}

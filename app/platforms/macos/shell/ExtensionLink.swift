@@ -44,13 +44,24 @@ protocol ExtensionDispatch {
     func dispatch(_ name: String, _ info: JSONObject, done: @escaping @MainActor (String?) -> Void)
 }
 
-let marginExtensionIdentifier = "com.unibox.margin.Extension"
+nonisolated let marginExtensionIdentifier = "com.unibox.margin.Extension"
 let safariIdentifier = "com.apple.Safari"
 
-// When Safari started, if it's running.
+// When Safari started, if it's running. (LaunchServices often publishes no launchDate for an app with no Dock icon, as
+// the Safari Margin starts: its process's own start then, as HostSystem's `hostApp` reads it.)
+func launchDate(_ app: NSRunningApplication) -> Date? { app.launchDate ?? StartTrace.started(app.processIdentifier) }
 func safariRunningSince() -> Date? {
-    NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated }.compactMap(\.launchDate).min()
+    runningSafaris().compactMap(launchDate).min()
 }
+// The Safaris whose processes still run. (NSWorkspace's list lags an exit: the real Mac 2026-12-20, 16:15:07.820, the
+// Safari the last Margin left exited, still listed as running when the dispatch waiting for that exit looked, so its
+// message went to no Safari and SafariServices started a new one at 16:15:09.8, taken for the person's: every show
+// after an install failed "already open outside Margin". Its process asked, as HostSystem's `processRuns` asks it.)
+func runningSafaris() -> [NSRunningApplication] {
+    NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated && processLives($0.processIdentifier) }
+}
+// (EPERM: it runs, as another user's; ESRCH: gone.)
+func processLives(_ pid: pid_t) -> Bool { pid > 0 && (kill(pid, 0) == 0 || errno == EPERM) }
 
 // SFSafariApplication.dispatchMessage, as one JSON string (userInfo.e). Never
 // while Safari isn't running: it would open Safari. Refused here, `done` is
@@ -60,10 +71,76 @@ func safariRunningSince() -> Date? {
 // the running app), and for a few seconds after an install while the system
 // adds the extension again (BundleWatch, AppDelegate.swift).
 struct SafariDispatch: ExtensionDispatch {
+    // The last Margin's marker (HostMarker, Shell `hostMarkerURL`; nil in a harness): read for the Safari it asked to quit.
+    nonisolated(unsafe) static var lastMarker: URL?
+    // The Safari the last Margin asked to quit as it quit (its marker's `quitAsked`, that same launch), still running.
+    // A message dispatched to it as it exits reaches no Safari, and macOS starts a new one to take it: a regular Safari
+    // with its Dock icon that Margin then took for the person's, every start after an install or a quick relaunch saying
+    // "browser not prepared: Safari was opened outside Margin" (the real Mac 2026-12-18, 12:39–15:29: Margin started at
+    // 15:29:44.5, its appUp went to the Safari the last one had asked to quit, a new Safari started at 15:29:45).
+    // A Margin that didn't quit cleanly leaves its Safari in the marker unasked (an install's quit, 2026-12-18 22:22:
+    // its window a group member whose return was refused, so its app wasn't asked), and this launch's recovery quits it
+    // (HostEngine `recover`, every app of the marker still that launch). The recovery ran 0.1 s after the first message went,
+    // the Safari exited 0.4 s later, and the message started a new one: the person's to Margin, never quit with it.
+    // So a Safari of a gone Margin's marker counted as quitting, asked or not; this Margin's own marker only once asked.
+    // (Since 2026-12-28 the recovery takes it back, and asks it to quit only when that Margin ended soon after doing so
+    // itself: `HostMarker.isTakenBack`.)
+    // (Its launch read as `launchDate` reads it: the dockless Safari Margin starts had none from LaunchServices, so the
+    // first fix never matched it, the real Mac 2026-12-18 23:50:11.)
+    static func quittingSafari() -> NSRunningApplication? {
+        guard let url = lastMarker, let marker = HostMarker.read(url) else { return nil }
+        let writer = NSRunningApplication(processIdentifier: marker.pid)
+        let writerRuns = writer.map { !$0.isTerminated && $0.bundleIdentifier == Bundle.main.bundleIdentifier } ?? false
+        let running = runningSafaris()
+        guard let pid = quitting(marker, ownPid: getpid(), writerRuns: writerRuns,
+                                 running: running.map { ($0.processIdentifier, launchDate($0)?.timeIntervalSince1970) }) else { return nil }
+        return running.first { $0.processIdentifier == pid }
+    }
+    // Which running Safari (its pid, its launch) the marker's Margin is quitting or the recovery will quit; nil: none.
+    static func quitting(_ marker: HostMarker, ownPid: pid_t, writerRuns: Bool, now: Date = Date(), running: [(pid: pid_t, launchedAt: Double?)]) -> pid_t? {
+        let own = marker.pid == ownPid
+        if !own, writerRuns { return nil } // another Margin's, running: its apps are its own
+        let records = marker.apps.filter { $0.bundleId == safariIdentifier && $0.launchedAt != nil && ($0.quitAsked == true || !own && !marker.isTakenBack(now: now)) }
+        return running.first { app in
+            guard let started = app.launchedAt else { return false }
+            return records.contains { $0.pid == app.pid && HostExits.sameLaunch($0.launchedAt, started) }
+        }?.pid
+    }
+    static let quittingWait = 10.0
+    // Whether the launch's recovery runs (HostEngine `recover`, the shell's; nil in a harness): it may be quitting a
+    // Safari the last Margin started, the marker's rule its own, so a message waits for
+    // it first, `quittingWait` at most, then for that Safari's exit as above.
+    nonisolated(unsafe) static var recovering: (() -> Bool)?
+
     func dispatch(_ name: String, _ info: JSONObject, done: @escaping @MainActor (String?) -> Void) {
         guard safariRunningSince() != nil else { return done("Safari isn't running") }
         guard let json = jsonString(info) else { return done("not JSON") }
         Task {
+            if Self.recovering?() == true {
+                let t0 = Date()
+                while Self.recovering?() == true, Date().timeIntervalSince(t0) < Self.quittingWait {
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                }
+                if safariRunningSince() == nil {
+                    Diagnostics.note("\(name) not handed to Safari: the launch's recovery over \(Int(Date().timeIntervalSince(t0) * 1000)) ms on, no Safari running")
+                    return done("Safari isn't running")
+                }
+            }
+            // (That Safari's exit waited for first, `quittingWait` at most: gone, nothing dispatched, as when no Safari
+            // runs; still running (it didn't quit: unsaved work), dispatched to it as before.)
+            if let dying = Self.quittingSafari() {
+                let pid = dying.processIdentifier, t0 = Date()
+                while !dying.isTerminated, processLives(pid), Date().timeIntervalSince(t0) < Self.quittingWait {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+                let waited = Int(Date().timeIntervalSince(t0) * 1000)
+                if safariRunningSince() == nil {
+                    Diagnostics.note("\(name) not handed to Safari: the Safari the last Margin asked to quit (pid \(pid)) quit \(waited) ms on, no Safari running")
+                    return done("Safari isn't running")
+                }
+                let still = runningSafaris().map { "\($0.processIdentifier)" }.joined(separator: ", ")
+                Diagnostics.note("\(name) handed to Safari after \(waited) ms: the Safari the last Margin asked to quit (pid \(pid)), Safari running (pid \(still))")
+            }
             do {
                 try await SFSafariApplication.dispatchMessage(withName: name, toExtensionWithIdentifier: marginExtensionIdentifier, userInfo: ["e": json])
                 done(nil)
@@ -186,6 +263,9 @@ struct LinkNote {
     func write(_ info: JSONObject?) {
         guard let url else { return }
         guard let info, let data = try? JSONSerialization.data(withJSONObject: info) else {
+            // (Another Margin's by now, one started as this one quits: its own to remove.)
+            if let old = (try? Data(contentsOf: url)).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? JSONObject,
+               let pid = int(old["pid"]), pid != Int(ProcessInfo.processInfo.processIdentifier) { return }
             try? FileManager.default.removeItem(at: url)
             return
         }
@@ -215,8 +295,8 @@ final class SocketLink {
     weak var delegate: ExtensionLinkDelegate?
     private(set) var port: UInt16?
     let timing: Timing
-    // The Origins a copy may open the socket from (a Safari extension's; Chrome's and Edge's, through their relay).
-    var allowedOrigins = ["safari-web-extension://", "chrome-extension://"] {
+    // The Origins a copy may open the socket from (a Safari extension's; Chrome's, Edge's and Firefox's, through their relay).
+    var allowedOrigins = ["safari-web-extension://", "chrome-extension://", "moz-extension://"] {
         didSet { perform(call(["type": "origins", "origins": allowedOrigins])) }
     }
     // Chrome's and Edge's relays (RelayLink.swift): started and stopped with the link. None in the tests that make
@@ -242,12 +322,13 @@ final class SocketLink {
     private(set) var refusedInARow = 0
     // A dispatch Safari didn't pass on (its name and why): BundleWatch checks whether the app was replaced.
     var onDispatchRefused: ((String, String) -> Void)?
+    // A copy in this browser speaks a newer version of the link than this app: no link comes of it.
+    var onNewer: ((String) -> Void)?
 
     private var core: OpaquePointer?
     private let box = Box()
     fileprivate final class Box { weak var link: SocketLink? }
 
-    var connections: [LinkConnection] { links.values.sorted { $0.key < $1.key } }
     func connection(_ key: String) -> LinkConnection? { links[key] }
 
     init(dispatch: ExtensionDispatch = SafariDispatch(), safariSince: @escaping () -> Date? = safariRunningSince,
@@ -369,6 +450,8 @@ final class SocketLink {
             link.answered(id, .failure(Self.error(item["error"] as? String)))
         case "refused":
             onDispatchRefused?(item["name"] as? String ?? "", item["why"] as? String ?? "")
+        case "newer":
+            onNewer?(item["browser"] as? String ?? "")
         default:
             break
         }
@@ -430,6 +513,13 @@ final class SocketLink {
     private func woken(_ json: String?) {
         guard !stopped else { return }
         perform(call(["type": "woken", "json": json ?? NSNull()]))
+    }
+
+    // The listener may have started before Safari existed. A cold launch with
+    // no linked copy can ask once more through the same native message.
+    func inviteSafari() {
+        guard !stopped, port != nil, !links.values.contains(where: { $0.isUp && $0.hello.browser == "safari" }) else { return }
+        sayAppUp()
     }
 
     // Safari open before the app: its copies are told to ask (the core waits until Safari has run 2 s).

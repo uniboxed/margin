@@ -1,0 +1,6 @@
+/* Carbon's tooltip: the other mode's ground, square, its words at 16 from the edges, its keys in Plex Mono. */
+:where(.carbon) m-tool-hint { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: min(288px, 100vw - 10px); min-height: 34px; padding: 8px 16px; border: 0; border-radius: 0; background: var(--c-inverse); color: var(--c-inverse-fg); box-shadow: none; font: 400 14px/18px var(--k-font); overflow-wrap: anywhere; }
+:where(.carbon) m-tool-hint kbd { margin: 0; opacity: 0.86; font: 400 12px/16px var(--c-mono); white-space: nowrap; }
+:where(.carbon) m-tool-hint kbd + kbd { margin-left: -10px; }
+:where(.carbon) m-tool-hint[m-kind="row"] { max-width: min(400px, 100vw - 10px); }
+@media (prefers-reduced-motion: no-preference) { :where(.carbon) m-tool-hint { animation: carbon-fade 70ms var(--c-in); } }

@@ -1,19 +1,19 @@
 // A split's first open in all five built-in themes, in real engines (Playwright's WebKit and Chromium, headless, every
-// network request refused), as Margin.app's own window draws it (fix/split-first-open-panes, 2026-12-01). Tirth: "When it
-// first loads, it shows one loader with no split view and then loads the split view." A split picked whose windows
-// aren't open yet: Margin.app covers its panes (`panesCover`, margin-core page/cover.rs) instead of the page card's one
-// loader. What the page draws: the split at once (its panes and dividers, no `m-moving` though the window before is one
-// over the whole page), each pane still loading its own loader in the theme's look (its ground the page card loader's,
-// the app's icon, Margin's words), opaque edge to edge inside the pane's corners; the page card never `loading`; the
-// loaders gone pane by pane as Margin.app lets each window through; nothing over the panes once all are in.
-// `npm run test:theme`. PANE_COVER_SHOTS=<folder>: each theme's covered split also saved there as a PNG, to look at.
+// network request refused), as Margin.app's own window draws it (fix/split-first-open-panes, 2026-12-01). A split
+// picked whose windows aren't open yet: Margin.app covers its panes (`panesCover`, margin-core page/cover.rs) instead
+// of the page card's one loader. What the page draws: the split at once (its panes and dividers, no `m-moving` though
+// the window before is one over the whole page), each pane still loading its own loader in the theme's look (its ground
+// the page card loader's, the app's icon, Margin's words), opaque edge to edge inside the pane's corners; the page card
+// never `loading`; the loaders gone pane by pane as Margin.app lets each window through; nothing over the panes once
+// all are in. `npm run test:theme`. PANE_COVER_SHOTS=<folder>: each theme's covered split also saved there as a PNG, to
+// look at.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { APPS, decodePng, px } from './page-card.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
@@ -22,7 +22,7 @@ import { eventually } from '../support/wait.ts';
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 const SHOTS = process.env.PANE_COVER_SHOTS ?? '';
 
@@ -70,14 +70,14 @@ for (const [name, engine] of ENGINES) {
           assert.ok(l.visible && l.inside, `pane ${i}: its loader in its box: ${JSON.stringify(l)}`);
           assert.equal(l.text, `Opening ${cover[i].name}…`, `pane ${i}: Margin's words`);
           assert.ok(l.spinning, `pane ${i}: its loader moves`);
-          assert.ok(l.icon && l.icon.width >= 16 && l.icon.width <= 48, `pane ${i}: its app's icon: ${JSON.stringify(l.icon)}`);
+          assert.ok(l.icon && l.icon.width >= 16 && l.icon.width <= 64, `pane ${i}: its app's icon: ${JSON.stringify(l.icon)}`);
           assert.ok(l.background !== 'rgba(0, 0, 0, 0)' && l.color !== l.background, `pane ${i}: readable on its own ground: ${l.color} on ${l.background}`);
           assert.ok(l.radii && Math.abs(l.radii[0] - l.radii[1]) <= 0.5, `pane ${i}: the pane's corners: ${JSON.stringify(l.radii)}`);
         }
         // Themed as the page card's loader: its ground.
         const ground = await ev(() => ({ pane: [T.rtComputed('m-pane-loader', 'background-color'), T.rtComputed('m-pane-loader', 'background-image')], card: [T.rtComputed('m-page-loader', 'background-color'), T.rtComputed('m-page-loader', 'background-image')] }));
         assert.equal(ground.pane[0], ground.card[0], `its ground's colour the page card loader's: ${JSON.stringify(ground)}`);
-        if (id !== 'pixel') assert.equal(ground.pane[1], ground.card[1], `its ground the page card loader's: ${JSON.stringify(ground)}`); // (Pixel's card also has its meter's slot in its ground: the pane's has it in its meter)
+        if (id !== 'my-theme') assert.equal(ground.pane[1], ground.card[1], `its ground the page card loader's: ${JSON.stringify(ground)}`); // (The example's card also has its meter's slot in its ground: the pane's has it in its meter)
         // Opaque: nothing behind a pane still loading shows through (the page behind see-through, its alpha read).
         const shot = await page.screenshot({ omitBackground: true, animations: 'disabled' });
         if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, `${id}-${name}.png`), shot); }

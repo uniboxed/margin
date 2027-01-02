@@ -25,12 +25,14 @@
 // space redrawn (an edit, a drag in the picker) changes in place. To or from none it's at once (the theme's own ground
 // is above this layer: nothing to fade under).
 //
-// While a space slides in (a swipe, or a click's or key's switch with Arc's feel: ui/behaviors/swipe.ts), its background
-// is drawn over the one shown as far as it has come (`blend`: its opacity the slide's progress, frame by frame), as Arc
-// changes its colour with the slide (docs/ARC-SIDEBAR.md "The space's colour in a switch"); when it lands that set is
+// While a space slides in (a swipe, or a click's or key's switch: ui/behaviors/swipe.ts), its background
+// is drawn over the one shown as far as it has come (`blend`: its opacity the slide's progress, frame by frame): the
+// colour changes with the slide (docs/SIDEBAR.md "The space's colour in a switch"); when it lands that set is
 // the one shown (no cross-fade after it). From a space with none, it's drawn whole under the theme's ground, which
 // gives way to it as far as it's come (the theme's, told by the root's `m-space-blend-background`: the runtime's
 // blendSpace); to one with none, the theme's ground comes in over this layer the same way.
+// Where Margin knows the theme's ground (ui/theme-grounds.ts) and the theme lets it go clear (`m-space-blend-drawn`), it's
+// drawn here for the slide instead, a flat colour under the space coming in or over the one shown (`own`).
 //
 // A picture (M2.9 step 7): drawn where the host serves it (`picture`: Margin.app's `margin-app://app/background/<id>`;
 // none in a browser's extension, which draws the background without it), as its fit and focus say (cover, contain,
@@ -38,7 +40,7 @@
 // window as it's drawn (on the underlay) gives the samples the look reads its contrast against (`PictureSamples`);
 // until then it's drawn as without, and `onChange` says when it's ready, to be drawn again.
 //
-// The sidebar out over the page (Tirth, 2026-11-25: a hidden sidebar brought out showed a flat colour, not the space's
+// The sidebar out over the page (2026-11-25: a hidden sidebar brought out showed a flat colour, not the space's
 // background with its grain): the layer is cut out where the page card is, and the panel floats there, over the page.
 // The theme marks the panel `m-ground="float"`; while Margin's sidebar is hidden or out (`float`), a second copy of the
 // layer is drawn inside it: the same parts, as large as the window and placed so they line up with the window's (its
@@ -46,15 +48,15 @@
 // panel isolated), clipped to its corners, hidden with it. It moves with the panel, so its slide costs nothing more;
 // it's placed again at each layout. A space sliding in (`blend`) is drawn over it as over the window's, the same
 // progress, so the panel's colour changes with the slide too.
-import { SAMPLES, appearanceOf, groundAt, lookOf, underlayOf } from './background-look.ts';
-import { drawsBackground } from '../../../extension/shared/space-background.ts';
-import type { Appearance, Look, PictureSamples } from './background-look.ts';
-import { rgbCss, rgbToHex } from './color.ts';
+import { SAMPLES, appearanceOf, drawsBackdrop, groundAt, lookOf, underlayOf } from './background-look.ts';
+import { artOf, artSvg, drawArt } from './ground-art.ts';
+import type { Appearance, Backdrop, Look, PictureSamples } from './background-look.ts';
+import { hexToRgb, lerp, rgbCss, rgbToHex, type Rgb } from './color.ts';
 import { checkCssValue } from './sanitize.ts';
 import { TILE_SIZE, tileUrl } from './textures.ts';
 import type { TileTexture } from './textures.ts';
 import type { SpaceBackground } from '../../../types/margin';
-import type { ThemeGround } from './theme-grounds.ts';
+import type { CardGround, ThemeGround } from './theme-grounds.ts';
 
 const TAG = 'margin-background';
 // Over the whole window: in a shadow root, fixed; in a document (Margin's own page, app/shared/host/overlay.html, whose
@@ -89,7 +91,7 @@ export type PageBox = { left: number, top: number, width: number, height: number
 export type BackgroundInput = {
   /** The space shown (a change of space cross-fades). */
   spaceId: string,
-  background: SpaceBackground | null | undefined,
+  background: Backdrop | null | undefined,
   /** The system's: dark appearance, more contrast, less motion. */
   systemDark: boolean,
   moreContrast: boolean,
@@ -99,10 +101,15 @@ export type BackgroundInput = {
   /** A space sliding in with no background, drawn by another theme: that theme's ground (ui/theme-grounds.ts), drawn
    *  as a background would be (`blend`). */
   ground?: ThemeGround | null,
+  /** The theme's ground is clear meanwhile, Margin drawing it: `ground` is this theme's own for the space sliding in, and `from`, for one shown
+   *  with no background, the colour round the page card now. So a slide is one layer's opacity, nothing of the theme styled or painted anew. */
+  own?: { from: string | null } | null,
 };
 
 // An address Margin made for a picture (its own scheme's, or a test's data: URL): nothing in it that ends a CSS string.
-const PICTURE_URL = /^(margin-app:\/\/app\/background\/[0-9a-f]{64}|data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)$/;
+const PICTURE_URL = /^(margin-app:\/\/app\/background\/[0-9a-f]{64}(\?small)?|data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)$/;
+/** How many cards past the window's edge are drawn in one go (`cards`). */
+const CARDS_AT_ONCE = 4;
 
 /** A picture's samples (`SAMPLES`), as it lies over a w × h window drawn so (its fit and focus), on the underlay. */
 export function pictureSamples(doc: Document, img: HTMLImageElement, image: { fit: 'cover' | 'contain' | 'tile', focus: [number, number] }, w: number, h: number, underlay: string): PictureSamples | null {
@@ -148,6 +155,32 @@ export function pictureSamples(doc: Document, img: HTMLImageElement, image: { fi
   return out;
 }
 
+/**
+ * The picture `above` points over a w × h window and `below` into it, as it lies there, for the ground above Margin.app's
+ * window (ui/top-ground.ts): a tiled one goes on, one that ends at the window's top is turned over there. Twice as fine.
+ */
+export function pictureTop(doc: Document, img: HTMLImageElement, image: { fit: 'cover' | 'contain' | 'tile', focus: [number, number] }, { w, h, above, below }: { w: number, h: number, above: number, below: number }, underlay: string): string | null {
+  const iw = img.naturalWidth, ih = img.naturalHeight, canvas = doc.createElement('canvas');
+  canvas.width = Math.round(w * 2);
+  canvas.height = Math.round((above + below) * 2);
+  const g = canvas.getContext('2d');
+  if (!g || !iw || !ih) return null;
+  g.scale(2, 2);
+  g.translate(0, above);
+  g.fillStyle = underlay;
+  g.fillRect(0, -above, w, above + below);
+  if (image.fit === 'tile') {
+    g.fillStyle = g.createPattern(img, 'repeat') ?? underlay;
+    g.fillRect(0, -above, w, above + below);
+  } else {
+    const scale = image.fit === 'cover' ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih);
+    const dw = iw * scale, dh = ih * scale, x = (w - dw) * image.focus[0], y = (h - dh) * image.focus[1];
+    g.drawImage(img, x, y, dw, dh);
+    if (y < 1) { g.translate(0, 2 * y); g.scale(1, -1); g.drawImage(img, x, y, dw, dh); }
+  }
+  try { return canvas.toDataURL('image/jpeg', 0.92); } catch { return null; }
+}
+
 /** The picture's CSS `background` as it's drawn (its fit and focus). */
 export function pictureCss(url: string, image: { fit: 'cover' | 'contain' | 'tile', focus: [number, number] }): string {
   const at = `${Math.round(image.focus[0] * 1000) / 10}% ${Math.round(image.focus[1] * 1000) / 10}%`;
@@ -169,6 +202,56 @@ export function cutOutAll(w: number, h: number, boxes: readonly PageBox[]): stri
   return `M0 0H${n(w)}V${n(h)}H0Z` + boxes.map(boxPath).join('');
 }
 
+/** A split pane's box as drawn (`<m-pane>`'s border box, in the window's pixels), its corners' radii, and whether its bar is above it. */
+export type PaneCorners = PageBox & { tools: boolean };
+
+/**
+ * Margin.app's holes, each split pane's window's rounded where its pane is (`roundAtPanes`): the core rounds a hole's
+ * corners only on the page card's corners (margin-core page/holes.rs `hole_radii`), so a pane's inner corners (where it
+ * meets another pane) would be square. The theme rounds them in its ground (`--m-pane-ground`, a flat colour); while a
+ * space's background shows, that colour is off (ui/render.ts) and the layer rounds them itself, so the background's
+ * colour, grain and picture show there as in the gaps. A hole is a pane's when that pane covers most of it (a window
+ * that lags a drag by a frame is still its pane's); each corner the core left square takes the pane's radius, but for
+ * the upper ones under the pane's own bar (its card goes on up). A hole no pane covers keeps its corners: a preview's card,
+ * in pieces round the panes under it. A piece's corner is square where the next piece of its pane goes on, or the card: only
+ * a pane's own is round (specks of the background stood on the card's page, and at each piece's corner, 2026-12-24).
+ */
+export function roundAtPanes(holes: readonly PageBox[], panes: readonly PaneCorners[]): PageBox[] {
+  if (!panes.length) return holes.map((h) => ({ ...h, radii: [...h.radii] }));
+  const overlap = (a: PageBox, b: PageBox) => Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left))
+    * Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
+  const its = holes.map((h) => {
+    const area = h.width * h.height;
+    let best: PaneCorners | null = null;
+    let most = 0;
+    for (const p of panes) {
+      const o = overlap(h, p);
+      if (o > most) { most = o; best = p; }
+    }
+    // (One that reaches well into a second pane is no pane's window: a preview's card.)
+    const into = panes.filter((p) => Math.min(h.left + h.width, p.left + p.width) - Math.max(h.left, p.left) > 40
+      && Math.min(h.top + h.height, p.top + p.height) - Math.max(h.top, p.top) > 40).length;
+    return best && area > 0 && most >= area / 2 && into < 2 ? best : null;
+  });
+  const open = (k: number, x: number, y: number) => holes.some((r, i) => i !== k && (!its[i] || its[i] === its[k])
+    && x > r.left && x < r.left + r.width && y > r.top && y < r.top + r.height);
+  return holes.map((h, k) => {
+    const pane = its[k];
+    if (!pane) return { ...h, radii: [...h.radii] };
+    const radii = [0, 1, 2, 3].map((i) => {
+      const own = h.radii?.[i] ?? 0;
+      if (own > 0) return own;
+      if (pane.tools && i < 2) return 0;
+      const right = i === 1 || i === 2, foot = i > 1;
+      const x = right ? h.left + h.width : h.left, y = foot ? h.top + h.height : h.top, dx = right ? 1 : -1, dy = foot ? 1 : -1;
+      // (Where it goes on past that corner, along either edge: into another piece of this pane, or the card.)
+      if (open(k, x + dx, y - dy) || open(k, x - dx, y + dy)) return 0;
+      return Math.max(0, pane.radii[i] ?? 0);
+    });
+    return { ...h, radii };
+  });
+}
+
 function boxPath(box: PageBox): string {
   const n = (v: number) => String(Math.round(v * 100) / 100);
   if (!(box.width > 0 && box.height > 0)) return '';
@@ -186,12 +269,13 @@ export function backgroundVars(vars: Record<string, string> | null): [string, st
   return Object.entries(vars).filter(([k, v]) => /^--m-[a-z0-9-]+$/.test(k) && checkCssValue(v));
 }
 
-export type SpaceBackgroundLayer = ReturnType<typeof createBackground>;
 
-export function createBackground({ doc, container, onChange }: {
+export function createBackground({ doc, container, onChange, panes }: {
   doc: Document, container: ShadowRoot | Document,
   /** A picture came (loaded, or failed): to be drawn again. */
   onChange?: () => void,
+  /** A split's panes as drawn, their windows' holes rounded there (`roundAtPanes`); none: holes cut as said. */
+  panes?: () => readonly PaneCorners[],
 }) {
   const win = doc.defaultView!; // (a page that draws a theme has a window)
   // The element the variables are set on, and those set (each changed only where it differs).
@@ -215,6 +299,7 @@ export function createBackground({ doc, container, onChange }: {
   state.textContent = ':host{display:none!important}';
   shadow.append(style, state);
   let shown = false;
+  let concealed = false;
   let cut = '';
   // (Put in its container the first time one shows: the runtime's first render has drawn the theme by then.)
   const attach = () => {
@@ -224,6 +309,37 @@ export function createBackground({ doc, container, onChange }: {
   };
 
   let look: Look | null = null;
+  // A look's picture, as it's drawn over the window's top (`pictureTop`), made once and a few kept; null: none, or not loaded.
+  type Pictured = { url: string, image: NonNullable<SpaceBackground['image']> } | null;
+  let lookPicture: Pictured = null;
+  const tops = new Map<string, string | null>();
+  function topOf(l: Look | null, from: Pictured, above: number, below: number): { key: string, url: string } | null {
+    const art = l?.art, pic = !art && l?.samples && from ? pictures.get(from.url) : null;
+    const at = { w: win.innerWidth, h: win.innerHeight, above, below };
+    if (art) {
+      // (A theme's own drawing goes on above the window: the folds are drawn there too.)
+      const key = JSON.stringify(['art', art.appearance, art.right, art.folds.map((f) => rgbToHex(f.light)), at]);
+      if (!tops.has(key)) {
+        const canvas = doc.createElement('canvas'), g = canvas.getContext('2d');
+        canvas.width = Math.round(at.w * 2);
+        canvas.height = Math.round((above + below) * 2);
+        let url: string | null = null;
+        if (g) { g.scale(2, 2); g.translate(0, above); drawArt(g, art, at.w, at.h, above, art.right); try { url = canvas.toDataURL('image/png'); } catch { /* none */ } }
+        tops.set(key, url);
+        if (tops.size > 4) tops.delete(tops.keys().next().value!);
+      }
+      const url = tops.get(key);
+      return url ? { key, url } : null;
+    }
+    if (!pic || pic.state !== 'ready') return null;
+    const underlay = rgbToHex(l!.underlay), key = JSON.stringify(['picture', from!.url, from!.image.fit, from!.image.focus, at, underlay]);
+    if (!tops.has(key)) {
+      tops.set(key, pictureTop(doc, pic.img, from!.image, at, underlay));
+      if (tops.size > 4) tops.delete(tops.keys().next().value!);
+    }
+    const url = tops.get(key);
+    return url ? { key, url } : null;
+  }
   let lastKey = '';
   let revision = 0; // what's drawn: one more at each change (shown, changed, gone)
   let shownId: string | null = null;
@@ -233,6 +349,7 @@ export function createBackground({ doc, container, onChange }: {
   // Margin.app's holes (`holes`): where its hosted windows show through; the layer cut there only, so the page card's
   // empty parts show the background too. Null: none said (a browser's page, or before the first): the page card cut out.
   let holes: PageBox[] | null = null;
+  let moving = false;
   let size = { width: 0, height: 0 };
   // Where the layer's sets are drawn: the window's (`main`), and the panel out over the page's copy (`float`).
   type Surface = { holder: ParentNode, current: HTMLElement | null };
@@ -249,25 +366,28 @@ export function createBackground({ doc, container, onChange }: {
   // a few kept (the space shown's and the one sliding in).
   const sampled = new Map<string, PictureSamples | null>();
   let gone = false;
-  function picture(url: string) {
-    let p = pictures.get(url);
+  // The cards' (small ones, `cards`): kept apart and all of them, for as long as there are cards. Among the few below, more
+  // cards with a picture than those would each load again as the next came, for ever.
+  const cardPictures: typeof pictures = new Map();
+  function picture(url: string, kept = pictures) {
+    let p = kept.get(url);
     // (The one used last kept last: the first is the one gone longest.)
-    if (p) { pictures.delete(url); pictures.set(url, p); return p; }
+    if (p) { kept.delete(url); kept.set(url, p); return p; }
     const img = new win.Image();
     p = { img, state: 'loading' };
-    pictures.set(url, p);
+    kept.set(url, p);
     const entry = p;
     img.decoding = 'async';
     img.onload = () => { entry.state = 'ready'; if (!gone) onChange?.(); };
     img.onerror = () => { entry.state = 'failed'; if (!gone) onChange?.(); };
     img.src = url;
     // (A few kept: the spaces' pictures switched between.)
-    if (pictures.size > 8) { const first = pictures.keys().next().value; if (first !== undefined && first !== url) pictures.delete(first); }
+    if (kept === pictures && pictures.size > 8) { const first = pictures.keys().next().value; if (first !== undefined && first !== url) pictures.delete(first); }
     return p;
   }
 
   /** A space's look as it's drawn now (its picture's samples once it's loaded), its picture's CSS and its appearance. */
-  function lookFor(input: BackgroundInput, bg: SpaceBackground) {
+  function lookFor(input: BackgroundInput, bg: Backdrop) {
     const appearance = appearanceOf(bg, input.systemDark);
     // The picture: where the host serves it, once it's loaded (its samples read as it lies over the window now).
     const url = bg.image && typeof input.picture === 'string' && PICTURE_URL.test(input.picture) ? input.picture : null;
@@ -293,10 +413,16 @@ export function createBackground({ doc, container, onChange }: {
   }
 
   // Each space's own background in the theme's elements marked `m-ground="space"` (`cards`), by element.
-  const cardGrounds = new Map<HTMLElement, { host: HTMLElement, set: HTMLElement, key: string, isolation: string }>();
+  const cardGrounds = new Map<HTMLElement, { host: HTMLElement, set: HTMLElement, key: string, space: string | null, isolation: string }>();
+  function written(el: HTMLElement, vars: Record<string, string>, dark: boolean | null) {
+    for (const [k, v] of Object.entries(vars)) if (checkCssValue(v)) el.style.setProperty(k, v);
+    if (dark !== null) el.style.colorScheme = dark ? 'dark' : 'light';
+    el.setAttribute('m-grounded', '');
+  }
   function letGoCard(el: HTMLElement, card: { host: HTMLElement, isolation: string }) {
     card.host.remove();
     el.style.isolation = card.isolation;
+    el.style.removeProperty('color-scheme');
     for (const k of ['--m-bg', '--m-fg', '--m-fg-2', '--m-accent', '--m-hover', '--m-selected']) el.style.removeProperty(k);
     el.removeAttribute('m-grounded');
   }
@@ -305,10 +431,18 @@ export function createBackground({ doc, container, onChange }: {
   // (One set on each surface: the window's, and the panel's copy while the sidebar floats.)
   // (`vars`: its palette, `--m-bg` and the rest, for the theme to draw its copy in.)
   // (`ground`: another theme's ground, not a background: ui/theme-grounds.ts.)
-  let preview: { spaceId: string, sets: Map<object, HTMLElement>, key: string, vars: Record<string, string>, ground: boolean } | null = null;
+  // (`look`: what it's drawn from, for the ground above Margin.app's window: ui/top-ground.ts.)
+  // (`own`: this theme's ground drawn here too: the colour under the set, and the set's, each where it isn't a background.)
+  type Own = { from: Rgb | null, to: Rgb | null, p: number, under: HTMLElement | null };
+  let preview: { spaceId: string, sets: Map<object, HTMLElement>, key: string, vars: Record<string, string>, ground: boolean, own: Own | null, look: Look | null, picture: Pictured } | null = null;
+  // Its opacity as the system plays it with the slide (`play`), over the one written frame by frame.
+  let playing: Animation[] = [];
+  function unplay() { for (const a of playing) a.cancel(); playing = []; }
   function dropPreview() {
     if (!preview) return;
+    unplay();
     for (const set of preview.sets.values()) set.remove();
+    preview.own?.under?.remove();
     preview = null;
     // (Drawn under the theme's ground with none shown: the layer hidden again.)
     if (!look) show(false);
@@ -325,6 +459,14 @@ export function createBackground({ doc, container, onChange }: {
     return set;
   }
 
+  /** One flat colour: a layer with nothing painted in it (its colour is its own background, WebKit's to fill in). */
+  function flatSet(color: string) {
+    const set = doc.createElement('div');
+    set.className = 'set';
+    Object.assign(set.style, { backgroundColor: color, transition: 'none', willChange: 'opacity' });
+    return set;
+  }
+
   /** Writes a look into a set, each part only where it changed (a picker's drag redraws it every frame). */
   function paint(set: HTMLElement, l: Look, pictureBg: string) {
     const [underlay, pic, wash, colors, texture] = [...set.children] as HTMLElement[];
@@ -332,7 +474,12 @@ export function createBackground({ doc, container, onChange }: {
     put(underlay, rgbToHex(l.underlay), () => { underlay.style.background = rgbToHex(l.underlay); });
     put(pic, l.samples ? pictureBg : 'none', () => { pic.style.background = l.samples ? pictureBg : 'none'; });
     put(wash, `${rgbToHex(l.underlay)}|${l.samples ? l.wash : 0}`, () => { wash.style.background = rgbToHex(l.underlay); wash.style.opacity = String(l.samples ? l.wash : 0); });
-    put(colors, `${l.layer}|${l.alpha}`, () => { colors.style.background = l.layer; colors.style.opacity = String(l.alpha); });
+    put(colors, l.art ? `art|${l.art.right}|${[l.art.base, ...l.art.folds.map((f) => f.light)].map(rgbToHex)}` : `${l.layer}|${l.alpha}`, () => {
+      colors.replaceChildren();
+      colors.style.background = l.art ? 'none' : l.layer;
+      colors.style.opacity = l.art ? '1' : String(l.alpha);
+      if (l.art) colors.innerHTML = artSvg(l.art, l.art.right);
+    });
     const fg = l.vars['--m-fg'];
     const kind = l.texture.kind;
     put(texture, `${kind}|${l.texture.opacity}|${kind === 'dots' || kind === 'grid' ? fg : ''}`, () => {
@@ -347,27 +494,25 @@ export function createBackground({ doc, container, onChange }: {
     });
   }
 
-  /** Another theme's ground written into a set: its colour under, its texture over the window, its lights left of the
-   *  page card (as wide as the card's left edge, faded toward it, as the theme draws them). */
+  /** Another theme's ground written into a set: its colour under, and what it paints left of the page card (as wide as
+   *  the card's left edge), or its drawing over the whole window. */
   function paintGround(set: HTMLElement, g: ThemeGround) {
     const [underlay, pic, wash, colors, texture] = [...set.children] as HTMLElement[];
     underlay.style.background = g.color;
     for (const el of [pic, wash]) { el.style.background = 'none'; el.style.opacity = '0'; }
-    colors.style.background = g.lights ?? 'none';
-    colors.style.opacity = g.lights ? '1' : '0';
-    // (The sidebar on the right, more of the window right of the card than left of it: the lights there, as the theme
+    colors.style.background = g.under ?? 'none';
+    colors.style.opacity = g.under || g.art ? '1' : '0';
+    // (The sidebar on the right, more of the window right of the card than left of it: painted there, as the theme
     // draws them on its sidebar's side, turned round, ui/sidebar-side.ts.)
     const width = size.width || (doc.defaultView?.innerWidth ?? 0);
     const right = !!box && width - (box.left + box.width) > box.left + 0.5;
-    colors.style.left = right ? 'auto' : '';
-    colors.style.right = right ? '0' : 'auto';
-    colors.style.transform = right ? 'scaleX(-1)' : '';
-    colors.style.width = `${Math.max(0, Math.round(right ? width - (box!.left + box!.width) : box?.left ?? 0))}px`;
-    const mask = g.lights ? 'linear-gradient(to right, #000 0, #000 62%, transparent 100%)' : '';
-    colors.style.setProperty('-webkit-mask-image', mask);
-    colors.style.setProperty('mask-image', mask);
-    texture.style.background = g.texture ?? 'none';
-    texture.style.opacity = g.texture ? '1' : '0';
+    colors.style.left = right && !g.art ? 'auto' : '';
+    colors.style.right = g.art ? '' : right ? '0' : 'auto';
+    colors.style.transform = right && !g.art ? 'scaleX(-1)' : '';
+    colors.style.width = g.art ? '' : `${Math.max(0, Math.round(right ? width - (box!.left + box!.width) : box?.left ?? 0))}px`;
+    colors.innerHTML = g.art ? artSvg(artOf(g.art, g.art.dark ? 'dark' : 'light'), right) : '';
+    texture.style.background = 'none';
+    texture.style.opacity = '0';
   }
 
   /** A look drawn on a surface: cross-faded from what it showed (a change of space), else in place. */
@@ -408,13 +553,15 @@ export function createBackground({ doc, container, onChange }: {
   }
 
   function writeState() {
-    const text = shown ? `:host{display:block!important;clip-path:path(evenodd, "${cut}")!important}` : ':host{display:none!important}';
+    const text = shown ? `:host{display:block!important;clip-path:path(evenodd, "${cut}")!important${concealed ? ';opacity:0!important' : ''}}` : ':host{display:none!important}';
     if (state.textContent !== text) state.textContent = text;
   }
 
   function clip() {
     size = { width: win.innerWidth, height: win.innerHeight };
-    cut = holes ? cutOutAll(size.width, size.height, holes) : cutOut(size.width, size.height, box);
+    const split = holes?.length && panes ? panes() : [];
+    // (This theme's two colours go where its own ground does, all round the page card, but as that moves to another theme's place.)
+    cut = holes && (moving || !(preview?.own?.from && preview.own.to)) ? cutOutAll(size.width, size.height, split.length ? roundAtPanes(holes, split) : holes) : cutOut(size.width, size.height, box);
     writeState();
   }
 
@@ -438,7 +585,7 @@ export function createBackground({ doc, container, onChange }: {
      */
     update(input: BackgroundInput): Appearance | null {
       // (A light or dark alone draws nothing: the space's appearance is the window's, Margin.app's web view's.)
-      const bg = drawsBackground(input.background) ? input.background : null;
+      const bg = drawsBackdrop(input.background) ? input.background : null;
       const another = input.spaceId !== updatedId;
       updatedId = input.spaceId;
       if (!bg) {
@@ -469,6 +616,7 @@ export function createBackground({ doc, container, onChange }: {
       const fade = !landed && !!main.current && shownId !== null && shownId !== input.spaceId && !input.reducedMotion;
       if (landed) {
         clearLeaving();
+        unplay();
         for (const sf of surfaces()) {
           const set = preview!.sets.get(sf);
           if (!set) { drawInto(sf, next, pictureBg, false); continue; }
@@ -479,6 +627,7 @@ export function createBackground({ doc, container, onChange }: {
           set.style.willChange = '';
           paint(set, next, pictureBg);
         }
+        preview!.own?.under?.remove();
         preview = null;
       } else {
         // (Another space shown at once: what was still fading out goes; the same space redrawn lets a fade finish.)
@@ -487,6 +636,7 @@ export function createBackground({ doc, container, onChange }: {
       }
       pictureBgNow = pictureBg;
       look = next;
+      lookPicture = url && bg.image ? { url, image: bg.image } : null;
       revision++;
       shownId = input.spaceId;
       writeVars(backgroundVars(next.vars));
@@ -502,20 +652,25 @@ export function createBackground({ doc, container, onChange }: {
      * `blend(null)`.
      */
     blend(input: BackgroundInput | null, progress: number): Record<string, string> | null {
-      const bg = drawsBackground(input?.background) ? input!.background! : null;
+      const bg = drawsBackdrop(input?.background) ? input!.background! : null;
       const ground = !bg && input?.ground ? input.ground : null;
       if (!input || (!bg && !ground) || input.spaceId === shownId) { dropPreview(); return null; }
       // (Another theme's ground: drawn as it is, its key what it's drawn from and where the page card's edge is.)
+      const from = (!look && input.own?.from) || null, flat = !!input.own && !!ground;
       const at = bg ? lookFor(input, bg) : {
-        key: JSON.stringify(['ground', input.spaceId, ground, Math.round(box?.left ?? 0), Math.round((box?.left ?? 0) + (box?.width ?? 0))]),
+        key: JSON.stringify(['ground', input.spaceId, ground, from, Math.round(box?.left ?? 0), Math.round((box?.left ?? 0) + (box?.width ?? 0))]),
         draw: () => null,
       };
-      if (!preview || preview.spaceId !== input.spaceId || preview.ground !== !!ground) {
+      if (!preview || preview.spaceId !== input.spaceId || preview.ground !== !!ground || !preview.own !== !input.own) {
         dropPreview();
-        preview = { spaceId: input.spaceId, sets: new Map(), key: '', vars: {}, ground: !!ground };
+        preview = { spaceId: input.spaceId, sets: new Map(), key: '', vars: {}, ground: !!ground, own: null, look: null, picture: null };
+        if (input.own) {
+          preview.own = { from: from ? hexToRgb(from) : null, to: ground ? hexToRgb(ground.color) : null, p: 0, under: from ? flatSet(from) : null };
+          if (preview.own.under) main.holder.append(preview.own.under);
+        }
       }
-      const under = !look;
-      const on = surfaces();
+      const under = !look && !from;
+      const on = input.own ? [main] : surfaces();
       // (A surface gone since (the sidebar docked mid-slide): its set went with it.)
       for (const [sf, set] of preview.sets) if (!on.includes(sf as Surface)) { set.remove(); preview.sets.delete(sf); }
       let drawn: ReturnType<typeof at.draw> | null = null;
@@ -523,7 +678,7 @@ export function createBackground({ doc, container, onChange }: {
         let set = preview.sets.get(sf);
         const fresh = !set;
         if (!set) {
-          set = makeSet();
+          set = flat ? flatSet(ground!.color) : makeSet();
           // (Its opacity is the slide's, frame by frame: never a transition of its own. A layer of its own while it
           // slides, so a frame changes only how it's composited, never the page's tiles under the sidebar. Under the
           // theme's ground, whole: nothing of it changes as it slides, the ground over it does.)
@@ -533,13 +688,14 @@ export function createBackground({ doc, container, onChange }: {
           preview.sets.set(sf, set);
         }
         if (fresh || preview.key !== at.key) {
+          if (flat) { set.style.backgroundColor = ground!.color; continue; }
           if (ground) { paintGround(set, ground); continue; }
           drawn ??= at.draw();
           if (drawn) paint(set, drawn.look, drawn.pictureBg);
         }
       }
       if (ground) preview.vars = { ...ground.vars };
-      else if (drawn) preview.vars = { ...drawn.look.vars };
+      else if (drawn) { preview.vars = { ...drawn.look.vars }; preview.look = drawn.look; preview.picture = bg?.image && 'url' in at && at.url ? { url: at.url, image: bg.image } : null; }
       preview.key = at.key;
       const p = under ? 1 : Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
       const will = under ? '' : 'opacity';
@@ -547,20 +703,53 @@ export function createBackground({ doc, container, onChange }: {
         if (set.style.opacity !== String(p)) set.style.opacity = String(p);
         if (set.style.willChange !== will) set.style.willChange = will;
       }
-      if (under && !shown) { clip(); show(true); }
+      if (preview.own) preview.own.p = p;
+      if (!shown) { clip(); show(true); }
       return preview.vars;
+    },
+    /** The space sliding in goes on to `to` (0 or 1) by itself, as the slide does: the system plays it, so its colour keeps to the slide
+     *  while the page is busy (drawing the space's own theme, it stood still for five frames, then came on at once, 2026-12-29).
+     *  `blend` writes on under it. Null: as that has it again. */
+    play(run: { ms: number, easing: string, to: number } | null) {
+      unplay();
+      if (!run || !preview) return;
+      for (const set of preview.sets.values()) {
+        if (set.style.willChange !== 'opacity') continue; // (whole, under the theme's ground: that gives way to it)
+        const { ms: duration, easing, to } = run;
+        try { playing.push(set.animate([{ opacity: Number(set.style.opacity) }, { opacity: to }], { duration, easing, fill: 'both' })); } catch { /* frame by frame, then */ }
+      }
+    },
+    /** Out of sight as it stays, or back (another drawing of the whole window over it: ui/next-space.ts). */
+    conceal(on: boolean) {
+      if (on === concealed) return;
+      concealed = on;
+      writeState();
     },
     /** Whether a space sliding in has its background drawn (`blend`). */
     sliding: () => !!preview,
+    /** Whether it's the space `id` whose background is drawn sliding in. */
+    slides: (id: string) => preview?.spaceId === id,
+    // The toolbar can belong to the next Space before the sidebar does.
+    // Use the palette we already drew, including any sampled picture.
+    paletteFor: (id: string) => id === shownId ? look?.vars ?? null
+      : preview?.spaceId === id && !preview.ground ? preview.vars : null,
     /** Whether a space sliding in has another theme's ground drawn (`blend` with `ground`). */
-    groundSliding: () => !!preview?.ground,
+    groundSliding: () => !!preview?.ground && !preview.own,
+    /** The picture of the background shown, still on its way from the host: done once it's drawn, or not to be had. Null: none is. */
+    pictureComing(): Promise<void> | null {
+      const p = pictureUrl ? pictures.get(pictureUrl) : null;
+      if (p?.state !== 'loading') return null;
+      return new Promise((done) => { for (const over of ['load', 'error']) p.img.addEventListener(over, () => done(), { once: true }); });
+    },
     /**
      * Margin.app's holes, as it cuts them in its own ground (its `groundHoles`, in the window's pixels; [] none: the
      * whole window drawn), the layer cut there in place of the page card: around a window-mode app's window smaller than
      * the page area, and in an empty card, the space's background shows rather than Margin's flat ground colour; never
-     * over a hosted window. Null: the page card cut out, as in a browser's page.
+     * over a hosted window. Null: the page card cut out, as in a browser's page. `onItsWay`: at the card on its way to
+     * another theme's place (ui/next-space.ts).
      */
-    holes(list: readonly PageBox[] | null) {
+    holes(list: readonly PageBox[] | null, onItsWay = false) {
+      moving = onItsWay;
       holes = list ? list.map((b) => ({ ...b, radii: [...b.radii] })) : null;
       if (look || preview) clip();
     },
@@ -602,18 +791,34 @@ export function createBackground({ doc, container, onChange }: {
     },
     /**
      * Each space's own background drawn in an element of the theme's (`m-ground="space"`, its `data-space-id`: the
-     * Library's Spaces cards, as Arc's draws each its space's colours and grain): the whole look laid out at the
+     * Library's Spaces cards, each in its space's colours and grain): the whole look laid out at the
      * element's own size (its gradient across the card, not the window), its texture, its picture once loaded, under
      * the element's content, clipped to its corners, the element isolated. None for a space with no background (the
      * theme's own colour there). Each drawn again only when its space's background, the appearance or its size
      * changed; elements no longer listed let go. `picture`: the host's address of its picture (Margin.app's).
+     * One that's another space's now (the page area's, in a switch) cross-fades, as the window's does.
+     * `ground`: its theme's own instead, for one with no background (ui/theme-grounds.ts cardGround). `scheme`: the element
+     * is in the light or dark its ground is, whatever the window round it is. A page of many spaces opens with the ones in
+     * the window drawn; those past its edge come a few at a time: true while some are left (call it again, a frame on).
      */
-    cards(list: { el: HTMLElement, background: SpaceBackground | null, picture: string | null }[], opts: { systemDark: boolean, moreContrast: boolean }) {
+    cards(list: { el: HTMLElement, space?: string | null, background: Backdrop | null, picture: string | null, dark?: boolean, ground?: CardGround | null, scheme?: boolean }[], opts: { systemDark: boolean, moreContrast: boolean, reducedMotion?: boolean }) {
       const seen = new Set<HTMLElement>();
-      for (const { el, background: bg, picture: pictureAddress } of list) {
-        if (!drawsBackground(bg) || !el.isConnected) continue;
+      // (Their sizes read together, before any is drawn: one after another, each was laid out anew.)
+      const edge = win.innerWidth;
+      const sizes = list.map(({ el, scheme }) => {
+        const at = scheme && !cardGrounds.get(el)?.key ? el.getBoundingClientRect() : null;
+        return { width: el.clientWidth, height: el.clientHeight, past: !!at && (at.right < 0 || at.left > edge) };
+      });
+      let fresh = 0, left = false;
+      for (const [i, { el, space = null, background: bg, picture: pictureAddress, dark, ground = null, scheme }] of list.entries()) {
+        const drawn = drawsBackdrop(bg);
+        if (!drawn && !ground || !el.isConnected) continue;
         seen.add(el);
         let card = cardGrounds.get(el);
+        if (!card?.key) {
+          if (sizes[i].past && fresh >= CARDS_AT_ONCE) { left = true; continue; }
+          fresh++;
+        }
         if (!card) {
           const host = doc.createElement(TAG);
           host.setAttribute('aria-hidden', 'true');
@@ -623,52 +828,89 @@ export function createBackground({ doc, container, onChange }: {
           sheetEl.textContent = FLOAT_CSS;
           const set = makeSet();
           inner.append(sheetEl, set);
-          card = { host, set, key: '', isolation: el.style.isolation };
+          card = { host, set, key: '', space, isolation: el.style.isolation };
           el.style.isolation = 'isolate';
           el.append(host);
           cardGrounds.set(el, card);
         }
-        const width = el.clientWidth, height = el.clientHeight;
+        const { width, height } = sizes[i];
         if (!(width > 0 && height > 0)) continue;
-        const appearance = appearanceOf(bg, opts.systemDark);
+        if (!drawn) {
+          const key = JSON.stringify(ground);
+          if (card.key === key) continue;
+          card.key = key;
+          card.space = space;
+          const [underlay, pic, wash, colors, texture] = [...card.set.children] as HTMLElement[];
+          underlay.style.background = ground!.color;
+          for (const layer of [pic, wash, texture]) { layer.style.background = 'none'; layer.style.opacity = '0'; }
+          colors.replaceChildren();
+          colors.style.background = ground!.paint ?? 'none';
+          colors.style.opacity = '1';
+          written(el, ground!.vars, scheme ? ground!.dark : null);
+          continue;
+        }
+        const appearance = appearanceOf(bg, dark ?? opts.systemDark);
         const url = bg.image && typeof pictureAddress === 'string' && PICTURE_URL.test(pictureAddress) ? pictureAddress : null;
-        const pic = url ? picture(url) : null;
+        const pic = url ? picture(url, scheme ? cardPictures : pictures) : null;
         const key = JSON.stringify([bg, appearance, opts.moreContrast, width, height, url, pic?.state ?? null]);
         if (card.key === key) continue;
         card.key = key;
         let samples: PictureSamples | null = null;
         if (pic?.state === 'ready' && bg.image) samples = pictureSamples(doc, pic.img, bg.image, width, height, rgbToHex(underlayOf(bg, appearance)));
-        const l = lookOf(bg, appearance, { moreContrast: opts.moreContrast, size: { width, height }, picture: samples });
+        const l = lookOf(bg, appearance, { moreContrast: opts.moreContrast, quiet: scheme ? 0.75 : 0, size: { width, height }, picture: samples });
+        if (card.space !== space) {
+          card.space = space;
+          if (!opts.reducedMotion) {
+            const old = card.set, set = makeSet();
+            set.classList.add('entering');
+            old.after(set);
+            card.set = set;
+            setTimeout(() => old.remove(), FADE_MS + 50); // (not with the window's own: a slide that lands ends those)
+          }
+        }
         paint(card.set, l, url && bg.image ? pictureCss(url, bg.image) : 'none');
+        if (card.set.classList.contains('entering')) { card.set.getBoundingClientRect(); card.set.classList.remove('entering'); }
         // (Its space's own text colours on it (light on a dark space), for the theme to read: `m-grounded`.)
-        for (const [k, v] of Object.entries(l.vars)) if (checkCssValue(v)) el.style.setProperty(k, v);
-        el.setAttribute('m-grounded', '');
+        written(el, l.vars, scheme ? appearance === 'dark' : null);
       }
       for (const [el, card] of cardGrounds) {
         if (seen.has(el)) continue;
         letGoCard(el, card);
         cardGrounds.delete(el);
       }
+      if (!list.some((c) => c.scheme)) cardPictures.clear();
+      return left;
     },
     /** The ground's colour at a point of the window (`rgb(r, g, b)`: as Margin.app reads it), null while none shows. */
     colorAt(x: number, y: number): string | null {
-      if (!look) return null;
       const w = win.innerWidth || size.width, h = win.innerHeight || size.height;
-      return rgbCss(groundAt(look, x, y, w, h));
+      const at = (l: Look | null | undefined) => (l ? groundAt(l, x, y, w, h) : null);
+      const own = preview?.own, now = at(look) ?? own?.from, next = own && (at(preview!.look) ?? own.to);
+      return now ? rgbCss(next ? lerp(now, next, own.p) : now) : null;
     },
     /** Whether a background shows. */
     active: () => !!look,
+    /**
+     * What's drawn: the space's shown, and the one's sliding in (null: none, or no background of its own); the page card's
+     * top. (Their pictures reach all of `below`, wherever the card starts: the app lays each over its whole strip.)
+     */
+    looks: (above: number, below: number) => {
+      const next = preview && !preview.ground ? preview.look : null;
+      return { now: look, nowPicture: topOf(look, lookPicture, above, below), next, nextPicture: topOf(next, preview?.picture ?? null, above, below), top: box?.top ?? null };
+    },
     /** One more each time what's drawn changes (shown, changed, gone). */
     revision: () => revision,
     /** What's drawn, read back from the layer itself (for the tests): shown, its cut, each set's parts, the variables. */
     drawn() {
       const read = (root: ParentNode) => [...root.querySelectorAll('.set')].map((set) => {
-        const [underlay, pic, wash, colors, texture] = [...set.children] as HTMLElement[];
+        const flat = set as HTMLElement;
+        const [underlay = flat, pic = flat, wash = flat, colors = flat, texture = flat] = [...set.children] as HTMLElement[];
         return {
           entering: set.classList.contains('entering'), sliding: !!preview && [...preview.sets.values()].includes(set as HTMLElement), setOpacity: (set as HTMLElement).style.opacity,
           willChange: (set as HTMLElement).style.willChange,
-          underlay: underlay.style.background, picture: pic.style.background, wash: wash.style.opacity,
+          underlay: underlay.style.background || underlay.style.backgroundColor, picture: pic.style.background, wash: wash.style.opacity,
           colors: colors.style.background, opacity: colors.style.opacity,
+          art: [...colors.querySelectorAll('linearGradient')].map((g) => g.firstElementChild!.getAttribute('stop-color')), // (a theme's drawing: its folds)
           texture: texture.style.background, textureOpacity: texture.style.opacity,
         };
       });
@@ -683,6 +925,7 @@ export function createBackground({ doc, container, onChange }: {
     destroy() {
       gone = true;
       pictures.clear();
+      cardPictures.clear();
       sampled.clear();
       dropPreview();
       clearLeaving();

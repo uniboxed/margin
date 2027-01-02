@@ -1,0 +1,16 @@
+  <!-- Margin's prompts and confirmations (e.g. "install Margin.app"). -->
+  <template m-part="prompt">
+    <div class="prompt-layer">
+      <div class="prompt" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+        <!-- (The icon on top: a bin before something is deleted, else a word to the wise. prompt.css shows one.) -->
+        <span class="mat-hero" aria-hidden="true"><!-- icon: info --><svg class="mat-info" viewBox="0 0 24 24" aria-hidden="true"></svg><!-- icon: trash --><svg class="mat-bin" viewBox="0 0 24 24" aria-hidden="true"></svg></span>
+        <div class="prompt-title">{{prompt.title}}</div>
+        <div class="prompt-text">{{prompt.text}}</div>
+        <div class="prompt-actions">
+          <m-for each="prompt.actions" as="a">
+            <button m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+          </m-for>
+        </div>
+      </div>
+    </div>
+  </template>

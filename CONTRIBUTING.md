@@ -7,8 +7,8 @@ Thanks for helping. This page covers setting up, testing and sending a change. H
 
 - **macOS** with Xcode (for Margin.app and Safari), **Node 26**, and **Rust** (stable, from [rustup](https://rustup.rs)).
   On Linux or Windows you can work on the extension (Chromium) and the Rust code.
-- `npm ci` once. `npm run build` builds the extensions into `dist/` (`webkit/` for Safari, `chromium/` for Chrome and
-  Edge) and the host page into `dist/app/`; `npm run safari` builds and installs Margin.app.
+- `npm ci` once. `npm run build` builds the extensions into `dist/` (`webkit/` for Safari, `chromium/` for Chrome, Edge
+  and Brave, `gecko/` for Firefox) and the host page into `dist/app/`; `npm run safari` builds and installs Margin.app.
 
 ## Where things go
 
@@ -24,7 +24,7 @@ Thanks for helping. This page covers setting up, testing and sending a change. H
 | `npm run test:quick` | light: the build, type checks and the unit tests your change reaches (about a minute); the heavy parts it reaches are left to CI (`--full` runs them here) | before each commit |
 | `npm test` | type check and unit tests | any time |
 | `npm run test:rust` | Rust: format, clippy, tests, the Windows targets | Rust changes |
-| `npm run gate` | everything: unit, Rust, theme, security, the app's checks, end-to-end, the WebKit host | before a pull request is merged |
+| `npm run gate` | everything: unit, Rust, theme, security, the app's checks, end-to-end, the WebKit host | to check a big change yourself; CI runs what a change reaches |
 
 The browser tests run headless and the Mac app's tests run off screen: nothing should appear on your screen. CI runs
 the same checks on every pull request, each only where the change reaches (a theme's folder runs that theme's
@@ -44,8 +44,26 @@ does the same locally), and everything, every theme, every night.
 
 ## Privacy rules for code
 
-Margin never sends anything anywhere, and its logs never contain page addresses, titles or page content. Keep it
-that way: a change that logs, stores or sends any of those won't be merged.
+Keep addresses, titles, page contents, prompts, answers and credentials out of diagnostic logs and fixtures.
+[Privacy](PRIVACY.md) describes what stays on this computer, what can leave and when. Update it with any change
+to those boundaries. Ask excludes private windows. Get agreement for each online provider before sending a question.
+Use the provider’s own sign-in. Leave credentials alone. Keep automatic Brief updates on the Mac.
+
+## Checking an answer in Ask
+
+Run `npm run build` before the core tests to include the actual help file. The build reads Settings, the command
+list, shortcuts and theme controls. Add alternative words to Settings search. For an explanation in
+`scripts/facts-help.ts`, name the action or setting that makes it true. For a gap, describe what would close it.
+Add a question and an expected fact or step to `tests/fixtures/wishes.json`. Unit tests play scripted replies
+against an invented library, with no AI account.
+
+For a manual trial, replace `<id>` with a connected plan’s id from the provider table. Run
+`npm run ai:try -- <id> --only questions --count 5` to see the number of questions without sending any.
+Add `--run` in a terminal to spend that many questions on your plan. A question can take several replies.
+Use `--only themes` or `--only other` for changes, and `--first 6` to start at the sixth item. Without a
+selection the trial covers the entire set. It uses a different app name and a fresh invented library.
+Score each response for meaning and check what changed. Record a confident mistake separately. Run this only
+by hand with your own plan. Never run a live trial in CI.
 
 ## License of contributions
 

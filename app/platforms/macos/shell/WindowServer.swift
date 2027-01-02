@@ -25,6 +25,8 @@ struct ServerWindow: Equatable {
     init(number: Int, pid: pid_t, layer: Int = 0, bounds: CGRect, onScreen: Bool = true, alpha: Double = 1, order: Int = 0) {
         (self.number, self.pid, self.layer, self.bounds, self.onScreen, self.alpha, self.order) = (number, pid, layer, bounds, onScreen, alpha, order)
     }
+    // An ordinary one, large enough to be a window at all (a page's link bubble, a tooltip aren't), and not see-through.
+    var isWindow: Bool { layer == 0 && alpha > 0 && bounds.width >= 100 && bounds.height >= 60 }
 }
 
 // The window server's list, read whole (HostSystem.swift serverWindows).
@@ -41,9 +43,8 @@ struct CGWindowSource {
         return parse(list, of: pids)
     }
 
-    // A list read already (a poll's, read off the main thread: HostSystem.swift `PollReads`): these processes' windows
-    // and any on screen, as `read` and `onScreen` give them; `pids` nil: every window in it.
-    func parse(_ list: [[String: Any]], of pids: Set<pid_t>?) -> [ServerWindow] {
+    // These processes' windows in it, and any on screen.
+    private func parse(_ list: [[String: Any]], of pids: Set<pid_t>) -> [ServerWindow] {
         var out: [ServerWindow] = []
         out.reserveCapacity(64)
         for (i, w) in list.enumerated() {
@@ -51,7 +52,7 @@ struct CGWindowSource {
                   let number = (w[kCGWindowNumber as String] as? NSNumber)?.intValue,
                   let raw = w[kCGWindowBounds as String], let bounds = CGRect(dictionaryRepresentation: raw as! CFDictionary) else { continue }
             let onScreen = (w[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false
-            guard pids?.contains(pid) ?? true || onScreen else { continue }
+            guard pids.contains(pid) || onScreen else { continue }
             out.append(ServerWindow(number: number, pid: pid, layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0, bounds: bounds,
                                     onScreen: onScreen, alpha: (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1, order: i))
         }
@@ -82,8 +83,33 @@ protocol AppWatch: AnyObject {
     func pids(of bundleId: String) -> Set<pid_t>
     // Something changed that may have moved windows (an app activated, the Space or displays changed).
     var onChange: ((String) -> Void)? { get set }
+    // Nobody can see what's on the screen: it's locked, or its displays are asleep.
+    var unseen: Bool { get }
     func start()
     func stop()
+}
+extension AppWatch { var unseen: Bool { false } }
+
+// The screen locked or its displays asleep, as the notices say it. One missed on the way back is made up for: some seconds
+// after, macOS is asked (`still`).
+nonisolated struct ScreenAway {
+    static let settles = 5.0
+    private var locked: Double?, dark: Double?
+
+    mutating func heard(_ why: String, at now: Double) {
+        switch why {
+        case "screen locked": locked = now
+        case "screen unlocked", "session active": locked = nil
+        case "screen sleep": dark = now
+        case "screen wake", "woke": dark = nil
+        default: break
+        }
+    }
+    mutating func isAway(at now: Double, still: (locked: () -> Bool, dark: () -> Bool)) -> Bool {
+        if let at = locked, now - at > Self.settles, !still.locked() { locked = nil }
+        if let at = dark, now - at > Self.settles, !still.dark() { dark = nil }
+        return locked != nil || dark != nil
+    }
 }
 
 final class WorkspaceLockEvents: NSObject {
@@ -101,6 +127,18 @@ final class WorkspaceApps: AppWatch {
     private var lockEvents: WorkspaceLockEvents?
 
     var frontPid: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+
+    private var away = ScreenAway()
+    var unseen: Bool {
+        away.isAway(at: ProcessInfo.processInfo.systemUptime, still: (
+            { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true },
+            { CGDisplayIsAsleep(CGMainDisplayID()) != 0 }
+        ))
+    }
+    private func heard(_ why: String) {
+        away.heard(why, at: ProcessInfo.processInfo.systemUptime)
+        onChange?(why)
+    }
 
     // NSRunningApplication's list once came back empty for a read while Safari ran on (a real session's log, 2026-11-06
     // 23:30:49: every binding dropped as "the browser isn't running", Safari's windows listed again a second
@@ -142,10 +180,10 @@ final class WorkspaceApps: AppWatch {
         ]
         for (center, name, why) in names {
             observers.append((center, center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.onChange?(why) }
+                MainActor.assumeIsolated { self?.heard(why) }
             }))
         }
-        let locks = WorkspaceLockEvents { [weak self] why in self?.onChange?(why) }
+        let locks = WorkspaceLockEvents { [weak self] why in self?.heard(why) }
         lockEvents = locks
         for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
             DistributedNotificationCenter.default().addObserver(locks, selector: #selector(WorkspaceLockEvents.heard(_:)), name: Notification.Name(name), object: nil)

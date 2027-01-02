@@ -69,7 +69,9 @@ enum KeysCore {
 enum AppCommand: String, CaseIterable {
     case nextTab = "next-tab", prevTab = "prev-tab", nextSpace = "next-space", prevSpace = "prev-space", palette
     case toggleSidebar = "toggle-sidebar"
+    case toggleToolbar = "toggle-toolbar"
     case newWindow = "new-window" // a Margin window of its own (docs/BROWSER-WINDOWS.md §5)
+    case newPrivateWindow = "new-private-window" // a private window of Margin's own (MarginWindows `openNew`)
     case copyUrl = "copy-url"
     case focusAddress = "focus-address"
     case togglePin = "toggle-pin"
@@ -83,6 +85,8 @@ enum AppCommand: String, CaseIterable {
     // A split's pane beside the focused one, and the focused one moved there (docs/FLEX-SPLIT.md step 4).
     case focusPaneLeft = "focus-pane-left", focusPaneRight = "focus-pane-right", focusPaneUp = "focus-pane-up", focusPaneDown = "focus-pane-down"
     case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
+    case askIntelligence = "ask-intelligence" // Ask in Margin, while Ask is on
+    case editTheme = "edit-theme", themeChanges = "theme-changes" // the theme's controls, and its list of changes, in Ask's panel (`AppFeature`)
 
     // The number in a numbered key's name (space-1…9, item-1…9), for the page's `space-index` and `item-index`.
     var spaceNumber: Int? { rawValue.hasPrefix("space-") ? Int(rawValue.dropFirst(6)) : nil }
@@ -122,14 +126,6 @@ nonisolated struct Combo: Hashable, CustomStringConvertible {
     var description: String {
         KeysCore.answer { margin_keys_describe(UInt16(truncatingIfNeeded: keyCode), modifiers, $0) } as? String ?? "#\(keyCode)"
     }
-
-    // Its modifiers as an event's flags (Carbon's bits: ⌘ 0x100, ⇧ 0x200, ⌥ 0x800, ⌃ 0x1000): a key Margin's guard took
-    // passed on as it was pressed (HostSystem `passKey`).
-    var eventFlags: CGEventFlags {
-        var f: CGEventFlags = []
-        for (bit, flag) in [(UInt32(0x100), CGEventFlags.maskCommand), (0x200, .maskShift), (0x800, .maskAlternate), (0x1000, .maskControl)] where modifiers & bit != 0 { f.insert(flag) }
-        return f
-    }
 }
 
 enum ShortcutSet {
@@ -156,7 +152,8 @@ extension ShortcutSet {
     static func hostIsBrowser(target: HostTarget, safariWindow: Int?, bundles: Set<String>) -> Bool {
         if safariWindow != nil { return true }
         switch target {
-        case .safariWindow: return true
+        case .safariWindow, .browserWindow: return true
+        case .privateWindow: return false
         case .app(let bundle):
             return KeysCore.bytes(bundle) { b, bn in KeysCore.bytes(KeysCore.json(bundles.sorted())) { l, ln in margin_keys_is_browser_app(b, bn, l, ln) } }
         }
@@ -165,20 +162,19 @@ extension ShortcutSet {
     /// Chrome or Edge, any channel (the core's rule).
     static func isChromium(_ bundle: String) -> Bool { KeysCore.bytes(bundle) { margin_keys_is_chromium($0, $1) } }
 
-    /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its sidebar key and its own ⌘L, ⌘D,
+    /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its own ⌘L, ⌘D,
     /// ⌘1–9… unless it's a browser; a numbered key with nothing behind it (more than the window's spaces or rows, its
     /// page says them) isn't held, so the press reaches the app in front. Counts not said yet: every number held.
-    static func held(_ bindings: [Combo: AppCommand], marginInFront: Bool, browser: Bool, spaces: Int?, items: Int?) -> [Combo: AppCommand] {
+    /// `private`: a browser's private window has the keys, whose tabs and address are its own.
+    static func held(_ bindings: [Combo: AppCommand], marginInFront: Bool, browser: Bool, private own: Bool = false, spaces: Int?, items: Int?) -> [Combo: AppCommand] {
         KeysCore.bindings(KeysCore.bytes(KeysCore.list(bindings)) { p, n in
-            KeysCore.answer { margin_keys_held(p, n, marginInFront, browser, Int32(spaces ?? -1), Int32(items ?? -1), $0) }
+            KeysCore.answer { margin_keys_held(p, n, marginInFront, browser, own, Int32(spaces ?? -1), Int32(items ?? -1), $0) }
         })
     }
 
-    // The core's four gates at once (bit 1 held, 2 the quit guard, 4 the hosted app's keys, 8 a hosted Safari window's
-    // print and save keys).
-    private static func gate(asks: Bool = false, quitting: Bool = false, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, marginWindowOpen: Bool, marginOnCurrentSpace: Bool,
-                             frontSafari: Bool = false) -> UInt8 {
-        margin_keys_gate(Int64(frontPid ?? -1), Int64(ownPid), frontPid.map(hostedPids.contains) ?? false, marginWindowOpen, marginOnCurrentSpace, asks, quitting, frontSafari)
+    // The core's three gates at once (bit 1 held, 2 the quit guard, 4 the hosted app's keys).
+    private static func gate(asks: Bool = false, quitting: Bool = false, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, marginWindowOpen: Bool, marginOnCurrentSpace: Bool) -> UInt8 {
+        margin_keys_gate(Int64(frontPid ?? -1), Int64(ownPid), frontPid.map(hostedPids.contains) ?? false, marginWindowOpen, marginOnCurrentSpace, asks, quitting)
     }
 
     /// Margin hosting apps in its own window: its keys are the app's while Margin itself is the active app (one of its
@@ -194,28 +190,21 @@ extension ShortcutSet {
     }
 
     /// Whether a hosted app's own keys (AppKey) are Margin's (the core's rule: an app Margin hosts in front, not Margin
-    /// itself, a Margin window on the current Space, not quitting).
-    static func guardsAppKeys(quitting: Bool, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, marginWindowOpen: Bool, marginOnCurrentSpace: Bool) -> Bool {
-        gate(quitting: quitting, frontPid: frontPid, ownPid: ownPid, hostedPids: hostedPids, marginWindowOpen: marginWindowOpen, marginOnCurrentSpace: marginOnCurrentSpace) & 4 != 0
+    /// itself, a Margin window on the current Space, not quitting). Not in the Safari that's the person's just now
+    /// (`personsPid`, HostEngine `personsBrowser`): they're its own there.
+    static func guardsAppKeys(quitting: Bool, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, personsPid: pid_t?, marginWindowOpen: Bool, marginOnCurrentSpace: Bool) -> Bool {
+        gate(quitting: quitting, frontPid: frontPid, ownPid: ownPid, hostedPids: hostedPids.filter { $0 != personsPid }, marginWindowOpen: marginWindowOpen, marginOnCurrentSpace: marginOnCurrentSpace) & 4 != 0
     }
 
-    /// Whether a hosted Safari window's ⌘P and ⌘S are Margin's (the core's rule: the hosted app's keys are, and the host
-    /// in front is a Safari window, `frontSafari`); each passed on to Safari as pressed (HostEngine `sheetKey`).
     /// Whether Open in ⟨space⟩'s key (⌘O) is Margin's: a quick window of Margin's has the keys (the core's rule).
     static func guardsQuickKeys(frontQuick: Bool, quitting: Bool) -> Bool { margin_keys_quick_gate(frontQuick, quitting) }
-
-    static func guardsSafariKeys(quitting: Bool, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, marginWindowOpen: Bool, marginOnCurrentSpace: Bool, frontSafari: Bool) -> Bool {
-        gate(quitting: quitting, frontPid: frontPid, ownPid: ownPid, hostedPids: hostedPids, marginWindowOpen: marginWindowOpen, marginOnCurrentSpace: marginOnCurrentSpace,
-             frontSafari: frontSafari) & 8 != 0
-    }
 }
 
 // A hosted app's own key Margin takes while that app is in front (AppShortcuts.setAppKeyGuard), in the core's order,
-// and what it does there (Shell.runAppKey): in the window Margin hosts, what Margin's own menu would (⌘W its Close Tab)
-// or nothing; in another window of the app's (a meeting, a draft, Safari's Settings), ⌘W closes it and ⌘M minimizes it.
-// ⌘P and ⌘S only while a hosted Safari window is in front (`safariOnly`), passed on to Safari as pressed.
+// and what it does there (Shell.runAppKey): in the window Margin hosts, what Margin's own menu would (⌘W its Close Tab,
+// ⌘M its Minimize) or nothing; in another window of the app's (a meeting, a draft, Safari's Settings), ⌘W closes it and ⌘M minimizes it.
 enum AppKey: Int, CaseIterable {
-    case closeTab, closeWindow, closeOthers, minimize, hide, hideOthers, fullScreen, print, save
+    case closeTab, closeWindow, closeOthers, minimize, hide, hideOthers, fullScreen
 
     private var entry: [String: Any] {
         let all = KeysCore.constants["appKeys"] as? [[String: Any]] ?? []
@@ -224,8 +213,6 @@ enum AppKey: Int, CaseIterable {
     // For the log: "⌘W".
     var name: String { entry["name"] as? String ?? "#\(rawValue)" }
     var combo: Combo { Combo(keyCode: UInt32(entry["keyCode"] as? Int ?? 0), modifiers: UInt32(entry["modifiers"] as? Int ?? 0)) }
-    // Held only while a hosted Safari window is in front (the core's `safari_only`).
-    var safariOnly: Bool { entry["safariOnly"] as? Bool ?? false }
 }
 
 // Registering and letting go of a hot key (Carbon's, or a test's stand-in).
@@ -292,7 +279,7 @@ final class AppShortcuts {
     private(set) var isActive = false
     private(set) var guardsQuit = false
     private(set) var guardsAppKeys = false
-    private(set) var guardsSafariKeys = false
+    private(set) var guardsPrivate = false // ...for a browser's private window: its own ⌘W and ⇧⌘W let go
     private(set) var guardsQuickKeys = false
     // The ones another app holds (tried again each time they're taken).
     private(set) var unavailable: [Combo] = []
@@ -348,16 +335,18 @@ final class AppShortcuts {
         return KeysCore.combos(state?["bindings"]).compactMap { c, name in name.flatMap(AppCommand.init(rawValue:)).map { (c, $0) } }
     }
 
+    // Where the keyboard has the letters the guards below go by (KeyboardLetters.swift): the ones held now moved there.
+    func setLetters(_ places: [String: Int]) {
+        let answer = KeysCore.bytes(KeysCore.json(places)) { p, n in KeysCore.answer { margin_keys_set_letters(core, p, n, $0) } } as? [String: Any]
+        for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's, after a change of keyboard") }
+    }
+
     // ---- the quit guard ----
     // ⌘Q and ⌥⌘Q (a browser's Quit and Keep Windows), taken while Margin or an app it hosts is in front and Margin asks
     // before it quits (ShortcutSet.guardsQuit, held by Shell.updateHostedKeys): Margin's first, so the key in a hosted
     // app never quits that app alone and leaves Margin with a dead item; Margin's own prompt comes up instead
     // (ShellQuit.swift, QuitPrompt.swift), and its Quit gives every hosted app back. Held apart from Margin's own keys,
     // by their own rule. Never held otherwise: ⌘Q is the front app's as it always was.
-    static var quitCombos: [(combo: Combo, keepWindows: Bool)] {
-        (KeysCore.constants["quit"] as? [[String: Any]] ?? []).map { (Combo(keyCode: UInt32($0["keyCode"] as? Int ?? 0), modifiers: UInt32($0["modifiers"] as? Int ?? 0)), $0["keepWindows"] as? Bool ?? false) }
-    }
-
     func setQuitGuard(active: Bool) {
         guard active != guardsQuit else { return }
         guardsQuit = active
@@ -365,35 +354,22 @@ final class AppShortcuts {
         for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: Margin can't ask before it quits by it") }
     }
 
-    // ---- a hosted app's own keys that would undo its hosting (Tirth, 2026-11-19) ----
+    // ---- a hosted app's own keys that would undo its hosting (2026-11-19) ----
     // Taken while an app Margin hosts is in front (ShortcutSet.guardsAppKeys), never while Margin itself is (its own menu
     // has them: Close Tab, Close Window, Minimize, Hide) or another app is. Without them, ⌘W in a hosted Safari closed
     // its window and every tab Margin had there (seen 2026-11-19 10:55:40), ⌘M or ⌃⌘F took the window out of Margin's
     // Space, ⌘H hid it, ⌥⌘H hid Margin. Each one's run by Shell.runAppKey for the window that has the keys.
-    static var appKeyCombos: [(combo: Combo, key: AppKey)] { AppKey.allCases.filter { !$0.safariOnly }.map { ($0.combo, $0) } }
+    static var appKeyCombos: [(combo: Combo, key: AppKey)] { AppKey.allCases.map { ($0.combo, $0) } }
 
-    func setAppKeyGuard(active: Bool) {
-        guard active != guardsAppKeys else { return }
-        guardsAppKeys = active
-        let answer = KeysCore.answer { margin_keys_set_app_key_guard(core, active, $0) } as? [String: Any]
+    // (`private`: a browser's private window has the keys: ⌘W and ⇧⌘W are its own there.)
+    func setAppKeyGuard(active: Bool, private own: Bool = false) {
+        guard active != guardsAppKeys || own != guardsPrivate else { return }
+        (guardsAppKeys, guardsPrivate) = (active, own)
+        let answer = KeysCore.answer { margin_keys_set_app_key_guard(core, active, own, $0) } as? [String: Any]
         for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: a hosted app keeps it") }
     }
 
-    // ---- a hosted Safari window's print and save keys (Tirth, 2026-11-30) ----
-    // ⌘P and ⌘S, taken only while a hosted Safari window is in front (ShortcutSet.guardsSafariKeys): Safari's own sheet
-    // forces its full-screen toolbar down, so Margin freezes the screen, centres the window on its pane, passes the key
-    // on to Safari exactly as pressed and covers it with its backdrop (HostEngine `sheetKey`, margin-core host/sheet.rs).
-    // A page that handles the key itself still gets it. Run by Shell.runAppKey like the others.
-    static var safariKeyCombos: [(combo: Combo, key: AppKey)] { AppKey.allCases.filter(\.safariOnly).map { ($0.combo, $0) } }
-
-    func setSafariKeyGuard(active: Bool) {
-        guard active != guardsSafariKeys else { return }
-        guardsSafariKeys = active
-        let answer = KeysCore.answer { margin_keys_set_safari_key_guard(core, active, $0) } as? [String: Any]
-        for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: a hosted Safari window keeps it") }
-    }
-
-    // ---- Open in ⟨space⟩ in a quick window (Little Arc's ⌘O, 2026-12-05) ----
+    // ---- Open in ⟨space⟩ in a quick window (⌘O, 2026-12-05) ----
     // Taken only while a quick window of Margin's has the keys (ShortcutSet.guardsQuickKeys): Safari's own ⌘O (Open
     // File…) everywhere else. Run by Shell.quickOpenKey.
     func setQuickKeyGuard(active: Bool) {

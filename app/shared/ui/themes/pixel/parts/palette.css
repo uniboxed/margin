@@ -1,0 +1,67 @@
+/* The command bar: a message window with a portrait of what's chosen and what's typed, and the window of choices under it,
+   a ▶ beside the one Return takes. */
+.pixel .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
+.pixel .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
+.pixel .palette { --rows: 7; position: absolute; top: max(16px, calc(50% - 190px)); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: flex; flex-direction: column; box-sizing: border-box; width: min(680px, calc(100% + var(--layer-left) - 40px)); max-height: calc(100% - max(16px, calc(50% - 190px)) - 20px); direction: ltr; color: var(--k-surface-fg); font: 15px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.pixel .palette .search { position: relative; flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 72px; padding: 0 28px 0 14px; background: var(--k-surface); box-shadow: var(--box), var(--lift); }
+.pixel .px-portrait { flex: none; display: grid; place-items: center; width: 44px; height: 44px; background: var(--slot); box-shadow: inset 0 0 0 2px var(--float-ink), inset 0 6px 0 light-dark(rgb(43 35 64 / 12%), rgb(0 0 0 / 30%)); }
+.pixel .palette .field-icon { width: 32px; height: 32px; border-radius: 0; image-rendering: pixelated; }
+.pixel .palette .search-icon.k-i { width: 30px; height: 30px; }
+.pixel .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--k-surface-fg); caret-color: var(--accent); caret-shape: block; font: 20px/28px var(--k-font); outline: none; }
+.pixel .palette .query::placeholder { color: var(--k-surface-muted); opacity: 1; }
+/* (A plate as the space's: the site's color, dark enough for white words.) */
+.pixel .palette .site-pill { flex: none; max-width: 40%; padding: 2px 8px 5px; overflow: hidden; background: oklch(from var(--site) min(l, .5) min(c, .19) h); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 24%); color: #fff; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; margin-right: 14px; padding: 0 4px 0 6px; border-radius: 0; background: none; color: var(--k-surface-muted); font: inherit; white-space: nowrap; }
+.pixel .palette .site-hint:is(:hover, :focus-visible) { background: var(--k-select); color: var(--k-surface-fg); }
+.pixel .palette .site-hint:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pixel .palette :is(.cap, .site-hint kbd) { flex: none; display: grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px 2px; background: var(--key); box-shadow: inset 0 -2px 0 light-dark(rgb(43 35 64 / 20%), rgb(0 0 0 / 40%)); color: var(--k-surface-fg); font: 15px/18px var(--k-font); }
+/* (More to choose from: the ▼ of a message with another page.) */
+.pixel .px-more { position: absolute; right: 12px; bottom: 11px; width: 10px; height: 6px; background: var(--k-surface-fg); clip-path: polygon(0 0, 100% 0, 100% 2px, 8px 2px, 8px 4px, 6px 4px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
+.pixel .palette:not(:has(.result)) :is(.px-more, .results) { display: none; }
+.pixel .palette .results { box-sizing: border-box; flex: 0 1 auto; min-height: min(60px, 100%); max-height: calc(var(--rows) * 34px + 16px); margin: 10px 0 0 56px; padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; background: var(--k-surface); box-shadow: var(--box), var(--lift); }
+.pixel .palette .result { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 34px; padding: 0 10px 0 24px; }
+.pixel .palette .result[role="option"]::before { content: ""; position: absolute; left: 8px; top: 10px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
+.pixel .palette .result[aria-selected="true"] { background: var(--k-select); color: var(--k-select-fg); }
+.pixel .palette .result[aria-selected="true"]::before { visibility: inherit; }
+.pixel .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); }
+.pixel .palette .result.disabled > * { opacity: .45; }
+.pixel .palette .result.empty { padding: 0 8px; color: var(--k-surface-muted); }
+.pixel .palette .result-section { padding: 10px 8px 6px; overflow: hidden; color: var(--k-surface-muted); font: 400 8px/12px var(--tiny); text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .palette .avatar { flex: none; width: 18px; height: 18px; border-radius: 0; }
+.pixel .palette img.avatar, .pixel .palette .avatar.letter { width: 16px; height: 16px; margin: 0 1px; }
+.pixel .palette img.avatar.app { width: 20px; height: 20px; margin: 0 -1px; }
+.pixel .palette .avatar.emoji { display: grid; place-items: center; font-size: 14px; }
+.pixel .palette .avatar.search-glyph { display: grid; place-items: center; color: var(--k-surface-muted); }
+.pixel .palette .avatar.search-glyph svg.k-i { width: 18px; height: 18px; }
+.pixel .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-surface-muted); white-space: nowrap; text-overflow: ellipsis; }
+.pixel .palette .spacer { flex: 1 0 0; }
+.pixel .palette .badge { flex: none; color: var(--k-surface-muted); }
+.pixel .palette .go-button { flex: none; display: none; place-items: center; box-sizing: border-box; width: 24px; height: 20px; padding: 0; border: 0; border-radius: 0; background: var(--k-surface); box-shadow: inset 0 -2px 0 light-dark(rgb(43 35 64 / 20%), rgb(0 0 0 / 40%)); color: inherit; font: 15px/18px var(--k-font); }
+.pixel .palette .result[aria-selected="true"] .go-button { display: grid; }
+/* (Its room is always kept: a row's words don't move as the mouse comes.) */
+.pixel .palette .row-x { display: grid; visibility: hidden; width: 20px; background: none; box-shadow: none; }
+.pixel .palette :is(.result:hover, [aria-selected="true"]) .row-x { visibility: visible; }
+.pixel .palette .row-x:hover { background: var(--k-press); }
+.pixel .palette .row-x svg.k-i { width: 12px; height: 12px; }
+.pixel .palette .result svg { pointer-events: none; }
+/* A command: its drawing, its words, a folder's or a space's name on a tag. */
+.pixel .palette .cmd-icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
+.pixel .palette .cmd-icon img { width: 18px; height: 18px; image-rendering: pixelated; }
+@media (prefers-color-scheme: dark) { .pixel:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
+.pixel[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
+.pixel .palette .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.pixel .palette .cmd-words { flex: none; }
+.pixel .palette .cmd-chip { --capsule-tint: var(--capsule, var(--k-surface-muted)); flex: 0 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; height: 22px; padding: 0 6px; background: color-mix(in srgb, var(--capsule-tint) 18%, var(--k-surface)); }
+.pixel .palette .cmd-chip.folder { background: var(--slot); }
+.pixel .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pixel .palette .cmd-chip-icon { flex: none; font-size: 12px; }
+.pixel .palette .cmd-chip-dot { flex: none; width: 8px; height: 8px; background: var(--capsule-tint); }
+.pixel .palette .cmd-chip-folder.k-i { flex: none; width: 18px; height: 18px; margin: 0 -2px; }
+.pixel .palette .keys { flex: none; display: flex; gap: 4px; }
+.pixel[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.pixel[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+@media (prefers-reduced-motion: no-preference) {
+  .pixel .px-more { animation: pixel-blink 1s steps(1) infinite; }
+  .pixel .palette .search { animation: pixel-open 100ms steps(3, start); }
+}

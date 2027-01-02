@@ -1,0 +1,4 @@
+---
+const list = [['Swimsuit', 1], ['Towel, the big one', 1], ['Two apples', 0], ['A book you’ll really read', 0], ['Sun cream', 0], ['Cards', 0], ['Rain jacket', 0]];
+---
+<div class="packing"><h2>Packing list</h2><div>{list.map(([t, on], i) => <label><input type="checkbox" checked={!!on} name={`p${i}`}/><span>{t}</span></label>)}</div></div>

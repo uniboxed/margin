@@ -1,0 +1,33 @@
+/* Margin's toolbar over the page: the window's own toolbar, small: blue drops, the address in its square field. */
+.arcadia.aqua m-page-toolbar { --m-toolbar-background: var(--body); --m-toolbar-color: var(--k-fg); --m-toolbar-radius: 0px; border-bottom: 1px solid var(--groove); background-image: var(--stripes); font: 400 12.5px/16px var(--k-font); }
+.arcadia.aqua m-page-toolbar button { position: relative; width: 24px; height: 24px; margin-inline: 3px; border-radius: 50%; opacity: 1; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); font: inherit; }
+.arcadia.aqua m-page-toolbar button svg { width: 13px; height: 13px; opacity: 1; }
+.arcadia.aqua m-page-toolbar button m-ext-icon { width: 16px; height: 16px; }
+/* (An extension's own picture stands on the bar by itself, as a toolbar's pictures did.) */
+.arcadia.aqua m-page-toolbar button:has(m-ext-icon) { border-radius: 4px; background: none; box-shadow: none; color: var(--k-fg); }
+.arcadia.aqua m-page-toolbar button:not(.m-tool-url):enabled:hover { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+.arcadia.aqua m-page-toolbar button:not(.m-tool-url):is(:enabled:active, [aria-expanded=true], [aria-busy=true]) { filter: brightness(.76); }
+.arcadia.aqua m-page-toolbar button:focus-visible { outline: 0; box-shadow: var(--glow); }
+.arcadia.aqua m-page-toolbar button:disabled:not(.m-tool-url) { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--gel); box-shadow: var(--gel-shade); color: light-dark(#8b8d94, #a3a5ac); }
+.arcadia.aqua m-page-toolbar .m-tool-url { box-sizing: border-box; width: auto; min-width: min(250px, 26vw, 40cqw); height: 24px; padding-inline: 10px; border-radius: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12.5px/16px var(--k-font); }
+.arcadia.aqua m-page-toolbar .m-tool-url:enabled:is(:hover, :active) { background: var(--k-field-hover); }
+.arcadia.aqua m-page-toolbar .m-tool-url:focus-visible { box-shadow: var(--well), var(--glow); }
+.arcadia.aqua m-page-toolbar [data-tool=copy] { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); }
+.arcadia.aqua m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.aqua m-page-toolbar:not([m-loading]) .m-tool-stop, .arcadia.aqua m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.arcadia.aqua m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.arcadia.aqua m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+/* The compact bar (32 high), and the developer's: a line between its groups, its address in letters of one width. */
+.arcadia.aqua[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 300px; height: 24px; justify-content: flex-start; }
+.arcadia.aqua m-page-toolbar[m-developer] { gap: 0; padding-right: 6px; }
+.arcadia.aqua m-page-toolbar[m-developer] .m-tool-url { font: 400 11px/16px ui-monospace, Menlo, monospace; }
+.arcadia.aqua m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { margin-left: 14px; }
+.arcadia.aqua m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -9px; top: 1px; bottom: 1px; width: 2px; background: linear-gradient(90deg, var(--groove) 1px, var(--rim) 1px); }
+.arcadia.aqua[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
+/* Margin's bar over a browser window's own top band: a title bar. */
+.arcadia.aqua m-chrome { font: 400 13px/18px var(--k-font); }
+.arcadia.aqua m-chrome-bar { gap: 10px; padding: 0 12px; border-radius: 0; border-bottom: 1px solid var(--groove); background: var(--stripes), var(--body); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.arcadia.aqua m-chrome-title { font-weight: 700; }
+.arcadia.aqua m-chrome-host { padding: 0 9px; border-radius: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12px/22px var(--k-font); opacity: 1; }
+/* (As wide as Copy, which hangs off its left: the address itself is in the middle.) */
+.arcadia.aqua[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -30px; }

@@ -1,0 +1,7 @@
+# The logo is a round opening onto a dawn sky, and the Dock icon can be one of twenty skies (`feat/arcadia-library`, 2026-12-31)
+
+- **The logo:** a cream tile with a round opening onto an empty sky, Dawn, in place of the blue tile with two stickers. Everywhere Margin shows itself: Margin.app, the extension in every browser, Set Up, the website's tab.
+- **One list, no drawings by hand:** `app/shared/ui/app-icons.ts` has every sky (its colors from top to bottom, and the tile's). `npm run icons` makes every file from it: Playwright's Chromium paints the opening, Icon Composer's `ictool` gives the tile macOS's shape and edge. What's made is in the repository, since CI has no Icon Composer. `tests/app-icons.test.ts` holds the files to the list.
+- **The choice:** Settings › Appearance › App icon, on the Mac, for Margin and not for a space or theme. Dawn is the first and stays the default. The panel is one of Margin's own (`ui/own-surfaces.ts` `app-icon`), so every theme draws it in its own look. A press takes one at once and leaves the panel open, to try another.
+- **Only while Margin runs:** `NSApplication.applicationIconImage`. Once it's quit, the Dock shows the file's icon, Dawn, and Settings says so. Writing another icon onto the app's file breaks its signature, so that's not done. A Dock tile plug-in is the way macOS has for it; it's a second bundle to build and sign, left until somebody asks.
+- **Left for later:** Windows' program file has no icon of its own yet, as before.

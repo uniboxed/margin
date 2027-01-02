@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { settingsFields, saveThemeField, removePrompt, userThemeList, themeText, type SettingsField } from '../app/shared/ui/settings-form.ts';
 import { PREVIEW_MS } from '../app/shared/ui/theme-preview.ts';
 import { readFileSync } from 'node:fs';
-import { themeOwnSettings } from '../app/shared/ui/theme-schema.ts';
+import { sidebarMost, sidebarWithin, themeOwnSettings } from '../app/shared/ui/theme-schema.ts';
+import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 
 const LIST = [{ id: 'mine', name: 'Mine', version: '1.2.0', author: 'Me', bytes: 9 }, { id: 'arcadia', name: 'Fake Arcadia' }, { id: '../x', name: 'Bad' }, { id: 'rtl', name: 'Safe‮txt.exe', version: '1.0.0', author: 'A​B' }];
 const THEME = {
@@ -25,7 +26,7 @@ const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [
 
 test('the theme choice lists the built-ins, then the imported themes by name (only valid ids, never a built-in\'s twice)', () => {
   const f = byId(settingsFields({ theme: 'mine' }, { userThemes: LIST }));
-  assert.deepEqual(f.theme.options.map((o) => o.id), ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material', 'mine', 'rtl'].filter((id) => id !== 'pixel' || f.theme.options.some((o) => o.id === 'pixel')));
+  assert.deepEqual(f.theme.options.map((o) => o.id), [...PACKAGE_THEMES, 'mine', 'rtl']);
   assert.equal(f.theme.value, 'mine');
   assert.equal(f.theme.options.find((o) => o.id === 'rtl')!.label, 'Safetxt.exe', 'bidi controls out');
   assert.equal(byId(settingsFields({ theme: 'gone' }, { userThemes: LIST })).theme.value, 'arcadia', 'an id no longer listed: Arcadia');
@@ -67,15 +68,16 @@ test('the active theme\'s own settings, from its theme.json: Margin\'s inputs, i
   assert.equal(settingsFields({}, {}, { theme: { id: 'x', name: 'X', settings: {} } }).some((x) => x.id === 'themeSettings'), false, 'none: no heading');
 });
 
-test('the theme\'s own settings come after Margin\'s, right before the keyboard shortcuts: Margin\'s rows never sit under "Settings of …"', () => {
+test('the theme\'s own settings come after Margin\'s in Appearance, under a heading of their own: Margin\'s rows never sit under "Settings of …"', () => {
   const keys = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac; // (the core's: drawn once it said them)
   const ids = settingsFields({}, { importThemes: true, userThemes: LIST, shortcuts: keys }, { theme: THEME }).map((x) => x.id);
   const heading = ids.indexOf('themeSettings');
-  const shortcuts = ids.indexOf('shortcuts');
-  assert.ok(heading > 0 && shortcuts > heading, 'the heading before the shortcuts');
-  assert.ok(ids.slice(heading + 1, shortcuts).every((id) => id.startsWith('themeSetting:')), 'only the theme\'s rows between the two headings');
-  for (const id of ['theme', 'themeImport', 'removeTheme:mine', 'engine', 'archiveAfterHours', 'frameWhenHidden']) assert.ok(ids.indexOf(id) < heading, `${id} before the theme's own`);
-  assert.equal(ids[ids.indexOf('themeImport') - 1], 'theme', 'Import Theme… right under the theme choice');
+  const next = ids.indexOf('themesGroup');
+  assert.ok(heading > 0 && next > heading + 1, 'its heading, then the one of the themes added');
+  assert.ok(ids.slice(heading + 1, next).every((id) => id.startsWith('themeSetting:')), 'only the theme\'s rows between the two headings');
+  for (const id of ['theme', 'sidebarSide', 'frameWhenHidden', 'instantHighlights']) assert.ok(ids.indexOf(id) < heading, `${id} before the theme's own`);
+  assert.deepEqual(ids.slice(next + 1, next + 5), ['themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout'], 'adding one, then those added');
+  assert.ok(ids.indexOf('removeTheme:mine') > next);
 });
 
 test('saving a theme\'s own setting: updateThemeSettings for that theme only, checked against its spec', () => {
@@ -96,27 +98,27 @@ test('saving a theme\'s own setting: updateThemeSettings for that theme only, ch
 
 // Margin's one sidebar width (2026-12-09): a space with another theme keeps the sidebar as wide as the space before it.
 test('the sidebar\'s width: Margin\'s one (sharedSidebarWidth), every theme\'s as near as it allows, over its own saved one', () => {
-  const ARC = { settings: { sidebarWidth: { type: 'number', default: 260, min: 160, max: 500 } }, layout: { sidebarMin: 160, sidebarMax: 500 } };
-  const PIX = { settings: { sidebarWidth: { type: 'length', default: '252px', min: 200, max: 360 } }, layout: { sidebarMin: 200, sidebarMax: 360 } };
+  const WIDE = { settings: { sidebarWidth: { type: 'number', default: 260, min: 160, max: 500 } }, layout: { sidebarMin: 160, sidebarMax: 500 } };
+  const BOX = { settings: { sidebarWidth: { type: 'length', default: '252px', min: 200, max: 360 } }, layout: { sidebarMin: 200, sidebarMax: 360 } };
   const NONE = { settings: { dense: { type: 'toggle', default: false } } };
-  const themes = { arcadia: { sidebarWidth: 330, tint: 'red' }, pixel: { sidebarWidth: '300px' }, none: { dense: true } };
+  const themes = { arcadia: { sidebarWidth: 330, tint: 'red' }, boxy: { sidebarWidth: '300px' }, none: { dense: true } };
   // None set yet: each theme's own as saved.
-  assert.deepEqual(themeOwnSettings({ themes }, ARC, 'arcadia'), { sidebarWidth: 330, tint: 'red' });
-  assert.equal(themeOwnSettings({}, ARC, 'arcadia'), null);
+  assert.deepEqual(themeOwnSettings({ themes }, WIDE, 'arcadia'), { sidebarWidth: 330, tint: 'red' });
+  assert.equal(themeOwnSettings({}, WIDE, 'arcadia'), null);
   // Set: over every theme's own, in its type, within its limits (the setting's and the layout's).
-  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, ARC, 'arcadia'), { sidebarWidth: 280, tint: 'red' });
-  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, PIX, 'pixel'), { sidebarWidth: '280px' });
-  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 480 }, PIX, 'pixel'), { sidebarWidth: '360px' }, 'past its max: its max');
-  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 170 }, PIX, 'pixel'), { sidebarWidth: '200px' }, 'under its min: its min');
-  assert.deepEqual(themeOwnSettings({ sharedSidebarWidth: 291.6 }, PIX, 'pixel'), { sidebarWidth: '292px' }, 'whole px; none saved of its own');
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, WIDE, 'arcadia'), { sidebarWidth: 280, tint: 'red' });
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, BOX, 'boxy'), { sidebarWidth: '280px' });
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 480 }, BOX, 'boxy'), { sidebarWidth: '360px' }, 'past its max: its max');
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 170 }, BOX, 'boxy'), { sidebarWidth: '200px' }, 'under its min: its min');
+  assert.deepEqual(themeOwnSettings({ sharedSidebarWidth: 291.6 }, BOX, 'boxy'), { sidebarWidth: '292px' }, 'whole px; none saved of its own');
   assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, NONE, 'none'), { dense: true }, 'a theme without the setting: its own');
-  for (const bad of ['280', '280px', null, NaN, Infinity, {}]) assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: bad }, ARC, 'arcadia'), { sidebarWidth: 330, tint: 'red' }, `not a width: ${String(bad)}`);
-  // Settings has no field for it (Tirth, 2026-12-10: the sidebar's edge sets it); a theme's other settings still shown.
-  const T = { id: 'pixel', name: 'Pixel', ...PIX, settings: { ...PIX.settings, dots: { type: 'toggle', default: true, label: 'Dots' } } };
+  for (const bad of ['280', '280px', null, NaN, Infinity, {}]) assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: bad }, WIDE, 'arcadia'), { sidebarWidth: 330, tint: 'red' }, `not a width: ${String(bad)}`);
+  // Settings has no field for it (2026-12-10: the sidebar's edge sets it); a theme's other settings still shown.
+  const T = { id: 'boxy', name: 'Boxy', ...BOX, settings: { ...BOX.settings, dots: { type: 'toggle', default: true, label: 'Dots' } } };
   const f = byId(settingsFields({ themes, sharedSidebarWidth: 280 }, {}, { theme: T }));
   assert.equal(f['themeSetting:sidebarWidth'], undefined);
   assert.ok(f['themeSettings'] && f['themeSetting:dots'], 'its other settings, under its group');
-  const A = { id: 'arcadia', name: 'Arcadia', ...ARC };
+  const A = { id: 'arcadia', name: 'Arcadia', ...WIDE };
   const fa = byId(settingsFields({}, {}, { theme: A }));
   assert.equal(fa['themeSetting:sidebarWidth'], undefined);
 });
@@ -126,6 +128,13 @@ test('Remove asks first, in Margin\'s words around the theme\'s name', () => {
   assert.equal(p.id, 'remove-theme:mine');
   assert.equal(p.text, 'Remove “Mine”? Windows using it go back to Arcadia.');
   assert.deepEqual(p.actions.map((a) => a.id), ['remove', 'cancel']);
+  // (Margin.app's own window, a theme per space: which spaces change, to what, and what becomes of the theme.)
+  const says = (names: string[], entry: object = {}) => removePrompt('removeTheme:mine', [{ ...LIST[0], ...entry }], { names, next: 'Material' })!.text;
+  assert.equal(says(['Work']), 'Remove “Mine”? Work uses it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says(['Work', 'Studio']), 'Remove “Mine”? Work and Studio use it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says(['A', 'B', 'C'], { linked: true }), 'Remove “Mine”? A, B and C use it and will change to Material. Its folder stays where it is.');
+  assert.equal(says([...'ABCDEF']), 'Remove “Mine”? 6 spaces use it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says([], { store: {} }), 'Remove “Mine”? You can get it again from the theme store.');
   assert.equal(removePrompt('removeTheme:arcadia', LIST), null);
   assert.equal(removePrompt('removeTheme:nope', LIST), null);
   assert.equal(removePrompt('theme', LIST), null);
@@ -135,3 +144,18 @@ test('Remove asks first, in Margin\'s words around the theme\'s name', () => {
 });
 
 test('a preview ends by itself after 30 s', () => { assert.equal(PREVIEW_MS, 30_000); });
+
+test('a sidebar dragged wide is drawn within its part of a small window, and as wide as saved in a larger one', () => {
+  const WIDE = { settings: { sidebarWidth: { type: 'number', default: 260, min: 160, max: 500 } }, layout: { sidebarMin: 160, sidebarMax: 500 } };
+  const COLS = { settings: { sidebarWidth: { type: 'length', default: '252px', min: 198, max: 495, step: 9 } }, layout: { sidebarMin: 198, sidebarMax: 495 } };
+  const own = { sidebarWidth: 500, tint: 'red' };
+  assert.equal(sidebarWithin(own, WIDE, 1710), own, 'room for it: the same settings');
+  assert.deepEqual(sidebarWithin(own, WIDE, 700), { sidebarWidth: 315, tint: 'red' });
+  assert.deepEqual(own, { sidebarWidth: 500, tint: 'red' }, 'what\'s saved is as it was');
+  assert.deepEqual(sidebarWithin({ sidebarWidth: '495px' }, COLS, 700), { sidebarWidth: '315px' }, 'on its own steps');
+  assert.equal(sidebarMost(COLS, 710) % 9, 0);
+  assert.deepEqual(sidebarWithin(null, WIDE, 500), { sidebarWidth: 225 }, 'its default too');
+  assert.equal(sidebarMost(WIDE, 300), 160, 'never under the theme\'s least');
+  assert.equal(sidebarWithin(own, WIDE, 0), own, 'no window yet');
+  assert.equal(sidebarWithin(null, { settings: {} }, 500), null, 'a theme without the setting');
+});

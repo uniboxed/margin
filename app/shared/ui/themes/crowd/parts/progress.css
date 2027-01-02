@@ -1,0 +1,27 @@
+/* A page loading: a white train on the band at the sign's foot, its wheels black toward the page. */
+.arcadia.crowd .loader { position: absolute; top: -8px; left: 0; right: 0; width: auto; height: 8px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transform: none; background: linear-gradient(var(--accent) 0 0) 0 100% / 100% 4px no-repeat; }
+.arcadia.look.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -8px; }
+.arcadia:where(.crowd):not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
+.arcadia.crowd.loading .loader { opacity: 1; visibility: visible; }
+:where(.crowd) .loader-bar { position: absolute; inset: 0 auto 0 0; width: 16%; background: linear-gradient(90deg, #ffffff 0 31%, #14171b 31% 34.5%, #ffffff 34.5% 65.5%, #14171b 65.5% 69%, #ffffff 69%) 0 0 / 100% 6px no-repeat, #14171b; box-shadow: 0 0 0 2px #14171b; transform: translateX(-100%); }
+.arcadia:where(.crowd).loading .loader-bar { animation: crowd-train 1.5s cubic-bezier(.45, .1, .55, .9) infinite; }
+@keyframes crowd-train { to { transform: translateX(630%); } }
+@media (prefers-reduced-motion: reduce) { :where(.crowd) .loader-bar { width: 100%; transform: none; background: repeating-linear-gradient(90deg, #ffffff 0 40px, #14171b 40px 44px) 0 0 / 100% 6px no-repeat, #14171b; } .arcadia:where(.crowd).loading .loader-bar { animation: none; } }
+
+/* The trackpad's badges: a stop that comes in from the edge with the fingers; it fills with the line's color once letting go
+   would do it. */
+:where(.crowd) .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; border: 5px solid #14171b; border-radius: 50%; background: #ffffff; color: #14171b; box-shadow: 0 0 0 1.5px #ffffff, var(--k-shadow); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.arcadia.crowd .gesture svg.k-i { width: 20px; height: 20px; }
+:where(.crowd) .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 48px)); }
+:where(.crowd) .gesture.pull svg.k-i { transform: rotate(calc(var(--g) * 300deg)); }
+:where(.crowd) .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+:where(.crowd) .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 52px), -50%); }
+:where(.crowd) .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 52px), -50%); }
+:where(.crowd) .gesture.swipe.forward svg.k-i { scale: -1 1; }
+:where(.crowd) .gesture.armed { background: var(--accent); color: var(--on-accent); }
+:where(.crowd) .gesture.done { opacity: 0; transition: opacity 140ms linear 160ms, translate 300ms var(--ease); }
+:where(.crowd) .gesture.pull.done svg.k-i { animation: arcadia-spin 520ms linear infinite; }
+:where(.crowd) .gesture.swipe.back.done { translate: 28px 0; }
+:where(.crowd) .gesture.swipe.forward.done { translate: -28px 0; }
+:where(.crowd) .gesture.leaving { transition: opacity 140ms linear; }
+@media (prefers-reduced-motion: reduce) { :where(.crowd) .gesture, :where(.crowd) .gesture svg.k-i { animation: none !important; transition: none; translate: none; } }

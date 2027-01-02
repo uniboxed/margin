@@ -1,0 +1,19 @@
+/* A new version: a cell over the foot, one line until it's pointed at. */
+.vercel .release-slot { position: relative; z-index: 4; flex: none; height: 40px; margin: 0 calc(-1 * var(--pad)); }
+.vercel .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; padding: 0 16px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 -1px 0 var(--rule); font-size: 13px; font-weight: 500; }
+.vercel .release-title { overflow: hidden; line-height: 40px; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .release-title::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: var(--ring); }
+.vercel .release-controls { display: none; gap: 8px; padding: 0 0 12px; }
+.vercel .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.vercel .release-card:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.vercel .release-controls button { overflow: hidden; }
+.arcadia.vercel .release-controls .restart:active { background: color-mix(in srgb, var(--k-surface-fg) 72%, var(--k-surface)); }
+/* Its "i" beside the button, its cross at the end of its words. */
+.arcadia.vercel .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.arcadia.vercel .release-controls .notes { width: 32px; min-width: 0; padding: 0; }
+.arcadia.vercel .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 8px; right: 12px; width: 24px; height: 24px; border-radius: 6px; }
+.arcadia.vercel .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.arcadia.vercel .release-close:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.arcadia.vercel .release-close:active { background: color-mix(in srgb, currentColor 16%, transparent); }
+.arcadia.vercel .release-close:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) { .vercel .release-controls { animation: vercel-fade 120ms ease-out; } }

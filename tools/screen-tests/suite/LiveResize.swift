@@ -34,7 +34,160 @@ func rusage(_ pid: pid_t) -> (cpuNs: Double, idle: UInt64, interrupt: UInt64, fo
   return (Double(ru.ri_user_time + ru.ri_system_time) * Double(tb.numer) / Double(tb.denom), ru.ri_pkg_idle_wkups, ru.ri_interrupt_wkups, ru.ri_phys_footprint)
 }
 
+func ownsPage(_ selected: Int, page: CGRect, hit: (CGPoint) -> Int) -> Bool {
+  guard selected > 0, page.width > 40, page.height > 40 else { return false }
+  let inset = page.insetBy(dx: 20, dy: 20)
+  let points = [CGPoint(x: page.midX, y: page.midY), inset.origin,
+                CGPoint(x: inset.maxX, y: inset.minY), CGPoint(x: inset.minX, y: inset.maxY),
+                CGPoint(x: inset.maxX, y: inset.maxY)]
+  return points.allSatisfy { hit($0) == selected }
+}
+
+// Check the observed input owner. A matching frame alone cannot prove
+// that the background application is behind the selected document.
+func groupFit(space: UInt64, page: CGRect, selected: Int, parked: [Int], expected: Int,
+              members: (Int) -> [UInt64], frame: (Int) -> CGRect?, hit: (CGPoint) -> Int) -> Bool {
+  let all = parked + [selected]
+  guard space != 0, selected > 0, expected == parked.count, Set(all).count == all.count,
+        all.allSatisfy({ number in
+          number > 0 && members(number) == [space] && frame(number).map { near($0, page, 1) } == true
+        }) else { return false }
+  return ownsPage(selected, page: page, hit: hit)
+}
+
+// Keep system occlusion separate from the stack of hosted windows.
+// Only look through Notification Center on its system layer. Require an
+// actual hit below it and report that this was an indirect observation.
+private var obstructed = false
+
+func hostedHit(_ location: CGPoint, expected: Int, panel: Int) -> Int {
+  func below(_ window: Int) -> Int { NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: window) }
+  let first = below(0)
+  let n = first == panel ? below(panel) : first
+  guard n > 0, n != expected else { return n }
+  guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, UInt32(n)) as? [[String: Any]],
+        rows.count == 1, let pid = rows[0][kCGWindowOwnerPID as String] as? Int32,
+        let level = rows[0][kCGWindowLayer as String] as? Int, level > 0,
+        NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.notificationcenterui" else { return n }
+  if !obstructed {
+    obstructed = true
+    log("  Notification Center covers a probe. Reporting the window underneath it.")
+  }
+  let next = below(n)
+  return next == panel ? below(panel) : next
+}
+
+// A native toolbar is a separate window. Accept it only when
+// WindowServer associates it with this document, the owner matches,
+// and the hit is inside its visible top strip. Never accept a sheet,
+// an arbitrary window of the same app or a different app's toolbar.
+func documentHit(_ number: Int, panel: Int, owner: pid_t, space: UInt64, page: CGRect, point: CGPoint, top: CGFloat) -> Int {
+  let hit = hostedHit(CGPoint(x: point.x, y: top - point.y), expected: number, panel: panel)
+  guard hit != number, hit > 0, point.y - page.minY <= 150,
+        let symbol = dlsym(sky, "SLSCopyAssociatedWindows") else { return hit }
+  typealias Associated = @convention(c) (Int32, UInt32) -> Unmanaged<CFArray>?
+  let associated = unsafeBitCast(symbol, to: Associated.self)
+  guard let list = associated(cid, UInt32(number))?.takeRetainedValue() as? [Int],
+        list.contains(number), list.contains(hit),
+        let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, UInt32(hit)) as? [[String: Any]],
+        info.count == 1, info[0][kCGWindowOwnerPID as String] as? Int32 == owner,
+        info[0][kCGWindowIsOnscreen as String] as? Bool == true,
+        let alpha = info[0][kCGWindowAlpha as String] as? Double, alpha > 0,
+        spacesOf(hit) == [space], let frame = bounds(hit), frame.contains(point),
+        frame.height <= 150, abs(frame.minY - page.minY) <= 1,
+        abs(frame.minX - page.minX) <= 1, abs(frame.width - page.width) <= 1 else { return hit }
+  return number
+}
+
 extension Runner {
+  // The panel covers the whole display while the cursor is over its
+  // controls. Only use this window as a reference for a verified page
+  // opening, never for a loader, another Margin window or an alert.
+  private func pagePanel(_ line: String?, page: CGRect) -> Int? {
+    guard let line, line.contains("page shown,"), let hole = rectIn(line, "hole"), near(hole, page, 1),
+          let panel = win(panelN), panel.n > 0, panel.pid == m.processIdentifier,
+          panel.r.contains(page), spacesOf(panel.n) == [marginSpace] else { return nil }
+    return panel.n
+  }
+
+  // Time the actual handoff. The host's switch log can precede activation,
+  // and reading the log itself can take longer than the whole deadline.
+  func timeNativeSwitch(_ t: Target, limit: Int) -> Bool {
+    guard let launch = before.nativeLaunches?[t.id], let process = app(t.id),
+          NativeLaunch(process) == launch, let number = admittedWindows[t.id],
+          let (page, line) = pageNow(), let panel = pagePanel(line, page: page),
+          let frame = bounds(number), near(frame, page, 1),
+          spacesOf(number) == [marginSpace], active(cid) == marginSpace,
+          !process.isActive else {
+      step("switch to \(t.text)", false, "expected the original, inactive window in Margin's group")
+      return false
+    }
+    let top = mainDisplay().height
+    let clock = ProcessInfo.processInfo
+    let start = clock.systemUptime
+    hook(["app": t.id])
+    // Continue observing late arrivals to separate a missed deadline
+    // from a wrong target. The original deadline still decides the result.
+    let end = start + max(0.45, Double(limit) / 1000)
+    obstructed = false
+    var centerAt: Double?, activeAt: Double?
+    repeat {
+      if activeAt == nil && process.isActive { activeAt = (clock.systemUptime - start) * 1000 }
+      if centerAt == nil && hostedHit(CGPoint(x: page.midX, y: top - page.midY), expected: number, panel: panel) == number {
+        centerAt = (clock.systemUptime - start) * 1000
+      }
+      if process.isActive, ownsPage(number, page: page, hit: { point in
+        documentHit(number, panel: panel, owner: launch.pid, space: marginSpace, page: page, point: point, top: top)
+      }), active(cid) == marginSpace, process.isActive, NativeLaunch(process) == launch {
+        let elapsed = clock.systemUptime - start
+        let ok = !obstructed && elapsed <= Double(limit) / 1000
+        log(String(format: "  active %.2f ms, center %.2f ms", activeAt ?? -1, centerAt ?? -1))
+        let scope = !obstructed ? "input ready" : "hosted stack ready beneath system overlay"
+        step("\(scope) for \(t.text) within \(limit) ms", ok, String(format: "%.2f ms", elapsed * 1000))
+        return ok
+      }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.002))
+    } while !process.isTerminated && clock.systemUptime < end
+    log(String(format: "  active %.2f ms, center %.2f ms", activeAt ?? -1, centerAt ?? -1))
+    var hits: [Int] = []
+    _ = ownsPage(number, page: page) { point in
+      let n = NSWindow.windowNumber(at: CGPoint(x: point.x, y: top - point.y), belowWindowWithWindowNumber: 0)
+      let observed = documentHit(number, panel: panel, owner: launch.pid, space: marginSpace, page: page, point: point, top: top)
+      hits.append(observed == number ? number : n)
+      return number
+    }
+    for n in Set(hits) where n > 0 && n != number {
+      let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, UInt32(n)) as? [[String: Any]])?.first
+      let pid = row?[kCGWindowOwnerPID as String] as? Int32 ?? 0
+      let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "unknown"
+      log("  hit \(n) owned by \(owner), bounds \(String(describing: bounds(n)))")
+    }
+    step("input ready for \(t.text) within \(limit) ms", false,
+         "active \(process.isActive), Space \(active(cid)), expected window \(number), hits after deadline \(hits)")
+    return false
+  }
+
+  // Use launch and window identities captured before the first switch.
+  // No keys or clicks are sent to a real application.
+  func verifiedGroup(_ selected: Target, page: CGRect) -> Bool {
+    guard let panel = pagePanel(front(), page: page),
+          let window = admittedWindows[selected.id], let launch = before.nativeLaunches?[selected.id],
+          admittedWindows.count == nativeApps.count, active(cid) == marginSpace,
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == launch.pid,
+          nativeApps.allSatisfy({ a in
+            guard let process = app(a.bundle), let live = NativeLaunch(process),
+                  before.nativeLaunches?[a.bundle] == live, let original = admittedWindows[a.bundle] else { return false }
+            return windowsOf(live.pid).contains { $0.n == original && $0.layer == 0 }
+          }) else { return false }
+    let background = nativeApps.compactMap { $0.bundle == selected.id ? nil : admittedWindows[$0.bundle] }
+    let top = mainDisplay().height
+    obstructed = false
+    return groupFit(space: marginSpace, page: page, selected: window, parked: background, expected: nativeApps.count - 1,
+                    members: spacesOf, frame: { bounds($0) }, hit: { point in
+      documentHit(window, panel: panel, owner: launch.pid, space: marginSpace, page: page, point: point, top: top)
+    }) && !obstructed
+  }
+
   // idle-cost: nothing done for `seconds` (no hook, no event of the suite's); Margin's CPU, wakeups and footprint
   // over it, said. The budget (docs/ARCHITECTURE-PLAN.md): under 0.5% CPU.
   func idleCostStep(_ label: String, seconds: Double) {
@@ -82,8 +235,20 @@ extension Runner {
   // model bounds sampled every millisecond meanwhile. Then the parked copies sampled until each is at the new page area.
   func liveDrag(_ n: Int, dx: Int, steps: Int, parked: [Int]) { liveDrag(.copy(n), dx: dx, steps: steps, parked: parked.map { .copy($0) }) }
   func liveDrag(_ t: Target, dx: Int, steps: Int, parked: [Target]) {
-    guard let pane = app(t.id), let w = placedWindow(pane.processIdentifier, minWidth: 200, minHeight: 200), let pageBefore = rectIn(front(), "page area") else {
+    func document(_ target: Target) -> (n: Int, r: CGRect)? {
+      guard let process = app(target.id) else { return nil }
+      if before.part == "real-native" {
+        guard let launch = NativeLaunch(process), before.nativeLaunches?[target.id] == launch,
+              let number = admittedWindows[target.id], let frame = bounds(number) else { return nil }
+        return (number, frame)
+      }
+      return placedWindow(process.processIdentifier, minWidth: 200, minHeight: 200).map { ($0.n, $0.r) }
+    }
+    guard let w = document(t), let pageBefore = rectIn(front(), "page area") else {
       return skip("drag-live (\(t.text))", "no hosted window or no page area")
+    }
+    if before.part == "real-native", !verifiedGroup(t, page: pageBefore) {
+      return step("drag-live (\(t.text))", false, "group or input owner changed before the drag")
     }
     gate("the live drag")
     let mark = LogMark()
@@ -93,7 +258,7 @@ extension Runner {
     _ = mark
     // (The parked ones that fill the page area: full-screen tiles, sized in the background. A window-mode one parked keeps
     // its frame and is placed as it's next shown (Accessibility can't reach it out of sight): not counted here, said.)
-    let parkedAll = parked.compactMap { k in app(k.id).flatMap { placedWindow($0.processIdentifier, minWidth: 200, minHeight: 200) }.map { (k.text, $0.n, $0.r) } }
+    let parkedAll = parked.compactMap { k in document(k).map { (k.text, $0.n, $0.r) } }
     let windows = parkedAll.filter { near($0.2, pageBefore, 1) }.map { ($0.0, $0.1) }
     let windowed = parkedAll.filter { !near($0.2, pageBefore, 1) }.map(\.0)
     if !windowed.isEmpty { log("  parked in window mode (placed when shown, not sized in the background): \(windowed.joined(separator: ", "))") }
@@ -124,7 +289,14 @@ extension Runner {
       // (Each parked one where it belongs in the page area the drag ends on: a full-screen one at it, a window-mode one
       // inside it, centred when it's a fixed size; never compared with the one shown, which may be smaller.)
       for (k, num) in windows where parkedAt[k] == nil {
-        if let b = bounds(num) { parkedSeen[k] = b; if settledAt != nil || now > dragLength, placedIn(b, pageExpected), !placedIn(b, pageBefore) || near(pageExpected, pageBefore, 1) { parkedAt[k] = now } }
+        guard let b = bounds(num) else { continue }
+        parkedSeen[k] = b
+        if before.part == "real-native" {
+          if near(b, pageExpected, 1) { parkedAt[k] = now }
+        } else if settledAt != nil || now > dragLength, placedIn(b, pageExpected),
+                  !placedIn(b, pageBefore) || near(pageExpected, pageBefore, 1) {
+          parkedAt[k] = now
+        }
       }
       if let s = settledAt, parkedAt.count == windows.count || now - s > 3 { break }
       if now > dragLength + 8 { break }
@@ -145,17 +317,24 @@ extension Runner {
     // (one in flight), so this is the app's own redraw at the new size: Chameleon at 1244×933 takes 10-15 ms a resize, its
     // own log's `didResize` lines, 2026-11-17 23:52; the kit's simpler panes 7-8 ms.)
     let cpu = list.map { name, pid in "\(name) \(Int((u1[pid]?.cpu ?? 0) - (u0[pid]?.cpu ?? 0))) ms" }.joined(separator: ", ")
+    // The opt-in shared group uses the same deadline as a test app.
     // (A person's app takes what it takes, as the min-drag part holds it (MinSize.swift): Weather 49-56 ms a resize on
     // the real Mac, 2026-11-18, every build; so for it the window only has to follow (more than one width seen on the
     // way, Margin's writes coalesced while one is in flight) and end where it belongs. Chameleon: each step, 25 ms.)
-    var strict = false
+    var strict = before.part == "real-native"
     if case .copy = t { strict = true }
     let pace = strict ? sent >= steps / 3 && (followed.flatMap { Int($0[0]) } ?? 0) >= sent * 9 / 10 && p95 <= 25 && distinct >= steps / 3 : sent >= 1 && distinct >= 2
     step("drag-live (\(t.text), \(dx > 0 ? "+" : "")\(dx) pt over \(steps) frames): the shown window follows \(strict ? "each step (Margin's word: each change followed, 95% within 25 ms)" : "at its own pace (more than one width on the way)"), never placed again or behind the loader, at the drag's last page area",
          liveLine != nil && pace && refits == 0
            && final != nil && pageAfter != nil && (fills ? near(final!, pageAfter!, 1) : placedIn(final!, pageAfter!)) && !near(pageAfter!, pageBefore, 1),
          "Margin: \(liveLine.map { String($0.suffix(220)) } ?? "no live-resize line"); the suite: \(samples.count) bounds seen, \(distinct) widths of its left edge, page area \(rect(pageBefore)) → \(rect(pageAfter)), the window \(rect(final)); placed again or loading \(refits)×; CPU over the drag and 3 s after: \(cpu)")
-    if !windows.isEmpty {
+    if before.part == "real-native" {
+      let fits = pageAfter.map { verifiedGroup(t, page: $0) } ?? false
+      let since = settledAt.map { end in parkedAt.values.allSatisfy { $0 <= end + 1 } } ?? false
+      step("shared group fits after release and only the foreground app receives page input",
+           fits && since && parkedAt.count == parked.count,
+           "verified \(parkedAt.count) of \(parked.count) parked frames, group and hit targets \(fits)")
+    } else if !windows.isEmpty {
       // (From the shown window's last change, the drag's end as the window server has it.)
       let release = settledAt ?? samples.last?.t ?? 0
       let after = parkedAt.mapValues { ($0 - release) * 1000 }
@@ -239,8 +418,7 @@ extension Runner {
     gate("quitting Margin with tiles in its Space")
     let pids = ns.compactMap { copyApp($0)?.processIdentifier }
     let mark = LogMark()
-    m.terminate()
-    let quit = spin(25) { self.m.isTerminated }
+    let quit = quitMarginAndWait(m)
     spin(8) { ns.allSatisfy { copyApp($0) == nil } }
     spin(1.5)
     let left = fullScreenSpaces().subtracting(startFullScreen)

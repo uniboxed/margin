@@ -1,0 +1,46 @@
+.metro .margin-sidebar .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; color: var(--fg); overflow: hidden auto; scrollbar-width: none; }
+.metro .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.metro .margin-sidebar.m-settling .new-space { animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.metro .margin-sidebar .ns-title { flex: none; margin: 0 -20px 0 0; font-size: 50px; font-weight: 300; line-height: 1.24; letter-spacing: -.035em; white-space: nowrap; }
+.metro .margin-sidebar .ns-text { flex: none; margin: 8px 0 0; font-size: 15px; line-height: 1.333; color: var(--muted); }
+.metro .margin-sidebar .ns-name { flex: none; display: flex; align-items: flex-end; gap: 10px; margin-top: 20px; }
+.metro .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 60px; height: 60px; background: var(--fill); color: #fff; }
+.metro .margin-sidebar .ns-icon-box:focus-within { box-shadow: 0 0 0 3px var(--fg); }
+.metro .margin-sidebar .ns-icon-box .ns-plus { width: 24px; height: 24px; opacity: 1; pointer-events: none; }
+.metro .margin-sidebar .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: none; text-align: center; font-size: 28px; color: #fff; cursor: default; caret-color: transparent; }
+.metro .margin-sidebar .ns-emoji::selection { background: none; }
+.metro .margin-sidebar .ns-icon-box:hover { background: color-mix(in srgb, var(--fill) 86%, #000); }
+.metro .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.metro .margin-sidebar .ns-named { flex: 1; min-width: 0; display: block; }
+.metro .margin-sidebar .ns-label { text-transform: lowercase; display: flex; align-items: center; justify-content: space-between; height: 22px; font-size: 14px; line-height: 1.429; color: var(--muted); }
+.metro .margin-sidebar :is(.ns-input, .ns-pick) { display: flex; align-items: center; width: 100%; height: 38px; padding: 0 8px; border: 2px solid var(--box-line); border-radius: 0; outline: 0; background: var(--box); color: var(--box-ink); font: inherit; font-size: 17px; text-align: left; }
+.metro .margin-sidebar .ns-input::placeholder { color: var(--box-muted); text-transform: lowercase; }
+.metro .margin-sidebar .ns-input:focus { border-color: var(--fill); }
+.metro .margin-sidebar .ns-field { flex: none; margin-top: 14px; }
+.metro .margin-sidebar .ns-colors { padding: 3px; margin: -3px; }
+.metro .margin-sidebar .ns-pick > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-transform: lowercase; }
+.metro .margin-sidebar .ns-pick:hover { border-color: var(--fg); }
+.metro .margin-sidebar .ns-pick:active { border-color: var(--fill); background: var(--fill); color: #fff; }
+.metro .margin-sidebar .ns-pick:focus-visible { outline: 2px solid var(--fg); outline-offset: 0; }
+.metro .margin-sidebar .ns-pick svg.k-i { flex: none; width: 16px; height: 16px; opacity: 1; }
+.metro .margin-sidebar .ns-info { display: grid; place-items: center; width: 20px; height: 20px; }
+.metro .margin-sidebar .ns-info svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.metro .margin-sidebar .ns-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; padding: 20px 0 14px; }
+.metro .margin-sidebar :is(.ns-create, .ns-cancel) { height: 40px; padding: 0; border: 2px solid currentColor; border-radius: 0; background: none; color: var(--fg); font-size: 17px; }
+.metro .margin-sidebar .ns-create:not(.ready) { color: var(--muted); border-color: var(--k-line); }
+.metro .margin-sidebar .ns-create.ready { background: var(--fill); border-color: var(--fill); color: #fff; }
+.metro .margin-sidebar :is(.ns-create.ready, .ns-cancel):hover { background: var(--hover); }
+.metro .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, var(--fill) 86%, #000); border-color: transparent; }
+.metro .margin-sidebar :is(.ns-create.ready, .ns-cancel):active { background: var(--fg); border-color: var(--fg); color: var(--k-page); }
+.metro .margin-sidebar :is(.ns-create, .ns-cancel):focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+.metro .margin-sidebar .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.metro .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.metro .pull-button { position: absolute; top: calc(50% - 32px); right: -64px; display: grid; place-items: center; justify-items: start; width: 64px; height: 64px; padding-left: 10px; background: var(--chrome); color: var(--chrome-ink); transform: translateX(calc(-1 * min(44px, var(--m-pull, 0px) * 1.8))); }
+.metro .margin-sidebar .pull-button svg.k-i { width: 24px; height: 24px; opacity: 1; }
+.metro .margin-sidebar[m-pull-armed] .pull-button { background: var(--fill); color: #fff; }
+.metro .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 140ms cubic-bezier(.4, 0, 1, 1); }
+.metro[data-side="right"] .pull-button { right: auto; left: -64px; justify-items: end; padding: 0 10px 0 0; transform: translateX(min(44px, var(--m-pull, 0px) * 1.8)); }
+@media (prefers-reduced-motion: reduce) {
+  .metro .pull-new * { transition: none !important; }
+}

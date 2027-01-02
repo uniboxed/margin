@@ -181,11 +181,6 @@ impl ScreenMap {
         Point::new(r.x, r.y)
     }
 
-    /// The scale of the screen this pixel rectangle is on (1 with no screens).
-    pub fn scale_for_px(&self, r: &PxRect) -> f64 {
-        self.screen_for_px(r).map(|s| s.scale).unwrap_or(1.0)
-    }
-
     /// The monitors as Windows has them now. Empty when it gave none.
     #[cfg(windows)]
     pub fn read() -> Self {

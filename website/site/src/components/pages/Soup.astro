@@ -1,0 +1,15 @@
+---
+const list = ['8 ripe tomatoes, halved', '1 onion, sliced thin', '4 cloves of garlic', 'A splash of cream', 'Basil at the very end'];
+const steps = ['Roast the tomatoes, onion and garlic until the edges go dark.', 'Blend it with a cup of water. Leave it a little rough.', 'Cream last, off the heat, and the basil torn over it.'];
+// x, y, turn, size
+const basil = [[232, 196, -30, 1], [286, 214, 40, .86], [250, 238, 128, .8]];
+---
+<div class="dish"><div><h2>Tomato soup</h2><p class="s">40 minutes, for four</p><ul>{list.map(i => <li>{i}</li>)}</ul>{steps.map(s => <p>{s}</p>)}</div>
+  <svg viewBox="0 0 520 520" aria-hidden="true">
+    <circle cx="268" cy="276" r="214" fill="#e8d3b6"/><circle cx="260" cy="260" r="214" fill="#fbf1e1"/><circle cx="260" cy="260" r="176" fill="#f1e0c6"/>
+    <circle cx="260" cy="260" r="160" fill="#2e4a57"/><circle cx="260" cy="260" r="146" fill="#24404d"/><circle cx="260" cy="264" r="138" fill="#d9472b"/><path d="M122 264a138 138 0 0 1 276 0c0-64-62-104-138-104s-138 40-138 104z" fill="#c03a22"/>
+    <path d="M182 300c10 44 72 62 116 40s56-76 22-104-86-18-98 14 12 60 42 56 40-30 22-42" fill="none" stroke="#ffe7cf" stroke-width="13" stroke-linecap="round"/>
+    {basil.map(([x, y, a, k]) => <g transform={`translate(${x} ${y}) rotate(${a}) scale(${k})`}><path d="M0 0C10-30 44-40 78-14C62 20 24 30 0 0z" fill="#3f8a4c"/><path d="M6-2C30-8 50-12 70-13" fill="none" stroke="#bfe3a8" stroke-width="2.4" stroke-linecap="round"/></g>)}
+    {[[330, 330, 18], [196, 226, 60], [340, 246, 40]].map(([x, y, a]) => <rect x="-15" y="-15" width="30" height="30" rx="6" fill="#e3a953" stroke="#c98a36" stroke-width="4" transform={`translate(${x} ${y}) rotate(${a})`}/>)}
+  </svg>
+</div>

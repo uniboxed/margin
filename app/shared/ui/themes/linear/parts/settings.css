@@ -1,0 +1,28 @@
+/* Settings as its own page: the list of its pages at the left, one page in a column 640 wide. */
+.linear .settings-page { display: grid; grid-template-columns: clamp(180px, 26%, 212px) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--k-page); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+.linear .settings-nav { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; padding: 14px 10px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; border-right: 1px solid var(--k-line); }
+.linear .settings-title { flex: none; margin: 0; padding: 3px 8px; font-size: 13px; font-weight: 510; line-height: 22px; }
+.linear .settings-search { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 28px; margin: 6px 0 12px; padding: 0 8px; border-radius: 7px; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-surface-muted); }
+.linear .settings-search:focus-within { box-shadow: inset 0 0 0 1px var(--ring), 0 0 0 2px color-mix(in srgb, var(--ring) 28%, transparent); }
+.arcadia.linear .settings-search svg.k-i { flex: none; width: 14px; height: 14px; }
+.linear .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--k-surface-fg); caret-color: var(--ring); font: inherit; }
+.linear .settings-search input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.linear .settings-categories { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin: 0; padding: 0; list-style: none; }
+.linear .settings-category { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; border-radius: 7px; color: var(--ln-list); font-size: 13px; font-weight: 450; line-height: 18px; text-align: left; }
+.linear .settings-category:hover { background: var(--k-hover); }
+.linear .settings-category.selected { background: var(--k-active); color: var(--k-surface-fg); font-weight: 510; }
+.linear .settings-category:active { background: var(--k-press); }
+.linear .settings-category:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.linear .category-icon { flex: none; display: grid; width: 16px; height: 16px; color: var(--k-surface-muted); }
+.arcadia.linear .settings-category svg.k-i { width: 16px; height: 16px; }
+.linear .settings-category.selected .category-icon { color: inherit; }
+.linear .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.linear .settings-pane { box-sizing: border-box; min-width: 0; padding: 56px 32px 72px; overflow-y: auto; overscroll-behavior: none; }
+.linear .settings-pane > * { max-width: 640px; margin-inline: auto; }
+.linear .pane-title { margin: 0; font-size: 24px; font-weight: 510; letter-spacing: -.012em; line-height: 32px; }
+.linear .beta { display: inline-block; margin-inline-start: 3px; padding: 0 6px; border-radius: 99px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent); font-size: 10.5px; font-weight: 510; line-height: 16px; vertical-align: 1px; }
+.linear .pane-title .beta { margin-inline-start: 6px; padding: 0 7px; font-size: 12px; line-height: 19px; letter-spacing: normal; vertical-align: 4px; }
+.linear .pane-help { margin: 4px 0 32px; color: var(--k-surface-muted); font-size: 13px; line-height: 19px; text-wrap: pretty; }
+@media (max-width: 760px) { .linear .settings-pane { padding: 28px 16px 48px; } }
+/* A narrow page (a small window, the sidebar open): the places are their pictures alone. */
+@container (max-width: 460px) { .linear .settings-page { grid-template-columns: 48px minmax(0, 1fr); } .linear :is(.settings-title, .settings-search) { display: none; } .linear .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .linear .settings-category { justify-content: center; padding: 0; } }

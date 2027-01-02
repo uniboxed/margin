@@ -1,0 +1,72 @@
+/* The frame: the sidebar on the window's own ground, a shade dimmer than the page's panel. */
+.linear .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; box-sizing: border-box; width: var(--width); height: 100%; padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased; }
+.arcadia.linear[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.linear .ln-list { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
+.linear .space-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.linear .downloads-slot { flex: none; position: relative; z-index: 3; }
+.linear .downloads-slot:not(:empty) { margin-top: 6px; }
+
+/* Out over the page: a panel of its own, a hairline and a soft shadow, its rows the same. */
+.arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); outline: 1px solid var(--k-surface-line); outline-offset: -1px;
+  box-shadow: 0 4px 24px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%)), 0 12px 48px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 45%)); transform: translateX(calc(-100% - var(--panel-x) - 40px)); visibility: hidden; transition: transform 140ms var(--quad), visibility 0s linear 140ms;
+}
+/* (On the page card, whose own line goes round them both: its line is at the page alone.) */
+.arcadia.linear.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--k-surface-line), var(--panel-shade); }
+.arcadia.linear[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.linear[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 40px)); }
+.arcadia.linear[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 150ms var(--quart); }
+.arcadia.linear.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .arcadia.linear .margin-sidebar { transition: none !important; } }
+/* Two spaces blended (a swipe between them): Margin draws the ground under it. */
+.arcadia.linear[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+.arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none; }
+
+/* The head: the space at the left (it slides with its space), search and New Tab at the right. */
+.linear .ln-top { flex: none; height: var(--head); margin: 0 64px 10px 0; }
+.linear .ln-head { container-type: inline-size; height: 100%; }
+.linear .ln-tools { position: absolute; z-index: 2; top: 0; right: var(--pad); display: flex; align-items: center; gap: 4px; height: var(--head); }
+.linear .ln-tool { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; border-radius: 14px; color: var(--muted); }
+.arcadia.linear .margin-sidebar .ln-tool svg.k-i { width: 16px; height: 16px; opacity: 1; pointer-events: none; }
+.linear .ln-tool:hover { background: var(--hover); color: var(--fg); }
+.linear .ln-compose { background: light-dark(#ffffff, #1c1d1f); color: var(--k-fg); box-shadow: 0 0 0 1px var(--k-line), 0 1px 2px light-dark(rgb(0 0 0 / 6%), transparent); }
+.linear .ln-compose:hover { background: light-dark(#fafafb, #26272a); color: var(--k-fg); }
+.linear .ln-tool:active { background: var(--press); }
+.linear .ln-compose:active { background: light-dark(#f0f0f2, #2e2f33); }
+.linear .ln-tool:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.linear .margin-sidebar.m-swiping .ln-head { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.linear .margin-sidebar.m-settling .ln-head { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.linear .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.linear .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.linear.creating .margin-sidebar :is(.space-pane, .ln-top, .ln-tools) { display: none; }
+
+/* The edge by the page, to drag: a hairline of violet while the pointer has it. */
+.linear .resizer { position: absolute; z-index: 2; top: 0; right: -6px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }
+.linear .resizer::after { content: ""; position: absolute; top: 18px; bottom: 18px; right: 5px; width: 2px; border-radius: 1px; background: var(--ring); opacity: 0; transition: opacity 150ms var(--quad); }
+.linear .resizer:is(:hover, .m-resizing)::after { opacity: .9; transition-duration: 0s; }
+.arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.arcadia.linear:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+.arcadia.linear[data-side="right"] .resizer { right: auto; left: -6px; }
+.arcadia.linear[data-side="right"] .resizer::after { right: auto; left: 5px; }
+
+/* The page's header: the panel's own ground, a hairline under it (the page's edge draws it) and round the three other sides. */
+.arcadia.linear:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 2px; padding: 0 6px 0 8px; background: var(--ln-panel); box-shadow: 0 0 0 1px var(--k-line); clip-path: inset(-1px -1px 0); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); --hover: var(--k-hover); --press: var(--k-press); }
+
+/* The Library coming in over the list: the list goes back a little under it, and the window's row with it. */
+.arcadia.linear { --buttons-top: 10px; }
+
+/* An empty space's page: no work yet. The mark, a line, the button with the way on. Only where Margin says there's nothing in the
+   page's place. */
+.arcadia.linear .ln-empty { display: grid; place-items: center; box-sizing: border-box; padding: 24px; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.arcadia.linear:not([m-page-state="empty"]) .ln-empty, .arcadia.linear[m-starting] .ln-empty, .linear m-launcher:has(> *) ~ .ln-empty { display: none; }
+.linear .ln-empty-box { display: grid; justify-items: start; gap: 6px; width: min(100%, 320px); }
+.linear .ln-empty-rows { width: 104px; height: 72px; margin: 0 0 14px -1px; fill: none; stroke: var(--ln-open); stroke-width: 1.5; stroke-linecap: round; }
+.linear .ln-empty-rows .far { opacity: .45; }
+.linear .ln-empty-rows .near { fill: var(--k-surface); stroke: none; }
+.linear .ln-empty-rows .edge { stroke: var(--k-surface-line); }
+.linear .ln-empty strong { font-size: 15px; font-weight: 590; letter-spacing: -.01em; line-height: 22px; }
+.linear .ln-empty p { margin: 0 0 14px; color: var(--k-surface-muted); font-size: 13px; line-height: 19px; }
+.linear .ln-empty-new { display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--ln-invert); color: var(--ln-on-invert); font-size: 13px; font-weight: 510; }
+.linear .ln-empty-new:hover { background: var(--ln-invert-hover); }
+.linear .ln-empty-new:active { background: var(--ln-invert-press); }
+.linear .ln-empty-new:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

@@ -38,8 +38,8 @@ const find = (tree: Walked | null, pred: (n: CleanElement) => boolean) => {
 };
 const reasons = (r: { removed: Removed[] }) => r.removed.map((x) => `${x.kind} ${x.name}: ${x.reason}`);
 
-test('guarded parts: menus, notices, prompts, the space editor, Settings, the preview card, toast, the page card\'s loader, Edit Theme Color and the quick window\'s bar', () => {
-  assert.deepEqual([...GUARDED_PARTS].sort(), ['background-picker', 'menu', 'menu-item', 'notice', 'page-loader', 'preview', 'prompt', 'quick-bar', 'settings', 'space-editor', 'toast']);
+test('guarded parts: menus, notices, prompts, the space editor, Settings, the preview card, toast, the page card\'s loader, Edit Theme Color, the quick window\'s bar and how a built-in arranges what Margin draws', () => {
+  assert.deepEqual([...GUARDED_PARTS].sort(), ['background-picker', 'menu', 'menu-item', 'notice', 'own-library-panels', 'own-picker', 'own-site-panel', 'own-theme-store', 'page-loader', 'preview', 'prompt', 'quick-bar', 'settings', 'space-editor', 'toast']);
   assert.ok(TEXT_ATTRS.includes('title') && TEXT_ATTRS.includes('aria-label') && TEXT_ATTRS.includes('alt') && TEXT_ATTRS.includes('placeholder'));
 });
 
@@ -85,7 +85,7 @@ test('a malicious menu part: a fake "Delete" label is removed and reported, Marg
       <div class="menu" role="menu" aria-label="Delete everything">
         <button class="item" m-action="menu.run" m-arg="i0">Delete</button>
         <m-for each="menu.items" as="i">
-          <button class="item" title="Deletes all your tabs" m-action="menu.run" m-arg="{{i.id}}">{{i.label}}<span class="hint"> (safe)</span></button>
+          <button class="item" title="Deletes all your tabs" data-help="Fake hint" m-action="menu.run" m-arg="{{i.id}}">{{i.label}}<span class="hint"> (safe)</span></button>
         </m-for>
         <svg viewBox="0 0 10 10" aria-label="Delete"><path d="M1 1h8"></path><text x="0" y="9">Delete</text><title>Delete</title></svg>
         <img alt="Delete" src="data:image/png;base64,iVBORw0KGgo=">
@@ -95,7 +95,7 @@ test('a malicious menu part: a fake "Delete" label is removed and reported, Marg
   const part = find(r.tree, (n) => n.name === 'template');
   assert.deepEqual(texts(part), ['{{i.label}}'], 'only the bound label is left');
   const why = reasons(r);
-  for (const fake of ['"Delete"', '"(safe)"', 'aria-label', 'title', 'alt']) assert.ok(why.some((w) => w.includes(fake) && /static text in Margin's "menu" part/.test(w)), `${fake} reported: ${why.join('\n')}`);
+  for (const fake of ['"Delete"', '"(safe)"', 'aria-label', 'title', 'data-help', 'alt']) assert.ok(why.some((w) => w.includes(fake) && /static text in Margin's "menu" part/.test(w)), `${fake} reported: ${why.join('\n')}`);
   // Icons, images and decoration stay; the item without a label is an empty button.
   assert.ok(find(part, (n) => n.name === 'path'), 'the icon\'s shapes stay');
   assert.ok(find(part, (n) => n.name === 'img' && n.attrs.some(([k]) => k === 'src')), 'the image stays');
@@ -181,8 +181,7 @@ test('a stylesheet writes no text: content and quotes take only "", no var(), co
   assert.ok(r.removed.every((x) => /writes (text|letters)|in a property that writes text/.test(x.reason)), r.removed.map((x) => x.reason).join('\n'));
 });
 
-test('every built-in theme passes the rule with nothing removed (Neubrutalism binds its editor\'s words now; Pixel\'s ▶ and ▼ in guarded parts are svgs)', () => {
-  assert.ok(BUILTIN_THEMES.includes('neubrutalism'));
+test('every built-in theme passes the rule with nothing removed', () => {
   assert.ok(BUILTIN_THEMES.includes('pixel'));
   for (const id of BUILTIN_THEMES) {
     // (Its style sheet as Margin ships it, minified: decision 2026-12-06, as the security suite reads it.)

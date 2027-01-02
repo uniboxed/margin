@@ -1,0 +1,55 @@
+/* The site's panel: a bubble, as every menu; what can be on is a pill that lights up, as in the system's own panel. */
+@layer margin-site-panel {
+  :host { width: min(300px, 100vw - 12px); padding: 12px; border-radius: 16px; background: var(--k-surface); color: var(--k-fg); box-shadow: var(--k-shadow); font: 473 14px/20px var(--k-font); }
+  [hidden] { display: none; }
+  .ui-bar { display: none; }
+  .ui-heading { flex: none; padding: 12px 4px 6px; opacity: 1; font: 700 13px/20px var(--k-font); }
+  section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  section.site-actions { grid-auto-flow: column; }
+  section.site-actions + section.site-actions { margin-top: 6px; }
+  section.site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ui-button { width: 100%; justify-content: center; padding: 0; background: var(--k-hover); color: var(--k-fg); }
+  .ui-button:enabled:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+  .ui-button:enabled:active { background: color-mix(in srgb, var(--k-fg) 30%, transparent); }
+  .site-actions .ui-button { height: 40px; border-radius: 20px; }
+  .site-tiles .ui-button { height: 36px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+  .site-tiles .ui-button.site-manage { grid-column: 1 / -1; font-weight: 600; }
+  .site-tiles > div { position: relative; }
+  .site-tiles .ui-tool { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; justify-content: center; padding: 0; border-radius: 10px; background: var(--u-accent-bg); color: #ffffff; box-shadow: 0 0 0 2px var(--k-surface); }
+  .site-tiles .ui-tool svg { width: 12px; height: 12px; }
+  .site-tiles .ui-tool:enabled:active { background: color-mix(in srgb, var(--u-accent-bg) 78%, #000000); }
+  .ui-row { width: 100%; height: 34px; padding: 0 10px; border-radius: 10px; background: none; }
+  .ui-row:enabled:hover { background: var(--k-hover); }
+  .ui-row:enabled:active { background: var(--k-press); }
+  .ui-row[aria-pressed="true"] { color: inherit; }
+  button.site-setting { gap: 12px; height: 52px; padding: 0 16px; border-radius: 26px; background: var(--k-hover); color: var(--u-strong); font-size: 14px; font-weight: 600; line-height: 18px; }
+  button.site-setting + button.site-setting { margin-top: 6px; }
+  button.site-setting:enabled:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+  button.site-setting:enabled:active { background: color-mix(in srgb, var(--k-fg) 30%, transparent); }
+  button.site-setting[aria-pressed="true"] { background: var(--u-accent-bg); color: #ffffff; }
+  button.site-setting[aria-pressed="true"]:enabled:hover { background: color-mix(in srgb, var(--u-accent-bg) 90%, #000000); }
+  button.site-setting[aria-pressed="true"]:enabled:active { background: color-mix(in srgb, var(--u-accent-bg) 78%, #000000); }
+  button.site-setting::after { content: none; }
+  .site-setting small { padding: 0; opacity: 1; color: var(--k-muted); font-size: 12px; font-weight: 473; line-height: 16px; }
+  .site-setting[aria-pressed="true"] small { color: inherit; }
+  .ui-tool { height: 34px; border-radius: 10px; }
+  .ui-tool[aria-pressed="true"] { color: var(--u-accent-fg); }
+  .ui-tool[aria-pressed="true"]:enabled:hover:not(:active) { background: var(--k-hover); }
+  .ui-tool[aria-pressed="true"]:where(:enabled):active { color: color-mix(in srgb, var(--u-accent-fg) 70%, var(--k-fg)); }
+  .site-tiles .ui-tool[aria-pressed="true"] { color: #ffffff; }
+  .site-tiles .ui-tool[aria-pressed="true"]:enabled:hover:not(:active) { background: var(--u-accent-bg); }
+  .ui-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 12px; padding: 12px 0 0; border-top: 1px solid var(--u-rule); }
+  .ui-foot .ui-tool { width: 34px; justify-content: center; padding: 0; border-radius: 17px; background: var(--k-hover); }
+  .ui-foot .ui-tool:enabled:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+  .ui-foot .ui-tool:enabled[aria-expanded="true"] { background: var(--k-press); }
+  .site-host { min-width: 0; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 6px; background: var(--k-hover); color: var(--k-fg); font-size: 13px; }
+  .site-host svg { width: 14px; height: 14px; }
+  .site-origin { flex: none; padding: 10px 10px 6px; white-space: normal; overflow-wrap: anywhere; }
+  hr { margin: 8px 4px; background: var(--u-rule); }
+}
+/* Its arrow, on the button it opened from. */
+.arcadia.ubuntu m-site-panel[m-pointed] { overflow: visible; }
+.arcadia.ubuntu m-site-panel[m-pointed]::before { content: ""; position: absolute; left: clamp(14px, var(--tip) - 8px, 100% - 30px); top: -7px; width: 16px; height: 8px; background: var(--k-surface); clip-path: polygon(0 100%, 50% 0, 100% 100%); pointer-events: none; }
+.arcadia.ubuntu m-site-panel button[aria-expanded=true] { background: var(--k-press); }
+@media (prefers-reduced-motion: no-preference) { .arcadia.ubuntu m-site-panel { transform-origin: var(--tip) 0; animation: ubuntu-site-in 150ms cubic-bezier(.33, 1, .68, 1); } }
+@keyframes ubuntu-site-in { from { opacity: 0; transform: translateY(6px); } }

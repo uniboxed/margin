@@ -1,0 +1,45 @@
+{
+  "sidebar": {
+    "[m-space-blend-background]": "The window's glass lies over a space's own background as over its color: Margin draws both under it, and nothing of the glass changes.",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "favorites": {
+    "[data-sidebar]": "The first section of the one list, the same docked or out over the page.",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "title": {
+    ".iconless": "A section's heading is words alone: the space's emoji is on its icon under the search (parts/sidebar.css).",
+    "[data-sidebar]": "A section's heading, the same docked or out over the page.",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "bottom": {
+    "class=\"chip-tip\"": "The spaces are under the search (parts/sidebar.html), and so are their names and keys.",
+    ".m-drop-into": "The spaces take what's dropped on them where they are (parts/sidebar.css).",
+    "[m-crowded]": "The spaces go on in a second row where they are (parts/sidebar.css).",
+    "[m-hover-hint]": "The spaces' names come where they are (parts/sidebar.css).",
+    "[m-starting]": "The action bar says the same from the start; the spaces' place is kept where they are (parts/sidebar.css).",
+    "[m-list-more]": "The list always fades out under the action bar (parts/rows.css), so no line tells there's more.",
+    "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is a line in the text's color."
+  },
+  "library": {
+    "[aria-checked]": "The colors are the space's form's, wherever it's shown (parts/space-editor.css).",
+    "[m-changed]": "Its sections' icons are drawings that stand still."
+  },
+  "palette": {
+    "shows {{palette.rows[].goes}}": "What Return does is written once, in the action bar at its foot, not on each row.",
+    ".dark-ink": "The chosen row is a soft gray slab, never the space's color, so its icon keeps its ink.",
+    ".folder": "A folder in a command is a word in a box as a space is, told by its own small icon.",
+    "prefers-color-scheme": "Its icons take their light or dark from the window's own colors.",
+    "[m-appearance]": "Its colors are the window's, and those follow the space's light or dark."
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "Nothing on it moves: its buttons change at once."
+  },
+  "site-panel": {
+    "[m-pointed]": "Raycast's panels float free, without a tip pointing at what opened them.",
+    "prefers-reduced-motion": "It comes as every panel of Margin's does; nothing in it moves by itself."
+  },
+  "split": {
+    "prefers-reduced-motion": "The grip only changes its color, at once: nothing in a split moves."
+  }
+}

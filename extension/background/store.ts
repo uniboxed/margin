@@ -7,9 +7,12 @@ import * as M from '../state/model.ts';
 import * as O from '../shared/owner.ts';
 import { FAVICONS, FAVICONS_MARK, OPEN_TABS, OPEN_TABS_KEYS, fromStorage, openTabsCurrent, sameStored, storedName, toStorage } from '../shared/stored.ts';
 import { appLog, switchLog } from './switch-log.ts';
+import { createPrivateGate } from './private-gate.ts';
 import type { State } from '../../types/margin';
 
-export const api = globalThis.browser ?? globalThis.chrome;
+// The browser as the background uses it: private tabs and windows aren't there (private-gate.ts, the one place that keeps them out).
+export const gate = createPrivateGate(globalThis.browser ?? globalThis.chrome);
+export const api = gate.api;
 
 let cache: State | null = null;
 let loading: Promise<State> | null = null;
@@ -293,7 +296,6 @@ export class StaleError extends Error {
   }
 }
 
-export const newId = () => crypto.randomUUID().slice(0, 8);
 export const now = () => Date.now();
 
 // A browser restart gives every tab and window a new id. storage.session is

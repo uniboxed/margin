@@ -17,6 +17,7 @@ use super::state::{
     ArchiveEntry, Background, FORMAT, Favorite, Folder, Item, LibState, LibTarget, Pin, Rule, Space, Split, SplitKid,
     SplitNode, Values, is_imported, state_of,
 };
+use crate::browsers;
 use crate::session::LiveRow;
 
 /// LT:839 `JSON.stringify(snapshot(values))`.
@@ -179,6 +180,12 @@ fn write_open(out: &mut String, r: &LiveRow, k: &Item, window: i64) {
         .opt_str("favoriteId", k.favorite_id.as_deref())
         .opt_str("openerId", k.opener_id.as_deref())
         .opt_str("customTitle", k.custom_title.as_deref());
+    // (Chrome's or Edge's page: its toolbar's controls are that browser's, whatever its space opens pages in now.)
+    if let LibTarget::Web { browser, .. } = &k.target
+        && &**browser != browsers::DEFAULT
+    {
+        o.str("browser", browser);
+    }
     if r.audible {
         o.bool("audible", true);
     }
@@ -281,7 +288,7 @@ impl<'a> Obj<'a> {
     }
 }
 
-/// LT:90: `{ id, name, emoji, color, browser, profile, theme?, background? }`.
+/// LT:90: `{ id, name, emoji, color, browser, profile, profiles?, theme?, background?, painted? }`.
 fn write_space(out: &mut String, s: &Space) {
     let mut o = Obj::new(out);
     o.str("id", &s.id)
@@ -289,10 +296,23 @@ fn write_space(out: &mut String, s: &Space) {
         .str("emoji", &s.emoji)
         .str("color", &s.color)
         .str("browser", &s.browser)
-        .str_or_null("profile", s.profile.as_deref())
-        .opt_str("theme", s.theme.as_deref());
+        .str_or_null("profile", s.profile.as_deref());
+    if s.own_browser {
+        o.bool("ownBrowser", true);
+    }
+    if !s.profiles.is_empty() {
+        let mut kept = Obj::new(o.key("profiles"));
+        for (b, p) in s.profiles.iter() {
+            kept.str(b, p);
+        }
+        kept.end();
+    }
+    o.opt_str("theme", s.theme.as_deref());
     if let Some(b) = &s.background {
         write_background(o.key("background"), b);
+    }
+    if s.painted {
+        o.bool("painted", true);
     }
     o.end();
 }

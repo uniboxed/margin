@@ -1,0 +1,10 @@
+Icons, from Fluent UI System Icons 1.1.348, its regular style, fetched once on
+2026-12-26 (npm package @fluentui/svg-icons). Margin never fetches them at run
+time: icons.svg holds the ones it draws, their paths joined and rounded.
+
+https://github.com/microsoft/fluentui-system-icons
+
+Drawn for Margin instead: columns, rows, main, stacked, private; and in the parts' own HTML the start
+button, the Library's books, the yellow folders, the window's cells and Settings' colored signs.
+
+Licence (MIT): LICENSE-FluentIcons.txt

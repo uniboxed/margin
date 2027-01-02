@@ -1,0 +1,20 @@
+/* The first crumb: the space's sign in a disc of its color, its name, the two chevrons. */
+.vercel .margin-sidebar .space-title { flex: none; display: flex; align-items: center; gap: 8px; max-width: min(240px, 45%); box-sizing: border-box; min-width: 0; height: 32px; padding: 0 2px 0 6px; color: var(--fg); }
+.vercel .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, color-mix(in oklab, var(--space-color) 78%, #ffffff), var(--space-color) 55%, color-mix(in oklab, var(--space-color) 82%, #000000)); color: #ffffff; font-size: 11px; line-height: 20px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+/* (White on a deep color, black on a pale one.) */
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .vercel .margin-sidebar .space-title .emoji { color: oklch(from var(--space-color) calc((0.7 - l) * 1000) 0 0); } }
+.vercel .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .margin-sidebar .space-title .title-more { flex: none; display: grid; place-items: center; width: 24px; height: 28px; margin-left: -4px; padding: 0; border-radius: 6px; color: var(--muted); outline: none; }
+.vercel .margin-sidebar .space-title .title-more:is(:hover, [aria-expanded="true"]) { background: var(--active); color: var(--fg); }
+.vercel .margin-sidebar .space-title .title-more:active { background: var(--press); }
+.vercel .margin-sidebar .space-title .title-more:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.vercel .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
+.arcadia.vercel[m-background] .margin-sidebar .space-title .emoji { box-shadow: 0 0 0 1px var(--rule); }
+.arcadia.vercel[m-starting] .space-title .emoji { background: var(--press); color: transparent; }
+.arcadia.vercel[m-starting] .space-title .title { width: 76px; height: 10px; border-radius: 4px; background: var(--press); }
+.arcadia.vercel[m-starting] .space-title .title-more { visibility: hidden; }
+/* Out over the page: a row of its own under the buttons. */
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .space-title { max-width: none; height: 34px; padding: 4px 4px 0; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .space-title .title { flex: 1; }
+/* (A private window's one space has no picture.) */
+.vercel[m-private-window] .margin-sidebar .space-title .emoji { display: none; }

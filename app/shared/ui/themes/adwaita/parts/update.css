@@ -1,0 +1,22 @@
+/* A new version: a banner in the sidebar, its buttons while it's pointed at. */
+.adwaita .release-slot { position: relative; z-index: 5; flex: none; height: 38px; margin: 2px 0 6px; }
+.adwaita .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; padding: 9px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 24%, light-dark(#ffffff, #36363a)); color: var(--k-surface-fg); font-size: 14px; font-weight: 700; text-align: center; }
+.adwaita .release-title { overflow: hidden; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .release-controls { display: none; gap: 6px; padding-top: 9px; }
+.adwaita .release-card:is(:hover, :focus-within) { box-shadow: var(--k-shadow); }
+.adwaita .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.adwaita .release-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.adwaita .release-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; height: 34px; padding: 0 9px; border-radius: 9px; overflow: hidden; background: var(--k-field); color: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.adwaita .release-controls .restart { background: var(--fill); color: #ffffff; }
+.adwaita .release-controls .restart:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+.adwaita .release-controls .restart:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
+.adwaita .release-controls button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.adwaita .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.adwaita .release-controls .notes { width: 34px; padding: 0; }
+.adwaita .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 7px; right: 7px; width: 24px; height: 24px; border-radius: 12px; }
+.adwaita .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.adwaita .release-controls .notes:hover, .adwaita .release-close:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.adwaita .release-controls .notes:active, .adwaita .release-close:active { background: color-mix(in srgb, currentColor 28%, transparent); }
+.adwaita .release-close:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) { .adwaita .release-controls { animation: adwaita-fade 150ms var(--out); } }

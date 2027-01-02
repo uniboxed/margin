@@ -1,0 +1,5 @@
+The fonts here that were drawn for Margin (SOURCES.txt says which) are part of
+it, under its own licence:
+the GNU General Public License, version 3 or (at your option) any later
+version. Its text is the file LICENSE at the top of Margin's repository, and
+https://www.gnu.org/licenses/gpl-3.0.html

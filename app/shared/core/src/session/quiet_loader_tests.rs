@@ -84,6 +84,25 @@ fn an_app_and_a_first_open_are_never_quiet() {
 }
 
 #[test]
+fn an_app_whose_window_is_open_picked_where_nothing_is_hosted_stays_quiet_until_its_there() {
+    // (A space with an app on its page, from one showing Settings: covered quiet at the pick, its loader's words for two
+    // frames as its show began.)
+    let (s, world, _) = tab_switch_world();
+    s.core().options.borrow_mut().ready_ahead = true;
+    *world.shown.borrow_mut() = None;
+    s.core().set_hosting(None);
+    world.hosted.borrow_mut().push("app:com.a".into());
+    acts(&world);
+    pump(&s, &world, pick(&s, "a1", 1), &mut usual);
+    let a = quiet_and_showing(&acts(&world));
+    let first = a.iter().position(|v| v[0] == "setShowing" && !v[2].is_null()).expect("covered");
+    let over = a.iter().position(|v| v[0] == "setShowing" && v[2].is_null()).expect("over");
+    let loud = a.iter().position(|v| v[0] == "pageQuiet" && v[2]["fills"].is_null()).expect("told once it's over");
+    assert_eq!(a[0][2]["fills"], json!([{ "item": "a1", "color": null }]), "{a:?}");
+    assert!(first < over && over < loud, "quiet from the pick to its window: {a:?}");
+}
+
+#[test]
 fn a_loud_loader_after_a_quiet_one_ends_it_told_once() {
     // (Its copy slow for `slowSay`: its words with the loader, at once, loud.)
     let (s, world, _) = tab_switch_world();
@@ -170,4 +189,31 @@ fn a_page_colour_is_kept_only_as_rrggbb_the_newest_items_at_most() {
     c.page_color_said("t-new", &said("x", json!("#222222")));
     assert_eq!(c.page_color("t-0").as_deref(), Some("#111111"), "said again: the newest");
     assert_eq!(c.page_color("t-1"), None);
+}
+
+#[test]
+fn a_split_whose_windows_are_all_open_picked_from_margins_own_page_is_held_until_every_pane_is_in() {
+    // (The real Mac, 2026-12-20: Settings in the page area, a split of four Safari panes; back to the split, the page
+    // area's loader ("Opening …") 120 ms in, then its panes one by one; covered quiet instead, the page area white for
+    // 220 ms, no page's colour known. Its windows all open: the screen held, as a split's switch is, Settings kept until
+    // every pane is in; no loader, quiet or not.)
+    let (s, world, _lib) = two_splits(true);
+    world.holds_screen.set(true);
+    *world.shown.borrow_mut() = None;
+    s.core().set_layout_of(1, None);
+    s.core().edit(Field::Shown, |st| st.shown.clear());
+    s.core().set_hosting(None);
+    acts(&world);
+    let out = pick_c(&s);
+    let a = acts(&world);
+    assert!(a.iter().any(|v| v[0] == "holdScreen"), "held at the pick: {a:?}");
+    assert!(!a.iter().any(|v| v[0] == "setPanesCover"), "no pane to open: {a:?}");
+    assert!(s.core().holding(1));
+    let seen = pump(&s, &world, out, &mut super::layouts_tests::laid_out(&[]));
+    let laid = seen.iter().position(|c| matches!(c, Command::Engine { op, .. } if op == "setLayout"));
+    let freed = seen.iter().position(|c| matches!(c, Command::Engine { op, .. } if op == "releaseScreen"));
+    assert!(matches!((laid, freed), (Some(l), Some(f)) if l < f), "laid out, then let go: {seen:?}");
+    assert!(!s.core().holding(1));
+    let q = quiet_and_showing(&acts(&world));
+    assert!(!q.iter().any(|v| v[0] == "pageQuiet" || v[0] == "setShowing" && v[4] == "slow"), "no cover: {q:?}");
 }

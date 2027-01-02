@@ -1,0 +1,48 @@
+/* A widget of settings: names at the left, what they're set to at the right, a line of dots between two. A switch turns black
+   and its dot red when it's on. */
+.dots .settings-form { color: var(--k-fg); font: 450 14px/20px var(--k-font); }
+.dots .setting-group { margin: 0 0 12px; padding: 8px 20px; border-radius: 26px; background: var(--card); box-shadow: var(--line); }
+.dots .setting-group:last-child { margin-bottom: 0; }
+.dots .group-label { margin: 0; padding: 10px 0 8px; font: 20px/22px var(--matrix); }
+.dots .settings-form .setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; min-height: 36px; margin: 0; padding: 10px 0; }
+.dots .settings-form .setting + .setting:not(.joined) { background: var(--dotted); background-position: 0 0; }
+.dots .settings-form .setting.joined { padding-top: 0; }
+.dots .settings-form .setting.stacked { flex-direction: column; align-items: stretch; }
+.dots .settings-form .words { flex: 1 1 0; min-width: min(100%, 130px); }
+.dots .settings-form :is(.label, .help) { display: block; overflow-wrap: anywhere; }
+.dots .settings-form .label { font-size: 15px; font-weight: 550; }
+.dots .settings-form .help { max-width: 440px; margin-top: 2px; color: var(--k-muted); font-size: 13px; line-height: 18px; text-wrap: pretty; }
+.dots .settings-form .help.error { color: var(--red-ink); font-weight: 550; }
+.dots .settings-form .setting.disabled > * { opacity: .5; }
+.dots .settings-form .setting.info { justify-content: flex-start; gap: 12px; color: var(--k-muted); }
+.dots .settings-form .setting.info.ready { color: var(--k-fg); font-weight: 550; }
+.dots .settings-form .ready-mark.k-i { flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: var(--turned); color: var(--on-turned); }
+.dots .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; box-sizing: border-box; width: 52px; height: 30px; margin: 0; border: 1.5px solid var(--k-muted); border-radius: 15px; background: none; cursor: default; }
+.dots .settings-form input.toggle::before { content: ""; position: absolute; top: 5.5px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--k-muted); }
+.dots .settings-form input.toggle::after { content: none; }
+.dots .settings-form input.toggle:enabled:hover:not(:checked) { background: var(--k-hover); }
+.dots .settings-form input.toggle:checked { border-color: var(--turned); background: var(--turned); }
+.dots .settings-form input.toggle:checked:enabled:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots .settings-form input.toggle:checked::before { background: light-dark(#ff3b43, #d71921); transform: translateX(21px); }
+.dots .settings-form input.toggle:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.dots .settings-form :is(select, input:not(.toggle), textarea) { box-sizing: border-box; flex: none; width: 240px; max-width: 100%; min-height: 36px; margin: 0; padding: 0 14px; border: 0; border-radius: 18px; outline: none; background-color: var(--k-page); box-shadow: var(--line); color: var(--k-fg); font: inherit; font-weight: 500; }
+.dots .settings-form :is(select, input:not(.toggle), textarea):enabled:hover { background-color: var(--k-active); }
+.dots .settings-form :is(select, input:not(.toggle), textarea):is(:focus, :focus-visible) { box-shadow: inset 0 0 0 2px var(--k-fg); }
+.dots .settings-form select:not(.toggle) { -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis; background-image: radial-gradient(circle, currentColor 1px, transparent 1.4px), radial-gradient(circle, currentColor 1px, transparent 1.4px), radial-gradient(circle, currentColor 1px, transparent 1.4px), radial-gradient(circle, currentColor 1px, transparent 1.4px), radial-gradient(circle, currentColor 1px, transparent 1.4px); background-size: 3px 3px; background-position: right 26px top 15px, right 23px top 18px, right 20px top 21px, right 17px top 18px, right 14px top 15px; background-repeat: no-repeat; }
+.dots .settings-form input.number { width: 104px; }
+.dots .settings-form input.shortcut { width: 200px; cursor: default; }
+.dots .settings-form input.shortcut.recording { background-color: var(--lit); box-shadow: none; color: var(--on-lit); }
+.dots .settings-form input.shortcut.recording::placeholder { color: #fff; }
+.dots .settings-form input.color { width: 72px; padding: 6px; cursor: default; }
+.dots .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.dots .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 12px; }
+.dots .settings-form textarea:not(.toggle) { width: 100%; padding: 9px 14px; line-height: 20px; resize: vertical; }
+.dots .settings-form :is(input:not(.recording), textarea)::placeholder { color: var(--k-muted); opacity: 1; }
+.dots .settings-form .setting-button { flex: none; min-height: 36px; max-width: 100%; padding: 6px 18px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--k-fg); color: var(--k-fg); font: inherit; font-weight: 600; }
+.dots .settings-form .setting-button:hover { background: var(--k-hover); }
+.dots .settings-form .setting-button:active { background: var(--turned); color: var(--on-turned); }
+.dots .settings-form .setting-button:disabled { opacity: .45; background: none; color: var(--k-fg); }
+.dots .settings-form .setting-button:focus-visible { outline: var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots .settings-form input.toggle::before { transition: transform 180ms var(--d-out); }
+}

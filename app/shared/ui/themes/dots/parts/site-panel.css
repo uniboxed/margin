@@ -1,0 +1,59 @@
+/* The site's panel: a board of round widgets, black when they're on. */
+@layer margin-site-panel {
+  :host { background: var(--card); color: var(--k-fg); --tool-bg: var(--card); --tool-fg: var(--k-fg); width: min(264px, 100vw - 12px); padding: 7px; border-radius: 26px; box-shadow: var(--line), var(--k-shadow); overscroll-behavior: none; scrollbar-width: none; font: 500 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+  :host button { gap: 12px; height: 38px; padding: 0 13px; border-radius: 19px; color: inherit; font-weight: 500; }
+  :host button[hidden] { display: none; }
+  :host button svg.k-i { width: 18px; height: 18px; }
+  :host button:enabled:hover, :host button[aria-expanded=true] { background: var(--k-active); }
+  :host button:enabled:active { background: var(--turned); color: var(--on-turned); }
+  :host button:focus-visible { outline: var(--focus); outline-offset: -2px; }
+  :host button:disabled { opacity: .45; }
+  :host hr { height: 3px; margin: 6px 13px; background: var(--dotted); }
+  :host :is(strong, small) { padding: 7px 13px; color: var(--k-muted); font-size: 13px; font-weight: 450; line-height: 18px; opacity: 1; }
+  :host m-ext-icon { width: 20px; height: 20px; line-height: 20px; }
+  :host:not(.site-card) button[data-tool=pin] { justify-content: center; width: 32px; height: 32px; margin: 3px; padding: 0; border-radius: 16px; color: var(--k-muted); }
+  :host:not(.site-card) button[data-tool=pin]:enabled:active { color: var(--on-turned); }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: var(--turned); color: var(--on-turned); }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+  :host [data-tool=extensions]::after { content: ""; margin-left: auto; width: 6px; height: 10px; background: radial-gradient(circle, currentColor .9px, transparent 1.2px) 0 0 / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 2px 2px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 4px 4px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 2px 6px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 0 8px / 2px 2px no-repeat; }
+  :host[m-pointed] { transform-origin: var(--tip) 0; }
+
+  :host.site-card { width: min(276px, 100vw - 12px); padding: 12px; border-radius: 30px; }
+  :host strong { color: inherit; }
+  :host.site-card strong { display: flex; align-items: center; flex: none; padding: 2px 4px 10px; color: inherit; font: 15px/20px var(--matrix); }
+  :host.site-card strong button { width: auto; height: 26px; margin: -3px -4px -3px auto; padding: 0 10px; border-radius: 13px; font: 600 13px/18px var(--k-font); }
+  :host.site-card section { display: grid; gap: 6px; flex: none; grid-auto-columns: minmax(0, 1fr); }
+  :host.site-card .site-actions { grid-auto-flow: column; margin-bottom: 12px; }
+  :host.site-card .site-actions + .site-actions { margin-top: -4px; }
+  :host.site-card :is(section, footer) button { height: 46px; justify-content: center; padding: 0; background: var(--k-page); box-shadow: var(--line); }
+  :host.site-card .site-actions button { justify-self: center; width: 46px; height: 46px; border-radius: 23px; }
+  :host.site-card :is(section, footer) button:enabled:hover { background: var(--k-active); }
+  :host.site-card :is(section, footer) button:enabled:active { background: var(--turned); color: var(--on-turned); }
+  :host.site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; gap: 6px; }
+  :host.site-card .site-tiles button { height: 54px; border-radius: 27px; }
+  :host.site-card .site-tiles .site-manage { grid-column: 1 / -1; height: 36px; border-radius: 18px; }
+  .site-tiles > div { position: relative; }
+  :host.site-card .site-pin { font: 20px/24px var(--matrix); }
+  :host.site-card .site-pin m-ext-icon { width: 26px; height: 26px; font: 20px/26px var(--matrix); }
+  :host.site-card .site-tiles button[data-tool=pin] { position: absolute; right: -3px; top: -4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 12px; background: var(--turned); box-shadow: 0 0 0 2px var(--card); color: var(--on-turned); }
+  :host.site-card .site-tiles [data-tool=pin] svg.k-i { width: 13.5px; height: 13.5px; }
+  :host.site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: var(--lit); color: var(--on-lit); }
+  /* A setting of the site's: its sign in a circle, black while it's on. */
+  :host.site-card button.site-setting { gap: 12px; width: 100%; height: 46px; margin: 0; padding: 0 10px 0 4px; border-radius: 23px; background: none; box-shadow: none; font-size: 14px; font-weight: 550; line-height: 18px; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting small { display: block; padding: 0; color: var(--k-muted); font-size: 12px; font-weight: 450; line-height: 15px; opacity: 1; }
+  :host.site-card button.site-setting:enabled:hover { background: var(--k-hover); }
+  :host.site-card button.site-setting svg.k-i { box-sizing: border-box; flex: none; width: 38px; height: 38px; padding: 10px; border-radius: 19px; background: var(--turned); color: var(--on-turned); }
+  :host.site-card button.site-setting[aria-pressed=false] svg.k-i { background: none; box-shadow: inset 0 0 0 1.5px var(--k-line); color: var(--k-fg); }
+  :host.site-card .site-setting[aria-pressed] { color: inherit; }
+  :host.site-card .site-setting[aria-pressed]::after { content: none; }
+  :host.site-card .site-setting:enabled:active { background: var(--k-active); color: inherit; }
+  :host.site-card footer { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  :host.site-card .site-host { display: flex; flex: 1; gap: 8px; align-items: center; min-width: 0; height: 38px; padding: 0 13px; border: 0; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); }
+  .site-host svg.k-i { width: 13.5px; height: 13.5px; }
+  :host.site-card footer button { width: 38px; height: 38px; border-radius: 19px; }
+  :host.site-card .site-origin { padding: 10px 6px 2px; white-space: normal; overflow-wrap: anywhere; }
+  :host.site-card .site-origin[hidden] { display: none; }
+  @media (prefers-contrast: more) { :host { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
+  @media (prefers-reduced-motion: no-preference) { :host { animation: dots-pop 150ms var(--d-out); } }
+}

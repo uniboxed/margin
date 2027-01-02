@@ -33,6 +33,8 @@ nonisolated struct Slot: Equatable, Sendable {
     // Several visible hosts (docs/PEEK-SPLIT.md §1): the pointer goes through only inside these (each one's hole; a
     // card's content alone while a card is open), the rest of the slot Margin's. Nil: the whole slot, as before.
     var holes: [CGRect]? = nil
+    // Past the slot, where a popover of the app shown lies over Margin's own (HostEngine `letsThrough`).
+    var beyond: [CGRect] = []
 }
 
 // (Its rects to and from the core's: PageCore.swift's `raw`, `withRects`, `rects`.)
@@ -64,13 +66,8 @@ enum PassThrough {
     // Whether the page gets the pointer at `point` (the overlay ignores the mouse there).
     nonisolated static func pageGets(_ point: CGPoint, _ slot: Slot?) -> Bool {
         guard let slot else { return margin_pass_page_gets(point.margin, nil) }
+        if slot.beyond.contains(where: { $0.contains(point) }) { return true }
         return slot.withView { margin_pass_page_gets(point.margin, $0) }
-    }
-
-    // What the overlay should do now: `ignoring` is what it does; a held button keeps it.
-    static func decide(_ point: CGPoint, _ slot: Slot?, buttonsDown: Bool, ignoring: Bool) -> Bool {
-        guard let slot else { return margin_pass_decide(point.margin, nil, buttonsDown, ignoring) }
-        return slot.withView { margin_pass_decide(point.margin, $0, buttonsDown, ignoring) }
     }
 
     // The way of a press at `point` on a Margin window whose content is at `content` (core/page/press.rs `press_way`):
@@ -81,6 +78,7 @@ enum PassThrough {
         let code: UInt8 = withUnsafePointer(to: controls?.raw ?? MarginRect()) { c in
             let cp = controls == nil ? nil : c
             guard let slot else { return margin_press_way(point.margin, content.raw, nil, cp, fullScreen, keysStay) }
+            if slot.beyond.contains(where: { $0.contains(point) }) { return PanelPress.Way.through.rawValue }
             return slot.withView { margin_press_way(point.margin, content.raw, $0, cp, fullScreen, keysStay) }
         }
         return PanelPress.Way(rawValue: code) ?? .routed
@@ -149,60 +147,27 @@ struct CatchRegion: Equatable {
     }
 }
 
-// Which pointer positions an overlay's page wants handed in (app/shared/host/overlay.ts
-// reportWant; only peek uses them): none while its sidebar is docked, those within
-// `zone` points of its peek edges while the sidebar is hidden, every one while it's
-// out over the page. Before 2026-11-05 every move over an overlay went in, at 30 a second.
-// (Read from the page's message here; which positions it wants is the core's.)
-struct PointerWant: Equatable {
-    enum Mode: String { case none, edges, all }
-    var mode: Mode
-    var edges: Set<String> = []
-    var zone: CGFloat = 24
-
-    static let all = PointerWant(mode: .all)
-
-    init(mode: Mode, edges: Set<String> = [], zone: CGFloat = 24) { (self.mode, self.edges, self.zone) = (mode, edges, zone) }
-
-    // The page's `pointerWant` message as the core reads it (core/page/said.rs `pointer_want`: the one reader).
-    init(_ body: JSONObject) {
-        var m: UInt8 = 2, bits: UInt8 = 0, z = 24.0
-        if let data = jsonText(SessionRules.json(body)) {
-            data.withUnsafeBytes { margin_page_pointer_want($0.bindMemory(to: UInt8.self).baseAddress, $0.count, &m, &bits, &z) }
-        }
-        mode = [Mode.none, .edges, .all][Int(min(m, 2))]
-        edges = Set([("left", 1), ("right", 2), ("top", 4), ("bottom", 8)].compactMap { bits & UInt8($0.1) != 0 ? $0.0 : nil })
-        zone = CGFloat(z)
-    }
-
-    // As the core has it: the mode's number, the edges' bits (1 left, 2 right, 4 top, 8 bottom).
-    var code: UInt8 { switch mode { case .none: 0; case .edges: 1; case .all: 2 } }
-    var bits: UInt8 {
-        [("left", 1), ("right", 2), ("top", 4), ("bottom", 8)].reduce(0) { $0 | (edges.contains($1.0) ? UInt8($1.1) : 0) }
-    }
-
-    // Whether a position (in the overlay, top left) is wanted.
-    func wants(_ p: CGPoint, in size: CGSize) -> Bool {
-        margin_pass_wants(code, bits, Double(zone), p.margin, Double(size.width), Double(size.height))
-    }
-}
-
 // The pointer, wherever it is (no Accessibility): every move and drag, and
 // each press (a press in the browser re-orders the overlays above it).
 final class PointerWatch {
-    var onMove: ((CGPoint) -> Void)? // top-left coordinates
+    var onMove: ((CGPoint, Bool) -> Void)? // top-left coordinates, a button held
     var onPress: ((CGPoint, Int) -> Void)? // (and the press's event number: the window server's, its CGEvent's mouseEventNumber)
     private var monitors: [Any] = []
 
-    var isStarted: Bool { !monitors.isEmpty }
+    // A drag delivered directly to the panel can have an empty window
+    // server button mask. Its event type still records the held button.
+    static func held(_ type: NSEvent.EventType, buttons: Int) -> Bool {
+        buttons != 0 || type == .leftMouseDragged || type == .rightMouseDragged || type == .otherMouseDragged
+    }
 
     func start() {
         guard monitors.isEmpty else { return }
-        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseUp, .rightMouseUp]
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseUp, .rightMouseUp, .otherMouseUp]
         let presses: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         let handle: (NSEvent) -> Void = { [weak self] event in
             let at = ScreenGeometry.topLeftPoint(NSEvent.mouseLocation)
-            if presses.contains(NSEvent.EventTypeMask(rawValue: 1 << event.type.rawValue)) { self?.onPress?(at, event.eventNumber) } else { self?.onMove?(at) }
+            if presses.contains(NSEvent.EventTypeMask(rawValue: 1 << event.type.rawValue)) { self?.onPress?(at, event.eventNumber) }
+            else { self?.onMove?(at, Self.held(event.type, buttons: NSEvent.pressedMouseButtons)) }
         }
         if let global = NSEvent.addGlobalMonitorForEvents(matching: moves.union(presses), handler: { event in MainActor.assumeIsolated { handle(event) } }) {
             monitors.append(global)
@@ -219,6 +184,11 @@ final class PointerWatch {
 
     static var location: CGPoint { ScreenGeometry.topLeftPoint(NSEvent.mouseLocation) }
     static var buttonsDown: Bool { NSEvent.pressedMouseButtons != 0 }
+    // Whether a button of the mouse itself was let go after `then` (the system's uptime), whoever heard of it.
+    static func cameUp(since then: TimeInterval) -> Bool {
+        let ago = ProcessInfo.processInfo.systemUptime - then
+        return [CGEventType.leftMouseUp, .rightMouseUp, .otherMouseUp].contains { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) < ago }
+    }
 }
 
 // The region that isn't the page's (PassThrough.swift CatchRegion), filled at alpha 0.01 so the window
@@ -226,7 +196,7 @@ final class PointerWatch {
 // Each point once, at 0.01 however many boxes cover it (one path, the boxes joined: before 2026-11-20 each `hits` box
 // was drawn over the others, and a space swipe's overlapping boxes showed over the page as a grey band).
 // Its own layer's shape, never a drawing (perf/catch-layer, decisions/2026-12-06-catch-layer.md): drawn in `draw(_:)`,
-// AppKit kept a window-sized bitmap for it (44.5 MB at 3040 × 1920 in half-float colour on Tirth's Mac); a shape layer
+// AppKit kept a window-sized bitmap for it (44.5 MB at 3040 × 1920 in half-float colour); a shape layer
 // is filled by the window server from its path, no bitmap of Margin's.
 final class CatchView: NSView {
     var region = CatchRegion(all: true, hole: nil) { didSet { if region != oldValue { reshape() } } }

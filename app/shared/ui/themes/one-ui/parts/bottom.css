@@ -1,0 +1,102 @@
+/* The taskbar. Docked it's a row of pills across the window's foot, the first as wide as the list over it; out over the page
+   (or in a tile) its pills are the last rows of the sidebar. */
+.one-ui .margin-sidebar .bar { flex: none; position: relative; z-index: 4; display: flex; flex-direction: column-reverse; gap: 8px; box-sizing: border-box; height: auto; margin: 0; padding: 0 0 12px; background: none; box-shadow: none; }
+.one-ui .u-dock { flex: none; min-width: 0; }
+.one-ui .u-tabs { position: relative; flex: none; container: u-bar / inline-size; display: flex; align-items: center; gap: clamp(0px, (var(--width) - 200px) * .0312, 2px); box-sizing: border-box; height: 50px; padding: 0 clamp(2px, (var(--width) - 200px) * .0312 + 2px, 4px); border-radius: 25px; background: var(--pill-bg); box-shadow: var(--pill-shade); color: var(--k-fg); --fg: var(--k-fg); --hover: var(--k-hover); --press: var(--k-press); }
+.one-ui .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; margin: 0; padding: 0; border-radius: 21px; background: none; color: var(--k-fg); isolation: auto; }
+.one-ui .margin-sidebar .bar .bar-button::before { content: none; }
+.arcadia.one-ui .margin-sidebar .bar .bar-button svg.k-i { width: 23px; height: 23px; opacity: 1; transform: none; pointer-events: none; }
+.one-ui .margin-sidebar .bar .bar-button:hover { background: var(--k-hover); }
+.one-ui .margin-sidebar .bar .bar-button:active, .one-ui .margin-sidebar .bar .bar-button[aria-expanded="true"] { background: var(--k-press); }
+.one-ui .margin-sidebar .bar :is(.bar-button, .chip):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+/* The spaces: signs side by side, the one in front on a pill of its color (its name is the title's). */
+.one-ui .margin-sidebar .spaces { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; height: 40px; overflow: hidden; border-radius: 20px; }
+.one-ui .margin-sidebar .chip { position: static; flex: 0 9999 38px; display: grid; min-width: 20px; height: 40px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
+.one-ui .margin-sidebar .chip-face { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 100%; overflow: clip; border-radius: 21px; pointer-events: none; }
+.one-ui .margin-sidebar .chip-face::before, .one-ui .margin-sidebar .chip-face::after { content: none; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+.one-ui .margin-sidebar .chip-icon { position: relative; flex: none; display: block; color: var(--k-fg); font-size: 16px; line-height: 20px; filter: none; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.one-ui .margin-sidebar .chip:not(.active) .chip-icon { opacity: .85; }
+.one-ui .margin-sidebar .chip:not(.active):hover .chip-icon { opacity: 1; }
+.one-ui .margin-sidebar .chip:not(.active):hover .chip-face { background: var(--k-hover); }
+.one-ui .margin-sidebar .chip:active .chip-face { background: var(--k-press); }
+.one-ui .margin-sidebar .chip.active { flex: 0 1 40px; min-width: 40px; font-weight: 700; }
+.one-ui .margin-sidebar .chip.active .chip-face { background: var(--wash); color: var(--key); }
+/* (In a narrow pill the two buttons and the one in front give way first, so seven signs are 20px wide each in a sidebar of 200:
+   there, out over the page, the pill is 6px wider at either side.) */
+@container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: clamp(22px, (100cqw - 140px) / 2, 36px); } .one-ui .margin-sidebar .chip.active { min-width: clamp(20px, (100cqw - 184px) * .25 + 20px, 34px); } .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 14px; } }
+@container u-bar (max-width: 196px) { .arcadia.one-ui .margin-sidebar .bar .bar-button svg.k-i { width: 19px; height: 19px; } }
+@container u-bar (max-width: 210px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 12px; } .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip.active .chip-face { align-self: center; height: 28px; } }
+/* (One without a sign is as a contact without a picture: the first letters of its name on a disc of its color.) */
+.one-ui .margin-sidebar .chip.iconless .chip-face .chip-icon { box-sizing: border-box; width: min(22px, 100%); height: 22px; overflow: hidden; border-radius: 11px; background: var(--chip-color, var(--key)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); color: #ffffff; font-size: 11px; font-weight: 700; line-height: 22px; text-align: center; text-shadow: none; opacity: 1; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .one-ui .margin-sidebar .chip.iconless .chip-face .chip-icon { color: oklch(from var(--chip-color, var(--key)) calc((0.7 - l) * 1000) 0 0); } }
+.one-ui .margin-sidebar .chip.making { pointer-events: none; }
+.one-ui .margin-sidebar .chip.m-drop-into .chip-face { background: var(--wash); box-shadow: inset 0 0 0 2px var(--key); }
+/* More than fit: the others close up, then they're dots; the one in front keeps its sign. */
+.one-ui .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 0; min-width: 0; }
+.one-ui .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 40px; }
+.one-ui .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { display: none; }
+.one-ui .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { content: ""; width: min(6px, 100% - 1.5px); aspect-ratio: 1; border-radius: 3px; background: color-mix(in srgb, var(--k-fg) 55%, transparent); }
+@container u-bar (max-width: 150px) { .one-ui .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex-basis: 28px; } }
+
+/* (Out over the page the row is lower: the list has the room.) */
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .u-tabs { height: 40px; margin-inline: clamp(-6px, (var(--width) - 224px) / 4, 0px); padding-inline: 2px; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .bar .bar-button { height: 36px; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar :is(.spaces, .chip) { height: 36px; }
+
+/* A space's name over the row, after a moment. (Never past the sidebar: the page would cover it.) */
+.arcadia.one-ui .margin-sidebar .u-tabs .chip .chip-tip { position: absolute; z-index: 6; left: 0; right: auto; bottom: calc(100% + 10px); display: none; align-items: center; gap: clamp(4px, var(--width) - 160px, 8px); box-sizing: border-box; width: max-content; max-width: min(260px, var(--width) - 24px); height: 32px; padding: 0 clamp(10px, var(--width) - 154px, 14px); border-radius: 16px; background: var(--now); box-shadow: 0 4px 16px rgb(18 21 34 / 24%); color: var(--now-fg); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; pointer-events: none; }
+.one-ui .margin-sidebar .tip-name { min-width: 0; overflow: hidden; line-height: 18px; text-overflow: ellipsis; }
+.one-ui .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: clamp(0px, (var(--width) - 184px) * 999, 110px); overflow: hidden; color: var(--now-muted); text-overflow: ellipsis; }
+.one-ui .margin-sidebar .tip-keys { display: flex; gap: 3px; margin-right: -6px; }
+.one-ui .margin-sidebar .tip-key { display: grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 7px; background: rgb(255 255 255 / 16%); font-size: 11.5px; }
+.arcadia.one-ui .margin-sidebar .u-tabs .chip[m-hover-hint] .chip-tip { display: flex; animation: one-ui-tip 1ms linear 470ms both; }
+.arcadia.one-ui[data-side="right"] .margin-sidebar .u-tabs .chip .chip-tip { left: auto; right: 0; }
+
+/* Something coming in: a ring round the Library's button would turn; a short bar under it fills instead. */
+.one-ui .receiving { position: absolute; left: 11px; right: 11px; bottom: 3px; height: 4px; overflow: hidden; border-radius: 2px; background: light-dark(#d5d7df, #4a4b54); }
+.one-ui .receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--key); transform: scaleX(var(--received, 0)); transform-origin: 0 0; }
+.one-ui .receiving.unsure::before { transform: scaleX(.4); }
+.arcadia.one-ui[m-starting] .chip { visibility: hidden; }
+.arcadia.one-ui[m-list-more] .margin-sidebar .bar { box-shadow: none; }
+
+.one-ui .u-clock { flex: none; display: flex; flex-direction: column; align-items: flex-end; color: var(--fg); font-size: 14px; font-weight: 700; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.one-ui .u-clock time + time { color: var(--k-over, var(--muted)); font-size: 11.5px; font-weight: 500; line-height: 14px; }
+
+/* Docked: across the window. (The first pill is as wide as the list, but never so narrow that a space can't be hit.) */
+.arcadia.look.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .bar { z-index: 4; flex-direction: row; align-items: center; gap: 14px; height: var(--k-foot); padding: 0 22px 8px 12px; }
+.arcadia.look.one-ui[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .bar { flex-direction: row-reverse; padding: 0 12px 8px 22px; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-tabs { width: max(var(--width) - 24px, 196px); }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-tabs:has(.chip:nth-of-type(5)) { width: max(var(--width) - 24px, 240px); }
+/* With Ask, give the first pill more of the taskbar. Over the page it can use the full sidebar. */
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .asking .u-tabs:has(.chip:nth-of-type(5)) { width: max(var(--width) - 24px, 288px); }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .asking .u-tabs:has(.chip:nth-of-type(5)) { margin-inline: clamp(-12px, (var(--width) - var(--need, 160px)) / 2 - 12px, 0px); padding-inline: 0; gap: 0; }
+/* Keep the pill inside the panel, giving each space and each of the three buttons at least 20px before the spaces become dots. */
+.one-ui .asking .u-tabs:has(.chip:nth-of-type(6):last-of-type) { --need: 180px; }
+.one-ui .asking .u-tabs:has(.chip:nth-of-type(7):last-of-type) { --need: 200px; }
+@container u-bar (max-width: 300px) {
+  .one-ui .margin-sidebar .bar.asking .bar-button { width: clamp(20px, (100cqw - 200px) / 4 + 20px, 36px); }
+  .one-ui .margin-sidebar .bar.asking .chip.active { min-width: 20px; }
+}
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-dock { flex: 1 1 0; display: flex; justify-content: center; }
+.arcadia.one-ui[data-side="right"] .u-clock { align-items: flex-start; }
+@media (max-width: 860px) { .arcadia.one-ui .u-clock { display: none; } }
+.arcadia.look.one-ui[m-sidebar-fixed] .margin-sidebar > .bar { left: 0; width: 100%; padding: 0 12px 8px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .one-ui .margin-sidebar .bar .bar-button svg { transition: transform 240ms var(--spring); }
+  .arcadia.one-ui .margin-sidebar .bar .bar-button:active svg.k-i { transform: scale(.84); }
+  .one-ui .margin-sidebar .bar .add svg { transition: transform 280ms var(--out); }
+  .arcadia.one-ui .margin-sidebar .bar .add[aria-expanded="true"] svg.k-i { transform: rotate(45deg); }
+  .one-ui .margin-sidebar .chip.active[m-changed] .chip-face { animation: one-ui-chip 300ms var(--out); }
+  .one-ui .receiving::before { transition: transform 450ms linear; }
+  .one-ui .receiving.unsure::before { animation: one-ui-seek 1.3s ease-in-out infinite; }
+}
+@media (prefers-contrast: more) { .one-ui .margin-sidebar .chip.active .chip-face { outline: 2px solid currentColor; outline-offset: -2px; } }
+@keyframes one-ui-tip { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes one-ui-chip { from { transform: scaleX(.72); } }
+@keyframes one-ui-seek { from { transform: translateX(-40%) scaleX(.4); } to { transform: translateX(100%) scaleX(.4); } }
+/* (In a private window the time is all there is on the taskbar: at its end still.) */
+.one-ui[m-private-window] .u-clock { margin-inline-start: auto; }
+.arcadia.one-ui[m-private-window][data-side="right"] .u-clock { margin-inline: 0 auto; }

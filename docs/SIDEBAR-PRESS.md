@@ -1,15 +1,19 @@
 # A press in Margin's sidebar, and its double-click (design, 2026-11-24)
 
 Two changes, one design: a press on Margin's own UI never takes the keyboard from the hosted app (GitHub #29), and a
-double-click on an empty part of the sidebar opens the command palette, as Arc's does. Built on `feat/sidebar-press`
+double-click on an empty part of the sidebar opens the command palette. Built on `feat/sidebar-press`
 off `refactor/hosted-only` (e5650a99). File and line references are to that commit.
+
+**Built, and it works this way**, but for two things: "What happens today" is how it was before, and a press goes to the panel
+through AppKit's own queue in Margin (`PanelEvents.queue`), never with `postToPid` (the screen runs below say why).
 
 ## What happens today
 
-- **The panel.** Margin's UI is drawn in `MarginPanel`, a borderless non-activating panel over Margin's full-screen
-  window (app/platforms/macos/shell/MarginWindow.swift:110-180). It can be key only while `allowKey` (:143), which a
-  field of Margin's sets. Its `sendEvent` (:165-179) moves the window for a drag region and calls `pressEnded` on
-  every left release (:178).
+- **The panel.** Margin's UI is drawn in `MarginPanel`, a borderless non-activating panel over Margin's
+  window (in full screen then; over the whole of Margin's own Desktop since 2026-12-23;
+  app/platforms/macos/shell/MarginWindow.swift:110-180). It can be key only while `allowKey` (:143), which a field of
+  Margin's sets. Its `sendEvent` (:165-179) moves the window for a drag region and calls `pressEnded` on every left
+  release (:178).
 - **The press.** The window server routes the press to Margin's panel and, doing so, moves the keyboard to Margin's
   process before AppKit asks the panel anything. The hosted app stays the front app, but its window resigns key: its
   unfocused look for about 0.2 s (#29: 185-193 ms on the real screen).
@@ -60,7 +64,7 @@ off `refactor/hosted-only` (e5650a99). File and line references are to that comm
 
 1. The scene (main thread, at each change of the holes, the page's state, a field's keys, the Space): every Margin
    window on the current Space that's on screen, with its panel's number, its content's frame (top left), its slot, its
-   window controls and full screen, and the core's `presses_keep_keys`. No panel in it while the part is off or
+   window controls and whether it fills the display, and the core's `presses_keep_keys`. No panel in it while the part is off or
    Accessibility isn't granted.
 2. A press (any button) on the tap's thread, no press of the tap's under way:
    - with another button held: as before;
@@ -99,15 +103,15 @@ is the front app; both unchanged. Its comment says so.
 
 A point of the theme is empty when, walking up from the element under it to the theme's root:
 
-- nothing on the way is one of Margin's slots or parts (`m-page`, `m-page-loader`, `m-palette`, `m-menu`, `m-editor`,
-  `m-notice`, `m-prompt`, `m-toast`, `m-preview`, `m-launcher`, `m-settings`, `m-window-controls`, `m-drag-region`),
-  nor marked `m-empty="never"` by the theme;
+- nothing on the way is one of Margin's slots or parts (`m-page`, `m-page-loader`, `m-pane`, `m-divider`, `m-palette`,
+  `m-menu`, `m-folder-card`, `m-editor`, `m-notice`, `m-prompt`, `m-toast`, `m-preview`, `m-preview-page`, `m-quick-bar`,
+  `m-launcher`, `m-settings`, `m-window-controls`, `m-drag-region`), nor marked `m-empty="never"` by the theme;
 - up to the nearest element that holds a control or a row, nothing:
   - runs an action, or has one of the handles `m-drag`, `m-resize`, `m-rename`, `m-input`, `m-peek`;
-  - is a control: `a`, `button`, `input`, `textarea`, `select`, `label`, `[contenteditable]`, `[tabindex]` (0 or
-    more), `[draggable="true"]`, an interactive ARIA role (`button`, `link`, `menuitem`, `option`, `radio`,
-    `checkbox`, `switch`, `tab`, `slider`, `textbox`, `combobox`, `searchbox`, `spinbutton`, `treeitem`, `gridcell`,
-    `scrollbar`);
+  - is a control: `a`, `button`, `input`, `textarea`, `select`, `label`, `summary`, `details`, `iframe`,
+    `[contenteditable]`, `[tabindex]` (0 or more), `[draggable="true"]`, an interactive ARIA role (`button`, `link`,
+    `menuitem` and its two kinds, `option`, `radio`, `checkbox`, `switch`, `tab`, `slider`, `textbox`, `combobox`,
+    `searchbox`, `spinbutton`, `treeitem`, `gridcell`, `scrollbar`);
   - is a row of one of the theme's lists (an `<m-for>`'s item: a tab, a pin, a folder, a favourite, a space's chip);
   - is a bar: an element two or more of whose children are controls or rows side by side (their boxes on one line),
     as a space switcher, a header of buttons, a favourites grid or a mini player's buttons are; the edge handles
@@ -144,7 +148,7 @@ A theme with no `m-swipe` column has only its lists' empty room (`m-scroll`, `m-
   and the gap between chips), a drag region's, the resize handle's, the mini player's, the decoration beside the
   space's name, the frame's, a field's don't; one click of the two on a row doesn't; nothing while a menu is open;
   `m-empty="never"` honoured, any other value refused by the sanitizer.
-- Screen suite (run by Tirth): k1 tightened back to "the pane's window never resigned key"; k2, a double-click on an
+- Screen suite: k1 tightened back to "the pane's window never resigned key"; k2, a double-click on an
   empty spot opens the palette with the pane still the front app; k3, a double-click in the pane's content doesn't.
 
 ## Delivered afresh, never as the window server's record (2026-11-24, after the first screen run)

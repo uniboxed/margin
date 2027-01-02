@@ -18,7 +18,8 @@
 //! left; every message is answered `{ ok: true, appOpen: true, launching: false, browser, pid }` (`pid` only when
 //! known), a `log`'s line (its first 300 characters) going to the app's log as `<browser>: <line>`, a `wantLink`'s
 //! nonce (1–128 characters) to the link; a dispatch is `{ name, userInfo: { e: <JSON string> } }`, into every relay
-//! whose hello said that pid (pid 0: every relay). What the transport does: accepts only this user's
+//! whose hello said that pid (pid 0: every relay), a `link` into one whose hello comes just after it too
+//! ([`LATE_RELAY`]). What the transport does: accepts only this user's
 //! connections from Margin's connector, says each one's bytes and end, writes [`RelayOut::Write`]s in order and
 //! closes on [`RelayOut::End`] (at once: what's queued is left).
 
@@ -26,6 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
+use crate::browsers;
 use crate::json::{self, Object};
 use crate::link::{ConnId, Level};
 use crate::protocol::VERSION;
@@ -34,6 +36,12 @@ use crate::time::Secs;
 
 /// `RelayConnection.maxLine`: at most this much of a line not yet ended (a relay sends the copy's small messages).
 pub const MAX_LINE: usize = 1 << 20;
+
+/// A `link` goes to a relay of its browser process whose hello comes this soon after it, too. A copy's ask and its
+/// lasting port each have a connector of their own, started by the browser together: the port's can come up after the
+/// ask was answered, as it does at the browser's start, and the link never reached the copy, which asked again 5 s
+/// later (Chrome 159, 2026-12-23). A copy waits 2 s for the link of its own nonce and leaves every other.
+pub const LATE_RELAY: Secs = 3.0;
 
 /// What a relay said of itself.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +95,8 @@ pub struct RelayHub {
     /// names its process as its relay told it, so one that matches none is worth a word in the log
     /// ([`RelayHub::heard_pid`]).
     heard: BTreeSet<u32>,
+    /// Each browser process's last `link` and when it went ([`LATE_RELAY`]).
+    links: BTreeMap<u32, (Secs, Object)>,
 }
 
 /// `RelayHub.dispatched`: a dispatch as Safari's arrives on the copy's port: `{ name, userInfo: { e: <JSON string> } }`.
@@ -102,7 +112,7 @@ pub fn dispatched(name: &str, info: &Object) -> Object {
 
 impl RelayHub {
     pub fn new(version: impl Into<String>) -> Self {
-        Self { version: version.into(), relays: BTreeMap::new(), heard: BTreeSet::new() }
+        Self { version: version.into(), relays: BTreeMap::new(), heard: BTreeSet::new(), links: BTreeMap::new() }
     }
 
     /// The relays connected (said hello or not).
@@ -184,7 +194,7 @@ impl RelayHub {
     fn said(&mut self, conn: ConnId, message: &Object, now: Secs, out: &mut Vec<RelayOut>) {
         let Some(relay) = self.relays.get_mut(&conn) else { return };
         let Some(hello) = relay.hello.clone() else {
-            let browser = json::string(message.get("browser")).filter(|b| matches!(*b, "chrome" | "edge"));
+            let browser = json::string(message.get("browser")).filter(|b| browsers::by_connector(b));
             let (Some("relay"), Some(browser)) = (json::string(message.get("k")), browser) else {
                 warn(out, "relay: its first word wasn't its hello: closed".into());
                 return self.close(conn, out);
@@ -213,6 +223,10 @@ impl RelayHub {
                 info.insert("v".into(), VERSION.into());
                 info.insert("at".into(), ((now * 1000.0).round() as i64).into());
                 Self::send(conn, &dispatched("appUp", &info), out);
+            }
+            self.links.retain(|_, (at, _)| now - *at <= LATE_RELAY);
+            if let Some((_, link)) = self.links.get(&pid) {
+                Self::send(conn, link, out);
             }
             return;
         };
@@ -248,10 +262,13 @@ impl RelayHub {
     }
 
     /// `dispatch(_:_:pid:)`: into every relay of one browser process (its copies' lasting ports among them); `pid`
-    /// 0: every relay. False if there was none.
-    pub fn dispatch(&mut self, name: &str, info: &Object, pid: u32) -> (Vec<RelayOut>, bool) {
+    /// 0: every relay. False if there was none. A `link` is kept for a relay still to come ([`LATE_RELAY`]).
+    pub fn dispatch(&mut self, name: &str, info: &Object, pid: u32, now: Secs) -> (Vec<RelayOut>, bool) {
         let mut out = Vec::new();
         let message = dispatched(name, info);
+        if name == "link" {
+            self.links.insert(pid, (now, message.clone()));
+        }
         let mut sent = false;
         for (&conn, relay) in &self.relays {
             let Some(hello) = relay.hello.as_ref().filter(|_| !relay.closed) else { continue };
@@ -379,7 +396,7 @@ mod tests {
         relay(&mut hub, 3, "chrome", 99, false);
         hub.on_open(4); // no hello yet
         let info = json!({"v":2,"nonce":"n"}).as_object().cloned().unwrap_or_default();
-        let (out, sent) = hub.dispatch("link", &info, 42);
+        let (out, sent) = hub.dispatch("link", &info, 42, 1.0);
         assert!(sent);
         let to: Vec<ConnId> =
             out.iter().filter_map(|o| if let RelayOut::Write { conn, .. } = o { Some(*conn) } else { None }).collect();
@@ -387,8 +404,31 @@ mod tests {
         let said = written(&out, 1);
         assert_eq!(said[0]["name"], "link");
         assert_eq!(said[0]["userInfo"]["e"], json!(r#"{"v":2,"nonce":"n"}"#));
-        assert_eq!(hub.dispatch("link", &info, 0).0.len(), 3, "pid 0: every relay that said hello");
-        assert_eq!(hub.dispatch("link", &info, 5), (Vec::new(), false), "none of that process");
+        assert_eq!(hub.dispatch("link", &info, 0, 1.0).0.len(), 3, "pid 0: every relay that said hello");
+        assert_eq!(hub.dispatch("link", &info, 5, 1.0), (Vec::new(), false), "none of that process");
+    }
+
+    #[test]
+    fn a_link_goes_to_a_relay_of_its_browser_that_says_hello_just_after_it() {
+        let mut hub = RelayHub::new("7");
+        let info = json!({"v":2,"nonce":"n"}).as_object().cloned().unwrap_or_default();
+        let hello = |hub: &mut RelayHub, conn: ConnId, pid: u32, now: Secs| {
+            hub.on_open(conn);
+            let said = json!({"k":"relay","v":1,"version":"7","pid":pid,"browser":"chrome","waited":false});
+            let out = hub.on_bytes(conn, &line(said), now);
+            written(&out, conn)
+        };
+        // (The ask's own relay is there, the lasting port's not yet.)
+        assert_eq!(hello(&mut hub, 1, 42, 1.0).len(), 1);
+        assert_eq!(hub.dispatch("link", &info, 42, 1.1).0.len(), 1);
+        let late = hello(&mut hub, 2, 42, 1.4);
+        assert_eq!(late[0]["k"], "relayWelcome", "its welcome first");
+        assert_eq!(late[1], json!({"name":"link","userInfo":{"e":r#"{"v":2,"nonce":"n"}"#}}));
+        assert_eq!(hello(&mut hub, 3, 7, 1.4).len(), 1, "another browser's process: nothing");
+        assert_eq!(hello(&mut hub, 4, 42, 4.2).len(), 1, "too late: the copy asks again");
+        // Nothing else is said again.
+        hub.dispatch("appUp", &info, 42, 5.0);
+        assert_eq!(hello(&mut hub, 5, 42, 5.1).len(), 1);
     }
 
     #[test]
@@ -398,8 +438,8 @@ mod tests {
         let out = hub.on_bytes(1, &line(json!({"msg":{"type":"ping"}})), 1.0);
         assert!(ended(&out, 1) && logged(&out, "relay: its first word wasn't its hello: closed"));
         hub.on_open(2);
-        let out = hub.on_bytes(2, &line(json!({"k":"relay","browser":"firefox"})), 1.0);
-        assert!(ended(&out, 2), "not chrome or edge");
+        let out = hub.on_bytes(2, &line(json!({"k":"relay","browser":"vivaldi"})), 1.0);
+        assert!(ended(&out, 2), "not one it has a connector for");
         relay(&mut hub, 3, "edge", 1, false);
         let out = hub.on_bytes(3, b"{not json\n", 1.0);
         assert!(ended(&out, 3) && logged(&out, "relay: not a JSON line: closed"));

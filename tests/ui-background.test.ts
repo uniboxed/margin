@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrast, hexToRgb, luminance, oklch, oklchOf, over, rgbCss, rgbToHex } from '../app/shared/ui/color.ts';
 import { SAMPLES, appearanceOf, drawnColor, groundAt, layerAt, layerCss, lookOf, type Look } from '../app/shared/ui/background-look.ts';
-import { backgroundVars, cutOut } from '../app/shared/ui/background.ts';
+import { backgroundVars, cutOut, roundAtPanes } from '../app/shared/ui/background.ts';
 import { cornerFill } from '../app/shared/ui/host-app.ts';
 import { checkCssValue } from '../app/shared/ui/sanitize.ts';
 import { backgroundOf } from '../extension/state/model.ts';
@@ -92,8 +92,10 @@ test('background-look: the palette reads over every part of the colours (WCAG): 
             const colors = Array.from({ length: n }, (_, i) => pick(L - i * 0.1, C, (h + i * 120) % 360));
             const look = lookOf(bg({ colors, intensity: 1, texture: 'grain', amount: 0.5 }), appearance, { moreContrast: more, size: { width: 1280, height: 800 } });
             const { darkest, lightest } = groundRange(look, { width: 1280, height: 800 });
-            const need = more ? 7 : 4.5;
+            const need = more ? 7 : 4.5, card = lookOf(bg({ colors, intensity: 1, texture: 'grain', amount: 0.5 }), appearance, { moreContrast: more, quiet: 0.75, size: { width: 1280, height: 800 } });
             for (const ground of [darkest, lightest]) {
+              const most = contrast(appearance === 'dark' ? { r: 1, g: 1, b: 1 } : { r: 0, g: 0, b: 0 }, ground);
+              assert.ok(contrast(card.palette.fg2, ground) >= Math.min(need + 0.75, most) - 1e-9, `quieter words on a card ${appearance} ${more} ${colors}`);
               assert.ok(contrast(look.palette.fg, ground) >= need - 1e-9, `fg ${appearance} ${more} ${colors}`);
               assert.ok(contrast(look.palette.fg2, ground) >= need - 1e-9, `fg2 ${appearance} ${more} ${colors}`);
               assert.ok(contrast(look.palette.accent, ground) >= 3 - 1e-9, `accent ${appearance} ${more} ${colors}`);
@@ -141,6 +143,41 @@ test('background: the page card cut out of the window (rounded as drawn), the va
   assert.deepEqual(backgroundVars({ '--m-bg': 'url(x)', 'color': 'red', '--m-x': 'red;}*{color:red' }), [], 'only Margin\'s names, only plain values');
 });
 
+test('background: a split pane\'s window rounded where its pane is, but on the page card\'s corners and under its own bar', () => {
+  // Two panes side by side: the core rounds only the page card's corners (left pane's left, right pane's right).
+  const holes = [
+    { left: 260, top: 8, width: 360, height: 784, radii: [10, 0, 0, 10] },
+    { left: 628, top: 8, width: 364, height: 784, radii: [0, 10, 10, 0] },
+  ];
+  const panes = [
+    { left: 260, top: 8, width: 360, height: 784, radii: [8, 8, 8, 8], tools: false },
+    { left: 628, top: 8, width: 364, height: 784, radii: [8, 8, 8, 8], tools: false },
+  ];
+  assert.deepEqual(roundAtPanes(holes, panes).map((h) => h.radii), [[10, 8, 8, 10], [8, 10, 10, 8]], 'inner corners the pane\'s, outer the core\'s');
+  // Each with its bar above it: the upper corners square (the card goes on up over the bar).
+  assert.deepEqual(roundAtPanes(holes, panes.map((p) => ({ ...p, tools: true }))).map((h) => h.radii), [[10, 0, 8, 10], [0, 10, 10, 8]]);
+  // A window a frame behind a drag: still its pane's (most of it under that pane).
+  assert.deepEqual(roundAtPanes([{ ...holes[0], width: 340 }], panes)[0].radii, [10, 8, 8, 10]);
+  // A window outside every pane: kept as said.
+  assert.deepEqual(roundAtPanes([{ left: 100, top: 100, width: 100, height: 100, radii: [16, 16, 16, 16] }], panes)[0].radii, [16, 16, 16, 16]);
+  assert.deepEqual(roundAtPanes([{ left: 0, top: 0, width: 300, height: 100, radii: [0, 0, 0, 0] }], panes)[0].radii, [0, 0, 0, 0], 'a hole mostly outside the panes: as said');
+  // A preview's card over the panes, in pieces in the gap and under the first one: that one's corner in it stays square.
+  const card = [{ left: holes[0].left + 50, top: holes[0].top + holes[0].height, width: holes[0].width + 200, height: 40, radii: [0, 0, 0, 0] as [number, number, number, number] },
+    { left: holes[0].left + holes[0].width, top: holes[0].top + 50, width: holes[1].left - holes[0].left - holes[0].width, height: holes[0].height - 50, radii: [0, 0, 0, 0] as [number, number, number, number] }];
+  assert.deepEqual(roundAtPanes([...holes, ...card], panes).slice(0, 1).map((h) => h.radii), [[10, 8, 0, 10]], 'a corner in the middle of a card: square');
+  // A pane in pieces (a small app's, a card over part of it): only the pane's own corners round, none where a piece meets the next, or the card.
+  const none = [0, 0, 0, 0] as [number, number, number, number], [p] = panes;
+  const pieces = [
+    { left: p.left, top: p.top, width: p.width, height: 100, radii: none }, // above the card, as wide as the pane
+    { left: p.left, top: p.top + 100, width: 100, height: p.height - 100, radii: none }, // left of it
+    { left: p.left + 100, top: p.top + 100, width: p.width + 100, height: p.height, radii: none }, // the card, past the pane's side and foot
+  ];
+  assert.deepEqual(roundAtPanes(pieces, [p]).map((h) => h.radii), [[8, 8, 0, 0], [0, 0, 0, 8], none], 'pieces: the pane\'s own corners alone');
+  assert.deepEqual(roundAtPanes(holes, []).map((h) => h.radii), holes.map((h) => h.radii), 'no split: as said');
+  // The holes said are never changed.
+  assert.deepEqual(holes[0].radii, [10, 0, 0, 10]);
+});
+
 test('cornerFill with Margin\'s ground: outside the card its colour, under a sharp shadow the theme still paints the shadow\'s, inside the card as before', () => {
   const el = (style: Record<string, string>, parent: any = null) => ({ style, parentElement: parent });
   const base = { borderTopWidth: '0px', borderLeftWidth: '0px', borderRightWidth: '0px', borderBottomWidth: '0px', borderTopStyle: 'none', borderTopColor: 'rgb(0, 0, 0)', paddingTop: '0px', paddingLeft: '0px', paddingRight: '0px', paddingBottom: '0px', boxShadow: 'none', backgroundColor: 'rgba(0, 0, 0, 0)', borderTopLeftRadius: '0px', borderTopRightRadius: '0px', borderBottomRightRadius: '0px', borderBottomLeftRadius: '0px' };
@@ -152,7 +189,7 @@ test('cornerFill with Margin\'s ground: outside the card its colour, under a sha
   // A rounded card with no shadow left (the theme's ground gave way): each corner Margin's colour at that point of the window.
   assert.deepEqual(cornerFill(el(radius('10px')) as any, { getStyle, getBox, ground })?.fills, ['rgb(26, 1, 0)', 'rgb(126, 1, 0)', 'rgb(126, 81, 0)', 'rgb(26, 81, 0)']);
   assert.deepEqual(asked, [[260.5, 8.5], [1259.5, 8.5], [1259.5, 807.5], [260.5, 807.5]], 'asked in the window\'s pixels');
-  // Neubrutalism's ink shadow still painted at the bottom right: the ink there, Margin's ground at the others.
+  // A hard shadow still painted at the bottom right: the ink there, Margin's ground at the others.
   const nb = { borderTopWidth: '3px', borderLeftWidth: '3px', borderRightWidth: '3px', borderBottomWidth: '3px', borderTopStyle: 'solid', borderTopColor: 'rgb(17, 17, 17)', ...radius('18px'), boxShadow: 'rgb(17, 17, 17) 6px 6px 0px 0px' };
   assert.deepEqual(cornerFill(el(nb) as any, { getStyle, getBox, ground: () => 'rgb(1, 2, 3)' })?.fills, ['rgb(1, 2, 3)', 'rgb(1, 2, 3)', 'rgb(17, 17, 17)', 'rgb(1, 2, 3)']);
   // A square card: the corner points are inside it: what's behind it, as before (Margin's ground isn't under the card).

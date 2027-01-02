@@ -6,7 +6,7 @@ story, product and person is made up.
 Pictures (art.ts)
   SVG drawn from code with a seeded random source: landscapes, a city, a
   coast, abstract work, products, avatars, a map. Served at
-  /media/art/<kind>.svg on every site. Inline SVG icons: sites/common.js.
+  /media/art/<kind>.svg on every site. Inline SVG icons: sites/common.ts.
 
 Icons, the tune (make-media.mts)
   PNG and ICO icons are drawn into pixels by the script and encoded by it
@@ -21,9 +21,8 @@ The video (files/reel/clip.webm, 333 KB)
 Fonts
   System fonts (-apple-system, system-ui, ui-serif, ui-monospace,
   ui-rounded) everywhere but the portfolio.
-  noir.test uses Archivo Black and Space Grotesk, SIL Open Font License 1.1,
-  served straight from app/shared/ui/themes/neubrutalism/fonts/ (their
-  SOURCES.txt and OFL files are there). Not copied.
+  noir.test uses Archivo Black and Archivo, SIL Open Font License 1.1,
+  in fonts/ (their SOURCES.txt and OFL files with them).
 
 Licence
   Everything here was made for this repository and is under its licence.

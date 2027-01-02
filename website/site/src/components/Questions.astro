@@ -1,0 +1,28 @@
+---
+// What people ask, on the homepage after "Make your own". What it runs on and how to set it up are in here too; what it keeps to itself has a page of its own (pages/privacy.astro).
+// Every fact here is checked against SPEC.md, PRIVACY.md, README.md, docs/INSTALL.md and the code. Change it there first.
+import { download, forChrome, inStore, out, repo, steps, updates } from '../data/latest.js';
+import { shown } from '../others/index.js';
+const asks = [
+  ['So is it a browser?', 'No. Safari, Chrome, Edge or Brave still opens the pages. Margin draws the tabs, the address bar, the menus and everything else around them.'],
+  ['What does it run on?', 'A Mac with Apple silicon and macOS 27 or later, with Safari, Chrome, Edge or Brave. Firefox works too, but it’s early there and hardly anyone has used it yet. Windows and Linux come later.'],
+  out ? ['How do I set it up?', `<ol><li><b>Download it.</b> <a href="${download}">Get Margin</a>, open it, and drag Margin onto the Applications folder in the window that comes up. Then open it from there. It’s signed, and Apple has checked it for malicious software. macOS still asks once if you want to open it.</li><li><b>Say where your tabs are now.</b> Margin brings them over, or starts empty. Then pick a look.</li><li><b>Turn on its extension.</b> In Safari you tick Margin under Extensions and allow it on every website. ${inStore ? 'In Chrome, Edge and Brave you add it from the Chrome Web Store.' : 'In Chrome, Edge and Brave you turn on Developer mode and drag Margin’s folder onto the extensions page. Margin opens both for you. Leave the folder where it is.'} If your browser is open, Margin asks you to quit it once.</li><li><b>Let it place windows.</b> macOS wants your word before Margin may put pages and apps in its own window. Margin opens the right page of System Settings and says what to press.</li><li><b>Open a page.</b> Press <kbd>⌘T</kbd>, type a site, press Return.</li></ol><p>It’s early, so expect rough edges.${updates ? ' From 0.2.0 on, Margin updates itself.' : ''}</p><p><a href="${steps}">Every step, and why each permission is asked</a><br><a href="${forChrome[1]}">${forChrome[0]}</a></p>`]
+    : ['When can I have it?', `Soon. Version 0.2.0 is the one you see on this page, and it isn’t out yet. It will be on GitHub, free, signed and notarized for the Mac. The code is public, so you can <a href="${repo}">watch it being made</a>.`],
+  ['Do I have to move anything?', 'No. Your bookmarks, logins, passwords, sync and extensions stay in your browser. If you stop using Margin, your browser is still there, the way you left it. Coming from another browser? Bring your things from Safari, Chrome, Firefox and 18 more.'],
+  ['What does it cost?', 'Nothing. Margin is free and open source, under the GNU GPL.'],
+  ['What does it know about me?', 'Nothing we could look at. There’s no account, no analytics and no ads. Your tabs, spaces and history stay on your Mac. <a href="/privacy/">What stays, and what goes online</a>.'],
+  ['Why does it ask for permission to control my Mac?', 'macOS asks before one app may move another’s windows. From macOS 27.3 on it’s called System &amp; App Protection Override, before that Device Control and Data Access. Margin uses it to put your browser and your apps where the page goes. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.'],
+  ['Why does the extension ask for every website?', 'Because you can open any of them in Margin. The extension tells the app which tabs there are, and opens and closes them. On a page it reads what Margin’s window shows: the icon, the background color, what’s playing, and whether you can go back or forward. It notices that you’ve typed something you haven’t sent, so that tab isn’t put to sleep, but it never reads out what you typed. It adds nothing you can see to a page, unless you give that site a style of your own.'],
+  ['Which AI does it use?', 'Yours, or none. Margin has no AI of its own and doesn’t need one. With a subscription you already have, there’s no key to paste: Claude (through Claude Code), ChatGPT (through Codex), Gemini (through Antigravity), Copilot or Grok. Or use your own key for Anthropic, OpenAI, Google or OpenRouter. Or a model on your Mac: Ollama, LM Studio or Apple’s own. Every change it makes can be taken back. It’s in beta, so it can get things wrong.'],
+  ['Are those my real apps?', 'In Margin on your Mac, yes. Open Notes and it’s the same Notes, with the same notes, standing where a page would. ' + (shown.length ? 'On this page the apps and pages are pictures, with nobody’s own things in them.' : 'On this page the apps, tabs and pages are made up.')],
+  ['Is that window up there real?', 'It’s Margin’s own interface, the same code the Mac app draws its window with. ' + (shown.length ? 'The pages and apps in it are pictures of real ones' : 'The pages, the apps and the tabs in it are invented for this page') + ', and nothing you do in it goes anywhere.'],
+  ['Can someone else’s theme do any harm?', 'A theme is only HTML and CSS. It can’t run scripts and it can’t reach the network, so it can’t see what you do or send it anywhere.'],
+];
+---
+<section class="part asks" id="questions">
+  <div class="says"><h2>Questions.</h2><p>What people ask first.</p></div>
+  <div class="frame">
+    {asks.map(([q, a], i) => <details name="ask" open={i === 0}><summary>{q}</summary><div class="answer" set:html={a.startsWith('<') ? a : `<p>${a}</p>`} /></details>)}
+    <a class="all" href="/features/">See everything Margin does<svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M1.500 7h14M10.500 1.500 16 7l-5.500 5.500"/></svg></a>
+  </div>
+</section>

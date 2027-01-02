@@ -1,4 +1,4 @@
-//! The quick window (docs/LINK-ROUTING.md "Where an outside link opens"; Tirth, 2026-12-05): a link from another app
+//! The quick window (docs/LINK-ROUTING.md "Where an outside link opens"; 2026-12-05): a link from another app
 //! while Margin isn't in front opens in a small window of its own where the person is, its page in a real window of
 //! the browser of the space the link's rules chose (that profile's: its logins), never Margin's own window. "Open in
 //! Margin" moves its tab into that space without a reload and shows Margin; closing it closes its page.
@@ -15,7 +15,7 @@
 //! - `quick_page` (the copy's `quickPage`): its address and title as they change; `quick_gone` (`quickClosed`): its
 //!   window closed by the person (Safari's ⌘W, its close button), forgotten.
 //!
-//! - `quick_bar`: what Margin's own bar over it shows and does (Little Arc's one bar: its window buttons, a field with
+//! - `quick_bar`: what Margin's own bar over it shows and does (one bar: its window buttons, a field with
 //!   the profile and the page's host that copies its link, Open in ⟨space⟩ ⌘O with a menu of the other spaces), pushed
 //!   to the platform as it changes (`quickBar { quickId, bar }`; `bar` null: gone); its buttons come back as `quick.*`
 //!   (ui.rs: `quick.open`, `quick.close`, `quick.copy`; the window's own buttons, minimize and zoom, are the platform's).
@@ -35,14 +35,14 @@ use crate::json;
 pub const QUICK_PREFIX: &str = "quick:";
 /// The most quick windows kept track of at once; past it the oldest is forgotten (its window stays the person's).
 pub const QUICK_KEPT: usize = 16;
-/// The quick window's share of the display's visible area, and where in the room left it sits (Little Arc's, measured
-/// on the real Mac 2026-12-05: 1185×819 at 103, 53 on a 1512×949 visible area under a 33-point menu bar, the next one
+/// The quick window's share of the display's visible area, and where in the room left it sits (2026-12-05: 1185×819 at
+/// 103, 53 on a 1512×949 visible area under a 33-point menu bar, the next one
 /// 30 right and 25 down, every one the same size); the least it's made.
 pub const QUICK_SHARE: (f64, f64) = (1185.0 / 1512.0, 819.0 / 949.0);
 pub const QUICK_PLACE: (f64, f64) = (103.0 / 327.0, 20.0 / 130.0);
 pub const QUICK_STEP: (f64, f64) = (30.0, 25.0);
 pub const QUICK_LEAST: (f64, f64) = (420.0, 320.0);
-/// Open in ⟨space⟩'s key while a quick window has the keys (Little Arc's ⌘O; shortcuts.rs `QUICK_KEY`), as its bar
+/// Open in ⟨space⟩'s key while a quick window has the keys (⌘O; shortcuts.rs `QUICK_KEY`), as its bar
 /// shows it.
 pub const QUICK_OPEN_KEY: &str = "⌘O";
 /// What a quick window's bar does: its window's own buttons (close, minimize, zoom), a press on its field (copy the
@@ -53,7 +53,7 @@ pub const QUICK_BAR_ACTIONS: [&str; 5] = ["close", "minimize", "zoom", "copy", "
 pub const QUICK_RELINK_WAIT: f64 = 6.0;
 
 /// The setting that turns quick windows off (Settings › Browsing; on unless it's `false`): a link from another app while
-/// the person is elsewhere then opens in Margin's window, as before (Arc's "Links from other apps open in Little Arc").
+/// the person is elsewhere then opens in Margin's window, as before.
 pub const QUICK_SETTING: &str = "quickWindows";
 
 /// Whether quick windows are on in these settings (on unless turned off).
@@ -74,7 +74,7 @@ pub struct Quick {
 }
 
 /// Where a quick window opens on a display's visible area (`area`: its frame less the menu bar and the Dock, top-left
-/// origin, points) with `open` others open already: Little Arc's share of the area (at least `QUICK_LEAST`, never more
+/// origin, points) with `open` others open already: a set share of the area (at least `QUICK_LEAST`, never more
 /// than the area), at its place in the room left, each further one a step right and down (back to the first place
 /// once a step would leave the area). Whole points.
 pub fn quick_rect(area: Rect, open: usize) -> Rect {
@@ -132,20 +132,24 @@ impl Core {
         Some(q)
     }
 
-    /// What Margin's bar over a quick window shows and does (Little Arc's bar, measured 2026-12-05): its window's
+    /// What Margin's bar over a quick window shows and does (2026-12-05): its window's
     /// buttons (close, minimize, zoom), a field with its profile and its page's host (a press copies its link), and
-    /// Open in ⟨space⟩ (⌘O) with a menu of the other spaces. `profile` is the browser profile's id (the platform's
-    /// page names it, as Margin's own pages do: `profileNames`).
+    /// Open in ⟨space⟩ (⌘O) with a menu of the other spaces, in that space's own look (its colour, its icon and
+    /// its background). `profile` is the browser profile's id (the platform's page names it, as Margin's own pages do:
+    /// `profileNames`).
     pub(crate) fn quick_bar(&self, q: &Quick) -> Value {
         let host = self.ports.url_host(&q.url).unwrap_or_default();
-        let space = q.space.clone().or_else(|| self.ports.window(None).and_then(|w| self.space_of_window(w)));
-        let spaces: Vec<Value> = self
-            .spaces()
+        let space = q.space.clone().or_else(|| self.normal_window(None).and_then(|w| self.space_of_window(w)));
+        let text = |v: &Map<String, Value>, k: &str| {
+            v.get(k).and_then(Value::as_str).unwrap_or("").chars().take(80).collect::<String>()
+        };
+        let (its, others): (Vec<_>, Vec<_>) = self.spaces().into_iter().partition(|(id, _)| Some(id) == space.as_ref());
+        let its = its.into_iter().next().map(|(_, v)| v).unwrap_or_default();
+        let spaces: Vec<Value> = others
             .into_iter()
-            .filter(|(id, _)| Some(id) != space.as_ref())
             .map(|(id, v)| {
-                let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").chars().take(80).collect::<String>();
-                json!({ "id": id, "name": if text("name").is_empty() { id.clone() } else { text("name") }, "emoji": text("emoji"), "color": text("color") })
+                let name = text(&v, "name");
+                json!({ "id": id, "name": if name.is_empty() { id.clone() } else { name }, "emoji": text(&v, "emoji"), "color": text(&v, "color") })
             })
             .collect();
         json!({
@@ -157,6 +161,10 @@ impl Core {
             "title": q.title,
             "space": space,
             "spaceName": space.as_deref().map(|s| self.space_name(s)),
+            "emoji": text(&its, "emoji"),
+            // (None where its color is one picked for a background it isn't shown with any more: the theme's own, as its window.)
+            "color": if its.get("painted") == Some(&Value::Bool(true)) { String::new() } else { text(&its, "color") },
+            "background": its.get("background").cloned().unwrap_or(Value::Null),
             "spaces": spaces,
             "key": QUICK_OPEN_KEY,
             "actions": QUICK_BAR_ACTIONS,
@@ -166,7 +174,7 @@ impl Core {
     /// The platform told a quick window's bar (`quickBar { quickId, bar }`; `bar` null: gone), through a Margin window
     /// (the platform's bars are its own, whichever window carries it).
     fn tell_quick_bar(&self, id: &str, bar: Option<Value>) {
-        let Some(w) = self.ports.window(None) else { return };
+        let Some(w) = self.normal_window(None) else { return };
         let body = json!({ "type": "quickBar", "quickId": id, "bar": bar.unwrap_or(Value::Null) });
         self.ports.push(w, &body.to_string());
     }
@@ -243,7 +251,7 @@ impl Core {
         self.quick_made.set(n);
         let id = format!("quick-{n}");
         let r = quick_rect(area, self.quick_windows.borrow().len());
-        // (Its button's words: the space it opens in, as Little Arc's "Open in <space>".)
+        // (Its button's words: the space it opens in, "Open in <space>".)
         let title = space
             .as_deref()
             .map(|s| format!("Open in {}", self.space_name(s)))
@@ -288,9 +296,12 @@ impl Core {
     }
 
     /// The quick window's page now (the copy's `quickPage { quickId, url, title }`).
-    pub(crate) fn quick_page(&self, profile: &str, msg: &json::Object) {
+    pub(crate) fn quick_page(&self, profile: &str, window: Option<i64>, msg: &json::Object) {
         let Some(id) = msg.get("quickId").and_then(Value::as_str) else { return };
         let Some(mut q) = self.quick(id).filter(|q| q.profile == profile) else { return };
+        if window.is_some() && window == q.window {
+            self.auxiliary_visit(msg, "quick", q.space.as_deref());
+        }
         if let Some(url) = msg.get("url").and_then(Value::as_str)
             && self.web_address(url)
         {
@@ -326,9 +337,10 @@ impl Core {
     /// profile's main window as that item's (its page kept), shown in Margin's window in front; Margin made active.
     pub(crate) fn quick_expand(&self, id: &str, space: Option<&str>) {
         let Some(q) = self.quick(id) else { return };
-        let Some(w) = self.ports.window(None) else {
+        let Some(w) = self.normal_window(None) else {
             return self.note(format!("link: quick window {id} not opened in Margin (no Margin window)"));
         };
+        self.before_private(w);
         let space = space
             .filter(|s| self.library.item("spaces", s).is_some_and(|v| v.is_object()))
             .map(str::to_string)
@@ -389,8 +401,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_quick_window_opens_as_little_arc_does() {
-        // (The MacBook's 1512×982 display, the menu bar 33 points: its visible area, Little Arc's rect on it.)
+    fn a_quick_window_opens_with_its_field() {
+        // (The MacBook's 1512×982 display, the menu bar 33 points: its visible area, the quick window's rect on it.)
         let area = Rect::new(0.0, 33.0, 1512.0, 949.0);
         assert_eq!(quick_rect(area, 0), Rect::new(103.0, 53.0, 1185.0, 819.0));
         assert_eq!(quick_rect(area, 1), Rect::new(133.0, 78.0, 1185.0, 819.0), "the next a step right and down");

@@ -25,20 +25,26 @@ use std::rc::{Rc, Weak};
 
 use serde_json::{Map, Value};
 
+use super::actions::undo::{self, Undo};
 use super::actions::{self, ACTION_NAMES, Env, Outcome, Request};
 #[path = "easels.rs"]
 mod easels;
 
+use super::changes;
 use super::history::{self, HistoryStore, Seen};
 use super::import::{self, Counts, ImportSet};
 use super::js::{self, LocaleCompare};
 use super::learned::LearnedStore;
+use super::model::spaces;
 use super::snapshot::{self, Parts};
 use super::state::{self, LibState};
-use super::values::Change;
+use super::values::{self, Change};
 use crate::data::Note;
 use crate::data::backgrounds::BackgroundStore;
 use crate::data::library::{Applied, LibraryStore, key};
+use crate::data::store::SaveError;
+use crate::data::themes::BUILTINS;
+use crate::session::app_settings::{MADE_THEMES, THEME_SETTINGS};
 
 /// What the cleanup of spaces' pictures did ([`Library::prune_pictures`]).
 #[derive(Clone, Debug, PartialEq)]
@@ -119,6 +125,11 @@ pub struct Library {
     learned: RefCell<LearnedStore>,
     /// Margin's own browsing history (history.rs): beside the library's files, never in its set.
     history: RefCell<HistoryStore>,
+    /// The person's last changes, each to be undone (actions/undo.rs): while Margin runs, never written.
+    undo: RefCell<Undo>,
+    /// The themes people added that Margin has ([`Library::set_themes`]); `None`: not said yet.
+    themes: RefCell<Option<Rc<BTreeSet<Rc<str>>>>>,
+    press: RefCell<Option<Box<crate::chat::turn::pressed::Press>>>,
 }
 
 /// A row picked in the command bar (`{ query, key }`): learned (learned.rs). Margin.app's own: not one of the library's
@@ -150,6 +161,9 @@ pub const SITE_ICON: &str = "siteIconSeen";
 /// (session/copy_set.rs; a page's request of this name is refused): imported on its own ([`Library::import_set`]).
 /// Its counts, or null: imported already, or not a set.
 pub const COPY_SET: &str = "copySetImport";
+/// A copy linked as `browser` whose set was imported under another browser's name (`{ browser, profile }`), the session's
+/// only as [`COPY_SET`]: what the library has of it is that browser's from now on ([`Library::copy_browser`]).
+pub const COPY_BROWSER: &str = "copyBrowserIs";
 
 impl Library {
     /// The library over its store (`LibraryStore` over a flat `DataStore`), the host's env and observers, and the
@@ -160,6 +174,9 @@ impl Library {
         Library {
             learned: RefCell::new(learned),
             history: RefCell::new(history),
+            undo: RefCell::new(Undo::default()),
+            themes: RefCell::new(None),
+            press: RefCell::new(None),
             store: RefCell::new(store),
             host,
             compare,
@@ -171,9 +188,34 @@ impl Library {
         }
     }
 
+    /// Called before importing old profiles or seeding a first space.
+    pub fn readable(&self) -> bool {
+        self.store.borrow_mut().store_mut().readable_library(&key())
+    }
+
+    pub fn different_format(&self) -> bool {
+        self.store.borrow_mut().store_mut().different_format(&key())
+    }
+
     /// Who handles the requests from now on (the session), held weakly: it holds the library.
     pub fn set_sink(&self, sink: Option<Weak<dyn RequestSink>>) {
         *self.sink.borrow_mut() = sink;
+    }
+
+    /// The themes people added that Margin has now, the app's to say as it starts and at each change of them: a space (or
+    /// the profile) that names another isn't in it, and what it's drawn with is its theme (`LibState::theme_of`).
+    /// One that's back, or gone, is another theme for the spaces that name it. (Said the first time: they are as they were.)
+    pub fn set_themes<'a>(&self, ids: impl IntoIterator<Item = &'a str>) {
+        let themes: Rc<BTreeSet<Rc<str>>> = Rc::new(ids.into_iter().map(Rc::from).collect());
+        if self.themes.borrow().as_ref() == Some(&themes) {
+            return;
+        }
+        // At launch the first read already uses this list. Only a later change needs a before and an after.
+        let before = self.themes.borrow().is_some().then(|| self.state());
+        *self.themes.borrow_mut() = Some(themes.clone());
+        *self.cached.borrow_mut() = None;
+        let Some(before) = before else { return };
+        self.commit(&values::diff(&before, &spaces::set_added(&before, themes)));
     }
 
     pub fn compare(&self) -> &dyn LocaleCompare {
@@ -181,6 +223,11 @@ impl Library {
     }
 
     // ---- reading ----
+
+    /// Only the explicit local Brief action reads visit summaries. The tab preview stays separate.
+    pub fn local_brief(&self, window: i64, at: f64, request: &Value) -> Value {
+        crate::brief::local::digest(&self.state(), &mut self.history.borrow_mut(), window, at, request)
+    }
 
     /// The state at the set's revision now (read once per revision).
     pub fn state(&self) -> Rc<LibState> {
@@ -192,10 +239,11 @@ impl Library {
         let mut cached = self.cached.borrow_mut();
         if cached.as_ref().is_none_or(|c| c.rev != rev) {
             let mut store = self.store.borrow_mut();
-            let (state, imported) = match store.store_mut().load(&key()) {
+            let (mut state, imported) = match store.store_mut().load(&key()) {
                 Some(stored) => (state::state_of(&stored.set, &*self.compare), state::is_imported(&stored.set)),
                 None => (state::state_of(&Map::new(), &*self.compare), false),
             };
+            state.added = self.themes.borrow().clone();
             *cached = Some(Cached { rev, state: Rc::new(state), imported, snapshot: None, picks: None });
         }
         f(cached.as_mut().expect("just made"))
@@ -214,16 +262,16 @@ impl Library {
     /// writes it. The session's own is
     /// [`crate::session::Session::state_text`].
     pub fn state_text(&self, open: Option<(i64, &[crate::session::LiveRow])>, tail: &str) -> String {
-        self.state_text_for(open, tail, true)
+        self.state_text_for(open, tail, super::commands::Platform::default())
     }
 
-    /// [`Library::state_text`] on a platform that can open another Margin window or not (`new_windows`: New Window's
-    /// command greyed where it can't, commands.rs).
+    /// [`Library::state_text`] on a platform that can't open another Margin window, or whose window can be in full screen
+    /// (commands.rs `Platform`: New Window greyed, Full Page called Full Screen).
     pub fn state_text_for(
         &self,
         open: Option<(i64, &[crate::session::LiveRow])>,
         tail: &str,
-        new_windows: bool,
+        platform: super::commands::Platform,
     ) -> String {
         let compare = &*self.compare;
         let (state, parts, picks) = self.cached(|c| {
@@ -235,17 +283,27 @@ impl Library {
         let rows: Vec<(&crate::session::LiveRow, &super::state::Item)> = open
             .map(|(_, rows)| rows.iter().filter_map(|r| state.kept.get(&r.item).map(|k| (r, &**k))).collect())
             .unwrap_or_default();
-        let commands = super::commands::text_for(&state, open.map(|(w, _)| w), &rows, new_windows);
+        let commands = super::commands::text_for(&state, open.map(|(w, _)| w), &rows, platform);
         // (What the command bar learned, for the page's ranking, its weights at the clock's now: only when there's
         // something. The clock, not the host's: a draw calls nothing out.)
         let learned = self.learned.borrow_mut().text(crate::time::now_ms());
+        let undo = self.undo.borrow().text();
         let mut after = String::with_capacity(picks.len() + commands.len() + 2 + tail.len());
         after.push_str(&picks);
         after.push(',');
         after.push_str(&commands);
+        let add_ons = super::add_ons::list(self);
+        if !add_ons.is_empty() {
+            after.push_str(",\"addOns\":");
+            after.push_str(&Value::Array(add_ons).to_string());
+        }
         if let Some(l) = learned {
             after.push(',');
             after.push_str(&l);
+        }
+        if let Some(u) = undo {
+            after.push(',');
+            after.push_str(&u);
         }
         if !tail.is_empty() {
             after.push(',');
@@ -272,21 +330,49 @@ impl Library {
     }
 
     /// The appearance of the space a Margin window shows (M2.9 step 3: its web view's, MarginWindowController), the
-    /// space as [`Self::space_theme`] finds it: its background's when that's `light` or `dark`; None (the system's): no
-    /// spaces, no background, or one that follows the system (`auto`).
+    /// space as [`Self::space_theme`] finds it: its background's when that's `light` or `dark`; else the one its theme
+    /// was given in the theme store ([`Self::theme_scheme`]); None (the system's): no spaces, or neither says one.
     pub fn space_appearance(&self, window: i64) -> Option<&'static str> {
-        self.cached(|c| {
+        let (own, theme) = self.cached(|c| {
             let s = &c.state;
             let id = s.windows.get(&window.to_string());
             let space = s.spaces.iter().find(|sp| Some(&sp.id) == id).or_else(|| s.spaces.first())?;
-            space.background.as_ref().map(|b| b.appearance).filter(|a| *a == "light" || *a == "dark")
-        })
+            let own = space.background.as_ref().map(|b| b.appearance).filter(|a| *a == "light" || *a == "dark");
+            Some((own, s.theme_of(space)))
+        })?;
+        own.or_else(|| self.theme_scheme(&theme))
+    }
+
+    /// The theme `id` is drawn with (app/shared/ui/theme-names.ts): for one made here, the built-in one it was made of
+    /// (Arcadia, if that one isn't built in any more); any other is drawn as itself. What's kept for a theme (its
+    /// settings, its sidebar's side) is always under `id`.
+    pub fn base_of(&self, id: &str) -> String {
+        let Some(made) = id.starts_with("made-").then(|| self.item(MADE_THEMES, id)).flatten() else {
+            return id.into();
+        };
+        let base = made.get("base").and_then(Value::as_str).filter(|b| BUILTINS.contains(b));
+        base.unwrap_or(BUILTINS[0]).into()
+    }
+
+    /// A theme's own light or dark (its settings' `marginScheme`, app/shared/ui/theme-options.ts).
+    /// Only one drawn with a built-in theme has one.
+    fn theme_scheme(&self, id: &str) -> Option<&'static str> {
+        let themes = self.live(THEME_SETTINGS);
+        if themes.is_empty() {
+            return None;
+        }
+        let own = themes.get(id).filter(|_| BUILTINS.contains(&self.base_of(id).as_str()))?;
+        match own.get("marginScheme")?.as_str()? {
+            "light" => Some("light"),
+            "dark" => Some("dark"),
+            _ => None,
+        }
     }
 
     /// The cleanup of spaces' pictures as Margin opens (M2.9 step 7, docs/SPACE-BACKGROUNDS.md §7: not as a space
     /// changes, so Edit Theme Color's ⌘Z and Escape can bring one back while Margin runs): each file in `pictures` no
-    /// space names removed, a space's picture read as the state reads its background (`background_of`: an id that
-    /// isn't one names nothing). Only when the library can say which they are: its set loaded (not a later format's,
+    /// space names, in its theme or in one it has left, removed; a space's picture read as the state reads its
+    /// background (`background_of`: an id that isn't one names nothing). Only when the library can say which they are: its set loaded (not a later format's,
     /// left alone; not none yet) and its spaces read (their file and its backup not both unreadable). Otherwise
     /// nothing goes: a picture kept for nothing costs a file, one removed while a space still names it is lost.
     pub fn prune_pictures(&self, pictures: &BackgroundStore) -> io::Result<PicturesPruned> {
@@ -307,7 +393,8 @@ impl Library {
             .state()
             .spaces
             .iter()
-            .filter_map(|s| s.background.as_ref()?.image.as_ref().map(|i| i.id.to_string()))
+            .flat_map(|s| std::iter::once(&s.background).chain(s.looks.iter().map(|l| &l.background)))
+            .filter_map(|b| b.as_ref()?.image.as_ref().map(|i| i.id.to_string()))
             .collect();
         pictures.prune(&named).map(PicturesPruned::Removed)
     }
@@ -360,6 +447,11 @@ impl Library {
         self.store.borrow_mut().written()
     }
 
+    /// Every save on disk now (`LibraryStore::flush`).
+    pub fn flush(&self) {
+        self.store.borrow().flush();
+    }
+
     /// The set's revision as the store writes it (`rev`), None: never stored.
     pub fn stored_rev(&self) -> Option<String> {
         self.store.borrow_mut().store_mut().load(&key()).map(|s| s.rev.clone())
@@ -370,6 +462,14 @@ impl Library {
     /// One action with its payload (L:205 `perform`): the rules on the state now, the changes stored, the observers
     /// told, then the requests kept and given to the sink, each in turn. A failure changes nothing and asks nothing.
     pub fn perform(&self, action: &str, payload: &Value) -> Performed {
+        if matches!(action, "addOn.run" | "addOn.next") {
+            let now = self.host.now();
+            let result = crate::chat::turn::pressed::pressed(&mut self.press.borrow_mut(), self, action, payload, now);
+            return Performed {
+                outcome: Outcome { ok: true, result, error: None, changes: vec![], requests: vec![] },
+                changed: BTreeSet::new(),
+            };
+        }
         if action == LEARN_PICK || action == LEARN_FORGET {
             return self.learn(action, payload);
         }
@@ -382,12 +482,17 @@ impl Library {
         if action == SITE_ICON {
             return self.site_icon(payload);
         }
-        if action == COPY_SET {
-            let counts = ImportSet::from_json(payload).and_then(|set| self.import_set(&set));
+        if action == COPY_SET || action == COPY_BROWSER {
+            let result = if action == COPY_SET {
+                ImportSet::from_json(payload).and_then(|set| self.import_set(&set)).map(|c| c.to_json())
+            } else {
+                let said = |key: &str| payload.get(key).and_then(Value::as_str).unwrap_or_default();
+                self.copy_browser(said("browser"), said("profile")).map(Value::from)
+            };
             return Performed {
                 outcome: actions::Outcome {
                     ok: true,
-                    result: counts.map_or(Value::Null, |c| c.to_json()),
+                    result: result.unwrap_or(Value::Null),
                     error: None,
                     changes: Vec::new(),
                     requests: Vec::new(),
@@ -395,10 +500,97 @@ impl Library {
                 changed: BTreeSet::new(),
             };
         }
+        if changes::NAMES.contains(&action) {
+            return self.theme(action, payload);
+        }
+        if action == undo::UNDO {
+            return self.undo(payload);
+        }
         let state = self.state();
         let env = self.host.env();
-        let outcome = actions::perform(&state, action, payload, env, &*self.compare);
+        let at = env.now;
+        let outcome = match action {
+            "addOn.save" | "addOn.remove" | "addOn.read" | "addOn.choices" => {
+                super::add_ons::perform(self, action, payload, at)
+            }
+            "archive.noticed" => actions::Outcome {
+                ok: true,
+                result: Value::Null,
+                error: None,
+                changes: vec![Change::Set {
+                    collection: "imports",
+                    id: "archiveNoticed".into(),
+                    value: Value::Bool(true),
+                }],
+                requests: Vec::new(),
+            },
+            "browser.move" | "browser.replace" => {
+                actions::move_saved(&state, payload, action == "browser.replace", self.item("imports", "webPages"))
+            }
+            "browser.remember" | "browser.choose" => {
+                actions::choose_browser(&state, payload, action == "browser.remember", self.item("imports", "webPages"))
+            }
+            "createSpace" | "renameSpace" | "setSpaceProfile"
+                if payload.is_object()
+                    && (payload.get("ownBrowser") == Some(&Value::Bool(false))
+                        || action == "createSpace"
+                            && payload.get("browser").is_none()
+                            && payload.get("profile").is_none()) =>
+            {
+                let mut request = payload.clone();
+                if let Some(choice) = self.item("imports", "webPages") {
+                    request["browser"] = choice["browser"].clone();
+                    request["profile"] = choice["profile"].clone();
+                }
+                actions::perform(&state, action, &request, env, &*self.compare)
+            }
+            _ => actions::perform(&state, action, payload, env, &*self.compare),
+        };
+        if outcome.ok {
+            let before = |c: &str, id: &str| self.item(c, id);
+            self.undo.borrow_mut().keep(&state, (action, payload), &outcome, &before, at, &*self.compare);
+        }
         drop(state);
+        self.carry_out(outcome)
+    }
+
+    /// The person's last change undone (actions/undo.rs), on the library as it is now.
+    fn undo(&self, payload: &Value) -> Performed {
+        let state = self.state();
+        let values = self.values();
+        let now = self.host.now();
+        // (Nothing in it calls out: the undo is held.)
+        let own = |own: &Value| changes::own_back(self, own, now);
+        let outcome = self.undo.borrow_mut().perform(&state, &values, payload, now, &*self.compare, &own);
+        drop(state);
+        self.carry_out(outcome)
+    }
+
+    /// A change that isn't one of the rules' (a theme's, a setting's: changes.rs) kept for Margin's undo: `own` is what
+    /// `changes::own_back` takes it back with, the window as the payload names it.
+    pub(crate) fn keep_undo(&self, own: Value, words: &str, payload: &Value, at: f64) {
+        self.undo.borrow_mut().keep_own(own, words, payload.get("windowId"), at);
+    }
+
+    /// The host's now.
+    pub(super) fn clock(&self) -> f64 {
+        self.host.now()
+    }
+
+    /// Whether the space a window shows has a background of its own: it lies over its theme's.
+    pub(super) fn has_background(&self, window: i64) -> bool {
+        let s = self.state();
+        let id = s.windows.get(&window.to_string());
+        s.spaces
+            .iter()
+            .find(|sp| Some(&sp.id) == id)
+            .or_else(|| s.spaces.first())
+            .is_some_and(|sp| sp.background.is_some())
+    }
+
+    /// An action's outcome: its changes stored, the observers told, then its requests kept and given to the sink. A
+    /// failure changes nothing and asks nothing.
+    pub(super) fn carry_out(&self, outcome: Outcome) -> Performed {
         if !outcome.ok {
             return Performed { outcome, changed: BTreeSet::new() };
         }
@@ -510,7 +702,7 @@ impl Library {
         };
         match action {
             "history.activity" => {
-                let rows = self.history.borrow_mut().activity(text("kind") == "downloads", text("query"), now);
+                let rows = self.history.borrow_mut().activity(text("kind"), text("query"), now);
                 answer(serde_json::json!({"rows": rows}))
             }
             HISTORY_VISIT => {
@@ -529,7 +721,11 @@ impl Library {
                     space: payload.get("space").and_then(Value::as_str).map(str::to_string),
                     load: payload.get("load").and_then(Value::as_bool) == Some(true),
                 };
-                let done = self.history.borrow_mut().seen(&seen, now);
+                let done = if text("surface").is_empty() {
+                    self.history.borrow_mut().seen(&seen, now)
+                } else {
+                    self.history.borrow_mut().seen_on(&seen, now, text("surface"))
+                };
                 answer(Value::Bool(done != history::Recorded::Nothing))
             }
             HISTORY_SEARCH => {
@@ -583,11 +779,6 @@ impl Library {
         self.history.borrow_mut().counts(self.host.now())
     }
 
-    /// Waits until the history's file has everything handed to its writer (tests).
-    pub fn history_flush(&self) {
-        self.history.borrow_mut().flush();
-    }
-
     /// The command bar's learned picks as the store keeps them (tests, diagnostics: counts).
     pub fn learned_count(&self) -> usize {
         self.learned.borrow_mut().picks().len()
@@ -595,21 +786,50 @@ impl Library {
 
     /// The rules' changes stored (L:230 `apply`): timed at the host's now, merged, the cache's revision moved on, then
     /// the observers told. The collections changed (none: nothing told).
-    fn commit(&self, changes: &[Change]) -> BTreeSet<String> {
+    pub(super) fn commit(&self, changes: &[Change]) -> BTreeSet<String> {
         if changes.is_empty() {
             return BTreeSet::new();
         }
         let entries: Vec<Value> = changes.iter().map(Change::to_json).collect();
         let at = self.host.now();
         let applied = self.apply(&entries, at);
-        if !applied.changed.is_empty() {
-            self.host.changed(&applied.changed);
-            let sink = self.sink.borrow().as_ref().and_then(Weak::upgrade);
-            if let Some(sink) = sink {
-                sink.changed(&applied.changed);
-            }
-        }
+        self.tell(&applied.changed);
         applied.changed
+    }
+
+    /// The observers told the collections that changed: the host's, then the sink.
+    fn tell(&self, changed: &BTreeSet<String>) {
+        if changed.is_empty() {
+            return;
+        }
+        self.host.changed(changed);
+        let sink = self.sink.borrow().as_ref().and_then(Weak::upgrade);
+        if let Some(sink) = sink {
+            sink.changed(changed);
+        }
+    }
+
+    /// Changes stored and waited for, as one save, the observers told once it's on disk (an import's: `bring/library.rs`).
+    /// An error: nothing of them is left, in memory or in the files, and nobody was told.
+    pub(crate) fn commit_saved(&self, changes: &[Change]) -> Result<BTreeSet<String>, SaveError> {
+        let entries: Vec<Value> = changes.iter().map(Change::to_json).collect();
+        let at = self.host.now();
+        let saved = self.store.borrow_mut().apply_saved(&entries, at);
+        // (Failed too: the store dropped its memory, so the state is read again as the files have it.)
+        self.rev.set(self.rev.get() + 1);
+        let changed = saved?.changed;
+        self.tell(&changed);
+        Ok(changed)
+    }
+
+    /// The host's env: the time, and a few ids to use first.
+    pub(crate) fn ask_env(&self) -> Env {
+        self.host.env()
+    }
+
+    /// A line for the log: counts and ids, no title or address.
+    pub(crate) fn say(&self, line: String) {
+        self.log.borrow_mut().push(Note::note(line));
     }
 
     /// Entries (`{ collection, id, value }` or `{ …, deleted: true }`) stored at `at` as they are, no rule run and no
@@ -700,6 +920,31 @@ impl Library {
         };
         self.log.borrow_mut().push(Note::note(line));
         Some(counts)
+    }
+}
+
+impl Library {
+    /// A copy linked as `browser` whose set was imported under another's name ([`import::named_before`]): its spaces, items,
+    /// pins and archive are that browser's now, its set counted imported under both names (an earlier Margin goes by
+    /// the first). How many records changed; None: nothing to do.
+    pub fn copy_browser(&self, browser: &str, profile: &str) -> Option<usize> {
+        let (done, sets) = (self.item("imports", "done"), self.item("imports", "sets"));
+        let from = import::named_before(done.as_ref(), sets.as_ref(), browser, profile)?;
+        let mut changes = import::renamed(&self.values(), from, browser, profile);
+        let n = changes.len();
+        let mut marks = sets.and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        let mut mark = Map::new();
+        mark.insert("at".into(), crate::protocol::number(self.host.now()).unwrap_or(Value::Null));
+        mark.insert("was".into(), from.into());
+        marks.insert(import::set_key(browser, profile), Value::Object(mark));
+        changes.push(super::values::Change::Set {
+            collection: "imports",
+            id: "sets".into(),
+            value: Value::Object(marks),
+        });
+        self.commit(&changes);
+        self.log.borrow_mut().push(Note::note(format!("library: {from}:{profile} is {browser}'s: {n} changed")));
+        Some(n)
     }
 }
 

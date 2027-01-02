@@ -1,0 +1,18 @@
+/* A question: a small card near the top, where the command bar is, its answers at the right end. The page behind it stays readable. */
+.linear .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: start center; box-sizing: border-box; padding: clamp(16px, 16vh, 180px) 16px 16px; background: light-dark(rgb(20 20 24 / 22%), rgb(0 0 0 / 46%)); }
+.linear .prompt { display: flex; flex-direction: column; box-sizing: border-box; width: min(420px, 100%); max-height: 100%; padding: 18px 20px 16px; overflow: auto; overscroll-behavior: none; border-radius: 12px; outline: none; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line), 0 4px 32px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 35%)), 0 16px 70px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 50%)); color: var(--k-surface-fg); font-family: var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.linear .prompt-title { font-size: 15px; font-weight: 590; letter-spacing: -.01em; line-height: 22px; text-wrap: balance; }
+.linear .prompt-text { margin-top: 6px; color: var(--k-surface-muted); font-size: 13px; font-weight: 450; line-height: 19px; text-wrap: pretty; }
+.linear .prompt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.linear .prompt button { box-sizing: border-box; min-height: 32px; padding: 6px 14px; border-radius: 16px; background: var(--ln-key); box-shadow: inset 0 0 0 1px var(--k-surface-line); font-size: 13px; font-weight: 510; line-height: 20px; }
+.linear .prompt button:hover { background: var(--ln-key-hover); }
+.linear .prompt button:active { background: var(--ln-key-press); }
+.linear .prompt button.primary { order: 1; background: var(--ln-invert); box-shadow: none; color: var(--ln-on-invert); }
+.linear .prompt button.primary:hover { background: var(--ln-invert-hover); }
+.linear .prompt button.primary:active { background: var(--ln-invert-press); }
+.linear .prompt button.danger { order: 1; background: var(--ln-danger); box-shadow: none; color: #ffffff; }
+.linear .prompt button.danger:hover { background: var(--ln-danger-hover); }
+.linear .prompt button.danger:active { background: var(--ln-danger-press); }
+.linear .prompt button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@keyframes linear-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { .linear .prompt { animation: linear-in 120ms var(--quad); transform-origin: 50% 0; } .linear .prompt-layer { animation: linear-fade 120ms var(--quad); } }

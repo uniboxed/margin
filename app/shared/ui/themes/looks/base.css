@@ -1,0 +1,357 @@
+/* The looks' shared rules (ui/themes/packages.ts ARCADIA_LOOKS): a look is Arcadia's window in other colours, type,
+   corners and fills. It sets the --k-* tokens on `.arcadia.<id>` (its own look.css, after this), in one place for light
+   and dark (`light-dark()`), and this file hands them to Arcadia's own tokens everywhere Arcadia sets those: the window,
+   the copy of a space sliding in (in that space's own light or dark), a space's background, more contrast, the menus,
+   the command bar, Settings. So a look works with every setting without saying so itself. */
+
+.arcadia.look {
+  --k-font: system-ui, sans-serif;
+  /* The ground: this much of the space's colour in the look's own (light, dark). */
+  --k-tint: 6%;
+  --k-tint-dark: var(--k-tint);
+  --k-base-light: #f3f3f3;
+  --k-base-dark: #202020;
+  --frame-own: light-dark(color-mix(in srgb, var(--space-color) var(--k-tint), var(--k-base-light)), color-mix(in srgb, var(--space-color) var(--k-tint-dark), var(--k-base-dark)));
+  --k-to-light: color-mix(in srgb, var(--space-to) var(--k-tint), var(--k-base-light));
+  --k-to-dark: color-mix(in srgb, var(--space-to) var(--k-tint-dark), var(--k-base-dark));
+  --frame-to: light-dark(var(--k-to-light), var(--k-to-dark));
+  /* The accent: the look's own, or as much of the space's colour as --k-own says. */
+  --k-accent: #0a64d8;
+  --k-own: 100%;
+  /* Words and fills on the ground. */
+  --k-fg: light-dark(#1b1b1b, #fff);
+  --k-muted: light-dark(rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.66));
+  --k-hover: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.06));
+  --k-press: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+  --k-active: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+  --k-active-fg: var(--k-fg);
+  --k-active-shadow: none;
+  --k-behind: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.06));
+  --k-line: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.12));
+  /* Fields: the address, a favorite's tile, a name being typed. */
+  --k-field: light-dark(#fff, rgba(255, 255, 255, 0.08));
+  --k-field-hover: light-dark(#fff, rgba(255, 255, 255, 0.12));
+  --k-field-fg: var(--k-fg);
+  /* What floats: menus, cards, the command bar; and a page of Margin's own (Settings, New Tab). */
+  --k-surface: light-dark(#fff, #2b2b2b);
+  --k-surface-fg: light-dark(#1b1b1b, #fff);
+  --k-surface-muted: light-dark(rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.64));
+  --k-surface-line: var(--k-line);
+  --k-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12);
+  --k-select: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.09));
+  --k-select-fg: var(--k-surface-fg);
+  --k-page: light-dark(#fafafa, #1c1c1c);
+  --k-page-card: var(--k-surface);
+  /* Rows and corners. */
+  --k-row: 34px;
+  --k-gap: 2px;
+  --k-row-pad: 10px;
+  --k-r: 6px;
+  --k-r-field: 6px;
+  --k-r-card: 10px;
+  --k-size: 13.5px;
+  --k-weight: 450;
+  --k-active-weight: 550;
+  font-family: var(--k-font);
+}
+/* A space's background, its light or dark (light-dark() above follows it), and the ones sliding in. */
+.arcadia.look[m-background][m-appearance="light"], .arcadia.look[m-appearance="light"] { color-scheme: light; }
+.arcadia.look[m-background][m-appearance="dark"], .arcadia.look[m-appearance="dark"] { color-scheme: dark; }
+.arcadia.look[m-background] { --frame-own: var(--m-bg); }
+.arcadia.look[m-space-blend-appearance="light"] { --frame-to: var(--k-to-light); }
+.arcadia.look[m-space-blend-appearance="dark"] { --frame-to: var(--k-to-dark); }
+.arcadia.look[m-space-blend-background] { --frame-to: var(--m-space-blend-bg); }
+/* What a look paints over its ground (stripes, a sky) is drawn this much: none of it over a space's background, and it
+   comes and goes with one sliding in or out. */
+.arcadia.look { --k-ground: 1; }
+.arcadia.look[m-background] { --k-ground: 0; }
+.arcadia.look[m-background][m-space-blend-appearance] { --k-ground: var(--m-space-blend, 0); }
+.arcadia.look[m-space-blend-background] { --k-ground: calc(1 - var(--m-space-blend, 0)); }
+.arcadia.look[m-background][m-space-blend-background] { --k-ground: 0; }
+.arcadia.look[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost,
+.arcadia.look[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar { color-scheme: light; }
+.arcadia.look[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost,
+.arcadia.look[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar { color-scheme: dark; }
+
+/* Arcadia's tokens from the look's: the window, and the space sliding in. Over a background, Arcadia's own rules give
+   the sidebar Margin's words for it, and a look with cards (.look-cards) keeps its own on them. */
+.arcadia.look,
+.arcadia.look[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+.arcadia.look[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar,
+.arcadia.look-cards .margin-sidebar :is(.favorites, .space-title, .editor, .pins, .today-split, .tabs) {
+  --accent: color-mix(in srgb, var(--space-color) var(--k-own), var(--k-accent));
+  --on-accent: #fff;
+  --fg: var(--k-fg);
+  --ink: var(--k-fg);
+  --muted: var(--k-muted);
+  --icon: var(--k-muted);
+  --hover: var(--k-hover);
+  --press: var(--k-press);
+  --pill: var(--k-field);
+  --pill-hover: var(--k-field-hover);
+  --address-fg: var(--k-field-fg);
+  --rule: var(--k-line);
+  --bar-rule: var(--k-line);
+  --border: var(--k-line);
+  --field: var(--k-field);
+  --field-hover: var(--k-field-hover);
+  --input: var(--k-field);
+  --active: var(--k-active);
+  --active-shadow: var(--k-active-shadow);
+  --behind: var(--k-behind);
+}
+.arcadia.look[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --accent: color-mix(in srgb, var(--space-color) var(--k-own), var(--k-accent)); }
+/* Over a space's background, this one's or the one sliding in's, a look's own color gives way to its words' (color: var(--k-over,
+   <its own>); --k-over-2: the quieter ones), a ground it paints to none (background: var(--k-clear, <its own>)). Not there without one. */
+.arcadia.look[m-background]:not([m-space-blend-past]) .margin-sidebar, .arcadia.look[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia.look[m-space-blend-past][m-space-blend-background] .margin-sidebar { --k-over: var(--m-fg); --k-over-2: var(--m-fg-2); --k-clear: transparent; }
+.arcadia.look[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost { --k-over: initial; --k-over-2: initial; --k-clear: initial; }
+/* A name edited in place, marked in the look's accent (a look with rows filled in a strong colour: --mark, --mark-fg). */
+.look .margin-sidebar .m-renaming { --mark: color-mix(in srgb, var(--accent) 30%, transparent); }
+
+/* What's on the accent: white, or black on a light one. */
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.look,
+  .arcadia.look[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+  .arcadia.look[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+  .arcadia.look[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar,
+  .arcadia.look-cards .margin-sidebar :is(.favorites, .space-title, .editor, .pins, .today-split, .tabs) { --on-accent: oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0); }
+}
+.arcadia.look {
+  --panel: var(--k-surface);
+  --panel-fg: var(--k-surface-fg);
+  --panel-muted: var(--k-surface-muted);
+  --panel-line: var(--k-surface-line);
+  --panel-hover: var(--k-select);
+  --panel-edge: var(--k-surface-line);
+}
+@media (prefers-contrast: more) {
+  .arcadia.look {
+    --k-muted: color-mix(in srgb, var(--k-fg) 86%, transparent);
+    --k-line: color-mix(in srgb, var(--k-fg) 48%, transparent);
+    --k-surface-muted: color-mix(in srgb, var(--k-surface-fg) 86%, transparent);
+    --k-surface-line: color-mix(in srgb, var(--k-surface-fg) 48%, transparent);
+  }
+  .arcadia.look .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 1.5px solid currentColor; outline-offset: -1.5px; }
+}
+
+/* The look's own type on what Arcadia sets in the system's. */
+.arcadia.look :is(.palette, .launcher-slot, m-chrome, m-chrome-bar, .toast-pill, .notice, .prompt, .preview-card, .tab-menu),
+.arcadia.look :is(m-menu, m-site-panel, m-tool-hint, m-page-toolbar) { font-family: var(--k-font); }
+.look m-page-toolbar button { border-radius: var(--k-r-field); }
+
+/* Its parts (looks/parts.html), shown by the look that wants them. */
+/* The window's buttons as every look has them until it draws its own (a `controls` part in its look.html): Arcadia's
+   place and signs, in the ink of what they're on. */
+.arcadia.look .window-controls { --dot: color-mix(in srgb, currentColor 40%, transparent); --sign: currentColor; }
+.look-caption, .look-new, .look-head, .look-name, .look-count, .look-drag { display: none; }
+.look-caption, .look-name, .look-word { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.arcadia.look .look-new { flex: none; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; }
+.arcadia.look .look-new .plus-icon { flex: none; }
+.look-new > * { pointer-events: none; }
+
+/* Rows: tabs, pins, folders, New Tab, splits. */
+.look .margin-sidebar :is(.pins, .tabs) { gap: var(--k-gap); }
+.look .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { gap: var(--k-icon-gap, 9px); height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); font-size: var(--k-size); font-weight: var(--k-weight); }
+.arcadia.look:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before { inset: calc(var(--k-gap) / -2) 0 100%; }
+.arcadia.look:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after { inset: 100% 0 calc(var(--k-gap) / -2); }
+.look .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 4px); }
+.look .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { bottom: calc(var(--k-gap) / -2 - 4px); }
+.look .margin-sidebar :is(.tab, .pin, .new-tab-row).active { color: var(--k-active-fg); font-weight: var(--k-active-weight); }
+.look .margin-sidebar :is(.tab, .pin) > .avatar:not(.app), .look .split-pane-btn .avatar:not(.app) { width: var(--k-icon, 16px); height: var(--k-icon, 16px); }
+/* (Loading with no icon yet: Arcadia's square, 1 px in from an icon's edge, so the name stays where it is.) */
+.look .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: calc(var(--k-icon, 16px) - 2px); height: calc(var(--k-icon, 16px) - 2px); }
+.look .margin-sidebar :is(.tab, .pin) > .avatar.app, .look .split-pane-btn .avatar.app { width: calc(var(--k-icon, 16px) * 1.25); height: calc(var(--k-icon, 16px) * 1.25); margin: calc(var(--k-icon, 16px) * -0.125); }
+.look .margin-sidebar .icon { top: calc((var(--k-row) - 24px) / 2); }
+.look .margin-sidebar :is(.tab, .pin, .split-row).active :is(.icon, .row-sound) { color: inherit; }
+.look .margin-sidebar .space-title { height: var(--k-row); border-radius: var(--k-r); }
+.look .split-row { height: var(--k-row); padding: 3px; border-radius: var(--k-r); font-size: var(--k-size); font-weight: var(--k-weight); }
+.look .split-row.active { color: var(--k-active-fg); }
+.look .split-pane-btn { height: calc(var(--k-row) - 6px); border-radius: max(0px, var(--k-r) - 3px); }
+.look .split-row.active .split-pane-btn { color: inherit; }
+.arcadia.look.m-drag-tab .margin-sidebar .pins:not(.has) { height: var(--k-row); border-radius: var(--k-r); }
+.look .margin-sidebar .address { border-radius: var(--k-r-field); font-size: 13px; }
+.look .margin-sidebar .address-tool { border-radius: max(0px, var(--k-r-field) - 2px); }
+.look .margin-sidebar :is(.keep-open, .bar-button) { border-radius: var(--k-r); }
+.look .favorite-tile { border-radius: var(--k-r-field); }
+.look .margin-sidebar :is(.ns-field, .ns-create, .editor) { border-radius: var(--k-r-field); }
+.look .margin-sidebar .ns-create { background: var(--accent); color: var(--on-accent); }
+.look .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, var(--accent) 88%, var(--k-fg)); }
+.look .margin-sidebar :is(.swatch[aria-checked="true"], .theme-choice[aria-checked="true"]) { --space-color: var(--accent); }
+
+.arcadia.look-cards .margin-sidebar :is(.favorites, .pins, .tabs) { color: var(--k-fg); }
+.look .favorites { padding: 0 0 var(--k-fav-end, 6px); gap: var(--k-tile-gap, 6px); }
+.look .favorite-tile { height: var(--k-tile, 40px); }
+.look .favorite-tile .avatar { width: 18px; height: 18px; }
+.look .favorite-tile .avatar.app { width: 22px; height: 22px; }
+.look .favorite-tile.open:not(.active) { box-shadow: inset 0 0 0 1px var(--border); }
+.look .margin-sidebar :is(.tab, .pin) > .row-sound { order: var(--k-sound, 0); }
+.look .margin-sidebar .folder-toggle { gap: var(--k-icon-gap, 9px); }
+
+/* The space's name over the favorites (.look-title): its own row, lifted over them (their height is known: rows of
+   --k-row, or tiles of --k-tile four across), so it still slides with its space. With a bar, only while there is one. */
+.look-title .margin-sidebar { --rows: 1; --fav-h: calc(var(--rows) * (var(--k-tile, 40px) + var(--k-tile-gap, 6px)) - var(--k-tile-gap, 6px) + var(--k-fav-end, 6px)); }
+.look-title .margin-sidebar:has(.favorite-tile:nth-of-type(5)) { --rows: 2; }
+.look-title .margin-sidebar:has(.favorite-tile:nth-of-type(9)) { --rows: 3; }
+.look-title .margin-sidebar:has(.favorite-tile:nth-of-type(13)) { --rows: 4; }
+.look-title .margin-sidebar:has(.favorite-tile:nth-of-type(17)) { --rows: 5; }
+.look-title .margin-sidebar:has(.favorite-tile:nth-of-type(21)) { --rows: 6; }
+.look-title .margin-sidebar:has(.favorite-tile:nth-of-type(25)) .favorites { overflow-y: auto; scrollbar-width: none; }
+.look-title.look-rows .margin-sidebar:not(:has(.favorite-tile:nth-of-type(7))) { --fav-h: calc(var(--rows) * (var(--k-row) + var(--k-gap)) - var(--k-gap) + var(--k-fav-end, 6px)); }
+.look-title.look-rows .margin-sidebar:has(.favorite-tile:nth-of-type(2):last-of-type) { --rows: 2; }
+.look-title.look-rows .margin-sidebar:has(.favorite-tile:nth-of-type(3):last-of-type) { --rows: 3; }
+.look-title.look-rows .margin-sidebar:has(.favorite-tile:nth-of-type(4):last-of-type) { --rows: 4; }
+.look-title.look-rows .margin-sidebar:has(.favorite-tile:nth-of-type(5):last-of-type) { --rows: 5; }
+.look-title.look-rows .margin-sidebar:has(.favorite-tile:nth-of-type(6):last-of-type) { --rows: 6; }
+.arcadia.look.look-title .margin-sidebar:not(:has(> .favorites)) { --fav-h: calc(-1 * var(--k-fav-gap, 0px)); }
+.look-title .margin-sidebar .favorites { flex: none; height: var(--fav-h); margin-bottom: var(--k-fav-gap, 0px); }
+.look-title .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(5)), .look-title:not(.look-rows) .margin-sidebar .favorites { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])) :is(.margin-sidebar > .favorites, .margin-sidebar:not(:has(> .favorites)) > .space-pane) { margin-top: var(--k-title-room, 0px); }
+:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])) .margin-sidebar .space-pane { position: relative; }
+:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])) .margin-sidebar .space-title {
+  position: absolute; z-index: 1; left: 0; right: 0; top: calc(-1 * (var(--fav-h) + var(--k-fav-gap, 0px) + var(--k-title-up, var(--k-title-room, 0px)))); height: var(--k-title-h, var(--k-title-room));
+}
+
+.look-count { color: var(--k-muted); font-weight: 400; white-space: nowrap; }
+.look[m-starting] .look-count { visibility: hidden; }
+
+/* Favorites as rows with their names (.look-rows): up to six; more, and they're Arcadia's tiles again. */
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) { grid-template-columns: minmax(0, 1fr); gap: var(--k-gap); }
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile {
+  display: flex; align-items: center; gap: var(--k-icon-gap, 9px); height: var(--k-row); padding: 0 var(--k-row-pad);
+  border-radius: var(--k-r); background: none; box-shadow: none; font-size: var(--k-size); font-weight: var(--k-weight); line-height: 19px;
+}
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile:hover { background: var(--k-hover); }
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile.active { background: var(--k-active); box-shadow: var(--k-active-shadow); color: var(--k-active-fg); font-weight: var(--k-active-weight); }
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile :is(.avatar, .avatar.app) { width: var(--k-icon, 16px); height: var(--k-icon, 16px); }
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .look-name { display: block; flex: 1; }
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile > .fav-sound { position: relative; inset: auto; flex: none; width: 20px; height: 22px; }
+
+/* The spaces' names at the bottom (.look-names): up to four, whole (a long one cut at 96px); more, or no room for them
+   (Margin says so, m-crowded), and they're Arcadia's icons again. */
+.look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 1 0 auto; max-width: none; width: auto; min-width: 0; font-size: 12.5px; }
+.look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .chip-icon { display: none; }
+.look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .chip-face { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0 8px; }
+.look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .chip-face::after { display: none; }
+.look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .chip-face::before { inset: 3px 0; border-radius: var(--k-r); }
+/* (A space with its name written doesn't say it again under the pointer.) */
+.look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-tip { visibility: hidden; }
+.look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .look-name { display: block; position: relative; max-width: var(--k-name, 96px); line-height: 1.3; }
+/* (No room for four names is still room for four icons: not the dots of a crowded bar yet.) */
+.look-names .margin-sidebar .spaces[m-crowded]:not(:has(.chip:nth-of-type(5))) .chip:not(.iconless) { flex: 1 1 24px; max-width: 32px; }
+.look-names .margin-sidebar .spaces[m-crowded]:not(:has(.chip:nth-of-type(5))) .chip:not(.iconless) .chip-icon { opacity: 1; transform: none; }
+.look-names .margin-sidebar .spaces[m-crowded]:not(:has(.chip:nth-of-type(5))) .chip:not(.iconless, .active, :hover) .chip-icon { opacity: 0.45; }
+.look-names .margin-sidebar .spaces[m-crowded]:not(:has(.chip:nth-of-type(5))) .chip:not(.iconless) .chip-face::after { visibility: hidden; }
+
+/* Out over the page: the look's own card. */
+.arcadia.look { --float-radius: var(--k-r-card); }
+.arcadia.look:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline-color: var(--k-surface-line); box-shadow: var(--panel-shade, var(--k-shadow)); }
+
+/* Menus, cards, notices, the small player. */
+.arcadia.look :is(m-menu,m-prompt,m-notice,m-toast,m-site-panel,m-tool-hint,.release-card,.mini-player),
+.arcadia.look m-site-panel.site-card {
+  --surface: var(--k-surface);
+  --surface-ink: var(--k-surface-fg);
+  --surface-line: var(--k-surface-line);
+  --surface-box: color-mix(in srgb, var(--k-surface-fg) 6%, transparent);
+  --surface-edge: 0 0 0 1px var(--k-surface-line), var(--k-shadow);
+  --surface-focus: var(--k-select);
+  --surface-link: var(--k-surface-muted);
+  --tip-line: var(--k-surface-line);
+  color: var(--k-surface-fg);
+}
+.look .tab-menu { --ground: var(--k-surface); --selection: var(--k-select); --key: var(--k-surface-muted); border-radius: var(--k-r-card); }
+.look m-menu[m-creation] .tab-menu { color: var(--k-surface-fg); border-radius: var(--k-r-card); }
+.look m-menu[m-creation] .menu-keys { color: var(--k-surface-muted); }
+.look .folder-card { border-radius: var(--k-r-card); background: var(--k-surface); color: var(--k-surface-fg); }
+.arcadia.look .folder-tab { border-radius: max(0px, var(--k-r-card) - 4px); }
+.look .folder-tab[m-chosen] { background: var(--k-select); color: var(--k-select-fg); }
+.look .folder-tab[m-chosen] small { color: inherit; opacity: .75; }
+.look .tab-menu .menu-item, .look m-menu[m-creation] .menu-item { border-radius: max(0px, var(--k-r-card) - 5px); }
+.look m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
+.look m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
+.look m-menu[m-keyboard] .tab-menu .menu-item:focus { --key: currentColor; color: var(--k-select-fg); }
+.look .menu-separator { background: var(--k-surface-line); }
+.look :is(.notice, .prompt) { border-radius: var(--k-r-card); }
+.look :is(.notice, .prompt) button { border-radius: var(--k-r-field); }
+.look :is(.notice, .prompt) button:hover:not(.primary, .danger) { color: var(--k-select-fg); }
+.arcadia.look m-site-panel { border-radius: var(--k-r-card); }
+.look .toast-pill { border-radius: var(--k-r-card); }
+.look .toast-pill .toast-action { border-radius: min(var(--k-r-field), 13px); }
+.look :is(.mini-player, .mini-deck, .mini-card, .mini-player:has(.mini-card + .mini-card)::before) { border-radius: var(--k-r-card); }
+.look .mini-deck { clip-path: inset(0 round var(--k-r-card)); }
+.look .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 33px) 0 0 round var(--k-r-card)); }
+/* (Its line: round a whole card, and round what shows of one while the player is small.) */
+.look .mini-player { --k-player: inset 0 0 0 1px var(--k-surface-line); }
+.look .mini-card { box-shadow: var(--k-player); }
+/* Open, each card draws its own edge: the strip's would end halfway up them. */
+.look .mini-player:is(:hover, :has(:focus-visible)) { box-shadow: none; }
+.look .mini-player:not(:hover, :has(:focus-visible))::after { content: ""; position: absolute; inset: 0; border-radius: var(--k-r-card); box-shadow: var(--k-player); pointer-events: none; }
+.look .preview-card, .look .preview-dim { border-radius: var(--k-r-card); }
+.look :is(.preview-btn, .preview-tools .preview-round, .preview-field, .quick-option, .quick-field, .quick-go) { border-radius: var(--k-r-field); }
+.look :is(.quick-field, .quick-go) { box-shadow: 0 0 0 1px var(--k-line); }
+.look .quick-menu-item.chosen { color: var(--k-select-fg); }
+.arcadia.look .quick-bar-menu { border-radius: var(--k-r-card); background: var(--panel); }
+
+/* The command bar. */
+.arcadia.look, .arcadia.look .palette {
+  --bar: var(--k-surface);
+  --bar-fg: var(--k-surface-fg);
+  --bar-typed: var(--k-surface-fg);
+  --bar-muted: var(--k-surface-muted);
+  --bar-placeholder: var(--k-surface-muted);
+  --bar-hover: var(--k-select);
+  --bar-divider: var(--k-surface-line);
+  --bar-outer: var(--k-surface-line);
+  --bar-inner: transparent;
+  --bar-box: color-mix(in srgb, var(--k-surface-fg) 8%, transparent);
+}
+.look .palette { --pick-ink: var(--on-accent); border-radius: var(--k-r-card); }
+.look .palette .result { border-radius: max(0px, var(--k-r-card) - 6px); }
+.look .palette .result[aria-selected="true"] { background: var(--accent); }
+.look .palette .query { caret-color: var(--accent); }
+.arcadia.look .palette .site-hint, .arcadia.look .palette .site-hint kbd { color: var(--k-surface-muted); }
+.arcadia.look .palette .site-hint:hover { color: var(--k-surface-fg); }
+.look .palette [aria-selected="true"] .go-button { color: var(--accent); }
+
+/* New Tab, Settings. */
+.arcadia.look .launcher-slot { --bg: var(--k-page); --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --card: var(--k-page-card); --border: var(--k-surface-line); }
+.look .launcher :is(.launcher-query, .tile), .look .setting-rows { border-radius: var(--k-r-card); }
+.look .launcher :is(.launcher-query:focus, .tile:hover) { border-color: var(--accent); }
+.look .launcher .archive-row { border-radius: var(--k-r); }
+.look :is(.settings-form :is(select, input, textarea, button), .settings-search) { border-radius: var(--k-r-field); }
+/* A list to choose from: the system's own box has its corners and arrows, which only the Mac's own looks keep (Pixel draws its own). */
+.look:not(.liquid-glass, .aqua, .pixel) .settings-form select {
+  -webkit-appearance: none; appearance: none; padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: right 13px center, right 9px center; background-size: 4px 4px; background-repeat: no-repeat;
+}
+/* A switch of its own (--k-switch its size, --k-knob the knob's, --k-on what's on and on it), or a check box
+   (the systems that had no switch). */
+.look .settings-form input.toggle {
+  -webkit-appearance: none; appearance: none; position: relative; box-sizing: border-box; width: var(--k-switch, 36px); height: var(--k-switch-h, 20px); border: 0; border-radius: var(--k-switch-r, 99px);
+  background: var(--k-off, color-mix(in srgb, var(--fg) 22%, transparent)); box-shadow: var(--k-off-edge, none); transition: background-color 120ms ease-out;
+}
+.look .settings-form input.toggle::before {
+  content: ""; position: absolute; top: calc((var(--k-switch-h, 20px) - var(--k-knob-h, 16px)) / 2); left: var(--k-knob-in, 2px); width: var(--k-knob, 16px); height: var(--k-knob-h, 16px);
+  border-radius: inherit; background: var(--k-knob-off, #fff); box-shadow: var(--k-knob-shadow, 0 1px 2px rgb(0 0 0 / 24%)); transition: transform 150ms ease-out, background-color 120ms;
+}
+.look .settings-form input.toggle:checked { background: var(--k-on, var(--accent)); box-shadow: var(--k-on-edge, none); }
+.look .settings-form input.toggle:checked::before { transform: translateX(calc(var(--k-switch, 36px) - var(--k-knob, 16px) - 2 * var(--k-knob-in, 2px))) scale(var(--k-knob-on, 1)); background: var(--k-knob-lit, #fff); }
+:is(.aqua, .aero, .luna, .gray) .settings-form input.toggle { width: 15px; height: 15px; border-radius: var(--k-switch-r, 3px); transition: none; }
+:is(.aqua, .aero, .luna, .gray) .settings-form input.toggle::before { top: 1px; left: 5px; width: 5px; height: 9px; border: solid var(--k-check, currentColor); border-width: 0 2px 2px 0; border-radius: 0; background: none !important; box-shadow: none; transform: rotate(42deg) !important; opacity: 0; transition: none; }
+:is(.aqua, .aero, .luna, .gray) .settings-form input.toggle:checked::before { opacity: 1; }
+.look .settings-category { border-radius: var(--k-r); }
+.look .settings-category.selected { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* The page card while a page opens, and one pane's. */
+.arcadia.look .page-loader, .arcadia.look > :is(m-startup, m-page-restore), .arcadia.look m-pane > m-pane-loader {
+  --load-bg: var(--k-page);
+  --load-tile: color-mix(in srgb, var(--accent) 20%, var(--k-page));
+  --load-ring: color-mix(in srgb, var(--accent) 70%, var(--k-surface-fg));
+  --load-fg: var(--k-surface-muted);
+}
+
+/* The Library: its rows and fields at the look's corners. */
+.look .library :is(.lib-search, .lib-filter, .lib-range, .lib-row) { border-radius: var(--k-r-field); }
+.look .lib-section::before { border-radius: var(--k-r-card); clip-path: inset(0 round var(--k-r-card)); }
+.look .lib-card { border-radius: var(--k-r-card); }
+.look .downloads-slot { --download-r: var(--k-r-field); }

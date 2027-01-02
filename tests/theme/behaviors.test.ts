@@ -1,5 +1,5 @@
-// The runtime's behaviors (app/shared/ui/behaviors/) with Neubrutalism,
-// Pixel and Liquid Glass (the built-in themes that share the sidebar's classes) in real engines, Playwright's WebKit and Chromium, headless, on a blank page
+// The runtime's behaviors (app/shared/ui/behaviors/) with the theme kit's example
+// (a theme with a sidebar of its own; Arcadia's: arcadia.test.ts) in real engines, Playwright's WebKit and Chromium, headless, on a blank page
 // whose every network request is refused; real pointer, wheel and keyboard
 // input through Playwright. The host is the mock (ui/host.ts): each test
 // checks the messages it received. `npm run test:theme`.
@@ -7,9 +7,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, MATERIAL, NEO, PIXEL, GLASS } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
-import { SLOW, eventually, scaled } from '../support/wait.ts';
+import { SLOW, elapse, eventually, scaled, until } from '../support/wait.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
@@ -20,9 +21,7 @@ const script = harnessScript();
 // Each theme's sidebar: its root, the page's left inset docked, and its
 // width setting's default, bounds and a 50 px drag (snapped to its step).
 const THEMES = [
-  ['neubrutalism', NEO, { root: '.nb', docked: 278, def: 256, min: 200, max: 400, dragged: 306 }],
-  ['pixel', PIXEL, { root: '.pixel', docked: 286, def: 252, min: 200, max: 360, dragged: 304 }],
-  ['liquid-glass', GLASS, { root: '.lg', docked: 281, def: 264, min: 200, max: 420, dragged: 314 }],
+  ['my-theme', EXAMPLE, { root: '.my-theme', docked: 286, def: 252, min: 200, max: 360, dragged: 304 }],
 ] as const;
 const SCROLL = /^(sidebarScroll|setSidebarScroll)$/;
 
@@ -156,7 +155,8 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
 
       await t.test('palette: focused as it opens, typing re-ranks, arrows move, Enter runs, Escape closes, opened again empty', async () => {
         await mount();
-        await click('.address');
+        // (Not by a click on the address: that edits the page's own, command-bar-address.test.ts.)
+        await ev(() => T.rtDispatch('palette.open'));
         assert.equal((await ui()).palette.open, true);
         assert.equal((await ev(() => T.rtFocus()))!.input, 'palette', 'the field has the focus');
         const before = (await vm()).rows;
@@ -185,7 +185,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         else assert.fail(`row ${second}`);
         assert.equal((await ui()).palette.open, false, 'closed by the choice');
         // Opened again: an empty field (a theme's m-if keeps its block), focused.
-        await click('.address');
+        await ev(() => T.rtDispatch('palette.open'));
         const focus = (await ev(() => T.rtFocus()))!;
         assert.deepEqual([focus.input, focus.value], ['palette', '']);
         assert.equal((await vm()).query, '');
@@ -194,8 +194,10 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.keyboard.press('Escape');
         assert.equal((await ui()).palette.open, false);
         assert.equal((await sent()).length, count, 'Escape sends nothing');
-        // The new-tab palette (+ New Tab) works the same way.
-        await click('.new-tab');
+        // The new-tab palette (+ New Tab) works the same way. (Once its list has stopped: scrolled into view, the button
+        // went on moving for some frames, and a press where it was read found another row.)
+        const add = await settled('.new-tab');
+        await page.mouse.click(add.x, add.y);
         assert.equal((await ui()).palette.newTab, true);
         assert.equal((await ev(() => T.rtFocus()))!.value, '');
         await page.keyboard.type('margins.example');
@@ -229,7 +231,8 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(900, 450);
         await wait(() => (globalThis as any).peekTimes.hiddenAt > 0);
         const times = await ev(() => (globalThis as any).peekTimes as { movedAt: number, hiddenAt: number });
-        assert.ok(times.hiddenAt - times.movedAt >= 250, `hidden after the delay, not at once (${Math.round(times.hiddenAt - times.movedAt)} ms)`);
+        assert.ok(times.hiddenAt - times.movedAt >= 130, // (peek.ts HIDE_DELAY_MS, 150)
+          `hidden after the delay, not at once (${Math.round(times.hiddenAt - times.movedAt)} ms)`);
         // Back over it before the delay: it stays out.
         await page.mouse.move(3, 450, { steps: 2 });
         await wait(() => T.rtVmFull().sidebar === 'peek');
@@ -340,7 +343,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         const row = await shown('.today .tab', 0);
         await page.mouse.click(row.x, row.y, { button: 'right' });
         const labels = (await vm()).menu!;
-        assert.deepEqual(labels.slice(0, 6), ['Pin Tab', 'Add to Favorites', 'Add to Split View', 'Pin to 📁 Reading', 'Pin to 📁 Lisbon', 'New Folder with Tab']);
+        assert.deepEqual(labels.slice(0, 6), ['Pin Tab', 'Add to Favorites', 'Add to Split View', 'Pin to Reading', 'Pin to Lisbon', 'New Folder with Tab']);
         assert.ok(labels.includes('Move to 💼 Work') && labels.includes('Close Tab'));
         assert.equal(await ev(() => T.rtCount('m-menu .menu-item')), labels.filter((l) => l).length, 'drawn from the theme\'s part');
         const menuBox = await rect('m-menu');
@@ -348,7 +351,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         assert.ok(menuBox.top <= row.y + 1 && menuBox.bottom <= 900 - 4 + 1, 'kept inside the window');
         const item = (await ev(() => T.rtBoxText('.menu-item', 'Move to 💼 Work')))!;
         await page.mouse.click(item.x, item.y);
-        assert.deepEqual((await sent()).at(-1), ['moveTabToSpace', { tabId: ids[0], spaceId: 'work' }]);
+        assert.deepEqual((await sent()).at(-1), ['moveTabToSpace', { tabId: ids[0], spaceId: 'work', windowId: 1 }]);
         assert.equal((await ui()).menu, null, 'closed');
         assert.equal(await ev(() => T.rtCount('m-menu .menu-item')), 0);
         // The keys: ↓ to the first item, Enter runs it.
@@ -361,21 +364,39 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.click(row.x, row.y, { button: 'right' });
         await page.keyboard.press('Escape');
         assert.equal((await ui()).menu, null);
-        // A space's menu: deleting asks first.
+        // Letters go to an item by its name, as in the Mac's menus: the same one again to the next, round to the first.
+        await page.mouse.click(row.x, row.y, { button: 'right' });
+        const drawn = async () => (await ev(() => T.rtFocus()))!.text.trim();
+        const names = (await vm()).menu!.filter(Boolean), withC = names.filter((l) => l.startsWith('C'));
+        assert.ok(withC.length > 0);
+        for (const name of [...withC, withC[0]]) {
+          await page.keyboard.press('c');
+          assert.ok((await drawn()).startsWith(name), `${await drawn()}, not ${name}`);
+        }
+        // (Begun anew once a while has passed; two letters are one name's.)
+        await elapse(850, 'the letters typed before are forgotten');
+        await page.keyboard.type('ad');
+        assert.ok((await drawn()).startsWith('Add to Favorites'), await drawn());
+        await page.keyboard.press('Escape');
+        // Opened by the keys and closed by Escape: the button has them again.
+        await ev(() => T.rtFocusOn('[aria-label="New folder, space or Easel"]'));
+        const plusText = await ev(() => T.rtFocus());
+        await page.keyboard.press('Enter');
+        assert.ok((await ui()).menu, 'open');
+        await page.keyboard.press('Escape');
+        assert.equal((await ui()).menu, null);
+        assert.deepEqual(await ev(() => T.rtFocus()), plusText, 'the button has the keys again');
+        // A space's menu: it's deleted at once (the toast has Undo: tests/theme/space-editor.test.ts).
         const count = (await sent()).length;
         const chip = await rect('.chip', 1);
         await page.mouse.click(chip.x, chip.y, { button: 'right' });
-        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '', 'New Space', '', 'Delete Space']);
-        let del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space')))!;
+        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space']);
+        const del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space')))!;
         await page.mouse.click(del.x, del.y);
-        assert.equal((await vm()).menu!.at(-1), 'Really delete?');
-        assert.equal((await sent()).length, count, 'nothing yet');
-        del = (await ev(() => T.rtBoxText('.menu-item', 'Really delete?')))!;
-        await page.mouse.click(del.x, del.y);
-        assert.deepEqual((await sent()).at(-1), ['deleteSpace', { spaceId: 'work' }]);
+        assert.deepEqual((await sent()).slice(count), [['deleteSpace', { spaceId: 'work' }]]);
         // The "+" button's menu, above it.
         await click('[aria-label="New folder, space or Easel"]');
-        assert.deepEqual((await vm()).menu, ['New Folder', 'New Space', 'New Easel', 'View Easels', 'Site Boosts…', 'New Quick Tab']);
+        assert.deepEqual((await vm()).menu, ['New Folder', 'New Space', 'New Easel', 'View Easels', 'Site Boosts…', 'New Quick Tab', '', 'Settings…']);
         const plus = await rect('[aria-label="New folder, space or Easel"]');
         assert.ok((await rect('m-menu')).bottom <= plus.top, 'above the button');
         const nf = (await ev(() => T.rtBoxText('.menu-item', 'New Folder')))!;
@@ -386,10 +407,10 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
       await t.test('rename: a double-click edits a folder\'s name in place; Enter saves, Escape cancels, leaving saves', async () => {
         await mount();
         await ev(() => T.rtSentClear());
-        const name = await shown('.folder-name', 0);
-        await page.mouse.dblclick(name.x, name.y);
-        // Its first click toggled the folder: undone.
-        assert.deepEqual((await sent()).map(([type, p]) => [type, p.open]), [['setFolderOpen', false], ['setFolderOpen', true]]);
+        const name = await shown('.folder-name', 0), words = (await ev(() => T.rtRect('.folder-name', 0)))!.left + 8;
+        await page.mouse.dblclick(words, name.y);
+        // On its words, its first click waited for the second: the folder stays as it was.
+        assert.deepEqual((await sent()).map(([type]) => type), []);
         assert.deepEqual((await vm()).editing, { kind: 'folder', id: 'personal-f0' });
         const focus = (await ev(() => T.rtFocus()))!;
         assert.deepEqual([focus.editable, focus.text], [true, 'Reading']);
@@ -412,6 +433,18 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.keyboard.type('Porto');
         await page.mouse.click(900, 450);
         assert.deepEqual((await sent()).filter(([type]) => type === 'renameFolder'), [['renameFolder', { folderId: 'personal-f1', name: 'Porto' }]]);
+        // The window's keys gone, not the field (the tab double-clicked wasn't in front: its app takes them as it comes up):
+        // edited on once they're back, saved if they stay away.
+        await ev(() => T.rtSentClear());
+        await page.mouse.dblclick(second.x, second.y);
+        await page.keyboard.type('Azores');
+        await ev(() => T.rtKeys(false));
+        await ev(() => T.rtKeys(true));
+        await elapse(400, 'as long as the keys may stay away, and more');
+        assert.deepEqual([(await vm()).editing?.id, (await sent()).length > 2], ['personal-f1', false], 'the keys back: edited on');
+        await ev(() => T.rtKeys(false));
+        await until(async () => (await vm()).editing === null);
+        assert.deepEqual((await sent()).at(-1), ['renameFolder', { folderId: 'personal-f1', name: 'Azores' }], 'the keys stayed away: saved');
         // The space's name too (m-rename="space").
         const space = await rect('.space-name');
         await page.mouse.dblclick(space.x, space.y);
@@ -464,13 +497,13 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(row.x, row.y);
         await page.mouse.down();
         await page.mouse.move(chip.x, chip.y, { steps: 8 });
-        // A drag selects no text, whatever the theme lets be selected (Neubrutalism's and Pixel's rows can be: Chromium on
+        // A drag selects no text, whatever the theme lets be selected (the example's rows can be: Chromium on
         // Linux let a selection take the gesture over, its copy left where it began, CI 2026-12-03).
         assert.equal(await ev(() => document.getSelection()?.toString() ?? ''), '', 'no text selected by the drag');
         await eventually(async () => assert.ok((await ev(() => T.rtClasses('.chip', 1)))!.includes('m-drop-into'),
           `the chip's drop mark (chip ${JSON.stringify(chip)}, under the pointer ${JSON.stringify(await ev(({ x, y }) => T.rtAt(x, y), chip))})`));
         await page.mouse.up();
-        await eventually(async () => assert.deepEqual((await sent()).at(-1), ['moveTabToSpace', { tabId: ids[1], spaceId: 'work' }]));
+        await eventually(async () => assert.deepEqual((await sent()).at(-1), ['moveTabToSpace', { tabId: ids[1], spaceId: 'work', windowId: 1 }]));
 
         // Into a folder (its row, below its top quarter): pinned there.
         // Scroll to the top first so Lisbon stays clear of the 36 px auto-scroll edge even with the Mini Player shown.
@@ -561,14 +594,14 @@ for (const [name, engine] of ENGINES) {
       await context.route('**/*', (route) => route.abort());
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
       await page.addScriptTag({ content: script });
-      const pkg = themeForPage(NEO);
+      const pkg = themeForPage(EXAMPLE);
       const html = pkg.html.replace('m-action="folder.toggle" m-arg="{{g.id}}"', 'm-action="folder.toggle"');
       assert.notEqual(html, pkg.html, 'the toggle without its argument');
-      assert.equal((await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [{ ...pkg, html }, 'neubrutalism'] as const)).ok, true);
+      assert.equal((await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [{ ...pkg, html }, 'my-theme'] as const)).ok, true);
       await page.evaluate(() => T.mountRuntime());
-      // On its chevron, beside the name: the toggle's own double-click (a press on the name is the name's).
-      await page.evaluate(() => T.rtBox('.folder-head .chev', 0));
-      const box = await page.evaluate(() => T.rtRect('.folder-head .chev', 0));
+      // On its arrow, beside the name: the toggle's own double-click (a press on the name is the name's).
+      await page.evaluate(() => T.rtBox('.folder-head .arrow', 0));
+      const box = await page.evaluate(() => T.rtRect('.folder-head .arrow', 0));
       assert.ok(box, 'a folder drawn');
       await page.mouse.dblclick(box.x, box.y);
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50))));
@@ -582,7 +615,7 @@ for (const [name, engine] of ENGINES) {
 
 // A hosted drag through the real theme runtime. Check every intermediate layout, including a
 // state push and cancellation before the next display frame. No network or real host window.
-const themes = themesInScope([['arcadia', ARCADIA], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS]] as const);
+const themes = themesInScope([['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const);
 for (const [name, engine] of ENGINES) {
   test(`live sidebar layouts in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
@@ -632,22 +665,23 @@ for (const [name, engine] of ENGINES) {
           assert.ok(result.frozen, label);
           assert.equal(result.pushed, -20, label);
           assert.equal(result.back[0], 20, label);
-          assert.equal(result.last, 40, label);
+          // (MS-DOS's stands in whole columns of 9 px once it's let go: four of them.)
+          assert.equal(result.last, String(id) === 'dos' ? 36 : 40, label);
           assert.deepEqual(result.resizing, [true, false], label);
           assert.equal(result.dirty, false, label);
-          if (id === 'arcadia' || id === 'material') {
+          if (arcadiaBuilt(id)) {
             for (const [, inset, edge] of [...result.before, result.back]) {
               assert.ok(inset, label);
               assert.equal(inset, edge, label);
             }
           }
         }
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           // A theme can bind the setting anywhere in its template. A live drag must
           // still run that binding, even when the theme also marks direct boxes.
           const pkg = themeForPage(dir);
-          pkg.html = pkg.html.replace('class="arcadia"', 'class="arcadia" m-attr:data-width="{{settings.sidebarWidth}}"');
-          assert.ok(await page.evaluate(async (p) => (await T.loadBuiltin(p, 'arcadia')).ok, pkg));
+          pkg.html = pkg.html.replace(/class="arcadia(?=[ "])/, 'm-attr:data-width="{{settings.sidebarWidth}}" $&');
+          assert.ok(await page.evaluate(async ([p, id]) => (await T.loadBuiltin(p, id)).ok, [pkg, id] as const));
           const bound = await page.evaluate(() => {
             T.mountRuntime({ hosted: true, container: 'document' });
             const handle = document.querySelector('[m-resize="sidebar"]')!;
@@ -658,7 +692,7 @@ for (const [name, engine] of ENGINES) {
             fire('lostpointercapture', 290);
             return [width, T.rtResizing().at(-1)?.[0]];
           });
-          assert.deepEqual(bound, ['290', false]);
+          assert.deepEqual(bound, [String(JSON.parse(pkg.manifest).settings.sidebarWidth.default + 30), false]);
         }
         await page.close();
       }

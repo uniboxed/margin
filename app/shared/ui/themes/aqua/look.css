@@ -1,0 +1,288 @@
+/* Mac OS X, 10.0 to 10.2 (DESIGN.md): the page is a window on a coloured desktop, with a title bar, a toolbar and the
+   sidebar as its drawer; the spaces stand in the Dock. Its parts are in parts/; here are its tokens, in both modes, and
+   what several parts share. The space's colour is the desktop's; the gel is blue, or graphite. */
+.arcadia.aqua {
+  --m-own-top: 1;
+  --space-default: #3f7fd6;
+  --k-font: "Go", "Lucida Grande", "Lucida Sans Unicode", system-ui, sans-serif;
+  --k-tint: 72%;
+  --k-tint-dark: 42%;
+  --k-base-light: #ffffff;
+  --k-base-dark: #0b0d12;
+  --k-own: 0%;
+  --k-accent: #3875d7;
+  /* Words. */
+  --k-fg: light-dark(#111214, #f1f1f3);
+  --k-muted: light-dark(#55565c, #b4b5bc);
+  --k-hover: light-dark(#dfe9f8, #323a49);
+  --k-press: light-dark(#ccdcf5, #3b465a);
+  --k-active: var(--sel);
+  --k-active-fg: #ffffff;
+  --k-behind: light-dark(#d4d5d9, #4a4b51);
+  --k-line: light-dark(#b9bac0, #101114);
+  --k-field: light-dark(#ffffff, #1d1e21);
+  --k-field-hover: light-dark(#eaf2fe, #2b3038);
+  /* A window's body, striped; a list's white, and its every second row. */
+  --body: light-dark(#f0f0f2, #393a3f);
+  --body-2: light-dark(#e2e3e6, #303136);
+  --list: light-dark(#ffffff, #1e1f22);
+  --band: light-dark(#edf3fe, #25282e);
+  --edge: light-dark(#8e8f95, #0d0e10);
+  --rim: light-dark(#ffffff, #56575d);
+  --groove: light-dark(#c3c4c9, #1b1c1f);
+  --stripes: repeating-linear-gradient(light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 3.5%)) 0 2px, light-dark(rgb(0 0 0 / 3%), rgb(0 0 0 / 9%)) 2px 4px);
+  --k-surface: light-dark(#fbfbfc, #37383d);
+  --k-surface-fg: var(--k-fg);
+  --k-surface-muted: var(--k-muted);
+  --k-surface-line: light-dark(#c6c7cc, #17181b);
+  --k-select: var(--sel);
+  --k-select-fg: #ffffff;
+  --k-page: var(--body);
+  --k-page-card: var(--list);
+  --k-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 26%), rgb(0 0 0 / 80%)), 0 8px 22px rgb(0 0 0 / 38%);
+  /* Gel: clear for what waits, blue for what is chosen; the light comes from above and gathers at the foot. */
+  --gel: linear-gradient(light-dark(#ffffff, #6c6e75), light-dark(#f1f2f4, #5b5d63) 46%, light-dark(#dfe0e5, #484a50) 52%, light-dark(#fbfbfc, #6c6e75));
+  /* (Under the pointer: as light, with a breath of the blue in it. A control under it takes this for its own --gel.) */
+  --gel-lit: linear-gradient(light-dark(#ffffff, #6c7280), light-dark(color-mix(in srgb, var(--sel-top) 9%, #f4f5f7), color-mix(in srgb, var(--sel-top) 19%, #595b61)) 46%, light-dark(color-mix(in srgb, var(--sel-top) 17%, #e6e7ec), color-mix(in srgb, var(--sel-top) 19%, #46484e)) 52%, light-dark(#ffffff, #6c7280));
+  --gel-down: linear-gradient(light-dark(#c3c5cb, #3c3e43), light-dark(#d2d4d9, #4a4c52) 46%, light-dark(#c3c5cc, #3f4146) 52%, light-dark(#e3e4e8, #5e6067));
+  --gel-edge: light-dark(#85878e, #111215);
+  --gel-words: light-dark(#111214, #ffffff);
+  --gel-shade: inset 0 0 0 1px var(--gel-edge), inset 0 2px 1px light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 16%)), 0 1px 1px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 45%));
+  --blue-mid: #3f89e2; /* the gel's darkest: under it wherever it carries words, so their ground is told too */
+  --blue-gel: linear-gradient(#a9cdf4, #62a3ea 46%, var(--blue-mid) 52%, #97d3fb);
+  --tube: linear-gradient(90deg, #7fb0ee, #4a8de2 45%, #3f89e2 55%, #a5d8fb);
+  --blue-edge: #1f4b8f;
+  --blue-shade: inset 0 0 0 1px var(--blue-edge), inset 0 2px 1px rgb(255 255 255 / 55%), 0 1px 1px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 55%));
+  --blue-words: #06182f;
+  --head: linear-gradient(light-dark(#fefefe, #5a5c62), light-dark(#ececef, #484a50) 48%, light-dark(#dcdde1, #3e4045) 52%, light-dark(#f3f3f5, #4d4f55));
+  --sel: #3064bf;
+  --sel-top: #4a86dc;
+  --sel-line: #28539f;
+  --selected: linear-gradient(var(--sel-top), var(--sel) 70%);
+  /* The ring round a color or a picture under the pointer: the chosen one's, thinner. */
+  --ring-lit: light-dark(color-mix(in srgb, var(--sel) 50%, transparent), color-mix(in srgb, var(--sel-top) 75%, transparent));
+  --glow: 0 0 0 1px #6b9ee6, 0 0 0 3px color-mix(in srgb, #6b9ee6 60%, transparent);
+  /* A pop-up menu's tube, its end blue with the two triangles; a title bar; the red light. */
+  --popup-end: conic-gradient(from 135deg at 50% 0, var(--blue-words) 90deg, transparent 0) right 6px top 6px / 8px 4px no-repeat, conic-gradient(from -45deg at 50% 100%, var(--blue-words) 90deg, transparent 0) right 6px top 13px / 8px 4px no-repeat, linear-gradient(var(--blue-edge), var(--blue-edge)) right 20px top 0 / 1px 100% no-repeat, var(--blue-gel) right 0 top 0 / 20px 100% no-repeat;
+  --popup: var(--popup-end), var(--gel);
+  --popup-lit: var(--popup-end), var(--gel-lit);
+  --bar: linear-gradient(light-dark(#fefefe, #5c5e64), light-dark(#dcdde1, #3e4045));
+  --shine: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 88%), rgb(255 255 255 / 16%) 88%, transparent);
+  --red: radial-gradient(70% 38% at 50% 22%, rgb(255 255 255 / 92%), rgb(255 255 255 / 12%) 90%, transparent), radial-gradient(75% 55% at 50% 100%, #ffa79a, transparent), linear-gradient(#b3271f, #e2443b 55%);
+  --round-field: inset 0 0 0 1px var(--edge), inset 0 2px 3px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 50%));
+  --well: inset 0 0 0 1px var(--edge), inset 0 2px 3px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 50%));
+  --tag: #fdfcc4;
+  --tag-words: #17170f;
+  --k-shut: linear-gradient(light-dark(#ffffff, #4a4b51), light-dark(#f3f3f5, #3f4046));
+  /* The desktop's light: wide arcs, as thin as the space's own picture leaves them. */
+  --ray: light-dark(rgb(255 255 255 / calc(.26 * var(--k-ground))), rgb(255 255 255 / calc(.06 * var(--k-ground))));
+  /* Sizes. */
+  --k-row: 28px;
+  --k-tile: 46px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 8px;
+  --k-icon: 16px;
+  --k-icon-gap: 6px;
+  --k-mark: 16px;
+  --k-mark-s: 12px;
+  --k-size: 12.5px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-row-pad: 6px;
+  --k-sound: 1;
+  --k-folder: var(--k-accent);
+  --frame-radius: 0px;
+  --float-inset: 8px;
+  --title: 22px;
+  --k-strip: 70px;
+  --k-foot: 50px;
+  --k-inset: 8px;
+  --pad: 10px;
+  --drawer-top: 34px;
+  --drawer-end: 6px;
+}
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.aqua {
+    --blue-mid: oklch(from var(--accent) .63 calc(c * .92) h);
+    --blue-gel: linear-gradient(oklch(from var(--accent) .84 calc(c * .42) h), oklch(from var(--accent) .71 calc(c * .74) h) 46%, var(--blue-mid) 52%, oklch(from var(--accent) .85 calc(c * .5) calc(h - 14)));
+    --tube: linear-gradient(90deg, oklch(from var(--accent) .78 calc(c * .6) h), oklch(from var(--accent) .65 calc(c * .9) h) 40%, oklch(from var(--accent) .64 calc(c * .92) h) 56%, oklch(from var(--accent) .87 calc(c * .45) calc(h - 14)));
+    --blue-edge: oklch(from var(--accent) .4 calc(c * .75) h);
+    --blue-words: oklch(from var(--accent) .2 calc(c * .32) h);
+    --sel: oklch(from var(--accent) min(l, .51) min(c, .17) h);
+    --sel-top: oklch(from var(--accent) min(l, .59) min(c, .16) h);
+    --sel-line: oklch(from var(--accent) min(l, .43) min(c, .15) h);
+    --glow: 0 0 0 1px oklch(from var(--accent) .68 calc(c * .8) h), 0 0 0 3px oklch(from var(--accent) .7 calc(c * .8) h / 55%);
+  }
+  .arcadia.aqua .letter { --letter-ground: oklch(from var(--letter, var(--sel)) min(l, .5) c h); }
+}
+@media (prefers-contrast: more) {
+  .arcadia.aqua { --edge: light-dark(#2b2c30, #d6d7dc); --gel-edge: light-dark(#2b2c30, #d6d7dc); --groove: var(--edge); --glow: 0 0 0 3px var(--sel); }
+}
+@media (prefers-reduced-transparency: reduce) { .arcadia.aqua { --ray: transparent; } }
+
+/* The desktop: the ground, and its arcs of light, one picture over the whole window, drawn by the column and by the band
+   along the bottom, each its own piece of it. */
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  padding: calc(var(--drawer-top) + 10px) 10px calc(var(--k-foot) + var(--drawer-end) + 10px) 18px;
+  background: radial-gradient(120vw 90vh at 18vw 108vh, transparent 61%, var(--ray) 61.3%, transparent 78%) 0 0 / 100vw 100vh no-repeat, radial-gradient(90vw 74vh at -14vw 12vh, transparent 57%, var(--ray) 57.3%, transparent 82%) 0 0 / 100vw 100vh no-repeat, var(--ground);
+}
+.arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-inline: 10px 18px; background-position: 100% 0, 100% 0, 0 0; }
+
+/* The list's box already clips it. Clipping at the Dock as well cuts the tip and the raised icons off during a switch. */
+.arcadia.aqua.look-foot[data-sidebar="open"] .margin-sidebar.m-swiping { clip-path: none; }
+
+/* The drawer, out from behind the page's window: its outer corners round, striped like the window. */
+.aqua .margin-sidebar::before { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
+  inset: var(--drawer-top) 0 calc(var(--k-foot) + var(--drawer-end)) 8px; border-radius: 9px 0 0 9px; background: var(--stripes), var(--body);
+  box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 75%)), inset 0 1px var(--rim), inset 1px 0 var(--rim), 0 2px 5px rgb(0 0 0 / 40%); clip-path: inset(-16px 0 -16px -16px);
+}
+.arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { left: 0; right: 8px; border-radius: 0 9px 9px 0; clip-path: inset(-16px -16px -16px 0); }
+.arcadia.aqua:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { opacity: max(0, calc(1 - var(--lib-p) / .55)); }
+
+/* (The toolbar hidden: its title bar and its tools are the drawer's, which is as tall as the page then.) */
+.arcadia.aqua[m-bar-away] { --drawer-top: 8px; }
+.arcadia.aqua[m-bar-away] .margin-sidebar { padding-top: var(--drawer-top); }
+
+/* By itself (hidden, or out over the page) the sidebar is a small window of its own. */
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 10px 8px; border-radius: var(--panel-radius) var(--panel-radius) 0 0; outline: 0; background: var(--stripes), var(--body); box-shadow: var(--panel-shade, var(--k-shadow)); }
+.arcadia.aqua.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)), var(--panel-shade); }
+
+/* The page's window: its title bar and toolbar above the page, its shadow round them all and on the drawer. */
+.aqua .letter { --letter-ground: color-mix(in srgb, var(--letter, var(--sel)) 64%, #000000); }
+.aqua .strip-box { display: none; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip {
+  left: 100%; top: 6px; width: calc(100vw - 100% - 8px); height: calc(var(--k-strip) - 6px); align-items: flex-start; gap: 0; padding: var(--title) 10px 0 6px; container-type: inline-size;
+}
+.arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { left: auto; right: 100%; padding: var(--title) 6px 0 10px; }
+/* (A window as wide as the sidebar has no page beside it: the title bar and the toolbar over the drawer.) */
+.arcadia.aqua[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --drawer-top: var(--k-strip); }
+.arcadia.aqua[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { left: 8px; right: 0; width: auto; }
+.arcadia.aqua[m-sidebar-fixed][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { left: 0; right: 8px; }
+.arcadia.aqua[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { border-radius: 0; clip-path: inset(0 -16px -16px); }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .strip-box {
+  display: block; position: absolute; z-index: -1; inset: 0; border-radius: 8px 8px 0 0; pointer-events: none;
+  background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body);
+  box-shadow: inset 0 1px var(--rim);
+}
+.aqua .card-edge { outline: 1px solid light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)); box-shadow: 0 7px 20px rgb(0 0 0 / 48%); }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .card-edge { visibility: hidden; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .card-edge::before { content: ""; visibility: visible; position: absolute; inset: calc(6px - var(--k-strip)) 0 0; border-radius: 8px 8px 0 0; outline: inherit; box-shadow: inherit; }
+.arcadia.aqua[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::before { content: none; }
+.arcadia.aqua .card-edge > * { visibility: visible; }
+/* (The Library's drawer comes out from under the toolbar, which stays where it is: only the page goes with the drawer's
+   edge, and each then has an edge of its own. With Spaces, as wide as the room, the toolbar goes with its page too.) */
+.arcadia.aqua:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::before { top: 0; border-radius: 0; }
+.arcadia.aqua:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .strip-box { outline: 1px solid light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)); clip-path: inset(-1px -1px 0); }
+.arcadia.aqua:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { transform: translateX(calc(var(--card-shift) * var(--lib-wide, 0))); }
+.arcadia.aqua[data-side="right"]:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { transform: translateX(calc(-1 * var(--card-shift) * var(--lib-wide, 0))); }
+
+/* The desktop over the drawer moves the window. */
+.aqua .corner { display: none; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .corner { display: block; position: absolute; inset: 0 0 auto; height: var(--drawer-top); }
+
+/* Words marked in a field. */
+.aqua :is(input, textarea)::selection { background: light-dark(#b5d5ff, #3f638b); }
+/* What several parts are made of: a push button (clear; the one Return presses is blue and breathes), a round one. */
+@keyframes aqua-breathe { from { opacity: 0; } to { opacity: 1; } }
+@keyframes aqua-barber { to { transform: translateX(-32px); } }
+@keyframes aqua-sheet { from { transform: translateY(-100%); } }
+@keyframes aqua-fade { from { opacity: 0; } }
+@keyframes aqua-spin { to { transform: rotate(360deg); } }
+
+/* What Margin draws itself (themes/README.md): each a small window of the day, or a pane of one. */
+.arcadia.aqua {
+  --own-paper: var(--body);
+  --own-ink: var(--k-fg);
+  --own-line: var(--groove);
+  --own-surface: var(--list);
+  --own-key: light-dark(#2f5fb8, #8fc0ff);
+  --own-on-key: light-dark(#ffffff, #0b1626);
+  --own-lift: 0 8px 22px rgb(0 0 0 / 38%);
+  --own-r: 8px;
+  --own-edge: 1px solid light-dark(#8e8f95, #0d0e10);
+  --own-font: var(--k-font);
+  --own-button: light-dark(#eeeff2, #63656b);
+  --own-on-button: var(--gel-words);
+  --own-main: #6eabec;
+  --own-on-main: #06182f;
+  --own-button-r: 12px;
+  --own-button-edge: 1px solid light-dark(#85878e, #111215);
+  --own-bar: var(--bar);
+  --own-on-bar: var(--k-fg);
+  --own-hi: var(--rim);
+  --own-lo: var(--groove);
+}
+@layer margin-controls {
+  ::selection { background: light-dark(#b5d5ff, #3f638b); }
+  select { appearance: none; box-sizing: border-box; height: 24px; padding: 0 31px 1px 11px; border: 0; border-radius: 6px; background: var(--popup); box-shadow: var(--gel-shade); color: var(--gel-words); text-overflow: ellipsis; }
+  select:enabled:hover { --gel: var(--gel-lit); --popup: var(--popup-lit); filter: brightness(1.05) saturate(1.5); }
+  select:enabled:active { filter: brightness(.86); }
+  select:focus-visible { outline: 0; box-shadow: var(--glow); }
+  option { background: var(--list); color: var(--k-fg); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; width: 16px; height: 16px; margin: 0; border: 0; border-radius: 3px; background: var(--gel); box-shadow: var(--gel-shade); }
+  input[type="checkbox"]::before { content: none; }
+  input[type="checkbox"]:checked { background: var(--blue-gel); box-shadow: var(--blue-shade); }
+  input[type="checkbox"]::after { content: ""; display: none; position: absolute; left: 3px; top: -2px; width: 14px; height: 15px; background: light-dark(#0b0c0e, var(--blue-words)); clip-path: path("M0 7.500 2.200 6 5 9.800Q8 3.500 12.500 0L13.500 1Q8.500 6.500 5.500 14Z"); }
+  input[type="checkbox"]:checked::after { display: block; }
+  input[type="checkbox"]:enabled:hover { --gel: var(--gel-lit); outline: 0; filter: brightness(1.05) saturate(1.5); }
+  input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--glow); }
+  input[type="range"] { appearance: none; height: 24px; margin: 0; background: linear-gradient(var(--edge), var(--edge)) 0 9px / 100% 1px no-repeat, linear-gradient(var(--groove), var(--groove)) 0 10px / 100% 3px no-repeat, linear-gradient(var(--rim), var(--rim)) 0 13px / 100% 1px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 17px; height: 17px; border: 0; border-radius: 50%; background: var(--shine), var(--blue-gel); box-shadow: var(--blue-shade); }
+  input[type="range"]:focus-visible { outline: 0; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: var(--glow); }
+  ::-webkit-scrollbar { width: 15px; height: 15px; }
+  ::-webkit-scrollbar-track { background: linear-gradient(90deg, light-dark(#c4c5ca, #121315), light-dark(#eeeff1, #232428) 40%, light-dark(#fdfdfd, #2b2c30)); box-shadow: inset 1px 0 var(--edge); }
+  ::-webkit-scrollbar-thumb { min-height: 34px; border: 0; border-radius: 8px; background: linear-gradient(90deg, rgb(255 255 255 / 70%) 1px, rgb(255 255 255 / 10%) 6px, transparent 7px), var(--tube); box-shadow: inset 0 0 0 1px var(--blue-edge); }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-corner { background: var(--body); }
+}
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 8px 8px 0 0; background: var(--stripes), var(--body); box-shadow: inset 0 1px var(--rim), var(--k-shadow); color: var(--k-fg); font-family: var(--k-font); }
+  .ui-bar { display: flex; align-items: center; gap: 8px; height: 24px; min-height: 24px; padding: 0 10px; border: 0; border-radius: 0; background: var(--bar); box-shadow: inset 0 1px var(--rim), inset 0 -1px var(--groove); color: var(--k-fg); font: 400 13px/22px var(--k-font); }
+  .ui-title { flex: 1; min-width: 0; padding: 0; opacity: 1; color: inherit; font: inherit; text-align: center; }
+  .ui-close { order: -1; position: relative; flex: none; display: grid; place-content: center; width: 14px; height: 14px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--red); box-shadow: inset 0 0 0 1px #7f1a15, 0 1px light-dark(rgb(255 255 255 / 80%), transparent); color: transparent; opacity: 1; }
+  .ui-close::after { content: ""; position: absolute; inset: -5px; }
+  .ui-close svg { width: 8px; height: 8px; stroke-width: 1.8; }
+  .ui-close:is(:hover, :focus-visible) { color: #4d0b07; }
+  .ui-close:active { filter: brightness(.72); }
+  .ui-heading { opacity: 1; color: inherit; font: 700 12.5px/16px var(--k-font); letter-spacing: 0; text-transform: none; }
+  .ui-button { min-width: 69px; min-height: 24px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12.5px/22px var(--k-font); }
+  /* (Of the lightest weight there is: what a panel says of its own, chosen or open, stands.) */
+  :is(.ui-button, .ui-tab, .ui-switch):where(:not(:disabled, :active, .ui-on, [aria-expanded="true"])):hover { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+  .ui-button:enabled:is(:active, [aria-expanded="true"]):where(:not(.ui-on)), .ui-tab:enabled:active:where(:not(.ui-on)) { background: var(--gel-down); transform: none; }
+  :is(.ui-button, .ui-tab).ui-on:enabled:active { filter: brightness(.86); transform: none; }
+  .ui-button:disabled { opacity: .5; }
+  .ui-main { background: var(--blue-gel) var(--blue-mid); box-shadow: var(--blue-shade); color: var(--blue-words); }
+  .ui-main:enabled:is(:active, [aria-expanded="true"]) { background: var(--blue-gel) var(--blue-mid); filter: brightness(.82); }
+  .ui-danger { color: light-dark(#a51d17, #ffd0cb); }
+  .ui-button.ui-danger { background: linear-gradient(light-dark(#ffffff, #5b5d64), light-dark(#f1f2f4, #4e5056) 46%, light-dark(#dfe0e5, #414348) 52%, light-dark(#fbfbfc, #5b5d64)); }
+  /* (Red words keep their red: more of it would be less to read.) */
+  .ui-button.ui-danger:where(:enabled:not(:active)):hover { background: var(--gel-lit); filter: none; }
+  .ui-tool { border: 0; border-radius: 4px; background: none; box-shadow: none; color: inherit; opacity: 1; }
+  .ui-tool:enabled:hover { background: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 15%)); }
+  .ui-tool:enabled:is(:active, [aria-expanded="true"]) { background: light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 40%)); transform: none; }
+  .ui-link { color: var(--own-key); }
+  .ui-tabs { gap: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; }
+  .ui-tab { min-width: 0; min-height: 24px; margin-left: -1px; border: 0; border-radius: 0; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); }
+  .ui-tab:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
+  .ui-tab:last-child { border-radius: 0 6px 6px 0; }
+  .ui-tab.ui-on { position: relative; background: var(--blue-gel) var(--blue-mid); box-shadow: var(--blue-shade); color: var(--blue-words); }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible { outline: 0; box-shadow: var(--glow); }
+  .ui-field { box-sizing: border-box; height: 24px; min-height: 24px; padding: 0 7px; border: 0; border-radius: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12.5px/20px var(--k-font); }
+  .ui-field:focus { outline: 0; box-shadow: var(--well), var(--glow); }
+  .ui-switch { position: relative; flex: none; width: 16px; height: 16px; min-height: 0; margin: 0 4px; padding: 0; border: 0; border-radius: 3px; background: var(--gel); box-shadow: var(--gel-shade); }
+  .ui-switch::before { content: ""; position: absolute; inset: -4px; }
+  .ui-switch::after { content: ""; position: absolute; left: 3px; top: -2px; width: 14px; height: 15px; border-radius: 0; background: light-dark(#0b0c0e, var(--blue-words)); box-shadow: none; opacity: 0; transform: none; transition: none; clip-path: path("M0 7.500 2.200 6 5 9.800Q8 3.500 12.500 0L13.500 1Q8.500 6.500 5.500 14Z"); }
+  .ui-switch.ui-on { background: var(--blue-gel); box-shadow: var(--blue-shade); }
+  .ui-switch.ui-on:hover { filter: brightness(1.05) saturate(1.5); }
+  .ui-switch.ui-on::after { opacity: 1; }
+  .ui-switch:focus-visible { outline: 0; box-shadow: var(--glow); }
+  .ui-list { border: 0; border-radius: 0; background: var(--list); box-shadow: inset 0 0 0 1px var(--edge); }
+  .ui-row { border-radius: 0; }
+  .ui-card { border-radius: 0; }
+  .ui-note { opacity: 1; color: var(--k-muted); }
+  .ui-foot { border: 0; background: none; box-shadow: inset 0 1px var(--groove), inset 0 2px var(--rim); }
+}

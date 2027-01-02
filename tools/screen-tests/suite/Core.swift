@@ -9,6 +9,8 @@ final class Runner {
   var m: NSRunningApplication!
   var marginWindow: Win!
   var marginSpace: UInt64 = 0
+  var admittedWindows: [String: Int] = [:]
+  var switchCopies: [Int: (app: NSRunningApplication, item: String, window: Int, space: UInt64?)] = [:]
   var startedInFullScreenOfAnother = false
   func copyApp(_ n: Int) -> NSRunningApplication? { app(copy(n).id) }
   func gotKey(_ n: Int, _ code: UInt16, after before: Int) -> Bool { spin(1.5) { copySaid(n, "EVENT keyDown code \(code) ") > before } }
@@ -35,6 +37,7 @@ final class Runner {
     if let wantFront { sh("/usr/bin/defaults", ["write", marginId, "MarginFront", wantFront]) } else { sh("/usr/bin/defaults", ["delete", marginId, "MarginFront"]) }
     if members { sh("/usr/bin/defaults", ["write", marginId, "MarginTiles", "-bool", "NO"]) } else { sh("/usr/bin/defaults", ["delete", marginId, "MarginTiles"]) }
     gate("opening Margin")
+    let idle = userIdle(), opening = Date()
     sh("/usr/bin/open", [built])
     // (The one just opened: the build's, not one that ran before.)
     func opened() -> NSRunningApplication? { allMargins().filter { !runningBefore.contains($0.processIdentifier) && $0.bundleURL?.standardizedFileURL.path == URL(fileURLWithPath: built).standardizedFileURL.path }.max { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) } }
@@ -42,14 +45,25 @@ final class Runner {
     self.m = m
     let cameFront = bringMarginFront(m, built)
     log("Margin in front: \(cameFront); it said it brought itself forward \(said("brought forward").count) time(s)")
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == m.processIdentifier else { restore("Margin couldn't be brought to the front (the suite, not Margin)"); exit(8) }
+    // (Read for up to 3 s: a leftover full-screen Space Margin leaves by the Dock's own change at launch takes the front for a moment.)
+    guard spin(3, { NSWorkspace.shared.frontmostApplication?.processIdentifier == m.processIdentifier }) else { restore("Margin couldn't be brought to the front (the suite, not Margin)"); exit(8) }
     var f = front()
     let from = Date()
     spin(40) { f = front(); return word(f, "full screen") == "true" }
     step("L Margin's window in full screen, opened from \(startedInFullScreenOfAnother ? "another app's full-screen Space" : "a Desktop")", word(f, "full screen") == "true",
          "full screen \(word(f, "full screen") ?? "?") after \(String(format: "%.1f", Date().timeIntervalSince(from))) s; Margin waited \(said("full screen not asked yet").count) time(s) before asking, was refused \(said("macOS didn't take it to full screen").count) time(s), asked again \(said("asked again (").count) time(s); in front \(cameFront)")
+    // The launch and several log reads above take seconds. If the person
+    // switched away meanwhile, stop before touching their newly active Space.
+    // (Margin leaves a leftover Space with a swipe of its own as it opens.)
+    marginPosted(since: opening, idle: idle)
+    gate("checking Margin's full-screen window")
     f = front()
-    guard word(f, "full screen") == "true", let mw = win(baseN) ?? big(m.processIdentifier) else { restore("Margin's window didn't go full screen (\(f?.suffix(160) ?? "no answer from its dev hook"))"); exit(8) }
+    gate("reading Margin's window on screen")
+    guard word(f, "full screen") == "true", let mw = win(baseN) ?? big(m.processIdentifier) else {
+      log("   DIAG \(diag(m.processIdentifier, baseN))")
+      restore("Margin's full-screen window unavailable (\(f?.suffix(160) ?? "no answer from its dev hook"))")
+      exit(8)
+    }
     marginWindow = mw
     marginSpace = spacesOf(mw.n).first ?? active(cid)
     log("Margin's window \(mw.n) \(rect(mw.r)) layer \(mw.layer), its panel \(panelN.map(String.init) ?? "?") \(win(panelN).map { "\(rect($0.r)) layer \($0.layer)" } ?? "not on screen"); page \(word(f, "page") ?? "?"), mechanism \(word(f, "mechanism") ?? "?"); its Space \(marginSpace)")
@@ -572,12 +586,17 @@ final class Runner {
     let last = match(f, #", last (\S+)"#)?.first ?? "?"
     guard last == "app:\(copy(n).id)" else { return skip("R Margin opened again with its last item", "the item Margin would show by itself isn't Chameleon \(n) (its dev hook says: last \(last)): Margin not opened again, nothing of the person's shown") }
     let oldPid = m.processIdentifier
-    m.terminate()
-    guard spin(25, { m.isTerminated }) else { restore("Margin didn't quit for the relaunch"); exit(10) }
+    guard quitMarginAndWait(m) else { restore("Margin didn't quit for the relaunch"); exit(10) }
     guard spin(10, { kill(oldPid, 0) != 0 && app(marginId) == nil }) else { restore("the Margin that quit was still there 10 s later"); exit(10) }
     spin(2)
     spin(6) { copies.allSatisfy { app($0.id) == nil } } // (Margin's quit quits the apps it started)
     guard copyApp(n) == nil else { restore("Chameleon \(n) was still running after Margin's quit"); exit(10) }
+    let left = fullScreenSpaces().subtracting(startFullScreen)
+    guard left.isEmpty else {
+      step("the first quit released its full-screen Spaces", false, "new Spaces \(left.sorted())")
+      restore("a new Space remained before relaunch")
+      exit(7)
+    }
     let lastBefore = said("the item it showed last (").count, emptyBefore = said(": page empty").count, launcherBefore = said("its launcher in the page area again").count
     let loadingBefore = said(": page loading").count, shownBefore = said(": page shown").count
     sh("/usr/bin/defaults", ["delete", marginId, "MarginResumeLast"]) // (on, as Margin ships; MarginPrepareBrowser stays NO)
@@ -591,7 +610,10 @@ final class Runner {
     spin(20) { f2 = front(); return word(f2, "full screen") == "true" && word(f2, "page") == "shown" }
     spin(1.0)
     let pane = copyApp(n)
-    let space2 = (win(baseN) ?? big(m2.processIdentifier)).flatMap { spacesOf($0.n).first } ?? 0
+    // The visible window can be the panel in the guest's Space. The hidden
+    // base must still be the new Margin process's own window.
+    let base = windowsOf(m2.processIdentifier).first { $0.n == baseN }
+    let space2 = base?.spaces.count == 1 ? base?.spaces.first ?? 0 : 0
     let placed = pane.flatMap { placedWindow($0.processIdentifier) }
     let over = pane.flatMap { above(m2.processIdentifier, $0.processIdentifier) }
     step("R Margin opened again: the item it showed last (Chameleon \(n)) shown again by itself, the page card loading from the start and never the launcher, then shown; on screen in Margin's Space only, under Margin's window; Margin in full screen",

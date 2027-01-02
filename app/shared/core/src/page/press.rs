@@ -74,7 +74,7 @@ pub enum PressRoute {
 
 impl Page {
     /// Where a press at `at` goes (top left, the window server's coordinates): only in the page area (`page`, on the
-    /// screen; None: none), never on what the page draws over it (`on_hits`: a split's divider, a folded pane's card),
+    /// screen; None: none) or on a card reaching over it, never on what the page draws over it (`on_hits`: a split's divider, a folded pane's card),
     /// while the page card is shown, no field of Margin's has the keys and the window is where the person is (`here`:
     /// visible on the current Space). Several visible: a card open catches a press outside its content (`card`, its
     /// hole), else the tap's or its host's; one: its host's.
@@ -90,7 +90,7 @@ impl Page {
             && self.state == PageState::Shown
             && !self.field_keys
             && here
-            && page.is_some_and(|p| Cg::contains(&p, at));
+            && page.is_some_and(|p| Cg::contains(&p, at) || card.is_some_and(|c| Cg::contains(&c, at)));
         if !open {
             return PressRoute::None;
         }
@@ -103,10 +103,11 @@ impl Page {
         if self.hosted.is_some() { PressRoute::Host } else { PressRoute::None }
     }
 
-    /// Whether a press at `at` tells the page it was outside what has the keys (a field of Margin's wants them, and
-    /// the press is off the window's content or on Margin's own UI): `pressOutside`.
+    /// Whether a press at `at` tells the page it was outside what has the keys (a field of Margin's wants them) or lies
+    /// over the page (a sidebar out over it, which goes with it), and the press is off the window's content or on what
+    /// it hosts: `pressOutside`.
     pub fn press_outside(&self, at: Point, in_content: bool) -> bool {
-        self.field_keys && (!in_content || self.pointer.gets(at))
+        (self.field_keys || self.pointer.follows()) && (!in_content || self.pointer.gets(at))
     }
 
     /// A field of Margin's wants the keys, or let go (the page's `focus`: a field focused, a menu or prompt open).
@@ -182,11 +183,17 @@ mod tests {
             PressRoute::TapOrHost,
             "on the card"
         );
+        let over_the_toolbar = Some(Rect::new(400.0, 2.0, 600.0, 700.0));
+        assert_eq!(page.press_route(p(500.0, 4.0), false, Some(PAGE), over_the_toolbar, true), PressRoute::TapOrHost);
+        assert_eq!(page.press_route(p(300.0, 4.0), false, Some(PAGE), over_the_toolbar, true), PressRoute::None);
         page.set_field_keys(true);
         assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::None, "a field has the keys");
         assert!(page.press_outside(p(-5.0, 10.0), false), "off the content, a field with the keys");
         page.set_field_keys(false);
         assert!(!page.press_outside(p(-5.0, 10.0), false), "no field: never");
+        page.pointer.set_want(crate::passthrough::Want::ALL);
+        assert!(page.press_outside(p(-5.0, 10.0), false), "a sidebar out over the page, no field: it goes with it");
+        assert!(!page.press_outside(p(120.0, 400.0), true), "on the sidebar itself: not");
         page.state = PageState::Loading;
         assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::None, "the page card not shown");
     }

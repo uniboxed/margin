@@ -1,0 +1,6 @@
+/* A theme being tried: the browser's bar of news, white with a golden line round it. */
+@layer margin-try-bar {
+  .ui-window { padding: 7px 7px 7px 13px; border: 1px solid light-dark(#d6a72a, #8d7425); border-radius: 2px; background: linear-gradient(light-dark(#fff, #35404a), light-dark(#f3f6fa, #262f38) 50%, light-dark(#e6ecf4, #1f2830)); box-shadow: 0 0 0 1px light-dark(rgb(255 226 140 / 85%), rgb(214 167 42 / 22%)), 0 4px 14px rgb(0 0 0 / 36%); color: var(--k-fg); font: 13px/1.35 var(--k-font); }
+  .ui-title { color: var(--k-fg); font: 13px/1.35 var(--k-font); }
+  .ui-button { height: 26px; }
+}

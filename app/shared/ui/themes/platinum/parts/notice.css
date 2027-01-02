@@ -1,0 +1,15 @@
+/* A note at the page's corner, away from the sidebar. */
+.platinum .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); box-sizing: border-box; width: min(350px, 100vw - 24px); pointer-events: auto; }
+/* (Said again as strongly as the shape's own rule for a strip on the page, looks/across.css, which doesn't know of Margin's toolbar.) */
+.arcadia.platinum.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .notice { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); }
+.arcadia.platinum[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+.arcadia.platinum[m-sidebar-fixed] .notice { top: 72px; right: 12px; left: auto; width: calc(100vw - 24px); }
+.platinum .notice .pt-pal-body { display: grid; grid-template-columns: 17px 1fr; gap: 10px 11px; padding: 11px 11px 9px 13px; background: var(--o-note); color: var(--o-note-ink); }
+.platinum .note-mark { width: 17px; height: 15px; }
+.platinum .notice .text { align-self: center; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; font: 12px/16px var(--k-font); }
+.platinum .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 10px; }
+.platinum :is(.notice-actions, .prompt-actions) > button { color: var(--o-ink); }
+/* The ring is on what Return does: the main one. */
+.platinum .notice-actions > .primary { margin: 3px; }
+.platinum .notice-actions > .primary::before, .platinum .prompt-actions > button:focus::before { content: ""; position: absolute; z-index: -1; inset: -4px; border: 1px solid var(--o-line); border-radius: 7px; box-shadow: inset 1px 1px var(--o-face), inset -1px -1px var(--o-lo3), inset 2px 2px light-dark(#aaaaaa, #9a9aa4), inset -2px -2px light-dark(#aaaaaa, #62626b); pointer-events: none; }

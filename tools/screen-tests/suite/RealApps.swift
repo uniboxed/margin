@@ -1,5 +1,5 @@
-// The opt-in part with the person's own apps (`--real-apps`, Tirth's OK of 2026-11-17: "yes you can test any apps you
-// want"). On top of every safety rule of the Chameleon parts:
+// The opt-in part with the person's own apps (`--real-apps`, 2026-11-17). On top of every safety rule of the Chameleon
+// parts:
 // - only the apps listed here (skipped if not installed);
 // - before: each one's state recorded (running or not, its pid, its windows' numbers, bounds and Spaces, its saved
 //   window state: its defaults' keys with a window frame, full screen or restoration in their names), and Margin's
@@ -12,7 +12,7 @@
 //   couldn't be put back said; apps that weren't running quit politely (never forced); apps that were left running.
 import AppKit
 
-struct RealApp { let name: String; let bundle: String; let framedOnly: Bool } // framedOnly: can't fill the page (a fixed size)
+struct RealApp: Equatable { let name: String; let bundle: String; let framedOnly: Bool } // framedOnly: can't fill the page (a fixed size)
 // The list, in the order they're hosted (easy to change: one line each).
 let realApps: [RealApp] = [
   RealApp(name: "Maps", bundle: "com.apple.Maps", framedOnly: false),
@@ -27,10 +27,13 @@ let realApps: [RealApp] = [
   // windows it closed listed: 2026-12-07. Framed: its ratio never fills the page area.)
   RealApp(name: "FaceTime", bundle: "com.apple.FaceTime", framedOnly: true),
 ]
+let calculatorApp = RealApp(name: "Calculator", bundle: "com.apple.calculator", framedOnly: true)
+let phoneApp = RealApp(name: "Phone", bundle: "com.apple.mobilephone", framedOnly: true)
+let hostsMachine = RealApp(name: "HostsMachine", bundle: "local.hostsmachine.app", framedOnly: true)
 func isInstalled(_ bundle: String) -> Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil }
 // Safari only while it already runs (the person's session, its own windows left as they are: Margin asks its own
 // extension for a new window there). Not running, a launch of it restores the person's windows (and a full-screen one
-// into a Space of its own: 2026-11-17 23:28, a web push launched it so): never by a test (Tirth, 2026-11-18).
+// into a Space of its own: 2026-11-17 23:28, a web push launched it so): never by a test (2026-11-18).
 func installedRealApps() -> [RealApp] { realApps.filter { isInstalled($0.bundle) && ($0.bundle != "com.apple.Safari" || app($0.bundle) != nil) } }
 
 struct RealAppRecord: Codable {
@@ -74,15 +77,15 @@ func libraryItems(_ bundle: String) -> Int {
   }
   return count
 }
-func record(_ a: RealApp) -> RealAppRecord {
+func record(_ a: RealApp, readPreferences: Bool) -> RealAppRecord {
   let running = app(a.bundle)
-  let prefs = stateKeys(a.bundle).flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }
+  let prefs = (readPreferences ? stateKeys(a.bundle) : nil).flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }
   return RealAppRecord(name: a.name, bundle: a.bundle, wasRunning: running != nil, pid: running?.processIdentifier, policy: running.map { $0.activationPolicy.rawValue },
                        windows: running.map { windowsOf($0.processIdentifier) } ?? [], prefs: prefs, libraryItems: libraryItems(a.bundle))
 }
 func describe(_ r: RealAppRecord) -> String {
   let keys = r.prefs.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
-  return "\(r.name) (\(r.bundle)): \(r.wasRunning ? "running, pid \(r.pid ?? 0), \(r.windows.filter { $0.layer == 0 }.count) window(s) of layer 0" : "not running"); saved-state keys \(keys.map { "\($0.count)" } ?? "UNREADABLE"); Margin library items \(r.libraryItems)"
+  return "\(r.name) (\(r.bundle)): \(r.wasRunning ? "running, pid \(r.pid ?? 0), \(r.windows.filter { $0.layer == 0 }.count) window(s) of layer 0" : "not running"); saved-state keys \(keys.map { "\($0.count)" } ?? (before.part == "real-native" ? "not requested" : "UNREADABLE")); Margin library items \(r.libraryItems)"
 }
 
 // A value written back with `defaults write`: its own type flag where there is one, else its XML form.

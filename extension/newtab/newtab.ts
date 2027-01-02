@@ -1,17 +1,16 @@
-// Margin's new-tab page (the browser's new-tab override). It never draws anything of Margin's (2026-11-27, Tirth: with
+// Margin's new-tab page (the browser's new-tab override). It never draws anything of Margin's (2026-11-27: with
 // Margin.app not running, or in a window that isn't Margin's, the browser is as it is without Margin; and Margin needs
-// no page of its own for a new tab: Arc's palette over the page).
+// no page of its own for a new tab: the palette comes over the page).
 // - A window Margin.app draws (linked, `drawn` not false): a fresh new tab (Safari's ⌘T, its + button, File › New Tab)
 //   is the background's to hand off (handlers.ts newTabHandOff): back to the tab the person was on, Margin's palette
 //   over it, this tab closed; else the app's palette over this page. The page draws nothing.
 // - Otherwise (Margin.app not linked, or a window it doesn't draw: the person's own): a fresh new tab goes to the
-//   browser's own new tab (shared/own-new-tab.ts: Safari's start page, Chrome's new tab; Edge, none: left blank). Once a
+//   browser's own new tab (its engine's `ownNewTab`: Safari's start page, Chrome's new tab; Edge and Brave, none: left blank). Once a
 //   tab: what it goes to isn't this page, and this page loaded again in that tab isn't `fresh` (its history).
 // - Anything else (Back to it, a reload, a tab already on it as the app quits, `#launcher`, `#settings`, a page from a
 //   copy that's gone): blank, titled as any new tab. Never sent anywhere then (Back would come straight back here).
 // A window Margin.app asked for (`?mark=`, Windows): its title carries the mark until the app shows an item there.
 import { capabilities } from '../shared/capabilities.ts';
-import { ownNewTabUrl } from '../shared/own-new-tab.ts';
 import { APP_LINK_KEY, drawsWindow } from '../shared/app-link.ts';
 import type { MessageType, Request, Result } from '../../types/margin';
 
@@ -50,10 +49,11 @@ if (fresh) void send('newTabPage');
 
 const self = await Promise.resolve(api.tabs.getCurrent()).catch(() => null);
 const appLink = (await Promise.resolve(api.storage.local.get(APP_LINK_KEY)).catch(() => null))?.[APP_LINK_KEY];
-// Margin.app takes it: it draws over this window (the background hands the new tab to its palette).
-const taken = drawsWindow(appLink, self?.windowId ?? null);
+// Margin.app takes it: it draws over this window (the background hands the new tab to its palette). Never a private window's:
+// the app isn't told of those (background/private-gate.ts), so nothing kept says it doesn't draw there.
+const taken = self?.incognito !== true && drawsWindow(appLink, self?.windowId ?? null);
 if (fresh && !taken && self?.id != null) {
-  const ownNewTab = ownNewTabUrl(capabilities?.name, navigator.userAgent);
+  const ownNewTab = capabilities.ownNewTab();
   const handed = ownNewTab != null && await Promise.resolve(api.tabs.update(self.id, { url: ownNewTab })).then(() => true, (err) => {
     console.info('[margin] new tab: the browser\'s own new tab refused:', String(err?.message ?? err));
     return false;

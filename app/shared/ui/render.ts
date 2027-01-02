@@ -30,6 +30,8 @@
 // ui/theme-loader.ts, and driven by ui/runtime.ts.
 import { GUARDED_PARTS, GUARDED_SLOTS, TEXT_ATTRS, checkCssValue, checkIconUrl, guardText, parseInterpolation } from './sanitize.ts';
 import type { CleanNode } from './sanitize.ts';
+import { cssIn, type Scheme } from './scheme-css.ts';
+import { WINDOW_BUTTONS_CSS, plainWindowButtons } from './window-buttons.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -39,15 +41,35 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  *  drawn over its whole window, cut at its own card only) cleared from the card in between, as its other parts are: the
  *  clip path each is given, in its own box. Nothing at rest. */
 export const CARD_CUT_CSS = '[m-card-moving]::before{clip-path:var(--m-card-cut-before,none)!important}[m-card-moving]::after{clip-path:var(--m-card-cut-after,none)!important}';
+export const HINT_STYLE = `
+:where(m-tool-hint){position:fixed;z-index:2147483632;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(260px,100vw - 10px);max-height:calc(100vh - 10px);overflow:hidden;overflow-wrap:anywhere;white-space:normal;padding:5px 9px;border-radius:7px;font:12px system-ui;text-align:center;background:Canvas;color:CanvasText;box-shadow:0 2px 10px #0003,0 0 0 1px #8885}
+:where(m-tool-hint kbd){margin-left:6px;font:inherit;opacity:.8}
+`;
+const CONTROL = '[m-instant-highlights] :is(button,a,input,select,textarea,summary,' +
+  '[role=button],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=switch],[role=treeitem],[data-highlight])';
+const AWAY = ':is([data-sidebar="hidden"],.library-open:not([m-library-swipe])) .margin-sidebar', MOVES = ':is([data-media-id],.busy) *,.receiving';
 const BASE_CSS = `
 ${CARD_CUT_CSS}
+/* Apply on both entry and exit. The first layer lets this user preference
+   win over a theme's important transitions, including transition: all.
+   Descendant artwork, keyframes and the popup itself keep their motion. */
+@layer margin-input {
+  ${CONTROL},${CONTROL}::before,${CONTROL}::after {
+    transition:none!important
+  }
+}
 :where([m-sidebar-side="left"]){--m-toward-page:1;--m-toward-sidebar:-1}
 :where([m-sidebar-side="right"]){--m-toward-page:-1;--m-toward-sidebar:1}
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
+${HINT_STYLE}
 /* The outer card keeps the theme's border. Its content box, also a split's flex box, starts below the bar. */
-[m-page-toolbar] m-page{padding-top:40px!important}
-[m-page-toolbar] m-page>m-chrome:not([m-backdrop]){top:40px}
-[m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.margin-sidebar .top .nav,.margin-sidebar .keep-open,.sidebar .toolbar){display:none!important}
+[m-page-toolbar]{--m-bar-height:40px}
+[m-page-toolbar=compact]{--m-bar-height:32px}
+[m-page-toolbar] m-page{padding-top:var(--m-bar-height)!important}
+/* These theme slots are siblings of the card. The default loader is already measured inside its content box. */
+[m-page-toolbar] :is(m-launcher,m-page-loader:not([m-default])){margin-top:var(--m-bar-height)!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
+[m-page-toolbar] m-page>m-chrome{top:var(--m-bar-height)}
+[m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.margin-sidebar .top .nav,.sidebar .toolbar .nav){display:none!important}
 m-page-toolbar,m-site-tools,m-site-panel,m-site-row{display:flex;align-items:center;box-sizing:border-box;min-width:0;pointer-events:auto}
 m-site-row{position:relative;flex:none}
 m-site-row>:first-child{width:100%;min-width:0}
@@ -55,39 +77,91 @@ m-site-row:has(m-site-tools)>:first-child{padding-right:38px!important}
 m-site-row:has(m-site-tools>button:nth-child(2))>:first-child{padding-right:66px!important}
 m-site-row:has(m-site-tools>button:nth-child(3))>:first-child{padding-right:94px!important}
 m-site-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
-.m3 m-site-tools{margin-top:-6px}
 [m-site-tools] .address-bar .address-tool.inert{display:none!important}
 [m-site-tools] .address-bar .address-tools{right:34px}
 [m-site-tools] .address-bar .address{padding-right:38px}
-[m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .address-tools{display:none!important}
-[m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .address{padding-right:94px}
+[m-site-tools]:not(.arcadia) .address-bar:has(m-site-tools>button:nth-child(2)) .address-tools{display:none!important}
+[m-site-tools]:not(.arcadia) .address-bar:has(m-site-tools>button:nth-child(2)) .address{padding-right:94px}
 m-page-toolbar,m-site-panel{color-scheme:light dark;--tool-bg:var(--m-toolbar-background,Canvas);--tool-fg:var(--m-toolbar-color,CanvasText);background:var(--tool-bg);color:var(--tool-fg);font:13px/1.3 system-ui,sans-serif}
-m-page-toolbar{position:absolute;inset:0 0 auto;height:40px;gap:2px;padding:4px 7px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);container-type:inline-size}
+m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(--m-bar-height));gap:2px;padding:2px 7px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);container-type:inline-size}
+m-page[m-resize-clipped]>m-page-toolbar{inset:var(--m-resize-bar);transition:none}
+/* A split's panes' own toolbars (behaviors/toolbar.ts): each over its pane's column, under the panes (the focused one's
+   ring and its mask drawn round its bar and page as one card), Margin's strip over Safari's toolbar under it; over a
+   stacked pane's band, above the band itself whichever comes first (the split draws its dividers again after the bar
+   at times: the real Mac 2026-12-19, the band's ground over the bar), its title and grip gone, the pointer through it
+   to the divider but on a button. */
+m-page>m-page-toolbar[m-in-pane]{z-index:0;bottom:auto}
+m-page>m-page-toolbar[m-pane-unplaced]{visibility:hidden!important}
+m-page>m-page-toolbar[m-in-pane=band]{pointer-events:none;z-index:1}
+m-page>m-page-toolbar[m-in-pane=band] button{pointer-events:auto}
+m-pane[m-tools]::before,m-pane[m-tools]::after{top:calc(-1 * var(--m-tools-above,0px))!important}
+/* A pane with its bar is one card with it: drawn above its bar (its ring and corner masks over the bar too, a stacked
+   pane's as a top one's), its theme's edge, ring and shadow taken off its own box and drawn round bar and page by its
+   card (m-pane-card, the pane's own box-shadow and radius: no shadow cast over the bar, none missing beside it). */
+m-pane[m-tools]{z-index:2}
+m-pane[m-tools-card]{box-shadow:none!important}
+m-page>m-pane-card{position:absolute;z-index:1;display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
+m-page[m-moving]>m-pane-card{visibility:hidden!important}
+m-pane[m-tools]>m-chrome>m-chrome-bar{visibility:hidden!important}
+m-divider[m-tools-over]::before,m-divider[m-tools-over]::after,m-divider[m-tools-over]>m-band-title{visibility:hidden!important}
+[m-card-moving] m-page>m-page-toolbar{inset:var(--m-tools-inset,0 0 auto);border-radius:var(--m-tools-radius,inherit);border-bottom-left-radius:0;border-bottom-right-radius:0;clip-path:inset(var(--m-tools-cut,0px) 0 0);background-color:var(--m-tools-bg,var(--tool-bg));color:var(--m-tools-fg,var(--tool-fg));transition:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:9px;width:28px;height:28px;padding:0;border:0;border-radius:var(--m-toolbar-radius,7px);background:none;color:inherit;font:inherit;cursor:default;min-width:0}
-:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
-:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:active{background:color-mix(in srgb,currentColor 18%,transparent)}
+:is(m-page-toolbar,m-site-tools,m-site-panel) [hidden]{display:none!important}
+:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:is(:hover,[aria-expanded=true]){background:color-mix(in srgb,currentColor 10%,transparent)}
+:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:is(:active,[aria-busy=true]){background:color-mix(in srgb,currentColor 18%,transparent)}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 :is(m-page-toolbar,m-site-tools,m-site-panel) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+:is(m-page-toolbar,m-site-tools,m-site-panel) m-ext-icon{flex:none;display:grid;place-items:center;width:16px;height:16px;background:center/contain no-repeat;mask:center/contain no-repeat;font-weight:600;pointer-events:none}
+button[m-nowhere]{opacity:.38;pointer-events:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) span,m-site-panel strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 m-page-toolbar .m-tool-url{flex:1;justify-content:flex-start;padding:0 10px;background:color-mix(in srgb,currentColor 6%,transparent)}
 m-page-toolbar[m-developer] .m-tool-url{font:12px ui-monospace,monospace;box-shadow:inset 0 -2px var(--accent,#4384ee)}
-m-page-toolbar[m-developer] [data-tool="controls"],m-site-panel button[aria-pressed=true]{color:var(--accent,#4384ee)}
+m-page-toolbar[m-developer] [data-tool="controls"],m-site-panel button[aria-pressed=true]{color:var(--accent,color-mix(in srgb,#4384ee 70%,var(--tool-fg)))}
 m-site-panel{position:fixed;z-index:2147483630;width:min(272px,100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;flex-direction:column;align-items:stretch;padding:6px;border-radius:12px;box-shadow:0 0 0 1px color-mix(in srgb,currentColor 14%,transparent),0 8px 32px #0003}
+/* (A title bar for a theme that draws one: ui/own-layout.ts ownBar.) */
+m-site-panel>.own-bar{display:none}
+m-site-panel hr{height:1px;flex:none;margin:4px 7px;border:none;background:color-mix(in srgb,currentColor 13%,transparent)}
 m-site-panel strong,m-site-panel small{display:block;padding:7px 9px;opacity:.75;font-size:12px}
 m-site-panel button{width:100%;height:32px;justify-content:flex-start;padding:0 9px;text-align:left}
 m-site-panel button:disabled{opacity:.55}
 m-site-panel>button[aria-pressed=true]::after{content:'✓';margin-left:auto}
 m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
-m-site-panel button[data-tool="pin"]{width:32px}
+m-site-panel button[data-tool="pin"]{justify-content:center;width:32px;padding:0}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
-.pixel m-page-toolbar,.pixel m-site-panel{--m-toolbar-background:var(--panel);--m-toolbar-color:var(--panel-ink);--m-toolbar-radius:0;font-family:monospace}
-.nb m-page-toolbar,.nb m-site-panel{--m-toolbar-background:var(--field);--m-toolbar-color:var(--ink);--m-toolbar-radius:4px;border-bottom:2px solid currentColor}
-.m3 m-page-toolbar,.m3 m-site-panel{--m-toolbar-background:var(--sc-highest);--m-toolbar-color:var(--on-surface);--m-toolbar-radius:16px}
-.arcadia m-page-toolbar,.arcadia m-site-panel{--m-toolbar-background:var(--panel);--m-toolbar-color:var(--ink)}
-.lg m-page-toolbar,.lg m-site-panel{--m-toolbar-radius:14px}
-@container (max-width:600px){m-page-toolbar button:not([data-tool],.m-tool-url){display:none}}
-@container (max-width:450px){m-page-toolbar :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
+/* (These looks give the pin on a card a ground of their own, which the hover above is under. Darker by its filter, with its mark as clear.) */
+.arcadia:is(.airbnb,.fluent,.linear,.luna,.material,.shadcn,.ubuntu) m-site-panel .site-tiles [data-tool="pin"]:enabled:hover{filter:brightness(.87) contrast(1.15)}
+/* The compact bar (docs/SIDEBAR.md "The page toolbar"): the address in the middle of the bar, not between its buttons,
+   moved only as far as they make it (each side takes the same room, never less than its buttons and a gap); Copy URL
+   hangs off the address's left, so it's the address that's centred. */
+[m-page-toolbar=compact] m-page-toolbar{gap:0;padding:1px 0 0}
+[m-page-toolbar=compact] m-page-toolbar>div{display:flex;align-items:center;min-width:max-content;gap:0;flex:1 1 0}
+[m-page-toolbar=compact] m-page-toolbar>div:last-child{justify-content:flex-end;gap:4px;padding:0}
+[m-page-toolbar=compact] m-page-toolbar>div:first-child::before{content:'';flex:none;width:2.5px}
+[m-page-toolbar=compact] m-page-toolbar>div:first-child::after{content:'';flex:none;width:34px}
+[m-page-toolbar=compact] m-page-toolbar>div:last-child::before{content:'';flex:none;width:10px}
+[m-page-toolbar=compact] m-page-toolbar>div:last-child::after{content:'';flex:none;width:1px}
+[m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:0 1 auto;min-width:0;margin-left:-20px}
+[m-page-toolbar=compact] m-page-toolbar>div:nth-child(2):not(:has([data-tool="copy"])){margin-left:0}
+[m-page-toolbar=compact] m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 7px}
+[m-page-toolbar=compact] m-page-toolbar .m-tool-url span:has(>bdi){direction:rtl}
+[m-page-toolbar=compact] m-page-toolbar [data-tool="panes"]+[data-tool="close"]{margin-left:-4px}
+@container (max-width:600px){
+  m-page-toolbar button:not([data-tool],.m-tool-url){display:none}
+}
+@container (max-width:375px){[m-page-toolbar=compact] m-page-toolbar :is([data-tool="reload"],[data-tool="extensions"]){display:none}}
+@container (max-width:308px){
+  [m-page-toolbar=compact] m-page-toolbar :is([data-tool="copy"],[data-tool="controls"]){display:none}
+  /* (No Copy URL to hang there, however far a theme has it: the address starts after Forward.) */
+  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0!important}
+  [m-page-toolbar=compact] m-page-toolbar>div:first-child::after{width:8px}
+}
+/* (A split's pane in a small window: its options and its close to the last, the options alone in a strip of one, Close Split
+   Pane among them; the address before Back and Forward, and only with room for a word of it.) */
+@container (max-width:250px){m-page>m-page-toolbar :is([data-tool="back"],[data-tool="forward"]){display:none!important}}
+@container (max-width:150px){m-page>m-page-toolbar .m-tool-url{display:none!important}}
+@container (max-width:84px){m-page>m-page-toolbar [data-tool="panes"]~[data-tool="close"]{display:none!important}}
+@container (max-width:450px){[m-page-toolbar=""] m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
 @container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
 m-spacer{display:block!important;box-sizing:content-box!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important;flex:none!important;background:none!important;visibility:hidden!important;pointer-events:none!important;overflow-anchor:none!important}
@@ -107,7 +181,29 @@ m-pane{position:relative}
 m-page[m-split]{isolation:isolate}
 m-pane{z-index:1}
 m-divider::before,m-divider::after,m-divider>m-band-title{z-index:2}
+/* (The gap goes on up between two panes' own bars, under their cards' shadows: it was open there, a pale strip.) */
+[m-page-toolbar] m-page[m-split] m-divider[m-axis="row"]::before{content:"";position:absolute;inset:calc(-1 * var(--m-bar-height)) 0 100%;z-index:0;background:inherit;pointer-events:none}
 m-pane::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:0 0 0 100vmax var(--m-pane-ground,transparent);clip-path:var(--m-pane-clip,inset(0));pointer-events:none}
+/* Live native openings supply the gap. Move only the paint, leaving the
+   divider target, flex sizes and toolbar bands in the measurement tree. */
+m-page[m-live-panes] m-divider{background:none!important}
+m-page[m-live-panes] m-divider>m-band-title,m-page[m-live-panes] m-divider::before,m-page[m-live-panes] m-divider::after{translate:var(--m-live-grip,0px 0px)!important}
+/* A drag keeps the hosted edges in place. Outline only the two changing
+   branches. The label belongs to the captured divider and takes no input. */
+m-page[m-live-panes] m-pane:not([m-tools]){box-shadow:none!important}
+m-page[m-live-panes="ready"]>[m-tools-for]{translate:var(--m-live-move)!important;width:var(--m-live-width)!important}
+m-page[m-live-panes="ready"]>m-pane-card{height:var(--m-live-height)!important}
+m-page[m-live-panes] m-pane::before,m-page[m-live-panes] m-pane::after{inset:var(--m-live-edge,0)!important}
+m-page[m-live-panes] m-pane[m-tools]::before,m-page[m-live-panes] m-pane[m-tools]::after{margin-top:calc(-1 * var(--m-tools-above,0px))!important}
+m-page[m-live-panes] m-pane::after{content:""!important;position:absolute;z-index:1;border-radius:inherit;pointer-events:none;box-shadow:var(--m-live-ring,none)!important}
+m-page[m-live-panes="waiting"] :is(m-pane,m-divider)::before,m-page[m-live-panes="waiting"] :is(m-pane,m-divider)::after{visibility:hidden!important}
+/* While a space's background shows (its layer under everything, cut at Margin.app's holes), the gaps between panes and
+   their inner corners are that background (its colour, grain and picture), never a flat colour over it: no divider
+   colour, no ground in the masks, the layer rounding each pane's window's hole itself (ui/background.ts roundAtPanes).
+   Not while the theme's own ground comes in over the layer, a slide to a space with none (its m-space-blend-appearance
+   without m-space-blend-background): the gaps take that ground with the rest of the frame. */
+[m-background]:is(:not([m-space-blend-appearance]),[m-space-blend-background]) m-page[m-split] m-divider{background:none!important}
+[m-background]:is(:not([m-space-blend-appearance]),[m-space-blend-background]) m-page[m-split] m-pane{--m-pane-ground:transparent!important}
 m-pane>m-pane-loader{position:absolute;inset:0;border-radius:inherit;display:flex;background:Canvas;color:CanvasText;color-scheme:light dark;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;pointer-events:none;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 m-pane-loader>m-pane-spinner{display:block;flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 18%,transparent);border-top-color:color-mix(in srgb,currentColor 70%,transparent);animation:m-pane-spin .9s linear infinite}
 m-pane-loader>m-pane-label{display:block;max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.72}
@@ -117,38 +213,18 @@ m-pane-loader>img[m-pane-icon]:not([src]){display:none}
 @media (prefers-reduced-motion:reduce){m-pane-loader>m-pane-spinner{animation-duration:2.4s}}
 m-pane>m-pane-unopened{position:absolute;inset:0;z-index:1;display:flex;background:Canvas;color:CanvasText;color-scheme:light dark;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:hidden;pointer-events:auto!important;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 m-pane-unopened>m-pane-label{display:block;max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.72}
-m-pane-unopened>m-pane-retry{display:block;flex:none;padding:5px 14px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);cursor:default;outline:none}
+m-pane-unopened>m-pane-detail{display:block;max-width:min(300px,90%);margin-top:-6px;font-weight:400;text-align:center;text-wrap:balance;opacity:.72}
+m-pane-unopened>:empty{display:none}
+m-pane-unopened>m-pane-retry{display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;padding:5px 14px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);cursor:default;outline:none}
 m-pane-unopened>m-pane-retry:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
 m-pane-unopened>m-pane-retry:active{background:color-mix(in srgb,currentColor 22%,transparent)}
 m-pane-unopened>m-pane-retry:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 45%,transparent)}
 m-chrome{position:absolute;inset:0;z-index:3;pointer-events:none;color-scheme:light dark;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-m-chrome>*:not(m-chrome-backdrop){pointer-events:auto!important}
-m-chrome[m-backdrop]{z-index:40}
-m-chrome-backdrop{position:absolute;inset:0;pointer-events:none!important;background:Canvas}
-m-chrome-shield{position:absolute;background:transparent}
+m-chrome>*{pointer-events:auto!important}
 m-chrome-bar{position:absolute;left:0;right:0;top:0;z-index:2;height:calc(var(--m-chrome-bar,52px) - var(--m-chrome-edge,0px));display:flex;align-items:center;gap:8px;padding:0 16px;box-sizing:border-box;background:Canvas;color:CanvasText;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 m-chrome-title{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
 m-chrome-host{flex:none;white-space:nowrap;opacity:.6}
-m-chrome-host:empty,m-chrome-matches:empty{display:none}
-m-chrome-find{position:absolute;left:0;right:0;top:0;z-index:1;height:calc(var(--m-chrome-find,43px) - var(--m-chrome-edge,0px));display:flex;align-items:center;gap:6px;padding:0 10px;box-sizing:border-box;background:Canvas;color:CanvasText;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
-m-chrome-field{display:flex;align-items:center;flex:1;min-width:0;height:26px;padding:0 9px;box-sizing:border-box;border-radius:7px;background:color-mix(in srgb,currentColor 8%,transparent);overflow:hidden;white-space:pre;cursor:text}
-m-chrome-find>m-chrome-field{max-width:420px}
-m-chrome-caret{display:inline-block;flex:none;width:1.5px;height:15px;margin-left:1px;background:currentColor;animation:m-chrome-caret 1s steps(1) infinite}
-@keyframes m-chrome-caret{50%{opacity:0}}
-@media (prefers-reduced-motion:reduce){m-chrome-caret{animation:none}}
-m-chrome-matches{flex:none;white-space:nowrap;opacity:.6;font-variant-numeric:tabular-nums}
-m-chrome-button{display:block;flex:none;padding:5px 12px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);cursor:default}
-m-chrome-button:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
-m-chrome-button:active{background:color-mix(in srgb,currentColor 22%,transparent)}
-m-chrome-button[m-default]{background:AccentColor;color:AccentColorText}
-m-chrome-dialog{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;background:transparent}
-m-chrome-dialog[m-kind=leave]{background:rgba(0,0,0,.2)}
-m-chrome-card[m-at]{position:absolute;transform:translate(-50%,-50%);max-width:92%}
-m-chrome-card{display:flex;flex-direction:column;gap:10px;width:min(420px,86%);max-height:80%;padding:18px 20px 16px;box-sizing:border-box;border-radius:14px;background:Canvas;color:CanvasText;box-shadow:0 18px 50px rgba(0,0,0,.3)}
-m-chrome-from{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;opacity:.6}
-m-chrome-message{overflow:auto;white-space:pre-wrap;word-break:break-word;font-weight:400}
-m-chrome-card>m-chrome-field{flex:none;height:28px}
-m-chrome-buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:auto;padding-top:4px}
+m-chrome-host:empty{display:none}
 /* A pane's arrow (docs/FLEX-SPLIT.md step 1): on the edge its app is cut at, pointing out; pressed, the pane opens to
    fit its app, and its arrow points back. Over the app's window, Margin's to take the pointer. */
 m-pane>m-pane-open{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:44px;top:calc(50% - 22px);border-radius:11px;background:color-mix(in srgb,Canvas 86%,transparent);color:CanvasText;color-scheme:light dark;box-shadow:0 0 0 .5px color-mix(in srgb,CanvasText 22%,transparent),0 2px 8px rgb(0 0 0/.22);pointer-events:auto!important;cursor:pointer;opacity:.82;transition:opacity .12s ease-out,transform .12s ease-out}
@@ -168,14 +244,27 @@ m-pane-open[m-opened]::before{transform:rotate(calc(var(--m-turn) + 180deg))}
    the windows before (its dividers, the panes' shadows, rings and corner masks, the arrows); a pane's loader stays. */
 m-page[m-moving] m-divider,m-page[m-moving] m-pane::before,m-page[m-moving] m-pane::after,m-page[m-moving] m-pane-open{visibility:hidden!important}
 m-page[m-moving] m-pane{box-shadow:none!important}
+:where([m-row-stop]):focus-visible{outline:2px solid Highlight;outline-offset:-2px}
+/* Chromium lacks match-parent. The sidebar starts at the left even when a title reads right to left. */
+:where([dir="auto"]){text-align:left;text-align:match-parent}
 m-drop-zone{position:fixed;z-index:2147483600;display:block;box-sizing:border-box;pointer-events:none!important;border-radius:10px;background:rgb(10 132 255/.16);box-shadow:inset 0 0 0 2px rgb(10 132 255/.75);transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out}
 @media (prefers-reduced-motion:reduce){m-drop-zone{transition:none}}
 m-divider>m-band-title{position:absolute;left:12px;right:calc(50% + 34px);top:50%;transform:translateY(-50%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;opacity:.72;pointer-events:none;-webkit-user-select:none;user-select:none}
-m-window-controls,m-drag-region,m-palette,m-notice,m-menu,m-editor,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview,m-picker{display:block}
+m-window-controls,m-drag-region,m-palette,m-notice,m-menu,m-editor,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview,m-picker,m-folder-card{display:block}
+${WINDOW_BUTTONS_CSS}
+m-launcher .brief-page{height:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:clamp(22px,6vw,72px) clamp(16px,5vw,64px);overflow-wrap:anywhere}
+m-launcher .brief-page>*{max-width:680px;margin-inline:auto}
+m-launcher .brief-page header span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+m-launcher .brief-page h1{margin:5px 0 22px;font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.035em}
+m-launcher .brief-page .settings-form .setting-group{margin:26px 0 0}
+m-launcher .brief-page .settings-form .actions{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:10px 0}
+m-launcher .brief-page .settings-form .actions button{max-width:100%;padding:6px 12px;white-space:normal;overflow-wrap:anywhere;text-align:start;color:inherit}
+m-launcher .brief-page .settings-form .actions .help{flex:1 1 200px;margin:0;line-height:1.5}
+m-launcher .brief-page .settings-form>.help{font-size:15px;line-height:1.55;margin:10px 0}
 m-preview-page{display:block}
 m-preview[m-default]{position:fixed;left:var(--m-page-left,0px);top:var(--m-page-top,0px);right:var(--m-page-right,0px);bottom:var(--m-page-bottom,0px);z-index:2147483630;overflow:hidden;border-radius:var(--m-page-radius,0px);pointer-events:none;color-scheme:light dark;font:13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 m-preview[m-default]:is([m-loading],[m-quick-tab]){pointer-events:auto}
-m-preview[m-default]>[m-preview-card]{position:absolute;left:clamp(0px,8%,calc(50% - 210px));right:clamp(0px,8%,calc(50% - 210px));top:clamp(0px,7%,calc(50% - 186px));bottom:clamp(0px,7%,calc(50% - 186px));display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:Canvas;color:CanvasText;box-shadow:0 0 0 100vmax rgba(0,0,0,.32),0 18px 48px rgba(0,0,0,.3);animation:m-preview-in .15s cubic-bezier(.2,.8,.2,1) both}
+m-preview[m-default]>[m-preview-card]{position:absolute;left:round(down,clamp(0px,8%,calc(50% - 210px)),1px);right:round(down,clamp(0px,8%,calc(50% - 210px)),1px);top:round(down,clamp(0px,7%,calc(50% - 186px)),1px);bottom:round(down,clamp(0px,7%,calc(50% - 186px)),1px);display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:Canvas;color:CanvasText;box-shadow:0 0 0 100vmax rgba(0,0,0,.32),0 18px 48px rgba(0,0,0,.3);animation:m-preview-in .15s cubic-bezier(.2,.8,.2,1) both}
 m-preview[m-default][m-quick-tab]>[m-preview-card]{bottom:auto;height:44px}
 m-preview[m-default][m-closing]>[m-preview-card]{animation:m-preview-out .15s cubic-bezier(.4,0,1,1) both}
 m-preview[m-default] [m-preview-bar]{flex:none;height:52px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 10px;pointer-events:auto;border-bottom:1px solid color-mix(in srgb,CanvasText 12%,transparent)}
@@ -188,6 +277,7 @@ m-preview[m-default][m-quick-tab] :is([m-preview-host],[m-preview-button="previe
 m-preview[m-default][m-quick-tab] m-preview-page{display:none}
 m-preview[m-default] m-preview-page{flex:1 1 auto;min-height:0;background:transparent;transition:background-color .1s ease-out}
 m-preview[m-default]:is([m-loading],[m-closing]) m-preview-page{background:Canvas;transition:none}
+m-preview[m-default][m-closing]:not([m-loading]) m-preview-page{background:var(--m-peek-color,Canvas)}
 m-preview[m-default][m-morphing]::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.32);animation:m-preview-fade-in .15s ease-out both}
 m-preview[m-default][m-morphing][m-closing]::before{animation:m-preview-fade-out .15s ease-in both}
 m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,0,0,.3)}
@@ -197,9 +287,13 @@ m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,
 @keyframes m-preview-fade-out{from{opacity:1}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){m-preview[m-default]>[m-preview-card]{animation-name:m-preview-fade-in}m-preview[m-default][m-closing]>[m-preview-card]{animation-name:m-preview-fade-out}}
 m-menu{position:fixed;left:var(--m-menu-x,0px);top:var(--m-menu-y,0px);z-index:2147483600;outline:none}
+/* The host is already shortened in the middle. Let this one submenu fit its words in the theme's font. */
+.arcadia m-menu .tab-menu.child:has([data-icon="linkRules.addHost"]){width:max-content;max-width:calc(100vw - 8px)}
+m-folder-card{position:fixed;left:var(--m-folder-card-x,0px);top:var(--m-folder-card-y,0px);z-index:2147483590}
 m-picker{position:fixed;left:var(--m-picker-x,0px);top:var(--m-picker-y,0px);z-index:2147483600;outline:none}
-m-menu:empty,m-editor:empty,m-palette:empty,m-notice:empty,m-launcher:empty,m-prompt:empty,m-settings:empty,m-page-loader:empty,m-toast:empty,m-preview:empty,m-picker:empty{display:none}
-:is(m-menu,m-editor,m-palette,m-notice,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview:not([m-default]),m-picker)[m-closing]{pointer-events:none}
+[m-arrived] m-launcher,[m-arrived] m-launcher :is(*,::before,::after){animation-duration:0s!important;animation-delay:0s!important}
+m-menu:empty,m-editor:empty,m-palette:empty,m-notice:empty,m-launcher:empty,m-prompt:empty,m-settings:empty,m-page-loader:empty,m-toast:empty,m-preview:empty,m-picker:empty,m-folder-card:empty{display:none}
+:is(m-menu,m-editor,m-palette,m-notice,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview:not([m-default]),m-picker,m-folder-card)[m-closing]{pointer-events:none}
 m-picker-field,m-picker-slider,m-picker-dial{display:block;position:relative;box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none}
 m-picker-field{min-height:120px;overflow:hidden}
 m-picker-field[m-variant=wheel]{background:var(--m-field-wheel)}
@@ -223,20 +317,35 @@ m-picker-dial [m-face],m-picker-dial [m-shade]{position:absolute;inset:20%;borde
 m-picker-dial [m-face]{background:var(--m-face,none);background-color:#9a9aa0}
 m-picker-dial [m-pointer]{position:absolute;left:50%;top:-4px;width:4px;height:10px;translate:-50% 0;border-radius:2px;background:#fff}
 m-picker-dial [m-dial-label]{position:absolute;left:50%;top:100%;translate:-50% 0;white-space:nowrap;font-size:11px}
-m-toast[m-default]{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483640;padding:7px 14px;border-radius:999px;background:rgba(28,28,32,.9);color:#f5f5f7;font:500 12.5px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.12);pointer-events:none;white-space:nowrap;max-width:min(80vw,360px);overflow:hidden;text-overflow:ellipsis;animation:m-toast-in .14s ease-out}
+m-toast[m-default]{position:fixed;display:flex;gap:10px;align-items:center;left:50%;top:18px;transform:translateX(-50%);z-index:2147483640;padding:7px 14px;border-radius:999px;background:rgba(28,28,32,.9);color:#f5f5f7;font:500 12.5px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.12);pointer-events:none;white-space:nowrap;max-width:min(80vw,360px);overflow:hidden;text-overflow:ellipsis;animation:m-toast-in .14s ease-out}
+m-toast[hidden]{display:none!important}
+m-toast[m-default] button{all:unset;pointer-events:auto;margin:-3px -8px -3px 0;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:600;cursor:default}
+m-toast[m-default] button:hover{background:rgba(255,255,255,.26)}
+m-toast[m-default] button:focus-visible{outline:2px solid #fff}
 @keyframes m-toast-in{from{opacity:0;transform:translate(-50%,-6px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media (prefers-reduced-motion:reduce){m-toast[m-default]{animation:none}}
 m-page-loader[m-default]{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:Canvas;color:CanvasText;font:13px/1.3 system-ui,sans-serif;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s linear,visibility 0s linear .12s}
 [m-page-state="loading"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
-[m-page-state="elsewhere"]>m-page-loader[m-default]{opacity:.55;visibility:visible;pointer-events:none;transition:none}
+[m-page-state="elsewhere"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:none;transition:none}
+[m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-icon]{opacity:.55}
 [m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
 [m-page-state="minimized"]>m-page-loader[m-default],[m-page-state="outside"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
 [m-page-state="minimized"]>m-page-loader[m-default]>[m-loader-spin],[m-page-state="outside"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
-m-page-restore{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-top:200px;pointer-events:none;background:none}
-m-page-restore>[m-restore-action]{display:block;flex:none;pointer-events:auto;padding:6px 16px;border:0;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
+m-page-restore{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding-top:200px;pointer-events:none;background:none}
+m-page-restore>[m-restore-detail]{flex:none;box-sizing:border-box;max-width:min(380px,100% - 48px);margin:0;color:CanvasText;color-scheme:light dark;opacity:.7;font:13px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-align:center;text-wrap:balance}
+m-page-restore[m-with-detail]{padding-top:0;justify-content:flex-start}
+m-page-restore[m-with-detail]::before{content:"";flex:0 0 calc(50% + 52px)}
+m-page-restore>[m-restore-action]{display:block;flex:none;pointer-events:auto;padding:6px 16px;border:0;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 0 0 .5px color-mix(in srgb,CanvasText 22%,transparent),0 1px 6px color-mix(in srgb,CanvasText 14%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
+m-page-restore>:empty,m-page-restore>[m-restore-action]:empty{display:none}
 m-page-restore>[m-restore-action]:hover{background:color-mix(in srgb,CanvasText 8%,Canvas)}
 m-page-restore>[m-restore-action]:active{background:color-mix(in srgb,CanvasText 14%,Canvas)}
 m-page-restore>[m-restore-action]:focus-visible{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,CanvasText 45%,transparent)}
+[m-words]{pointer-events:none}
+m-private-note{position:fixed;box-sizing:border-box;display:flex;align-items:flex-end;justify-content:center;padding:0 24px 28px;pointer-events:none}
+m-private-note[m-in-bar]{z-index:2147483000;align-items:center;padding:12px 16px}
+m-private-note>p{box-sizing:border-box;max-width:44em;margin:0;padding:6px 12px;border-radius:min(var(--own-r,8px),12px);background:var(--own-paper,transparent);color:var(--own-ink,CanvasText);color-scheme:dark;font:var(--k-size,13px)/1.4 var(--own-font,-apple-system,BlinkMacSystemFont,system-ui,sans-serif);text-align:center}
+m-private-note[m-in-bar]>p{padding:0;background:none}
+m-private-note span{display:inline-block}
 m-page-picture{position:fixed;z-index:2147483000;box-sizing:border-box;display:block;overflow:hidden;background:Canvas;color:CanvasText;pointer-events:none;font-size:13px;line-height:1.3}
 m-page-picture>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top left;opacity:.45;filter:saturate(.6)}
 m-page-picture>[m-picture-label]{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);max-width:min(80%,420px);box-sizing:border-box;padding:7px 14px;border-radius:999px;background:Canvas;color:CanvasText;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -249,6 +358,10 @@ m-page-quiet[m-leaving]{opacity:0;transition:opacity .12s linear}
 @keyframes m-quiet-over{to{opacity:0}}
 [m-page-quiet]:not([m-page-state="loading"]) m-page-loader,[m-page-quiet]:not([m-page-state="loading"]) m-page-loader *{transition:none!important}
 @media (prefers-reduced-motion:reduce){m-page-quiet{animation-duration:0s}m-page-quiet[m-leaving]{transition:none}}
+[m-page-under] m-page-loader{background:var(--m-page-under)!important}
+/* An app opening in the system's own light or dark, not the space's: its loader is as the app will be (runtime.ts, split.ts). */
+:is(m-page-loader,m-pane-loader)[m-loader-scheme="dark"]{color-scheme:dark!important}
+:is(m-page-loader,m-pane-loader)[m-loader-scheme="light"]{color-scheme:light!important}
 m-page-loader[m-default]>[m-loader-icon]{display:block;width:32px;height:32px;margin-bottom:4px;object-fit:contain}
 m-page-loader[m-default]>[m-loader-icon]:not([src]){display:none}
 m-page-loader[m-default]>[m-loader-spin]{display:block;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 18%,transparent);border-top-color:color-mix(in srgb,currentColor 70%,transparent);animation:m-loader-spin .9s linear infinite}
@@ -265,17 +378,30 @@ m-startup [m-startup-actions]{display:flex;flex-wrap:wrap;justify-content:center
 m-startup [m-startup-action]{font:inherit;color:inherit;padding:6px 14px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer}
 m-startup [m-startup-action]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){m-startup>[m-startup-spin]{animation:none}}
+m-startup[m-held],m-startup[m-held]::before,m-startup[m-held]::after,m-startup[m-held]>[m-startup-spin]{animation:none!important}
+m-startup[m-held]>[m-startup-spin]{visibility:hidden}
+:where(select[m-input="setting-choice"]){field-sizing:content}
+/* What moves by itself in the sidebar (what's playing, a row loading, a download) moves while it's seen: hidden, or behind the
+   Library, it stands still. A part that a theme keeps in sight beside the Library says --m-moves:running. */
+${AWAY} :is(${MOVES}),${AWAY} :is(${MOVES},.busy)::before,${AWAY} :is(${MOVES},.busy)::after{animation-play-state:var(--m-moves,paused)!important}
+${AWAY} .downloads-slot{--m-card-moves:var(--m-moves,paused)}
 template{display:none!important}
 [m-passthrough]{pointer-events:none!important}
 :where([m-passthrough])>:where(:not(m-page)){pointer-events:auto}
 [m-away]{visibility:hidden!important}
 [m-sidebar-fixed] [m-resize]{display:none!important}
 [m-away] :is(m-notice,m-prompt){visibility:visible!important}
+[m-bar-open] m-notice>*{z-index:56!important}
 .m-drag-ghost{position:fixed!important;margin:0!important;pointer-events:none!important;z-index:2147483601!important;box-sizing:border-box}
-[contenteditable].m-renaming{cursor:text;user-select:text;-webkit-user-select:text}
+.m-landing{opacity:0!important;visibility:visible!important}
+[m-selected][aria-selected=true]{outline:2px solid var(--accent,var(--m-accent,#2876dc));outline-offset:-2px;background-color:color-mix(in srgb,var(--accent,var(--m-accent,#2876dc)) 17%,transparent)}
+.m-drag-ghost [m-drag-count]{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;min-width:21px;height:21px;padding:0 6px;border-radius:12px;background:#1765cb;color:white;background:AccentColor;color:AccentColorText;box-shadow:0 1px 4px #0003;font:600 12px system-ui}
+[contenteditable].m-renaming{cursor:text;user-select:text;-webkit-user-select:text;text-overflow:clip!important}
+[contenteditable].m-renaming:is(:focus,:focus-visible){outline:none}
+.m-renaming::selection{background:color-mix(in srgb,currentcolor 25%,transparent)}
 `;
 
-// `m-passthrough`, `m-away`, `m-sidebar-fixed`, `m-page-slides`, `m-page-state`, `m-starting` and `m-startup` are the host's and the
+// `m-passthrough`, `m-away`, `m-sidebar-fixed`, `m-page-toolbar`, `m-bar-away`, `m-page-slides`, `m-page-state`, `m-starting`, `m-startup`, `m-command` and `m-option` are the host's and the
 // runtime's, on the theme's root (a theme can't write m- attributes of its own; its CSS can select
 // them). `m-page-state` (Margin.app's own window: ui/runtime.ts followPage): `shown`, a hosted window
 // shows through the page's place, which draws nothing; `loading`, an item is being opened: the page
@@ -291,6 +417,14 @@ template{display:none!important}
 // `m-page-quiet` (Margin.app's own window, ui/runtime.ts followQuiet): Margin's `<m-page-quiet>` over the page's place,
 // the page's own colour over the loader while a browser brings an open tab in front (issue #43); the loader under it
 // never fades out while it's there.
+// `m-page-toolbar` (ui/behaviors/toolbar.ts): Margin's bar is over the page, the address and Back, Forward and Reload not in the
+// sidebar meanwhile. `m-bar-away`: the sidebar is docked, and the theme's own bar for them isn't over the page (Hide Toolbar, or
+// a developer site's bar there): what's in it goes in the sidebar, as while that's out over the page.
+// `m-command` (ui/runtime.ts): ⌘ is held (a drifted pin's "Separate From Pinned Tab" in place of its way back);
+// `m-option`: ⌥ is (a split's part leaves the split in place of closing).
+// `m-arrived`: for a second after another theme was drawn here in this one's place (host/overlay.ts mount): Margin's own page
+// in the page area was there already, so a theme's way in for it doesn't play (Settings blinked at the end of a blend).
+// `m-list-more` (ui/behaviors/scroll.ts, a theme on Arcadia): the tab list goes on under the bottom bar.
 // The others: the pointer over the page's slot
 // goes to the page under it, past the root's own background (the in-page
 // host sets it while the pointer is there; what the theme draws over the
@@ -303,6 +437,7 @@ template{display:none!important}
 // else what the theme put inside the slot, while `test` holds.
 const SLOTS: Record<string, { part: string, test: string[] }> = {
   'm-menu': { part: 'menu', test: ['menu'] },
+  'm-folder-card': { part: 'folder-card', test: ['folderCard'] },
   'm-editor': { part: 'space-editor', test: ['editor'] },
   'm-palette': { part: 'palette', test: ['palette', 'open'] },
   'm-notice': { part: 'notice', test: ['notice'] },
@@ -314,6 +449,8 @@ const SLOTS: Record<string, { part: string, test: string[] }> = {
   'm-preview': { part: 'preview', test: ['preview'] },
   // Margin's own bar over a quick window (ui/quick-bar.ts, in Margin.app's panel over its Safari window).
   'm-quick-bar': { part: 'quick-bar', test: ['quickBar'] },
+  // The window's buttons, in Margin's own window (Margin's plain ones where the theme draws none: ui/window-buttons.ts).
+  'm-window-controls': { part: 'window-controls', test: ['window', 'buttons'] },
   // Edit Theme Color drawn by the theme (M2.9 step 5b: ui/picker/part.ts; without the part, Margin's own panel).
   'm-picker': { part: 'background-picker', test: ['picker'] },
 };
@@ -398,7 +535,7 @@ const joinParts = (parts: Parts, scope: Scope) => {
 
 // An element's own bindings (ElementBinding).
 type Own =
-  | { kind: 'attr' | 'class' | 'style', name: string, p: Path }
+  | { kind: 'attr' | 'class' | 'style' | 'motion', name: string, p: Path }
   | { kind: 'icon', p: Path }
   | { kind: 'action', name: string, p: Path | null, literal: string | null }
   | { kind: 'input', name: string }
@@ -415,16 +552,33 @@ type BindingPlan =
 type ForPlan = Extract<BindingPlan, { kind: 'for' }>;
 type IfPlan = Extract<BindingPlan, { kind: 'if' }>;
 type SlotPlan = Extract<BindingPlan, { kind: 'slot' }>;
-export type Plan = { frag: DocumentFragment, bindings: BindingPlan[], heads: Set<string>, single: boolean };
+export type Plan = { frag: DocumentFragment, bindings: BindingPlan[], heads: Set<string>, single: boolean,
+  /** Whether something in it was left out (`ViewOptions.may`), and whether it says or does anything still. */
+  lost: boolean, left: boolean };
 // What compiling carries: `guard` inside Margin's own words (GUARDED).
-type CompileCtx = { doc: Document, behaviors: { name: string, value: string }[], guard: boolean, warn: (message: string) => void };
+type CompileCtx = { controlHints?: boolean, doc: Document, behaviors: { name: string, value: string }[], guard: boolean, warn: (message: string) => void,
+  /** The names of rows being compiled, each its row's button for a screen reader, with what says the row is the one open. */
+  names?: Map<Element, string | null>,
+  /** What this window does (`ViewOptions.may`). */
+  may?: ViewOptions['may'] };
+
+// What a row opens. A theme draws a row as a link with no address, which a screen reader takes for loose text: here it's
+// made a button by its name, and the one open said, in every theme. A row with buttons of its own (×, the speaker) is an
+// item holding them, its name the button that opens it (a button's own parts aren't read out).
+const ROW_ACTIONS = new Set(['tab.activate', 'pin.open', 'favorite.open', 'split.focus', 'archive.restore']);
+
+// The behaviors that change what Margin keeps: none in a window that keeps nothing (`ViewOptions.may`).
+const EDITS = new Set(['m-rename', 'm-drop']);
+
+/** What's in an element, counted while it's compiled for a window that does only some of it (Plan's own two). */
+type Held = { lost: boolean, left: boolean };
 
 function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>): Plan {
   const frag = ctx.doc.createDocumentFragment();
   const bindings: Plan['bindings'] = [];
   const heads = new Set<string>();
   const usePath = (path: Path) => { heads.add(path[0]); };
-  const visit = (parent: Node, list: ChildNode[], at: number[]) => {
+  const visit = (parent: Node, list: ChildNode[], at: number[], held: Held) => {
     const kept = significant(list);
     for (const node of kept) {
       const path = [...at, parent.childNodes.length];
@@ -439,6 +593,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
           parent.appendChild(ctx.doc.createTextNode(''));
           for (const p of parts) if (typeof p !== 'string') usePath(p);
           bindings.push({ kind: 'text', path, parts });
+          held.left = true;
         } else parent.appendChild(ctx.doc.createTextNode(data));
         continue;
       }
@@ -452,6 +607,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         const key = el.getAttribute('key') || 'id';
         usePath(each);
         const body = compileBlock([...el.childNodes], ctx, new Set([...locals, as]));
+        if (gone(held, body)) continue;
         for (const h of body.heads) if (h !== as) heads.add(h);
         // A row is pure when it reads nothing but its own item (and what's
         // inside it): then the same item object means nothing to do.
@@ -467,8 +623,11 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         usePath(test);
         const children = [...el.childNodes];
         const elseAt = children.findIndex((c) => c.nodeType === 1 && (c as Element).localName === 'm-else');
+        // (No space is made in such a window either.)
+        if (ctx.may && elseAt < 0 && !neg && test[0] === 'newSpace') { held.lost = true; continue; }
         const yes = compileBlock(elseAt < 0 ? children : children.slice(0, elseAt), ctx, locals);
         const no = elseAt < 0 ? null : compileBlock([...children[elseAt].childNodes], ctx, locals);
+        if (gone(held, yes, no)) continue;
         for (const h of yes.heads) heads.add(h);
         if (no) for (const h of no.heads) heads.add(h);
         parent.appendChild(ctx.doc.createComment(''));
@@ -476,20 +635,61 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         continue;
       }
       if (name === 'template') continue; // a part: compiled once (View), shown in its slot
+      // (A button for what this window doesn't do isn't there; one that says the space's name says it, and is no button.)
+      const asks = ctx.may ? el.getAttribute('m-action') : null;
+      const words = asks !== null && !ctx.may!(asks, el.getAttribute('m-arg'));
+      if (words && !el.textContent?.includes('{{space.name}}')) { held.lost = true; continue; }
+      const before = [bindings.length, ctx.behaviors.length], its: Held = { lost: false, left: words || asks !== null || el.namespaceURI !== SVG_NS && /^m-(?!drag-region$|piece$)/.test(name) };
       const copy = el.namespaceURI === SVG_NS ? ctx.doc.createElementNS(SVG_NS, el.localName) : ctx.doc.createElement(name);
       const own: Own[] = [];
+      // (A name takes the direction it's written in, so one too long is cut at its end; it stands where the others do.)
+      if (el.hasAttribute('m-rename') && !el.hasAttribute('dir')) copy.setAttribute('dir', 'auto');
+      let role: string | null = null, current: string | null = null; // (set after its attributes, over the theme's)
+      if (ctx.names?.has(el)) { role = 'button'; current = ctx.names.get(el) ?? null; }
+      if (ROW_ACTIONS.has(el.getAttribute('m-action') ?? '') && name !== 'button') {
+        // (A favorite is its tile: its name shows in some themes only, and a name that isn't drawn can't be pressed.)
+        const title = el.getAttribute('m-action') !== 'favorite.open' && el.querySelector('button') && el.querySelector('[m-rename]'), open = el.getAttribute('m-class:active');
+        if (title) {
+          (ctx.names ??= new Map()).set(title, open);
+          role = el.getAttribute('role') ? 'group' : 'listitem';
+        } else [role, current] = ['button', open];
+      }
+      if (current && !el.hasAttribute('m-attr:aria-current')) { const p = splitPath(current.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'attr', name: 'aria-current', p }); }
       const guarded = ctx.guard || (el.namespaceURI !== SVG_NS && GUARDED_SLOT.has(name));
       for (const attr of [...el.attributes]) {
-        const a = attr.name;
+        let a = attr.name;
         let value = attr.value;
         if (guarded && TEXT_ATTR.has(a)) {
           const g = guardText(value);
           if (g.removed) { ctx.warn?.(`static ${a} in a guarded part, not shown: ${JSON.stringify(g.removed.slice(0, 60))}`); value = g.text; if (!value) continue; }
         }
+        // Bind after the text guard, once when compiling the desktop UI.
+        // WebKit's separate title timer cannot be dismissed by a host leave.
+        if (ctx.controlHints && (a === 'title' || a === 'm-attr:title')) {
+          const bound = a === 'm-attr:title';
+          a = bound ? 'm-attr:data-help' : 'data-help';
+          // A title may have been the only name of an icon-only control.
+          if (!el.hasAttribute('aria-label') && !el.hasAttribute('m-attr:aria-label')
+            && (el.getAttribute('role') === 'radio' || (name === 'button' && !el.textContent?.trim()))) {
+            if (bound) own.push({ kind: 'attr', name: 'aria-label', p: splitPath(value.replace(HOLE, '$1')) });
+            else {
+              const parts = interpolation(value);
+              if (parts) own.push({ kind: 'interp', name: 'aria-label', parts });
+              else copy.setAttribute('aria-label', value);
+            }
+          }
+        }
         if (a.startsWith('m-attr:')) { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'attr', name: a.slice(7), p }); continue; }
-        if (a.startsWith('m-class:')) { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'class', name: a.slice(8), p }); continue; }
+        if (a.startsWith('m-class:')) {
+          const p = splitPath(value.replace(HOLE, '$1')), name = a.slice(8);
+          usePath(p);
+          own.push({ kind: el.getAttribute('data-motion-class') === name ? 'motion' : 'class', name, p });
+          continue;
+        }
         if (a.startsWith('m-style:')) { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'style', name: a.slice(8), p }); continue; }
+        if (a === 'm-icon' || a === 'm-input' || a === 'm-clock') its.left = true;
         if (a === 'm-icon') { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'icon', p }); continue; }
+        if (words && (a === 'm-action' || a === 'aria-haspopup' || a === 'aria-label' || a === 'title')) continue;
         if (a === 'm-action') {
           const arg = el.getAttribute('m-arg');
           const p = arg != null && HOLE.test(arg) ? splitPath(arg.replace(HOLE, '$1')) : null;
@@ -508,6 +708,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
           if (value === 'setting-color') copy.setAttribute('type', 'color');
           continue;
         }
+        if (ctx.may && EDITS.has(a)) continue; // (nothing is named or dropped there)
         if (a.startsWith('m-')) {
           // A behavior: kept as written (a theme's CSS can select it), and
           // known to the view with the element's scope.
@@ -520,6 +721,8 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         if (parts) { for (const p of parts) if (typeof p !== 'string') usePath(p); own.push({ kind: 'interp', name: a, parts }); continue; }
         copy.setAttribute(a, value);
       }
+      if (role) copy.setAttribute('role', role);
+      if (words) { copy.setAttribute('m-words', ''); copy.setAttribute('tabindex', '-1'); }
       if (name === 'm-page') own.push({ kind: 'page' });
       if (own.length) bindings.push({ kind: 'element', path, own });
       parent.appendChild(copy);
@@ -528,20 +731,39 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         // Its part (or what's inside it) goes in while the test holds.
         usePath(slot.test);
         const inside = [...el.childNodes].filter((c) => c.nodeType === 1 || /\S/.test(c.nodeValue ?? ''));
+        if (!inside.length && name === 'm-window-controls') inside.push(plainWindowButtons(ctx.doc));
         const fallback = inside.length ? compileBlock(inside, GUARDED_SLOT.has(name) ? { ...ctx, guard: true } : ctx, locals) : null;
         if (fallback) for (const h of fallback.heads) heads.add(h);
         bindings.push({ kind: 'slot', path, slot: name, part: slot.part, test: slot.test, fallback });
-      } else if (name !== 'm-page') visit(copy, [...el.childNodes], path);
+      } else if (name !== 'm-page') visit(copy, [...el.childNodes], path, its);
+      // (With all it was there for left out, it goes too: a row at the foot, a heading, the line between two lists.)
+      if (its.lost && !its.left) {
+        copy.remove();
+        bindings.length = before[0];
+        ctx.behaviors.length = before[1];
+        held.lost = true;
+        continue;
+      }
+      held.lost ||= its.lost;
+      held.left ||= its.left;
     }
   };
-  visit(frag, nodes, []);
+  const all: Held = { lost: false, left: false };
+  visit(frag, nodes, [], all);
   // A row's first node must stay put while content comes and goes before a
   // list's or a condition's anchor: start such a block with an empty marker.
   if (!frag.firstChild || (frag.firstChild.nodeType === 8)) {
     frag.insertBefore(ctx.doc.createComment(''), frag.firstChild);
     for (const b of bindings) b.path[0]++;
   }
-  return { frag, bindings, heads, single: frag.childNodes.length === 1 };
+  return { frag, bindings, heads, single: frag.childNodes.length === 1, ...all };
+}
+/** Counts a list's or a condition's blocks in what they're in; true: they had only what's left out, so they aren't there. */
+function gone(held: Held, ...blocks: (Plan | null)[]): boolean {
+  const lost = blocks.some((b) => b?.lost), left = blocks.some((b) => b?.left);
+  held.lost ||= lost;
+  held.left ||= left;
+  return lost && !left;
 }
 
 // Whitespace between elements, as authors indent: dropped when it holds a
@@ -686,9 +908,18 @@ class ElementBinding {
           if (v !== this.last[i]) { this.last[i] = v; if (v === null) el.removeAttribute(o.name); else el.setAttribute(o.name, v as string); }
           break;
         }
-        case 'class': {
+        case 'class':
+        case 'motion': {
           const v = Boolean(lookup(scope, o.p));
-          if (v !== this.last[i]) { this.last[i] = v; el.classList.toggle(o.name, v); }
+          if (v !== this.last[i]) {
+            // Let a theme distinguish an actual state change from first paint,
+            // a remounted list item, or an inert destination during a swipe.
+            if (o.kind === 'motion' && this.last[i] !== undefined && !this.view.preview && !el.hasAttribute('m-changed')) {
+              el.setAttribute('m-changed', '');
+            }
+            this.last[i] = v;
+            el.classList.toggle(o.name, v);
+          }
           break;
         }
         case 'style': {
@@ -771,6 +1002,22 @@ class SlotBinding {
   }
   update(scope: Scope) {
     const on = Boolean(lookup(scope, this.b.test));
+    // Leave the existing form untouched while the next theme arrives. The old controls belong to
+    // the previous Space. A cancelled switch resumes the same block, including its scroll position.
+    if (this.b.part === 'launcher' && this.shown && !this.leaving) {
+      const el = this.el as HTMLElement;
+      if (this.view.holdLauncher) {
+        if (!el.inert) {
+          el.inert = true;
+          // Both engines can retain focus until the next paint. Release only
+          // a control in the outgoing form, never the sidebar or command bar.
+          const focused = this.view.container.activeElement;
+          if (focused && el.contains(focused)) (focused as HTMLElement).blur?.();
+        }
+        return;
+      }
+      if (on && el.inert) el.inert = false;
+    }
     if (!on) {
       if (this.shown && !this.leaving) this.leave(); // (shown: made)
       return;
@@ -778,8 +1025,8 @@ class SlotBinding {
     const plan = this.view.parts.get(this.b.part) ?? this.b.fallback;
     if (!plan) return;
     if (this.leaving) this.stay();
-    if (!this.block) this.block = new Block(plan, this.view, scope);
-    else this.block.scope = scope;
+    if (!this.block) this.block = this.b.part === 'launcher' ? this.view.launcherBlock(plan, scope) : new Block(plan, this.view, scope);
+    this.block.scope = scope;
     this.block.update();
     if (!this.shown) { this.block.insertBefore(this.el, null); this.shown = true; }
   }
@@ -972,6 +1219,7 @@ class ForBinding {
 // is taken as tall as the drawn ones of its kind (its item's `kind`), else as all drawn ones are on average. The rows
 // drawn reach two of the scroller's heights past its view on each side, and are drawn again when a scroll comes within
 // one of their edge (on the scroll event, before its frame is painted), when its size changes, and when its items do.
+// While the Library slides in only the rows in view are drawn (`View.seenOnly`), the rest once it's there (`fillLists`).
 const WINDOW_FIRST = 40; // rows drawn while the scroller has no size yet (not laid out, or not shown)
 const WINDOW_POOL = 32; // rows kept out of the DOM for a scroll back, at least
 const WINDOW_GUESS = 24; // a row's height (px) before any is measured
@@ -1088,7 +1336,8 @@ class ListWindow {
     this.measure(v.k, null); // (what's drawn, before it's moved: the heights the window is worked out from)
     for (let pass = 0; pass < 3; pass++) {
       const offs = this.offsets();
-      const reach = 2 * v.h;
+      const reach = list.view.seenOnly ? 0 : 2 * v.h;
+      if (list.view.seenOnly) list.view.short.add(this);
       const from = Math.max(0, upper(offs, v.viewTop - reach) - 1);
       const to = Math.min(count, upper(offs, v.viewTop + v.h + reach));
       this.drawn(from, to, offs);
@@ -1098,12 +1347,14 @@ class ListWindow {
     this.drawn(this.from, this.to, this.offsets());
   }
   drawn(from: number, to: number, offs: number[] | null) {
+    const changed = this.from !== from || this.to !== to;
     this.list.draw(from, to);
     this.from = from;
     this.to = to;
     const o = offs ?? this.offsets();
     this.top.style.height = `${o[from]}px`;
     this.bottom.style.height = `${o[o.length - 1] - o[to]}px`;
+    if (changed) this.list.view.options.onWindowRows?.();
   }
   // A scroll: the rows drawn again only when the view comes within one of its heights of the drawn rows' edge.
   scrolled() {
@@ -1128,13 +1379,13 @@ function upper(offs: number[], y: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// The sidebar's rows (View.rowElements): the first element of every row of a list of the view model's tab, pin and
-// folder rows (ui/view-model.ts TabRow, PinRow, FolderRow: not the palette's rows, the menus', the chips), in the
+// The sidebar's rows (View.rowElements): the first element of every row of a list of the view model's tab, pin, folder
+// and private rows (ui/view-model.ts TabRow, PinRow, FolderRow, PrivateRow: not the palette's rows, the menus', the chips), in the
 // blocks drawn now, nested lists too (a folder's pins).
 
-const ROW_KINDS = new Set(['tab', 'pin', 'folder']);
+const ROW_KINDS = new Set(['tab', 'pin', 'folder', 'private']);
 const isRow = (item: unknown) => !!item && typeof item === 'object' && ROW_KINDS.has((item as { kind?: string }).kind as string)
-  && ('pinned' in item || 'isFolder' in item);
+  && ('pinned' in item || 'isFolder' in item || 'isPrivate' in item);
 function firstElement(block: Block): Element | null {
   for (let n: ChildNode | null = block.first; n; n = n.nextSibling) {
     if (n.nodeType === 1) return n as Element;
@@ -1145,7 +1396,9 @@ function firstElement(block: Block): Element | null {
 function collectRows(block: Block, out: Element[]) {
   for (const part of block.parts) {
     if (part instanceof ForBinding) {
-      const rows = part.rows.length && isRow(part.rows[0].item);
+      const first = part.rows[0]?.item;
+      // The mixed list may begin with a split before its first tab.
+      const rows = isRow(first) || (first as { isSplit?: boolean } | null)?.isSplit;
       for (const row of part.rows) {
         if (rows) { const el = firstElement(row); if (el) out.push(el); }
         collectRows(row, out);
@@ -1191,14 +1444,30 @@ export type Layout = {
 };
 
 export type ViewOptions = {
+  onWindowRows?: () => void,
+  /** Show title text through the desktop window's shared hint owner. */
+  controlHints?: boolean,
+  /** A window that does only some of it (a private one, private-window.ts `privateMay`): whether it does this. A button for
+   *  what it doesn't is left out of the theme as it's compiled, and nothing in it is renamed or dropped into. */
+  may?: (action: string, arg: string | null) => boolean,
+  /** Draw the page in isolation while the previous sidebar is still sliding. */
+  launcherOnly?: { root: Element, slot: Element },
   onAction?: (name: string, arg: any, info: { element: Element, event: Event }) => void,
   onInput?: (name: string, value: string) => void,
   onLayout?: (layout: Layout) => void,
   onWarn?: (message: string) => void,
   sheets?: CSSStyleSheet[],
+  /** Drawn in this light or dark whatever the page's own is (`sheets` made for it: ui/scheme-css.ts); none: the page's. */
+  scheme?: Scheme,
   trustedOnly?: boolean,
   rowPool?: number,
 };
+
+// A theme root's inline style as what a pane's look hangs on: a slide's blend (--m-space-blend, frame by frame) and the
+// Library's offsets left out.
+function styleKey(style: string | null): string {
+  return (style ?? '').replace(/--m-(space-blend|library-[\w-]+)\s*:[^;]*;?/g, '');
+}
 
 export class View {
   // Its fields (set in its constructor and methods; declared only: nothing at run time).
@@ -1217,6 +1486,13 @@ export class View {
   declare rootScope: Scope;
   declare block: Block | null;
   declare layout: Layout | null;
+  holdLauncher = false;
+  /** Windowed lists draw no more than what's in view (the Library sliding in), until `fillLists`. */
+  seenOnly = false;
+  readonly short = new Set<ListWindow>(); // (those drawn so)
+  private declare stagedLauncher?: Block;
+  private libraryOffset = 0;
+  private libraryTrim = 0;
   declare frame: number;
   declare listeners: (() => void)[];
   declare sheets: CSSStyleSheet[];
@@ -1249,13 +1525,37 @@ export class View {
     this.listeners = [];
     this.sheets = [];
     if (this.preview) return;
-    const sheets = [baseSheet(this.doc), ...(options.sheets ?? [])];
+    this.adoptSheets();
+  }
+
+  private adoptSheets() {
+    const { container, options } = this;
+    const sheets = [options.scheme ? baseSheetIn(this.doc, options.scheme) : baseSheet(this.doc), ...(options.sheets ?? [])];
     container.adoptedStyleSheets = [...container.adoptedStyleSheets.filter((s) => !sheets.includes(s)), ...sheets];
     this.sheets = sheets;
   }
 
+  // Reuse the compiled parts, input and action bindings, and the actual form when the
+  // sidebar catches up. The caller supplies the very same sanitized theme.
+  complete(container: ShadowRoot | Document, template: DocumentFragment, options: ViewOptions) {
+    this.destroy();
+    this.container = container;
+    this.options = options;
+    this.warn = options.onWarn ?? null;
+    this.behaviors = [];
+    this.plan = this.compile(template);
+    this.adoptSheets();
+    return this;
+  }
+
+  launcherBlock(plan: Plan, scope: Scope) {
+    const block = this.stagedLauncher ?? new Block(plan, this, scope);
+    this.stagedLauncher = this.options.launcherOnly ? block : undefined;
+    return block;
+  }
+
   private compile(template: DocumentFragment) {
-    const ctx: CompileCtx = { doc: this.doc, behaviors: this.behaviors, guard: false, warn: (m) => this.warn?.(m) };
+    const ctx: CompileCtx = { controlHints: this.options.controlHints, doc: this.doc, behaviors: this.behaviors, guard: false, warn: (m) => this.warn?.(m), may: this.options.may };
     // The theme's parts, compiled once, before the template that shows them.
     const findParts = (nodes: NodeListOf<ChildNode>) => {
       for (const n of nodes) {
@@ -1269,6 +1569,13 @@ export class View {
         findParts(el.childNodes);
       }
     };
+    const page = this.options.launcherOnly;
+    if (page) {
+      findParts(page.root.querySelectorAll('template[m-part="launcher"], template[m-part="settings"]'));
+      const root = page.root.cloneNode(false) as Element;
+      root.appendChild(page.slot.cloneNode(false));
+      return compileBlock([root], ctx, new Set<string>());
+    }
     findParts(template.childNodes);
     return compileBlock([...template.childNodes], ctx, new Set<string>());
   }
@@ -1284,6 +1591,7 @@ export class View {
     if (!this.block) {
       this.block = new Block(this.plan, this, this.rootScope);
       this.block.update();
+      if (this.stagedLauncher && !this.options.launcherOnly) this.stagedLauncher = undefined;
       const parent = this.container.nodeType === 9 ? (this.container as Document).body : this.container;
       this.block.insertBefore(parent, null);
       if (!this.preview) this.listen(parent);
@@ -1328,6 +1636,12 @@ export class View {
   }
 
   // --- What behaviors ask of the view (ui/behaviors/) -------------------------
+
+  /** Keep native titles where this view has no desktop hint owner. */
+  help(el: HTMLElement, label: string) {
+    if (this.options.controlHints) el.dataset.help = label;
+    else el.title = label;
+  }
 
   /** The theme's root element (the template's one root). */
   rootElement(): Element | null {
@@ -1409,7 +1723,9 @@ export class View {
   /** The input bound to `name` (m-input), if one is drawn. */
   input(name: string): HTMLInputElement | null {
     const root = this.rootElement();
-    const el = root?.querySelector(`input[m-input="${name}"]`);
+    // (Drawn twice: the one in sight. A look's own sidebar has a space editor too, behind the Library's Spaces.)
+    const all = [...(root?.querySelectorAll<HTMLElement>(`input[m-input="${name}"]`) ?? [])];
+    const el = all.length > 1 ? all.find((e) => e.getClientRects().length && e.ownerDocument.defaultView!.getComputedStyle(e).visibility !== 'hidden') ?? all[0] : all[0];
     return el && this.inputs.get(el) === name ? (el as HTMLInputElement) : null;
   }
 
@@ -1437,6 +1753,40 @@ export class View {
     if (layout && !sameLayout(layout, this.layout)) { this.layout = layout; this.options.onLayout?.(layout); }
   }
 
+  /** The lists drawn only as far as they were seen (`seenOnly`), drawn as far as they are otherwise. */
+  fillLists() {
+    this.seenOnly = false;
+    const lists = [...this.short];
+    this.short.clear();
+    for (const l of lists) if (l.scroller.isConnected) l.place();
+  }
+
+  // Only the toolbar and paint layers use these insets. In particular,
+  // measure() still sees the requested page even during a slow redraw.
+  presentResize(left: number, right: number) {
+    const el = this.pageEl;
+    if (!el) return;
+    const inset = left || right ? `0px ${right}px 0px ${left}px` : '';
+    if (el.style.getPropertyValue('--m-resize-inset') === inset) return;
+    el.style.setProperty('--m-resize-inset', inset);
+    el.style.setProperty('--m-resize-bar', inset ? `0px ${right}px auto ${left}px` : '');
+    el.toggleAttribute('m-resize-clipped', !!inset);
+  }
+
+  /** Keep reporting the full tile. A positive trim clips its right edge, a negative one its left. */
+  presentLibraryOffset(offset: number, trim = 0) {
+    if (offset === this.libraryOffset && trim === this.libraryTrim) return;
+    this.libraryOffset = offset;
+    this.libraryTrim = trim;
+    const root = this.rootElement() as HTMLElement | null;
+    if (!root) return;
+    if (offset) root.style.setProperty('--m-library-offset', offset + 'px');
+    else root.style.removeProperty('--m-library-offset');
+    root.toggleAttribute('m-library-clipped', !!trim);
+    if (trim) root.style.setProperty('--m-library-clip', `0px ${Math.max(0, trim)}px 0px ${Math.max(0, -trim)}px`);
+    else root.style.removeProperty('--m-library-clip');
+  }
+
   /**
    * Where the page goes: `<m-page>`'s content box (inside its border and
    * padding) as insets from the container's edges, and its inner corner
@@ -1453,26 +1803,31 @@ export class View {
     const cs = win.getComputedStyle(el);
     const px = (v: string) => parseFloat(v) || 0;
     const bw = { left: px(cs.borderLeftWidth) + px(cs.paddingLeft), top: px(cs.borderTopWidth) + px(cs.paddingTop), right: px(cs.borderRightWidth) + px(cs.paddingRight), bottom: px(cs.borderBottomWidth) + px(cs.paddingBottom) };
-    const outer = { left: r.left - c.left, top: r.top - c.top, right: c.right - r.right, bottom: c.bottom - r.bottom };
+    // An extra measure between display frames must never send the presented position back to the host.
+    const offset = this.libraryOffset && px(cs.translate);
+    const outer = { left: r.left - c.left - offset, top: r.top - c.top, right: c.right - r.right + offset, bottom: c.bottom - r.bottom };
     const round = (v: number) => Math.round(v * 100) / 100;
     const corner = (v: string) => px(String(v).split(' ')[0]);
     const radii = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(corner);
     const border = Math.max(px(cs.borderTopWidth), px(cs.borderLeftWidth));
+    // The toolbar owns the card's upper corners. The hosted content meets its straight bottom edge.
+    const toolbar = el.querySelector(':scope > m-page-toolbar');
+    const inner = radii.map((v, i) => toolbar && i < 2 ? 0 : round(Math.max(0, v - border)));
     // (A split's panes, Margin's own `<m-pane>`s in the page's place: each one's box, by its item, in order.)
     // (Every pane of the split's tree, its groups' too, in order: ui/behaviors/split.ts.)
     const paneEls = [...el.querySelectorAll('m-pane[m-pane-id]')];
     const split = paneEls.length >= 2 ? el.getAttribute('m-split-id') : null;
     return {
       insets: { left: round(outer.left + bw.left), top: round(outer.top + bw.top), right: round(outer.right + bw.right), bottom: round(outer.bottom + bw.bottom) },
-      radius: round(Math.max(0, radii[0] - border)),
-      radii: radii.map((v) => round(Math.max(0, v - border))),
+      radius: inner[0],
+      radii: inner,
       outer: { left: round(outer.left), top: round(outer.top), right: round(outer.right), bottom: round(outer.bottom), radius: round(radii[0]) },
       container: { width: round(c.width), height: round(c.height) },
       ...(split ? {
         split,
         panes: paneEls.map((p) => {
           const b = p.getBoundingClientRect();
-          const rect = [round(b.left - c.left), round(b.top - c.top), round(b.width), round(b.height)];
+          const rect = [round(b.left - c.left - offset), round(b.top - c.top), round(b.width), round(b.height)];
           return { id: p.getAttribute('m-pane-id') ?? '', rect };
         }),
       } : {}),
@@ -1502,12 +1857,51 @@ export class View {
   }
 
   /**
+   * A split's panes as drawn (each `<m-pane>`'s border box in the window's pixels, as `measurePageOuter`), their corners'
+   * radii (top left, clockwise) and whether the pane's own bar is above it (`m-tools`): where the space's background
+   * rounds its windows' holes (ui/background.ts `roundAtPanes`). Empty with no split shown.
+   */
+  measurePaneCorners(): { left: number, top: number, width: number, height: number, radii: number[], tools: boolean }[] {
+    const el = this.pageEl;
+    if (!el || !el.isConnected || !el.hasAttribute('m-split')) return [];
+    const win = this.doc.defaultView!;
+    const root = this.rootElement();
+    // (What the theme's radii hang on: the theme root's attributes (its class, data-sidebar, its style's own values but
+    // a slide's blend and the Library's offsets, frame by frame), the system's light or dark, the pane's own attributes.)
+    const rootKey = root ? JSON.stringify([root.getAttributeNames().sort().map((n) => n + '=' + (n === 'style' ? styleKey(root.getAttribute(n)) : root.getAttribute(n))),
+      !!win.matchMedia?.('(prefers-color-scheme: dark)').matches]) : '';
+    return [...el.querySelectorAll('m-pane[m-pane-id]')].flatMap((p) => {
+      const r = p.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) return [];
+      const key = rootKey + JSON.stringify(p.getAttributeNames().filter((n) => n !== 'style' && n !== 'm-pane-id').sort().map((n) => n + '=' + p.getAttribute(n)));
+      let corners = this.paneCorners.get(p);
+      if (corners?.key !== key) {
+        const cs = win.getComputedStyle(p);
+        corners = { key, raw: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius] };
+        this.paneCorners.set(p, corners);
+      }
+      const radius = (v: string) => {
+        const first = String(v ?? '').trim().split(/\s+/)[0] ?? '';
+        const n = parseFloat(first) || 0;
+        return first.endsWith('%') ? (n / 100) * Math.min(r.width, r.height) : n;
+      };
+      return [{
+        left: r.left, top: r.top, width: r.width, height: r.height,
+        radii: corners.raw.map(radius),
+        tools: p.hasAttribute('m-tools'),
+      }];
+    });
+  }
+  // Each pane's corner radii as its theme gives them (`measurePaneCorners`), read again only once what they hang on changes.
+  private paneCorners = new WeakMap<Element, { key: string, raw: string[] }>();
+
+  /**
    * Where the preview card's window goes (docs/PEEK-SPLIT.md §2): the theme's `<m-preview-page>` (in its `preview` part) as the
    * page's own box is measured, its content box in the container's coordinates, and its inner corner radius. Laid out,
    * not as drawn: the card's open (a scale) and close never move it (offsets ignore transforms). Null with no card drawn
    * (none in the theme, Quick Tab's field alone, the element hidden).
    */
-  measurePeekPage(): { x: number, y: number, width: number, height: number, radius: number } | null {
+  measurePeekPage(): { x: number, y: number, width: number, height: number, radius: number, above: number | null, top: boolean } | null {
     const root = this.rootElement();
     const el = root?.querySelector('m-preview-page') as HTMLElement | null;
     if (!el || !el.isConnected || typeof el.offsetWidth !== 'number') return null;
@@ -1527,10 +1921,26 @@ export class View {
     const left = px(cs.borderLeftWidth) + px(cs.paddingLeft), top = px(cs.borderTopWidth) + px(cs.paddingTop);
     const right = px(cs.borderRightWidth) + px(cs.paddingRight), bottom = px(cs.borderBottomWidth) + px(cs.paddingBottom);
     const round = (v: number) => Math.round(v * 100) / 100;
+    // (The card rounds what it draws there, not the window behind it: its lower corners are the page's where it ends at them.)
+    const card = el.closest('[m-preview-card]') as HTMLElement | null;
+    // (What's Margin's right above it, opaque: the card's bar; with none, the page's toolbar and the frame where the card
+    // reaches over them, never all of a title bar: what's drawn over that one makes the card's upper corners round.)
+    let bar: number | null = null, clipped = 0;
+    if (card && card !== el && el.offsetParent === card) {
+      const over = this.pageEl ? this.measure()?.insets.top ?? 0 : 0, at = y - c.top;
+      bar = el.offsetTop > 0.5 ? el.offsetTop : over > at ? Math.min(at, 24) : 0;
+    }
+    if (card && card !== el && el.offsetParent === card && el.offsetLeft <= 0.5
+      && Math.abs(card.clientWidth - el.offsetLeft - el.offsetWidth) <= 1 && Math.abs(card.clientHeight - el.offsetTop - el.offsetHeight) <= 1) {
+      const its = win.getComputedStyle(card);
+      if (its.overflowX !== 'visible') clipped = px(String(its.borderBottomLeftRadius).split(' ')[0]) - Math.max(px(its.borderBottomWidth), px(its.borderLeftWidth));
+    }
     return {
       x: round(x - c.left + left), y: round(y - c.top + top),
       width: round(Math.max(0, el.offsetWidth - left - right)), height: round(Math.max(0, el.offsetHeight - top - bottom)),
-      radius: round(Math.max(0, px(String(cs.borderBottomLeftRadius).split(' ')[0]) - Math.max(px(cs.borderTopWidth), px(cs.borderLeftWidth)))),
+      radius: round(Math.max(0, clipped, px(String(cs.borderBottomLeftRadius).split(' ')[0]) - Math.max(px(cs.borderTopWidth), px(cs.borderLeftWidth)))),
+      above: bar == null ? null : round(bar),
+      top: bar != null && el.offsetTop <= 0.5,
     };
   }
 
@@ -1547,16 +1957,23 @@ export class View {
 // A layout is new when the page's insets or radius changed, or the
 // container's size did (the window resized: the page's box with it).
 const sameLayout = (a: Layout, b: Layout | null) => b && (['left', 'top', 'right', 'bottom'] as const).every((k) => a.insets[k] === b.insets[k]) && a.radius === b.radius
+  && a.radii.every((r, i) => r === b.radii[i]) && a.outer.radius === b.outer.radius
   && a.container.width === b.container.width && a.container.height === b.container.height
   && a.split === b.split && JSON.stringify(a.panes ?? null) === JSON.stringify(b.panes ?? null);
 
 const bases: WeakMap<Document, CSSStyleSheet> = new WeakMap();
-function baseSheet(doc: Document) {
+export function baseSheet(doc: Document) {
   let sheet = bases.get(doc);
   if (!sheet) {
     sheet = new doc.defaultView!.CSSStyleSheet(); // (a shown document's)
     sheet.replaceSync(BASE_CSS);
     bases.set(doc, sheet);
   }
+  return sheet;
+}
+/** The base sheet as it is in one light or dark, whatever the page's own is (next-space.ts). */
+export function baseSheetIn(doc: Document, scheme: Scheme) {
+  const sheet = new doc.defaultView!.CSSStyleSheet();
+  sheet.replaceSync(cssIn(BASE_CSS, scheme));
   return sheet;
 }

@@ -1,0 +1,18 @@
+/* The icons a space or a folder can have: a printed sheet of them, the kinds a row of keys at its foot. */
+@layer margin-icon-picker {
+  .ui-window { border-radius: 0; }
+  .ui-bar { min-height: 0; gap: 6px; padding: 8px; border-bottom: 1px solid var(--k-surface-line); }
+  .ui-field { height: 32px; min-height: 32px; border-radius: 4px; }
+  .ui-bar .ui-button { height: 32px; line-height: 32px; border-radius: 4px; }
+  .ui-heading { padding: 7px 8px 3px; color: var(--k-surface-muted); font: 500 12px/16px var(--k-font); }
+  .ui-tool { border-radius: 3px; }
+  .ui-tool:hover { background: var(--k-select); color: var(--k-select-fg); }
+  .ui-tool:active { background: var(--on); }
+  .ui-tool.on { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .ui-tool.ui-on { background: var(--k-active); box-shadow: inset 0 0 0 1.5px var(--on); }
+  .ui-tool.ui-on:hover { color: var(--k-fg); }
+  .ui-foot { justify-content: space-between; gap: 0; margin: 0; padding: 5px 7px; border: 0; border-top: 1px solid var(--k-surface-line); border-radius: 0; background: var(--face); }
+  .ui-tab { width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 13px; color: var(--k-fg); }
+  .ui-tab:hover { background: var(--key-hover); box-shadow: var(--up); color: var(--k-fg); }
+  .ui-tab.ui-on, .ui-tab.ui-on:hover { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
+}

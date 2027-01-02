@@ -17,12 +17,15 @@ export type Send = <K extends MessageType>(type: K, payload?: Request<K>) => Pro
 export interface Space {
   id: string; name: string; emoji: string; color: string;
   /** Margin.app's: the browser and profile its web items open in (margin-core's library; null: the browser's default) */
-  browser?: string; profile?: string | null;
+  browser?: string; profile?: string | null; ownBrowser?: boolean;
   /** its theme's id (state/model.ts spaceTheme); none: the profile's settings.theme (spaces from before 2026-11-20) */
   theme?: string;
   /** its background (Edit Theme Color, M2.9: docs/SPACE-BACKGROUNDS.md), as state/model.ts backgroundOf reads it;
    *  none: the theme's own */
   background?: SpaceBackground;
+  /** its color is one picked for a background it isn't shown with any more: its theme is drawn in its own color
+   *  (app/shared/ui/space-theme.ts themeColor; margin-core: library/state.rs) */
+  painted?: boolean;
 }
 /** A space's background, read by state/model.ts backgroundOf (margin-core: library/state.rs background_of). */
 export interface SpaceBackground {
@@ -156,6 +159,9 @@ export interface ArchiveEntry {
 export interface Favicon { data: string; href: string; at: number }
 export interface Shortcuts { nextTab: string; prevTab: string; nextSpace: string; prevSpace: string }
 export interface Settings {
+  searchSuggestions?: boolean;
+  searchWith?: string;
+  keepHistory?: boolean;
   nestWebTabs?: boolean;
   nestAppTabs?: boolean;
   sidebarPinnedOpen: boolean;
@@ -171,8 +177,6 @@ export interface Settings {
   blockGestures: boolean;
   pullToRefresh: boolean;
   swipeNavigation: boolean;
-  marginFullscreenAuto: boolean;
-  fullscreenOnly: boolean;
   shortcuts: Shortcuts;
   /** Margin.app's own keys by Settings field (shared/app-keys.ts): a combination, '' off; absent: the default */
   appKeys?: Record<string, string>;
@@ -181,16 +185,22 @@ export interface Settings {
   favoritesScope?: 'global' | 'profile';
   /** Auto-open external-domain links from Pinned tabs and Favorites in Peek (default true) */
   autoPeekPins?: boolean;
+  /** A tab left with a video playing goes on in a small window of its own (default true; core session/pip.rs) */
+  autoPip?: boolean;
+  swipeFeedback?: 'off' | 'subtle' | 'enhanced';
+  instantHighlights?: boolean;
   /** Edit Theme Color's ticks (M2.9 step 6): haptics on a trackpad (Margin.app), a click, or nothing. */
   pickerFeedback?: 'auto' | 'haptics' | 'sound' | 'off';
   /** Which side Margin's sidebar is on, where the theme draws it there (app/shared/ui/sidebar-side.ts; default left). */
   sidebarSide?: 'left' | 'right';
+  /** The toolbar shown in every theme with no choice of its own (one switch until 2026-12-30; now `themes[id].marginToolbar`:
+   *  app/shared/ui/toolbar-shown.ts). */
   pageToolbar?: boolean;
   developerSites?: string[];
   toolbarPins?: string[];
   /** A theme's own sidebar side over `sidebarSide` (its id → 'left' or 'right'). */
   sidebarSides?: Record<string, 'left' | 'right'>;
-  spaceTransition?: 'circle' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'melt' | 'genie' | 'curl' | 'pixels' | 'ripple' | 'shuffle';
+  spaceTransition?: 'fade' | 'circle' | 'off' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'ripple' | 'shuffle';
   theme: string; // app/shared/ui/themes/index.ts
   themes: Record<string, Record<string, unknown>>; // each theme's own settings
 }

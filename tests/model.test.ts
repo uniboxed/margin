@@ -1,6 +1,6 @@
 // The stored state as pages read it (state/model.ts: defaultState, normalizeState, normalizeUrl, backgroundOf, the
 // navigation shortcuts' defaults) and what the sidebar draws from it (shared/view.ts: sidebar, guessWindow,
-// revealZone, cycleTab, cycleSpace, pickIconHref, iconFor). The library's rules that make such a state (a tab
+// revealZone, tabLine, cycleSpace, pickIconHref, iconFor). The library's rules that make such a state (a tab
 // assigned, moved, activated, archived, a space created or deleted, a sync after a restart, …) are margin-core's,
 // spec'd by tests/fixtures/library/cases (its Rust tests): the states here are plain data (tests/ui/plain-state.ts).
 import { checkIconUrl } from '../app/shared/ui/sanitize.ts';
@@ -10,7 +10,7 @@ import * as model from '../extension/state/model.ts';
 import { CAPABILITIES } from '../extension/shared/any-engine-capabilities.ts';
 import * as shortcuts from '../extension/shared/shortcuts.ts';
 import * as view from '../extension/shared/view.ts';
-import { PERSONAL, plainState } from './ui/plain-state.ts';
+import { PERSONAL, plainState, pressTab } from './ui/plain-state.ts';
 import type { PlainTab } from './ui/plain-state.ts';
 import type { Settings, Space, State } from '../types/margin.d.ts';
 
@@ -27,11 +27,16 @@ test('default state has one Personal space and default settings', () => {
   assert.equal(s.spaces.length, 1);
   assert.equal(s.spaces[0].name, 'Personal');
   assert.deepEqual(s.settings, M.DEFAULT_SETTINGS);
+  assert.equal(s.settings.swipeFeedback, 'subtle');
 });
 
 test('normalizeState fills missing keys and keeps stored ones', () => {
   const s = M.normalizeState({ settings: { archiveAfterHours: 3 }, pins: [{ id: 'p' }] });
   assert.equal(s.settings.archiveAfterHours, 3);
+  assert.equal(s.settings.swipeFeedback, 'subtle');
+  for (const swipeFeedback of ['off', 'subtle', 'enhanced'] as const) {
+    assert.equal(M.normalizeState({ settings: { swipeFeedback } }).settings.swipeFeedback, swipeFeedback);
+  }
   // `paletteShortcut`: gone from Settings too.
   assert.equal((s.settings as Settings & { paletteShortcut?: unknown }).paletteShortcut, undefined, '⌥K is gone: ⌘T opens the palette');
   assert.equal((M.normalizeState({ spaces: [], settings: { paletteShortcut: 'Alt+KeyK' } }).settings as Settings & { paletteShortcut?: unknown }).paletteShortcut, undefined, 'a saved one is dropped');
@@ -130,7 +135,7 @@ test('view.sidebar: the new-tab page being shown is the "+ New Tab" row, not a t
   assert.equal(view.isNewTabPage('https://example.com/newtab/newtab.html'), false);
 });
 
-test('view.sidebar: a tab being switched to is highlighted already, the shown one plain (Arc)', () => {
+test('view.sidebar: a tab being switched to is highlighted already, the shown one plain', () => {
   const tabs = [
     tab(1, 'https://mail.com/', { index: 0 }),
     tab(2, 'https://a.com', { index: 1, active: true }),
@@ -211,7 +216,7 @@ test('view.revealZone: wider in a full-screen window, where Safari reveals its o
   assert.equal(view.revealZone({ outerWidth: 1200, outerHeight: 800, ...screen }), 10, 'normal window');
 });
 
-test('view.cycleTab: sidebar order (open pins, then tabs), wrapping', () => {
+test('the tab keys: sidebar order (pins, then tabs), wrapping', () => {
   const pins = [
     { id: 'p', spaceId: 'personal', url: 'https://pin.com', title: 'Pin', pos: 0 },
     { id: 'closed', spaceId: 'personal', url: 'https://closed.com', title: 'Closed pin', pos: 1 },
@@ -221,20 +226,21 @@ test('view.cycleTab: sidebar order (open pins, then tabs), wrapping', () => {
   const c = tab(3, 'https://c.com', { index: 3, order: 2 });
   const work = (active: boolean) => tab(4, 'https://work.com', { index: 0, order: -1, active, space: 'work' });
   const s = plainState({ spaces: twoSpaces, tabs: [a, pinned, c, work(false)], pins });
-  // Order: pin tab 2, then tabs 3, 1 (newest first; tab 4 is in another space).
-  assert.equal(view.cycleTab(s, 1, 2, 1), 3);
-  assert.equal(view.cycleTab(s, 1, 3, 1), 1);
-  assert.equal(view.cycleTab(s, 1, 1, 1), 2, 'wraps to the top');
-  assert.equal(view.cycleTab(s, 1, 2, -1), 1, 'wraps to the bottom');
+  // Order: pin tab 2, the pin that isn't open, then tabs 3, 1 (newest first; tab 4 is in another space).
+  assert.equal(pressTab(s, 1, 2, 1), 'pin:closed', 'a pin that isn\'t open is a stop too');
+  assert.equal(pressTab(s, 1, 3, -1), 'pin:closed', 'and on the way back');
+  assert.equal(pressTab(s, 1, 3, 1), 1);
+  assert.equal(pressTab(s, 1, 1, 1), 2, 'wraps to the top');
+  assert.equal(pressTab(s, 1, 2, -1), 1, 'wraps to the bottom');
   // Tab 4 in front while the sidebar shows another space (held space keys).
   const shownElsewhere = plainState({ spaces: twoSpaces, tabs: [a, pinned, c, work(true)], pins });
-  assert.equal(view.cycleTab(shownElsewhere, 1, 4, 1), 2, 'from outside the list: first');
-  assert.equal(view.cycleTab(shownElsewhere, 1, 4, -1), 1, 'from outside the list: last');
-  const lone = plainState({ spaces: twoSpaces, tabs: [pinned, work(false)], pins });
-  assert.equal(view.cycleTab(lone, 1, 2, 1), null, 'only one tab: stay');
+  assert.equal(pressTab(shownElsewhere, 1, 4, 1), 2, 'from outside the list: first');
+  assert.equal(pressTab(shownElsewhere, 1, 4, -1), 1, 'from outside the list: last');
+  const lone = plainState({ spaces: twoSpaces, tabs: [pinned, work(false)], pins: [pins[0]] });
+  assert.equal(pressTab(lone, 1, 2, 1), null, 'only one tab: stay');
 });
 
-test('view.cycleTab: a split is one row in its newest pane\'s place (its panes are never stops of their own), landing on its pane used last', () => {
+test('the tab keys: a split is one row in its newest pane\'s place (its panes are never stops of their own), landing on its pane used last', () => {
   // Tabs 1–4 of window 1 (4 the newest), 2 and 3 a split; `active` in front, each tab's last use as given.
   const split = (active: number, lastActive: Record<number, number>, ids = [1, 2, 3, 4]) => plainState({
     tabs: ids.map((id) => tab(id, `https://t${id}.com`, { index: id, order: id - 1, active: id === active, lastActive: lastActive[id] ?? 0 })),
@@ -243,24 +249,36 @@ test('view.cycleTab: a split is one row in its newest pane\'s place (its panes a
   const s = split(2, { 2: 20, 3: 20 }); // (2 used last, in front)
   // (The sidebar's rows, newest first: 4, the split (in 3's place, its newest pane), 1.)
   assert.deepEqual(view.sidebar(s, 1, 2).tabs.map((t) => t.id), [4, 3, 2, 1]);
-  assert.equal(view.cycleTab(split(4, { 2: 30, 3: 20, 4: 30 }), 1, 4, 1), 2, 'from the row above it: onto its pane used last');
-  assert.equal(view.cycleTab(s, 1, 2, 1), 1, 'from a pane: the row after the split, never its other pane');
-  assert.equal(view.cycleTab(s, 1, 3, 1), 1, 'from its other pane: the same');
-  assert.equal(view.cycleTab(s, 1, 2, -1), 4, 'back from it: the row before it, the tab opened after it');
-  assert.equal(view.cycleTab(s, 1, 1, -1), 2, 'onto the split from below: its pane used last');
-  assert.equal(view.cycleTab(s, 1, 1, 1), 4, 'from the last row: the first (wrapping)');
+  assert.equal(pressTab(split(4, { 2: 30, 3: 20, 4: 30 }), 1, 4, 1), 2, 'from the row above it: onto its pane used last');
+  assert.equal(pressTab(s, 1, 2, 1), 1, 'from a pane: the row after the split, never its other pane');
+  assert.equal(pressTab(s, 1, 3, 1), 1, 'from its other pane: the same');
+  assert.equal(pressTab(s, 1, 2, -1), 4, 'back from it: the row before it, the tab opened after it');
+  assert.equal(pressTab(s, 1, 1, -1), 2, 'onto the split from below: its pane used last');
+  assert.equal(pressTab(s, 1, 1, 1), 4, 'from the last row: the first (wrapping)');
   const other = split(4, { 2: 40, 3: 50, 4: 50 });
-  assert.equal(view.cycleTab(other, 1, 4, 1), 3, 'its other pane used last: that one');
+  assert.equal(pressTab(other, 1, 4, 1), 3, 'its other pane used last: that one');
   // A split of the two newest: first.
   const newest = plainState({
     tabs: [1, 2, 3, 4].map((id) => tab(id, `https://t${id}.com`, { index: id, order: id - 1, active: id === 1 })),
     splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-3', 't-4'], ratios: [0.5, 0.5] }],
   });
-  assert.equal(view.cycleTab(newest, 1, 1, 1), 3, 'from the last row onto the split, first (wrapping): its first pane, neither used');
-  assert.equal(view.cycleTab(newest, 1, 4, 1), 2, 'from it: the row after it');
+  assert.equal(pressTab(newest, 1, 1, 1), 3, 'from the last row onto the split, first (wrapping): its first pane, neither used');
+  assert.equal(pressTab(newest, 1, 4, 1), 2, 'from it: the row after it');
   // Only the split in the space: nowhere else to go.
   const alone = split(2, { 2: 20, 3: 20 }, [2, 3]);
-  assert.equal(view.cycleTab(alone, 1, 2, 1), null, 'the split alone: stay');
+  assert.equal(pressTab(alone, 1, 2, 1), null, 'the split alone: stay');
+  // One of its panes also a pin's tab (a pinned tab put in a split): from the split, on past both, never back onto it.
+  const pinnedPane = plainState({
+    tabs: [1, 2, 3, 4].map((id) => tab(id, `https://t${id}.com`, { index: id, order: id - 1, active: id === 2, lastActive: id === 2 ? 20 : 0 })),
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-2', 't-3'], ratios: [0.5, 0.5] }],
+    pins: [{ id: 'p', spaceId: 'personal', url: 'https://t2.com', title: 'Pin', pos: 0 }],
+  });
+  // (Rows: the pin (tab 2), then 4, the split (2, 3), 1.)
+  assert.equal(pressTab(pinnedPane, 1, 2, 1), 1, 'a pinned pane, next: the row after the split');
+  assert.equal(pressTab(pinnedPane, 1, 2, -1), 4, 'a pinned pane, previous: the row before the split');
+  assert.equal(pressTab(pinnedPane, 1, 3, -1), 4, 'its other pane, previous: the same');
+  assert.equal(pressTab(pinnedPane, 1, 1, 1), 2, 'from the last row (wrapping): onto the pin, the split\'s pane');
+  assert.equal(pressTab(pinnedPane, 1, 4, -1), 2, 'up from 4: onto the pin, the split\'s pane');
 });
 
 test('view.withSplits: each split one row in its newest member\'s place; one with no member in the list first', () => {

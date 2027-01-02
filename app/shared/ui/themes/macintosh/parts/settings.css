@@ -1,0 +1,31 @@
+/* The sections: pictures of 32 with their names, the chosen one turned over, picture and name each for itself. */
+.macintosh .settings-page { height: 100%; display: grid; grid-template-columns: 126px minmax(0, 1fr); background: var(--blk); color: var(--blk); font: 400 16px/20px var(--k-font); }
+.macintosh .settings-nav { box-sizing: border-box; padding: 8px 0 12px; overflow: hidden scroll; overscroll-behavior: none; border-right: 1px solid var(--blk); background: var(--wht); }
+.macintosh .settings-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.macintosh .settings-categories { list-style: none; margin: 0; padding: 0; }
+.macintosh .settings-category { display: grid; justify-items: center; gap: 2px; width: 100%; height: 62px; padding: 5px 0 0; border: 0; border-radius: 0; background: none; color: var(--blk); }
+.macintosh .category-icon { display: block; width: 32px; height: 32px; }
+.macintosh .category-icon svg { display: block; }
+.macintosh .category-label { max-width: 108px; padding: 0 3px; overflow: hidden; font: 300 12px/14px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .settings-category.selected :is(.category-icon, .category-label) { background: var(--accent); color: var(--on-accent); }
+.macintosh .settings-category:hover:not(.selected) { background: var(--dotted); }
+.macintosh .settings-category:active :is(.category-icon, .category-label) { background: var(--blk); color: var(--wht); }
+.macintosh .settings-category:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--blk); }
+/* The board, black; its cells white with a thin frame inside. */
+.macintosh .settings-pane { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 4px; overflow: hidden auto; overscroll-behavior: none; background: var(--blk); }
+.macintosh .settings-pane > .settings-slot { flex: 1 0 auto; display: flex; flex-direction: column; }
+.macintosh .settings-pane > .settings-slot > * { flex: 1 0 auto; }
+.macintosh .pane-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 13px 18px 14px; background: var(--wht); box-shadow: inset 0 0 0 1px var(--blk), inset 0 0 0 3px var(--wht), inset 0 0 0 4px var(--blk); }
+.macintosh .pane-words { flex: 1 1 240px; min-width: 0; }
+.macintosh .pane-title { margin: 0; font: 700 16px/20px var(--k-font); }
+.macintosh .beta { display: inline-block; padding: 0 3px; box-shadow: inset 0 0 0 1px currentColor; font: inherit; vertical-align: baseline; }
+.macintosh .pane-title .beta { padding: 0 5px; font: 300 12px/16px var(--k-font); vertical-align: 1px; }
+.macintosh .pane-help { margin: 1px 0 0; font: 400 16px/20px var(--k-font); }
+.macintosh .settings-search { position: relative; flex: 0 1 210px; display: flex; }
+.arcadia.macintosh .settings-search svg.k-i { position: absolute; left: 4px; top: 3px; width: 16px; height: 16px; pointer-events: none; }
+.macintosh .settings-search input { flex: 1; width: 100%; padding-left: 24px; }
+@container (max-width: 380px) {
+  .macintosh .settings-page { grid-template-columns: 120px minmax(0, 1fr); }
+  .macintosh .settings-pane :is(.pane-head, .setting-group) { padding-inline: 10px; }
+}
+.macintosh .settings-front { padding: 12px 18px 0; background: var(--wht); box-shadow: inset 0 0 0 1px var(--blk), inset 0 0 0 3px var(--wht), inset 0 0 0 4px var(--blk); }

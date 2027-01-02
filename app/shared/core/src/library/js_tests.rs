@@ -36,7 +36,7 @@ fn lengths_and_cuts_count_utf16_units() {
     assert_eq!(len16("a😀b"), 4);
     assert_eq!(len16("é"), 1);
     assert_eq!(len16(""), 0);
-    // JSC's slice(0, n) of 'a😀b' for 1, 2, 3: 'a', 'a\ud83d' (half: dropped here, Tirth's answer 3), 'a😀'.
+    // JSC's slice(0, n) of 'a😀b' for 1, 2, 3: 'a', 'a\ud83d' (half: dropped here, answer 3), 'a😀'.
     assert_eq!(slice16("a😀b", 1), "a");
     assert_eq!(slice16("a😀b", 2), "a");
     assert_eq!(slice16("a😀b", 3), "a😀");
@@ -318,7 +318,7 @@ fn lowercase_as_js() {
 
 #[test]
 fn the_rules_parse_urls_as_the_browsers() {
-    // Tirth's answer 11: the rules read addresses as the browsers' copies do (WHATWG), not as JSC's bare context did.
+    // answer 11: the rules read addresses as the browsers' copies do (WHATWG), not as JSC's bare context did.
     const { assert!(RULES_PARSE_URLS) };
     assert_eq!(normalize_url("https://A.com/#x"), "https://a.com");
     assert_eq!(normalize_url("https://a.com/"), normalize_url("https://a.com"));

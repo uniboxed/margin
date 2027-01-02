@@ -1,0 +1,23 @@
+aileron-straight-regular-latin.woff2, aileron-straight-regular-latin-ext.woff2, aileron-straight-bold-latin.woff2, aileron-straight-bold-latin-ext.woff2
+  from:    Aileron 1.02, https://dotcolon.net/fonts/aileron (https://dotcolon.net/files/fonts/aileron_0102.zip), 2026-12-28
+  by:      Sora Sagano (dot colon)
+  licence: CC0 1.0 Universal, LICENSE-Aileron.txt
+  changed: every l (l, and l with an accent) has a straight stem without its tail, every letter is 15/1000 em wider (so nothing
+           needs letter-spacing); cut to Latin and Latin-ext, without hints or ligatures
+  used in: every word
+aileron-keys.woff2
+  the same font's own letters, cut to ASCII, for a menu's keys, where a straight l would read as a line. Changed: a key's
+  capital draws as its small letter, and as the capital after Shift; Command draws nothing (it's the rule); Option, Shift
+  and Control have signs drawn for Margin. The words themselves stay as they are (for VoiceOver).
+
+workspace-sans-regular.woff2, workspace-sans-bold.woff2
+  from:    Liberation Sans 2.1.5, https://github.com/liberationfonts/liberation-fonts/releases, 2026-12-28
+  by:      Google (digitized data), Red Hat (Reserved Font Name Liberation)
+  licence: SIL Open Font License 1.1, OFL-WorkspaceSans.txt
+  changed: cut to Greek, Cyrillic, Hebrew and Vietnamese, and renamed, as its licence asks of a changed copy
+  used in: letters Aileron doesn't have
+
+workspace-led.woff2
+  drawn for Margin on 2026-12-28: a clock's figures of seven strokes, with A, P and M
+  licence: the GNU General Public License 3.0 or later, LICENSE-Margin.txt
+  used in: the Dock's clock

@@ -1,0 +1,15 @@
+
+<template m-part="menu">
+  <m-for each="menu.panels" as="panel">
+    <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:aria-label="{{panel.label}}">
+      <m-for each="panel.items" as="i">
+        <m-if test="i.separator">
+          <div class="menu-separator" role="separator"></div>
+          <m-else>
+            <button class="menu-item" role="menuitem" title="{{i.hint}}" m-attr:data-icon="{{i.icon}}" m-class:danger="{{i.danger}}" m-class:confirming="{{i.confirming}}" m-class:inert="{{i.inert}}" m-attr:aria-disabled="{{i.inert}}" m-action="menu.run" m-arg="{{i.id}}"><span class="menu-icon" aria-hidden="true"></span><span class="menu-label">{{i.label}}</span><m-if test="i.hasKeys"><span class="menu-keys">{{i.keys}}</span></m-if><svg class="line-icon menu-more" viewBox="0 0 22 22" aria-hidden="true"><path stroke-width="1.1" stroke-linecap="square" d="M8.500 5.500L14 11l-5.500 5.500"/></svg></button>
+          </m-else>
+        </m-if>
+      </m-for>
+    </div>
+  </m-for>
+</template>

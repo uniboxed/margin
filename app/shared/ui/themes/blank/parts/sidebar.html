@@ -1,0 +1,37 @@
+<!-- Every shape of window a made theme can have, in one sidebar (looks/across.css): a bar across the top with the page's name in
+     it, a strip on the page's box with Back, Forward, Reload and the address, a dock with the favorites. Each is only there when the window's root has its
+     class (ui/theme-made.ts `madeShapes`); without it what's in it is a row of the sidebar as ever. The name is a part of the
+     list on its own: over the favorites when it's large, under them when it isn't (look.css); the
+     favorites are put into the list as the theme is read, unless they're a dock. -->
+<aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <div class="strip">
+    <!-- part: top -->
+    <m-if test="tab.title"><span class="strip-title strip-page docked-only" aria-hidden="true">{{tab.title}}</span></m-if>
+    <span class="strip-title strip-space docked-only" data-swipe-swap aria-hidden="true">{{space.name}}</span>
+  </div>
+  <div class="lid" m-resize-box="inset">
+    <button class="bar-button nav docked-only" data-help="Back" aria-label="Back" m-action="nav.back"><!-- icon: back --><svg class="line-icon nav-icon nav-back" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    <button class="bar-button nav docked-only" data-help="Forward" aria-label="Forward" m-action="nav.forward"><!-- icon: forward --><svg class="line-icon nav-icon nav-forward" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    <button class="bar-button nav docked-only" m-class:loading="{{tab.loading}}" m-attr:data-help="{{window.reloadLabel}}" m-attr:aria-label="{{window.reloadLabel}}" m-action="nav.reloadOrStop"><!-- icon: reload --><svg class="line-icon nav-icon nav-reload" viewBox="0 0 24 24" aria-hidden="true"></svg><!-- icon: close --><svg class="line-icon nav-stop" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    <span class="lid-title docked-only" aria-hidden="true">{{tab.title}}</span>
+    <!-- part: address -->
+  </div>
+  <div class="side">
+    <!-- part: favorites -->
+  </div>
+  <div class="list" data-swipe-box>
+    <div class="swipes name-slot">
+      <!-- part: title -->
+    </div>
+    <!-- part: create-space -->
+    <div class="space-pane">
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+      <!-- part: rows -->
+    </div>
+  </div>
+  <!-- part: player -->
+  <!-- part: update -->
+  <div class="downloads-slot"></div>
+  <!-- part: bottom -->
+  <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+</aside>

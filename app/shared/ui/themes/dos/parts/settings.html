@@ -1,0 +1,23 @@
+      <!-- Settings, in the page's frame: gray, its categories in a cyan list at the left, the one chosen in a box at the right
+           with its name in the line. -->
+      <main class="settings-page">
+        <nav class="settings-nav" aria-label="{{settingsTab.title}}">
+          <h1 class="settings-title">{{settingsTab.title}}</h1>
+          <m-if test="settingsTab.canSearch">
+            <label class="settings-search"><input class="field" type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+          </m-if>
+          <ul class="settings-categories">
+            <m-for each="settingsTab.categories" as="c">
+              <li>
+                <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}"><i class="at" aria-hidden="true">►</i><span class="category-label">{{c.label}}<m-if test="c.isBeta"> <span class="beta">Beta</span></m-if></span><i class="at" aria-hidden="true">◄</i></button>
+              </li>
+            </m-for>
+          </ul>
+        </nav>
+        <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
+          <h2 class="pane-title"><span>{{settingsTab.current.label}}<m-if test="settingsTab.current.isBeta"> <span class="beta">Beta</span></m-if></span></h2>
+          <header class="pane-head"><p class="pane-help">{{settingsTab.current.help}}</p></header>
+          <m-settings class="settings-slot"></m-settings>
+          <i class="pane-end" aria-hidden="true"></i>
+        </section>
+      </main>

@@ -56,6 +56,11 @@
 // full screen if asked), sends the list, says { ev: 'made', id, windowId } and answers { windowId, state, bounds };
 // hostShow { windowId, itemId, url } answers { tabId, created } (the item's tab kept, ids from 700) and hostClose
 // { itemId } { closed }, each said as { ev: 'hostShow' | 'hostClose', id, payload } after its req.
+// Private pages (e2e-glue.swift), with connect's `privately` (whether it's let into its browser's private windows; its hello
+// says so): privateAccess answers it; privatePage { id, url?, left, … } a window of its own at that place (ids from 900), said
+// as { ev: 'privateMade', id, windowId, item, payload }, or { why: 'notAllowed' }; privateAct is said ({ ev: 'privateAct', id,
+// payload }) and answered; privatePages closes what isn't kept ({ ev: 'privateLeft', id, windowId }); hostWindows says how
+// many there are. { do: 'privateGone', id, item }: that page's window is gone, by the person (its push).
 // What the app sends: tick → { ev: 'tick' } and tock (unless muted); req →
 // { ev: 'req', msg } and its reply ({ ok: true, result: { type, windowId,
 // payload } }); drawn → { ev: 'drawn', id, windowId, on, msg }; resync →
@@ -70,7 +75,7 @@ import { fileURLToPath } from 'node:url';
 import { smallState } from '../../tests/ui/fixtures.ts';
 import { toStorage } from '../../extension/shared/stored.ts';
 import { readThemePackage } from '../../extension/background/theme-package.ts';
-import { builtinThemeCss } from '../../scripts/build.ts';
+import { builtinThemeCss, builtinThemeHtml } from '../../scripts/build.ts';
 
 // What the host and the app send, and a copy's storage: parsed JSON, read field by field where it's used.
 type Msg = Record<string, any>;
@@ -86,6 +91,7 @@ type Sock = {
   stallMs: number, held: { m: Msg, due: number }[], drainTimer: ReturnType<typeof setTimeout> | null, lose: number,
   // This epoch's reqs: running, or their reply (sent again for a repeated id); and the ids the app cancelled.
   answered: Map<number, Msg | 'running'>, cancelled: Set<number>,
+  privately: boolean | null, privates: Map<string, number>, // (its private pages' windows, by the app's item)
 };
 // Node's WebSocket (undici's) takes the request's headers; the DOM's type doesn't say so.
 type NodeWebSocket = new (url: string, init: { headers: Record<string, string> }) => WebSocket;
@@ -114,7 +120,7 @@ async function themeMessage(id: string) {
     const dir = fileURLToPath(new URL(`../../app/shared/ui/themes/${id}/`, import.meta.url));
     // As the extension reads it (background/theme-package.ts ThemeMessage: the files' bytes as base64), from disk: its
     // style sheet as the build ships it (scripts/build.ts builtinThemeCss: minified, as the size limit measures it).
-    themes.set(id, await readThemePackage(id, { fetchFile: async (p: string) => new Response(p === 'theme.css' ? builtinThemeCss(id) : readFileSync(dir + p)) }));
+    themes.set(id, await readThemePackage(id, { fetchFile: async (p: string) => new Response(p === 'theme.css' ? builtinThemeCss(id) : p === 'theme.html' ? builtinThemeHtml(id) : readFileSync(dir + p)) }));
   }
   return themes.get(id);
 }
@@ -149,9 +155,42 @@ function playHosted(s: Sock, m: Msg) {
   return { tabId: s.nextTab, created: true };
 }
 
+// A private page's request (above); null: not one of these.
+function playPrivate(s: Sock, m: Msg) {
+  if (s.privately === null) return null;
+  const at = m.payload ?? {};
+  switch (m.type) {
+    case 'privateAccess':
+      return { allowed: s.privately };
+    case 'privatePage': {
+      if (!s.privately) return { why: 'notAllowed' };
+      const windowId = 900 + ++nextPrivate;
+      s.privates.set(at.id, windowId);
+      say({ ev: 'privateMade', id: s.id, windowId, item: at.id, payload: at });
+      return { windowId, tabId: windowId + 1000, left: at.left, top: at.top, width: at.width, height: at.height };
+    }
+    case 'privateAct':
+      say({ ev: 'privateAct', id: s.id, payload: at });
+      return { done: s.privates.has(at.id) };
+    case 'privatePages': {
+      for (const [item, windowId] of s.privates) {
+        if (at.keep?.includes(item)) continue;
+        s.privates.delete(item);
+        say({ ev: 'privateLeft', id: s.id, windowId });
+      }
+      return { ids: [...s.privates.keys()] };
+    }
+    case 'hostWindows':
+      return { windows: s.windows, others: [], private: s.privates.size };
+    default:
+      return null;
+  }
+}
+let nextPrivate = 0;
+
 // A window request played as Safari would (above); null: the usual echo. A promise: answered when it settles.
 function playWindow(s: Sock, m: Msg) {
-  const hosted = playHosted(s, m);
+  const hosted = playHosted(s, m) ?? playPrivate(s, m);
   if (hosted) return hosted;
   if (!s.newWindow) return null;
   const sendWindows = () => s.send({ k: 'windows', seq: ++s.seq, list: s.windows });
@@ -196,7 +235,7 @@ function playWindow(s: Sock, m: Msg) {
       return null;
   }
 }
-function connect({ id, profile = 'P1', token, origin = ORIGIN, owner = true, windows = [], theme = 'arcadia', chunkBytes, kept: old = false, spaces = null, newWindow = null, instanceId = null, play = {}, nextWindow = 90 }: Msg) {
+function connect({ id, profile = 'P1', token, origin = ORIGIN, owner = true, windows = [], theme = 'arcadia', chunkBytes, kept: old = false, spaces = null, newWindow = null, instanceId = null, play = {}, nextWindow = 90, privately = null }: Msg) {
   const to = (old ? kept : link)!; // (connect: once linked)
   const ws = new (WebSocket as unknown as NodeWebSocket)(`ws://127.0.0.1:${to.port}/?t=${encodeURIComponent(token ?? to.token)}`, { headers: { Origin: origin } });
   const raw = storedState();
@@ -208,7 +247,7 @@ function connect({ id, profile = 'P1', token, origin = ORIGIN, owner = true, win
     raw.openTabs = open;
   }
   // (Its `send` and `snapshot`: just below.)
-  const s = ({ id, ws, profile, epoch: randomUUID(), seq: 0, muted: false, welcomed: false, raw, windows, newWindow, nextWindow, play, calling: new Set(), stallMs: 0, held: [], drainTimer: null, lose: 0, answered: new Map(), cancelled: new Set(), send: () => {}, snapshot: () => {} }) as Sock;
+  const s = ({ id, ws, profile, epoch: randomUUID(), seq: 0, muted: false, welcomed: false, raw, windows, newWindow, nextWindow, play, calling: new Set(), stallMs: 0, held: [], drainTimer: null, lose: 0, answered: new Map(), cancelled: new Set(), privately, privates: new Map(), send: () => {}, snapshot: () => {} }) as Sock;
   sockets.set(id, s);
   s.send = (m: Msg) => ws.send(JSON.stringify({ epoch: s.epoch, ...m }));
   const snapshot = (s.snapshot = () => s.send({ k: 'snapshot', seq: ++s.seq, state: s.raw, windows: s.windows }));
@@ -224,7 +263,7 @@ function connect({ id, profile = 'P1', token, origin = ORIGIN, owner = true, win
       const ok = m.k === 'welcome' && m.v === 2 && m.key === to.key;
       say({ ev: 'welcome', id, ok });
       if (!ok) return ws.close();
-      s.send({ k: 'hello', v: 2, profile, browser: 'safari', origin: ORIGIN, since: 1, ext: '2.0.0', owner, instanceId: instanceId ?? `fake-${id}` }); // (`instanceId`: the same copy linking again)
+      s.send({ k: 'hello', v: 2, profile, browser: 'safari', origin: ORIGIN, since: 1, ext: '2.0.0', owner, instanceId: instanceId ?? `fake-${id}`, ...(privately === null ? {} : { privateAccess: privately }) }); // (`instanceId`: the same copy linking again)
       if (!owner) return;
       snapshot();
       say({ ev: 'sent', id, what: 'snapshot' });
@@ -390,6 +429,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     case 'play':
       s.play = { ...s.play, ...c.play };
       return;
+    case 'privateGone':
+      s.privates.delete(c.item);
+      return s.send({ k: 'push', windowId: null, msg: { type: 'privateGone', id: c.item } });
     case 'close':
       s.ws.close();
       return;

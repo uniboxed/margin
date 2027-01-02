@@ -4,22 +4,39 @@
 // The copy's own spaces, pins, folders, favorites, splits, tabs and archive are gone (DECISIONS.md 2026-12-02, the TS
 // copy's retirement, step f): Margin's library (margin-core) has them. What's left: its pages' own requests, Margin.app's
 // requests for the windows it hosts, the import of what the copy stored, the settings its pages read, and the themes.
+import { upgradeWhenIdle } from './upgrade.ts';
+import { askPage, type PageJob, type PageResult } from './ask-page.ts';
+import { chatExcerpt } from './chat-excerpt.ts';
 import { capabilities } from '../shared/capabilities.ts';
 import * as V from '../shared/view.ts';
-import { api, isOwner, mutate, thisCopy } from './store.ts';
+import { api, gate, isOwner, mutate, thisCopy } from './store.ts';
 import { importSetFrom } from '../shared/data-set.ts';
+import { MOUSE_WHEEL } from '../shared/stored.ts';
+
+// (Every tab, private ones too, looked at only for whether anything is open: a reload would forget Margin's private pages.)
+const upgrade = upgradeWhenIdle({
+  query: async () => (privatePages.any() ? [{}] : gate.raw.tabs.query({})),
+  listen: fn => { const { tabs } = gate.raw; tabs.onRemoved.addListener(fn); tabs.onCreated.addListener(fn); tabs.onUpdated.addListener(fn); },
+  reload: () => api.runtime.reload?.(),
+});
 
 // The settings a copy's pages read, which Margin.app tells it (margin-core session/page_settings.rs `PAGE_SETTINGS`).
-const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'fullscreenOnly', 'autoPeekPins', 'neverSleepSites', 'siteBoosts'] as const;
+const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'autoPeekPins', 'neverSleepSites', 'siteBoosts', 'newTabHint'] as const;
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openedByMargin } from './tabs.ts';
 import { mayLose } from './sleep.ts';
-import { setWindowState, windowCall } from './handoff.ts';
+import { closesWindow, setWindowState, windowCall } from './handoff.ts';
 import { iconInflight, iconUrlAllowed, sayIcon } from './site-icons.ts';
 import { THEMES } from '../../app/shared/ui/themes/index.ts';
-// This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
+// This engine's own modules, or null where a feature belongs to another engine.
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
-import { createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
+import { CARD_ITEM, createHostedTabs, pipFlow, type HostedTabsApi, type HostedWindowsApi } from './hosted.ts';
+import { colorAt, createDrawnColors } from './drawn-colors.ts';
+import { createTabHistories } from './tab-history.ts';
+import { createSilentPages } from './silent-pages.ts';
+import type { HistorySeen } from '../shared/tab-history.ts';
+import { openPrivateWindow } from './private.ts';
+import { createPrivatePages } from './private-pages.ts';
 import { createQuickWindows, type Kept } from './quick.ts';
 import { appLog } from './switch-log.ts';
 // Where the quick windows are kept through this copy's background starting again (background/quick.ts).
@@ -30,6 +47,7 @@ import { shrinkPicture } from './picture.ts';
 import { noticeAnswered } from './notices.ts';
 import { isNoticeAction } from '../shared/notices.ts';
 import * as pageLoads from './page-loads.ts';
+import { holdPage, pageDrawn } from './hold.ts';
 import { MAX_SETTINGS, PACKAGE_THEMES, SETTING_NAME, USER_THEMES_KEY, USER_THEME_ID, plainSetting } from '../../app/shared/ui/themes/packages.ts';
 
 // The tab a nav request is for: the one named, the page's own, or the one
@@ -66,18 +84,17 @@ async function updatePackageThemeSettings(themeId: string, patch: object) {
   });
 }
 
-// âŒ˜T: the browser opened a new tab (extensions can't stop it) with Margin's
-// new-tab page. Arc keeps the page and opens its palette over it: so, while
-// Margin.app is linked, the app's palette opens over the tab the user was
-// on, that tab is shown again, and the new one closes. Started as soon as the tab is created when the browser
-// says what it shows (background.ts onCreated; Chrome does), else when the
+// ⌘T: the browser opened a new tab (extensions can't stop it) with Margin's
+// new-tab page. The page should stay, with the palette over it: so, while Margin.app is linked, the app's palette opens
+// over the tab the user was on, that tab is shown again, and the new one closes. Started as soon as the tab is created
+// when the browser says what it shows (background.ts onCreated; Chrome does), else when the
 // page asks (newTabPage): every moment the new tab is in front shows. In the
 // order that shows least of it: out of the sidebar first, the palette ready
 // before its page is back, no wake (it was shown a moment ago). False when
 // it can't (a new window, a previous tab that isn't a web page, Margin.app
 // not linked): the new-tab page stays (linked, the app's palette opens over
 // it; not linked, it says the app isn't running: newtab/newtab.ts).
-const handOffs = new Map(); // tab id â†’ Promise<boolean>, once per tab
+const handOffs = new Map(); // tab id → Promise<boolean>, once per tab
 // The tab the user was on, as the browser has it: the window's active one (Chrome reports the new tab before
 // activating it), else the one most recently used. (The copy keeps no record of its tabs.)
 async function previousTab(tab: BrowserTab) {
@@ -90,12 +107,12 @@ export function newTabHandOff(tab: BrowserTab) {
   return handOffs.get(tab.id);
 }
 async function handOff(tab: BrowserTab) {
-  // One line per new tab, so what Safari did (âŒ˜T vs âŒ˜N, a new window or a
-  // tab â€” macOS can turn âŒ˜N into a tab) is visible in the background console.
+  // One line per new tab, so what Safari did (⌘T vs ⌘N, a new window or a
+  // tab — macOS can turn ⌘N into a tab) is visible in the background console.
   const log = (decision: string, why: string) => console.info(`[margin] new tab ${tab.id} in window ${tab.windowId}: ${decision} (${why})`);
   const prev = await previousTab(tab);
   if (!prev) return log('palette on the new-tab page', 'no other tab in this window: a new window'), false;
-  // The Mac app's set-up window: Safari's own New Tab made a tab (its âŒ˜T, its
+  // The Mac app's set-up window: Safari's own New Tab made a tab (its ⌘T, its
   // + button, its File menu). Not a tab Margin opened itself.
   if (!openedByMargin()) engine.onboarding?.reportEvent('safariNewTab');
   if (!/^https?:/.test(prev.url ?? '')) return log('palette on the new-tab page', `tab ${prev.id} isn't a web page`), false;
@@ -120,7 +137,7 @@ async function handOff(tab: BrowserTab) {
     keepHandedOff(tab.id);
     return log('kept', 'the new tab was used or left meanwhile'), false;
   }
-  log(`palette over tab ${prev.id}, new tab closed`, 'web page in this window: âŒ˜T (or âŒ˜N made into a tab by macOS)');
+  log(`palette over tab ${prev.id}, new tab closed`, 'web page in this window: ⌘T (or ⌘N made into a tab by macOS)');
   try {
     await focusTab(prev.id, { source: 'new tab hand-off' });
   } catch (err) {
@@ -141,10 +158,6 @@ const appState = (windowId: number | null) => {
   return { state: appLink.pageState(), ...(typeof drawn === 'boolean' ? { drawn } : {}) };
 };
 
-// Whether a page's window is in full screen for Chrome's "only in full screen" (content/core.ts): a window Margin.app
-// hosts is the app's to place, whatever its state (Windows holds a normal one at the page area too), so it counts.
-const marginsFullscreen = async (windowId: number | null) => (windowId != null && capabilities?.marginFullscreen && engine.fullscreen
-  ? hostedTabs.isHosted(windowId) || await engine.fullscreen.isFullscreen(windowId) : false);
 // A window's mark (newWindow's `mark`): what Windows finds a window made for the app by, in its title.
 const WINDOW_MARK = /^[A-Za-z0-9]{8,40}$/;
 // Margin.app hosting this profile's window in its page area (background/hosted.ts): its items' tabs.
@@ -161,12 +174,34 @@ export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTa
   });
   const result = Array.isArray(rows) && !rows[0]?.error ? rows[0]?.result : null;
   return result && typeof result === 'object' ? result : null;
+}, () => capabilities?.ownPageMoves() !== false);
+// The toolbar's colour as Safari draws the page (its own dark mode for light pages): background/drawn-colors.ts.
+const PAINTS_DARK = 'safariPaintsDark'; // (storage.local: whether it was seen at work)
+export const drawnColors = createDrawnColors<NonNullable<BrowserMessageSender['tab']>>({
+  push: (tab, url, color) => hostedTabs.toolbarTint(tab, url, color),
+  tab: (id) => api.tabs.get(id),
+  capture: (windowId) => api.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 90 }),
+  read: colorAt,
+  remembered: async () => { const was = (await api.storage.local.get(PAINTS_DARK))?.[PAINTS_DARK]; return typeof was === 'boolean' ? was : null; },
+  remember: (on) => { void api.storage.local.set({ [PAINTS_DARK]: on }).catch(() => {}); },
+});
+// Whether each tab can go back and forward (the toolbar's buttons): background/tab-history.ts.
+export const tabHistories = createTabHistories<NonNullable<BrowserMessageSender['tab']>>((tab, url, ends) => hostedTabs.pageHistory(tab, url, ends));
+// Safari's own pages, where no script of Margin's runs (its warnings and errors): background/silent-pages.ts.
+export const silentPages = createSilentPages<NonNullable<BrowserMessageSender['tab']>>({
+  ours: (tab) => tab.id != null && (hostedTabs.itemOf(tab.id) ?? CARD_ITEM) !== CARD_ITEM,
+  tab: (id) => api.tabs.get(id),
+  capture: (windowId) => api.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 90 }),
+  read: colorAt,
+  color: (tab, url, color) => hostedTabs.toolbarTint(tab, url, color),
+  history: (tab, url, ends) => hostedTabs.pageHistory(tab, url, ends),
+  spokeBefore: (id) => tabHistories.has(id),
 });
 // The quick windows of links from other apps (background/quick.ts, margin-core session/quick.rs).
 export const quickWindows = createQuickWindows({
   focusWindow: (id) => api.windows.update(id, { focused: true }),
   createWindow: (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]) as Promise<{ id?: number, tabs?: { id?: number }[] } | null>,
-  removeWindow: (id) => api.windows.remove(id),
+  removeWindow: closesWindow,
   getTab: (id) => api.tabs.get(id),
   queryTabs: (q) => api.tabs.query(q),
   moveTab: api.tabs.move ? (id, p) => api.tabs.move(id, p) as Promise<{ id?: number } | null> : undefined,
@@ -183,6 +218,14 @@ export const quickWindows = createQuickWindows({
   },
   tellPage: (tabId, quickId) => { void api.tabs.sendMessage(tabId, { type: 'quickWindow', quickId })?.catch?.(() => {}); },
 });
+// The private pages Margin opened itself (background/private-pages.ts): the one part that sees private tabs.
+export const privatePages = createPrivatePages({
+  gate,
+  push: (windowId, msg) => appLink.pushPrivate(windowId, msg),
+  linked: () => appLink.linked(),
+  saysOpener: capabilities?.saysOpener !== false,
+  address: (url) => engine.hostedNavigation?.({ url }).url ?? url,
+});
 // A page's preview clicks waiting for Margin.app's word (background/peek.ts).
 const peekAnswers = createPeekAnswers();
 // The background mini player's sources (background/media.ts): each tab's, told to Margin.app for its window.
@@ -194,21 +237,20 @@ export const handlers = {
   async hello(_message: object, sender: BrowserMessageSender) {
     engine.onboarding?.pageLoaded();
     const windowId = sender.tab?.windowId ?? null;
-    const fullscreen = await marginsFullscreen(windowId);
     // `since`: with the page's own address, which copy's tab ids it may trust (shared/stored.ts).
-    // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and âŒ˜â†© are the card's.
+    // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and ⌘↩ are the card's.
     // `pinned`: Margin.app shows a pin's or favorite's item in it (auto-preview).
     // `quickId`: its tab is that quick window's page (background/quick.ts): its ⌘↩ is Open in Margin.
     const tabId = sender.tab?.id;
     const quickId = tabId != null ? await quickWindows.quickOfTab(tabId) : null;
-    return { tabId: tabId ?? null, windowId, instanceId, fullscreen, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}), ...(quickId ? { quickId } : {}) };
+    return { tabId: tabId ?? null, windowId, instanceId, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}), ...(quickId ? { quickId } : {}) };
   },
   // Whether this copy owns the state: only an owner answers this (the others
   // say `stale`, background.ts), after checking the stored owner again.
   async owner() {
     return true;
   },
-  // Back, forward and reload for the tab in front of a window (or `tabId`):
+  // Back, forward, reload and stop for the tab in front of a window (or `tabId`):
   // the runtime's nav.* actions when its host can't do them itself (Margin.app).
   async goBack({ windowId, tabId }: { windowId?: number, tabId?: number }, sender: BrowserMessageSender) {
     const id = await frontTab(tabId, windowId, sender);
@@ -224,6 +266,12 @@ export const handlers = {
     const id = await frontTab(tabId, windowId, sender);
     if (id == null) return false;
     return api.tabs.reload(id).then(() => true, () => false);
+  },
+  // The page's load stopped, as the browser's own Stop does (no extension call for it: the page's `window.stop`).
+  async stop({ windowId, tabId }: { windowId?: number, tabId?: number }, sender: BrowserMessageSender) {
+    const id = await frontTab(tabId, windowId, sender);
+    if (id == null || !api.scripting?.executeScript) return false;
+    return api.scripting.executeScript({ target: { tabId: id }, func: () => window.stop() }).then(() => true, () => false);
   },
   // A page's icon link (content/core.ts, Safari's: the browser gives extensions no favIconUrl): for a page in a window
   // Margin.app hosts only, said to the app (background/site-icons.ts sayIcon), whose library keeps the site icons. Any
@@ -247,7 +295,7 @@ export const handlers = {
     await iconInflight.get(origin);
   },
 
-  // A real new window of this profile (âŒ˜N through Margin.app, the palette's "New window": docs/BROWSER-WINDOWS.md Â§5),
+  // A real new window of this profile (⌘N through Margin.app, the palette's "New window": docs/BROWSER-WINDOWS.md §5),
   // a Margin window of its own. With `fromWindowId`: in full screen if that window is (or as `fullscreen`
   // says). Its space is the library's (margin-core): nothing of the copy's own is written. Its new-tab page opens the
   // palette. Answers its id, state and
@@ -255,17 +303,19 @@ export const handlers = {
   // at its launch (HostedSession.prepareBrowser): nothing loaded in it. Always focused: a hidden Safari (one Margin.app
   // started) asked for an unfocused window answers its id but never orders it in (the real Mac, 2026-11-16), so the
   // app couldn't find it; the app keeps its own Space current while it's made.
-  // `hosted: true` (the app's only): a window the app will host (docs/HOSTED-WINDOWS-CHROMIUM.md Â§3.2), its state the
+  // `hosted: true` (the app's only): a window the app will host (docs/HOSTED-WINDOWS-CHROMIUM.md §3.2), its state the
   // app's from now on. `mark` (the app's only, 8 to 40 letters and digits): the window opened at Margin's new-tab page
   // with `?mark=`, so its title carries the mark until its first item is shown there (Windows finds the window by it).
   // `windowType: 'popup'` with `itemId` (the app's only: Windows' item windows, feat/item-popups): the item's own popup, made
   // around its tab (hosted.ts `popupFor`), answered with its type and its tab's title (the app finds it by them and its
-  // bounds); the browser refusing: a window as below.
-  async newWindow({ fromWindowId, fullscreen, url, itemId, hosted, mark, windowType, background }: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string, background?: boolean } = {}, sender?: BrowserMessageSender) {
+  // bounds); the browser refusing: a window as below. `there` in the answer: made already, as its page opened it.
+  async newWindow(message: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string, background?: boolean } = {}, sender?: BrowserMessageSender) {
+    const { fromWindowId, fullscreen, url, itemId, hosted, mark, windowType, background } =
+      sender?.app && engine.hostedNavigation ? engine.hostedNavigation(message) : message;
     const from = Number.isInteger(fromWindowId) ? await api.windows.get(fromWindowId as number).catch(() => null) : null;
     const full = fullscreen ?? from?.state === 'fullscreen';
     // (A web page's address only from Margin.app: its preview card window or a split's pane window, opened at its page
-    // (docs/PEEK-SPLIT.md Â§2, Â§4), never Safari's empty new-tab page, whose address field keeps the toolbar down over
+    // (docs/PEEK-SPLIT.md §2, §4), never Safari's empty new-tab page, whose address field keeps the toolbar down over
     // the page. Any other address, or one asked by anything else, is ignored, as before.)
     const page = !!sender?.app && typeof url === 'string' && /^https?:\/\//i.test(url) && url.length <= 8192;
     const marked = !!sender?.app && !page && url !== 'about:blank' && typeof mark === 'string' && WINDOW_MARK.test(mark);
@@ -274,11 +324,13 @@ export const handlers = {
     markMarginOpening();
     let win;
     let popupTitle: string | undefined;
+    let there = false;
     if (sender?.app && windowType === 'popup' && typeof itemId === 'string' && itemId.length <= 80) {
       // (`background`: a new tab opened in the background, its window parked by the app: never the keys.)
       const made = await hostedTabs.popupFor(itemId, typeof url === 'string' ? url : '', (p) => api.windows.create({ ...p, focused: background !== true } as Parameters<typeof api.windows.create>[0]));
       if (made) {
         win = made.win;
+        there = made.there === true;
         popupTitle = made.title;
       }
     }
@@ -307,7 +359,7 @@ export const handlers = {
     const bounds = [win.left, win.top, win.width, win.height].every(Number.isFinite) && win.width! > 0 && win.height! > 0 // (finite: there)
       ? { left: win.left, top: win.top, width: win.width, height: win.height } : null;
     const popup = (win as { type?: string }).type === 'popup' ? { type: 'popup', ...(popupTitle ? { title: popupTitle } : {}) } : {};
-    return { windowId: win.id, state: win.state ?? 'normal', ...(bounds ? { bounds } : {}), ...popup };
+    return { windowId: win.id, state: win.state ?? 'normal', ...(bounds ? { bounds } : {}), ...popup, ...(there ? { there } : {}) };
   },
   // Margin.app bringing a window it hosts in front of its app's others (HostedSession.safariFocus): a card's or pane's
   // window Safari made a moment ago, which Accessibility can't raise yet (docs/PEEK-SPLIT.md, the real screen
@@ -330,7 +382,7 @@ export const handlers = {
         const out = await hostedTabs.popupOut(message.windowId, api.windows as unknown as Parameters<typeof hostedTabs.popupOut>[1]);
         if (out !== 'not a popup') return null;
       }
-      await api.windows.remove(message.windowId);
+      await closesWindow(message.windowId);
       return null;
     });
   },
@@ -365,7 +417,7 @@ export const handlers = {
     const shrunk = typeof scale === 'number' && scale < 1;
     appLink.note(`page scale #${n(count)}: tab ${sender.tab.id} (window ${n(sender.tab.windowId)}, ${shown === true ? 'shown' : 'not shown'}): ${shrunk ? 'SHRUNK to fit' : 'whole again'}: scale ${n(scale)}, laid out ${n(inner)} wide (outer ${n(outer)}), pixel ratio ${n(dpr)}`);
   },
-  // Margin.app laying a narrowed Safari tile out again after a drag (HostEngine `relayNarrowed`, core
+  // Margin.app laying a narrowed Safari tile out again after a drag (one that hosts in full screen; core
   // `safari_page_layout`): the shown tab of window `windowId` says how Safari lays it out (content/page-scale.ts
   // `layout`), now or once it's `whole` / laid out `below` a width, by `notAfter` at the latest. Null: no shown tab, or
   // its page didn't answer.
@@ -383,7 +435,14 @@ export const handlers = {
     if (sender?.tab?.id == null || (kind !== 'pull' && kind !== 'swipe')) return;
     appLink.push(sender.tab.windowId ?? null, { type: 'gesture', tabId: sender.tab.id, kind, state: String(state), progress: Number(progress) || 0, direction: Number(direction) || 0 });
   },
-  // âŒ˜T: Margin's new-tab page asks (newTabHandOff below), unless the
+  // A page found that a mouse's wheel turns it, or a trackpad again
+  // (content/trackpad.ts, shared/mouse-wheel.ts): remembered for every page,
+  // which hear it from storage. Safari builds.
+  async mouseWheel({ on }: { on: boolean }, sender: BrowserMessageSender) {
+    if (sender?.tab?.id == null || typeof on !== 'boolean' || !capabilities?.blockGestures || !isOwner()) return;
+    await api.storage.local.set({ [MOUSE_WHEEL]: on });
+  },
+  // ⌘T: Margin's new-tab page asks (newTabHandOff below), unless the
   // background already handed the tab off as it was created.
   async newTabPage(_: object, sender: BrowserMessageSender) {
     void engine.newTabHint?.newTabPageSeen(sender.tab);
@@ -401,25 +460,22 @@ export const handlers = {
     if ('theme' in patch && !THEMES[patch.theme] && !PACKAGE_THEMES.includes(patch.theme) && !(await userThemeListed(patch.theme))) return;
     await mutate((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
   },
-  // "Margin full screen" on or off for this window (Chrome; extension/engines/chromium/fullscreen.ts).
-  async toggleFullscreen({ windowId }: { windowId?: number }, sender: BrowserMessageSender) {
-    const id = windowId ?? sender.tab?.windowId;
-    if (id == null || !capabilities?.marginFullscreen) return null;
-    return engine.fullscreen?.toggleMarginFullscreen(id) ?? null;
-  },
-  // Whether this page's window is in full screen (Chrome, "only in full screen").
-  async windowState(_: object, sender: BrowserMessageSender) {
-    const id = sender.tab?.windowId;
-    return { fullscreen: await marginsFullscreen(id ?? null) };
-  },
   // Margin.app hosting Safari in its page area (docs/MARGIN-APP.md, background/hosted.ts): an item of its library
   // shown as a tab of the window it hosts for this profile, and closed. The app's word only.
   // (`stopped`, the link's: the app cancelled this show; it then makes no more Safari calls. A newer show for its window
-  // waits for it: background/link.ts, docs/LINK-RESILIENCE.md Â§1 rules 12â€“13.)
+  // waits for it: background/link.ts, docs/LINK-RESILIENCE.md §1 rules 12–13.)
   async hostShow(message: { windowId?: number, itemId?: string, url?: string }, sender: BrowserMessageSender & { stopped?: () => boolean }) {
     if (!sender?.app) throw new Error('the app\'s request only');
     appLink.hosting(); // (the app hosts this copy's windows: background/link.ts `hosts`)
-    return hostedTabs.show(message, sender.stopped);
+    const shown = await hostedTabs.show(engine.hostedNavigation?.(message) ?? message, sender.stopped);
+    const { color } = shown as { color?: string };
+    if (color && message.url) (shown as { color?: string }).color = drawnColors.drawn(message.url, color); // (its loader's too)
+    // (After the app has the answer: it takes only its item's own tab.)
+    setTimeout(() => {
+      tabHistories.shown({ id: shown.tabId, windowId: message.windowId } as NonNullable<BrowserMessageSender['tab']>);
+      if (shown.tabId != null) void api.tabs.get(shown.tabId).then((tab) => { if (tab?.status === 'complete') silentPages.there(tab); }, () => {});
+    });
+    return shown;
   },
   // Margin's own page-feature settings (margin-core session/page_settings.rs: told at the link and when they change),
   // kept in this copy's settings, where its pages read them (the trackpad's gestures, full-screen-only, auto-preview,
@@ -444,9 +500,45 @@ export const handlers = {
   // copy's background starts again (issue #124), so the app matches its windows by the pages in them.
   async hostWindows(_message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
-    return hostedTabs.windows();
+    // (Of the private ones only how many there are: the app then knows a window it can't place may be one. And where the ones
+    // this copy made for Margin's own pages are: those alone it may close.)
+    const [known, count, own] = await Promise.all([hostedTabs.windows(api.windows as unknown as HostedWindowsApi), gate.count(), privatePages.places()]);
+    return { ...known, private: count, privatePages: own };
   },
-  async hostPicture(message: { windowId?: number, itemId?: string, screenshot?: boolean, tabId?: number, url?: string }, sender: BrowserMessageSender) {
+  // …and what each of them holds, its tabs tagged again (its tags lost with the background: hosted.ts retag).
+  async hostTags(message: { windows?: unknown }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.retag(message);
+  },
+  async hostChatText(message: { itemId?: string, page?: boolean, compare?: string, expected?: string, job?: PageJob }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('Only Margin can ask for an excerpt');
+    if (message.job != null) {
+      const { job, expected, itemId } = message;
+      if (message.page !== true || message.compare != null || typeof expected !== 'string' || typeof itemId !== 'string') return { text: null };
+      const foreground = !['text', 'table', 'outline', 'draft'].includes(job.mode);
+      const result = await hostedTabs.askPage(itemId, expected, foreground, async (tabId, windowId) => {
+        const run = async (work: PageJob): Promise<PageResult | null> => {
+          const rows = await api.scripting.executeScript({ target: { tabId }, func: askPage, args: [expected, work] });
+          return rows?.[0]?.result as PageResult | null;
+        };
+        const first = await run(job);
+        if (job.mode !== 'picture' || !first?.view) return first;
+        const shot = await hostedTabs.picture({ itemId, windowId, tabId, url: expected, screenshot: true });
+        if (!shot?.data || shot.data.length > 4 * 1024 * 1024 || (await run({ mode: 'picture', view: first.view }))?.text !== 'Ready') return null;
+        return { picture: shot.data };
+      });
+      return result ?? { text: null };
+    }
+    if (message.page !== true || message.compare != null || message.expected != null) return { text: null };
+    const text = await hostedTabs.chatText(message.itemId, async (tabId, url) => {
+      const rows = await api.scripting.executeScript({
+        target: { tabId }, func: chatExcerpt, args: [url],
+      });
+      return rows?.[0]?.result;
+    });
+    return { text };
+  },
+  async hostPicture(message: { windowId?: number, itemId?: string, screenshot?: boolean, whole?: boolean, tabId?: number, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.picture(message);
   },
@@ -460,6 +552,31 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return { ok: await hostedTabs.adopt(message) };
   },
+  // The browser's own toolbar in an item's window for a moment, whether it has an ordinary window before that, and its own page
+  // about the item's site: for the toolbar's two buttons (hosted.ts `toolbar`, `ordinaryWindow`, `browserPage`).
+  async hostToolbar(message: { itemId?: string, on?: boolean, bounds?: unknown, background?: boolean }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    const out = await hostedTabs.toolbar(message, api.windows as unknown as HostedWindowsApi);
+    void appLink.windowsNow?.();
+    return out;
+  },
+  async hostOrdinaryWindow(message: { waits?: boolean }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.ordinaryWindow(message, api.windows as unknown as HostedWindowsApi);
+  },
+  async hostHold(message: { windowId?: number, on?: boolean }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    const scripting = api.scripting as Parameters<typeof holdPage>[0];
+    return hostedTabs.hold(message, (tabId, on) => on === undefined ? pageDrawn(scripting, tabId) : holdPage(scripting, tabId, on, capabilities?.sidePanels === true));
+  },
+  async hostUpgrade({ build }: { build: number }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app only');
+    return upgrade(build);
+  },
+  async hostBrowserPage(message: { itemId?: string, page?: string, url?: string }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.browserPage(message, api.windows as unknown as HostedWindowsApi, api.runtime.id);
+  },
   async hostMayClose(message: { itemId?: string, neverSleepSites?: unknown }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.mayClose(message, mayLose);
@@ -470,7 +587,7 @@ export const handlers = {
   },
   async hostNavigate(message: { itemId?: string, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
-    return hostedTabs.navigate(message);
+    return hostedTabs.navigate(engine.hostedNavigation?.(message) ?? message);
   },
   async hostPromotePeek(message: { fromItemId?: string, toWindowId?: number, toItemId?: string, inPlace?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
@@ -494,6 +611,29 @@ export const handlers = {
   async hostQuickClose(message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return quickWindows.close(message);
+  },
+  // A private window (⇧⌘N, private.ts): the browser makes it and nothing of it is known here.
+  async hostPrivateWindow(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return openPrivateWindow(message, (p) => gate.raw.windows.create({ ...p, incognito: true } as Parameters<typeof api.windows.create>[0]));
+  },
+  // Margin's own private pages (⇧⌘N, private-pages.ts): one opened in a popup of its own, acted on, the ones that stay; and
+  // whether the person lets this copy into private windows. The app's only; a page's own word never gets here.
+  async privatePage(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return privatePages.open(message);
+  },
+  async privateAct(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return privatePages.act(message);
+  },
+  async privatePages(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return privatePages.keep(message);
+  },
+  async privateAccess(_message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return { allowed: await gate.askAccess() };
   },
   // ⌘↩ in a quick window's page (content/peek.ts startQuickKeys): Open in Margin, told to Margin.app as `quickKey`,
   // only from that quick window's own tab.
@@ -539,19 +679,50 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return peekAnswers.answer(id, ok);
   },
-  // Esc or âŒ˜â†© in a page of the preview card window (content/peek.ts startCardKeys): told to Margin.app as
+  // Esc or ⌘↩ in a page of the preview card window (content/peek.ts startCardKeys): told to Margin.app as
   // `cardKey { key }`, only from a tab of a window the app made the card's (background/hosted.ts).
   async cardKey({ key }: { key?: string }, sender: BrowserMessageSender) {
     const win = sender?.tab?.windowId;
     if (sender?.app || win == null || (key !== 'close' && key !== 'expand') || !hostedTabs.isCard(win)) return false;
     return appLink.push(win, { type: 'cardKey', key });
   },
+  // A page's new tabs (content/new-tabs.ts): whether Margin hosts this page's window (and then, in Chromium, its own
+  // `window.open` reached, by the name `says`), and the window it opens next a tab.
+  async hostedPage({ says }: { says?: string }, sender: BrowserMessageSender) {
+    const id = sender?.tab?.windowId;
+    if (sender?.app || !Number.isInteger(id) || !hostedTabs.isHosted(id as number)) return false;
+    if (says && Number.isInteger(sender.tab!.id)) await engine.reachPageOpen?.(api, sender.tab!.id as number, sender.frameId ?? 0, says);
+    return true;
+  },
+  async opensTab({ active }: { active?: boolean }, sender: BrowserMessageSender) {
+    if (sender?.app || !Number.isInteger(sender?.tab?.id)) return false;
+    hostedTabs.opensTab(sender.tab!.id as number, active !== false);
+    return true;
+  },
+  // ...one behind made here (background/hosted.ts `opensBehind`). False: the page opens it.
+  async opensBehind({ url }: { url?: string }, sender: BrowserMessageSender) {
+    if (sender?.app || !Number.isInteger(sender?.tab?.id) || !hostedTabs.isHosted(sender.tab!.windowId as number)) return false;
+    return hostedTabs.opensBehind(sender.tab!.id as number, url, api.windows);
+  },
   // A page's background colour (content/page-color.ts), kept for its tab when it's one of Margin.app's items' and given
   // to the app with the tab's next show (background/hosted.ts `pageColor`, `hostShow`'s `color`). True: kept.
   async pageColor({ color }: { color?: string }, sender: BrowserMessageSender) {
     const tab = sender?.tab;
     if (sender?.app || !tab || !Number.isInteger(tab.id)) return false;
-    return hostedTabs.pageColor(tab.id as number, color);
+    return hostedTabs.pageColor(tab.id as number, color, tab);
+  },
+  async toolbarTint({ color, url, spot, pictured }: { color?: string | null, url?: string, spot?: [number, number], pictured?: boolean }, sender: BrowserMessageSender) {
+    const tab = sender.tab;
+    if (sender.app || sender.frameId || !tab || url !== (tab.url ?? sender.url)) return false;
+    silentPages.spoke(tab, url);
+    if (spot) await drawnColors.ready;
+    return drawnColors.said(tab, url, color, spot, pictured);
+  },
+  // A page's place in its tab's history (content/tab-history.ts), kept for every tab and said to the app for one it shows.
+  async pageHistory({ url, ...seen }: Partial<HistorySeen> & { url?: string }, sender: BrowserMessageSender) {
+    if (sender.app || sender.frameId || !sender.tab) return false;
+    silentPages.spoke(sender.tab, url);
+    return tabHistories.said(sender.tab, url, seen);
   },
   // What a page plays (content/media.ts): the mini player's sources (background/media.ts).
   async downloadRequested(_message: object, sender: BrowserMessageSender) {

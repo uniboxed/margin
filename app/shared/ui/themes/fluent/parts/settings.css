@@ -1,0 +1,40 @@
+/* Settings: a navigation pane with the search box over it, the page's name large with where it is before it, a column of cards. */
+.fluent .settings-page { height: 100%; display: grid; grid-template-columns: clamp(200px, 30%, 288px) minmax(0, 1fr); background: var(--w-base); color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+.fluent .settings-nav { box-sizing: border-box; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; padding: 20px 8px 20px 16px; }
+.fluent .w-person { display: flex; align-items: center; gap: 12px; height: 48px; margin: 0 0 14px 4px; }
+.fluent .w-person-face { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(150deg, color-mix(in srgb, var(--chip-color) 70%, #fff), var(--chip-color)); color: #fff; font-size: 20px; line-height: 1; }
+.fluent .w-person-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 14px/20px var(--k-font); }
+.fluent .settings-search { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 32px; margin: 0 0 14px; padding: 0 10px 0 11px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-strong); border-radius: 4px; background: var(--w-control); color: var(--w-dim); }
+.fluent .settings-search:hover { background: var(--w-control-hover); }
+.fluent .settings-search:focus-within { border-bottom-color: var(--accent); background: var(--w-input); box-shadow: inset 0 -1px 0 var(--accent); }
+.arcadia.fluent .settings-search svg.k-i { order: 2; flex: none; width: 15px; height: 15px; }
+.fluent .settings-search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--w-ink); font: inherit; }
+.fluent .settings-search input::placeholder { color: var(--w-dim); }
+.fluent .settings-categories { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fluent .settings-category { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: 4px; background: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); text-align: left; cursor: default; }
+.fluent .settings-category:hover { background: var(--k-select); }
+.fluent .settings-category:active { background: var(--k-press); color: var(--w-dim); }
+.fluent .settings-category.selected { background: linear-gradient(var(--accent), var(--accent)) 0 50% / 3px 16px no-repeat, light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%)); }
+.fluent .settings-category:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+.fluent .category-icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
+.arcadia.fluent .category-icon svg { width: 18px; height: 18px; fill: none; stroke: none; overflow: visible; }
+.fluent .category-icon .c-blue { fill: light-dark(#0f6cbd, #479ef5); }
+.fluent .category-icon .c-sky { fill: light-dark(#62abf5, #1f78c8); }
+.fluent .category-icon .c-teal { fill: light-dark(#0f8f8c, #30b8b4); }
+.fluent .category-icon .c-gold { fill: light-dark(#f0a30a, #ffc83d); }
+.fluent .category-icon .c-orange { fill: light-dark(#f7630c, #ff8c52); }
+.fluent .category-icon .c-gray { fill: light-dark(#69797e, #9aa7ad); }
+.fluent .category-icon .c-white { fill: light-dark(#fff, #1f1f1f); }
+.fluent .category-icon .c-line { stroke: light-dark(#fff, #1f1f1f); stroke-width: 1.4; }
+.fluent .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent .settings-pane { box-sizing: border-box; overflow-y: auto; overscroll-behavior: none; padding: 20px clamp(16px, 5%, 40px) 56px; }
+.fluent .settings-pane > * { max-width: 1000px; margin-inline: auto; }
+.fluent .pane-title { display: flex; align-items: center; flex-wrap: wrap; margin: 0; font: 600 28px/36px var(--k-font); }
+.fluent .beta { display: inline-block; margin-inline-start: 3px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11px; font-weight: 600; line-height: 16px; vertical-align: 1px; }
+.fluent .pane-title .beta { margin-inline-start: 11px; padding: 0 6px; font-size: 12px; line-height: 20px; vertical-align: 0; }
+.fluent .pane-crumb { display: flex; align-items: center; color: var(--w-dim); font: 600 28px/36px var(--k-font); }
+.arcadia.fluent .pane-crumb svg.k-i { width: 16px; height: 16px; margin: 4px 12px 0; }
+.fluent .pane-help { margin: 6px 0 20px; color: var(--w-dim); }
+@media (max-width: 1080px) { .fluent .pane-crumb { display: none; } }
+/* A narrow page (a small window, the sidebar open): the places are their pictures alone. */
+@container (max-width: 460px) { .fluent .settings-page { grid-template-columns: 56px minmax(0, 1fr); } .fluent :is(.settings-title, .settings-search) { display: none; } .fluent .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .fluent .settings-category { justify-content: center; padding: 0; } .fluent .settings-nav { padding-inline: 8px; } }

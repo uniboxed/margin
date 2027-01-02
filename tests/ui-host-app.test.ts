@@ -9,12 +9,17 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyChanges, chromeRects, clipPathBox, cornerFill, createAppHost, hitRects, modeOf, sidebarFixed, splitShadows, type HitStyle } from '../app/shared/ui/host-app.ts';
 import { toStorage } from '../extension/shared/stored.ts';
+import { pageTranslation } from '../app/shared/ui/host.ts';
+import { toolbarInk } from '../app/shared/ui/toolbar-tint.ts';
+import { contrast, hexToRgb } from '../app/shared/ui/color.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { APP_FILES, BUILTIN_THEMES, buildApp, builtinThemeFile } from '../scripts/build.ts';
+import { APP_FILES, BUILTIN_THEMES, PICTURES_DIR, buildApp, builtinThemeFile, cleanThemeFile } from '../scripts/build.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
 import { tick } from './support/wait.ts';
+import { MAC, PAGE_BROWSERS, WINDOWS } from './support/app-platform.ts';
 
 // The state as pages read it (shared/stored.ts fromStorage): the stored state, and whose its tabs are.
 type PageState = State & { openTabsBy: { origin: string, since: number, synced: boolean } | null };
@@ -40,7 +45,30 @@ function bridge(answer = (body: Record<string, any>) => JSON.stringify({ ok: tru
   };
 }
 
-const hello = (extra = {}) => ({ windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored(), windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null, ...extra });
+const hello = (extra = {}) => ({ windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored(), windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null, ...extra });
+
+test('Ask follows the front row, including a private window as it opens', () => {
+  const state = (active: boolean) => ({ ...stored(), private: [{ id: 'private-1', private: true, active }] });
+  const app = createAppHost({ hello: hello({ host: 'app-window', state: state(true) }), post: bridge().post });
+  assert.equal(app.platform.features?.ask, false);
+  app.receive({ type: 'state', state: state(false) });
+  assert.equal(app.platform.features?.ask, true);
+  app.receive({ type: 'state', state: state(true) });
+  assert.equal(app.platform.features?.ask, false);
+});
+
+test('the themes made here: beside the settings in each state, none when a state says none', () => {
+  const made = (id: string) => ({ id, name: 'Rainy Evening', base: 'arcadia', at: 1 });
+  const host = createAppHost({ hello: hello({ state: { ...stored(), madeThemes: [made('made-aaaaaaaa')] } }), post: bridge().post });
+  const now = () => (host.platform.features as any).madeThemes.map((t: any) => t.id);
+  assert.deepEqual(now(), ['made-aaaaaaaa']);
+  host.receive({ type: 'state', state: { ...stored(), madeThemes: [made('made-aaaaaaaa'), made('made-bbbbbbbb')] } });
+  assert.deepEqual(now(), ['made-aaaaaaaa', 'made-bbbbbbbb']);
+  host.receive({ type: 'changes', changes: { madeThemes: { newValue: [made('made-bbbbbbbb')] } } });
+  assert.deepEqual(now(), ['made-bbbbbbbb'], 'an updated list on its own');
+  host.receive({ type: 'state', state: stored() });
+  assert.deepEqual(now(), [], 'the last one deleted');
+});
 
 test('the app host: the state from the hello, in the pages\' shape, drawable', () => {
   const b = bridge();
@@ -50,27 +78,38 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal(host.tabId, null);
   assert.equal(host.mode, 'fullscreen');
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
-  assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true });
+  assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true, browsers: PAGE_BROWSERS });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'defaultBrowser', 'haptics', 'history', 'importThemes', 'marginFullscreen', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
+  assert.deepEqual(Object.keys(features).sort(), ['addOns', 'appDock', 'appSearch', 'ask', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'firstStart', 'haptics', 'history', 'importThemes', 'importing', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'privateWindows', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeChanges', 'themeScheme', 'themeStore', 'updates', 'userThemes', 'windowLook']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
+  assert.equal(features.addOns, false);
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.addOns, false);
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
   assert.equal(features.haptics, false, 'a browser\'s overlay plays no haptics (Edit Theme Color\'s ticks)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).haptics, true, 'Margin.app\'s own window on the Mac does');
+  assert.equal(features.fillsPanes, false, 'a browser fills no pane beside an app\'s window itself');
+  assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).fillsPanes, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.appDock, false, 'a browser\'s overlay offers no Settings › Apps');
   assert.equal(features.quickWindows, false, 'a browser\'s overlay offers no quick windows switch');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).quickWindows, true, 'Margin.app\'s own window on the Mac does');
+  assert.equal(features.privateWindows, false, 'a browser\'s overlay opens no private window inside Margin');
+  assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).privateWindows, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.history, false, 'a browser\'s overlay keeps no history (Margin.app\'s own window does)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).appDock, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.saveMemory, false, 'a browser\'s overlay offers no "Use less memory" (its pages are the browser\'s)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).saveMemory, true, 'Margin.app\'s own window on the Mac does');
-  assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).openAtSignIn, false, 'opening at sign-in: Windows\' own window only, the Mac\'s side not added yet');
+  assert.equal(features.openAtSignIn, false, 'a browser overlay cannot register the app at sign-in');
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.openAtSignIn, true, 'the Mac app can register at sign-in');
   assert.equal(features.splitPanes, false, 'a browser\'s overlay lays out no split panes (no Settings › Apps split option)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).splitPanes, true, 'Margin.app\'s own window does');
   assert.equal(pageToolbar, false, 'a browser overlay leaves its toolbar to the browser');
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.pageToolbar, true);
-  assert.equal(createAppHost({ hello: hello({ host: 'app-window', platform: { os: 'win' } }), post: b.post }).platform.features.pageToolbar, false);
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window', platform: WINDOWS }), post: b.post }).platform.features.pageToolbar, false);
+  // What the app doesn't say it can do isn't offered, whatever its OS (margin-core page/features.rs).
+  const windows = createAppHost({ hello: hello({ host: 'app-window', platform: WINDOWS }), post: b.post });
+  assert.deepEqual([windows.platform.features.openAtSignIn, windows.platform.features.defaultBrowser, windows.platform.features.pip, windows.themeStore, windows.windowHover], [true, true, false, false, false]);
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window', platform: { ...MAC, features: undefined } }), post: b.post }).platform.features.pip, false);
   assert.equal(features.spaceThemes, false, 'a browser\'s overlay draws its profile\'s theme');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).spaceThemes, true, 'Margin.app\'s own window draws each space\'s');
   assert.equal(features.importThemes, true, 'Margin.app imports themes');
@@ -82,12 +121,13 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal(vm.space.name, 'Home');
 });
 
-test("the app host: the app's OS from its hello, the Mac's when it says none or something else", () => {
+test("the app host: the app's OS from its hello, the Mac's when it says none", () => {
   const os = (platform: Record<string, unknown>) => createAppHost({ hello: hello({ platform }), post: bridge().post }).platform.os;
-  assert.equal(os({ browser: 'edge', os: 'win', app: true }), 'win', 'Margin for Windows');
+  assert.equal(os({ browser: 'edge', os: 'windows', app: true }), 'win', 'Margin for Windows');
+  assert.equal(os({ browser: 'chrome', os: 'linux', app: true }), 'linux', 'another OS by its own name, never the Mac');
   assert.equal(os({ browser: 'safari', os: 'mac', app: true }), 'mac');
   assert.equal(os({ browser: 'safari', app: true }), 'mac', 'an older Margin.app');
-  assert.equal(os({ browser: 'chrome', os: '<b>', app: true }), 'mac', 'only a known word');
+  assert.equal(os({ browser: 'chrome', os: '<b>', app: true }), 'mac', 'only a word');
 });
 
 test('the app host: no state yet, then a snapshot; changes and icons as diffs; each drawn', () => {
@@ -134,6 +174,35 @@ test('the app host: requests go to the app for this window, with a tab\'s hint; 
   assert.equal(await broken.send('x'), undefined);
 });
 
+test('only the latest suggestions and history update the palette after retyping the same text; one draw for the answers of one frame', async () => {
+  const pending: ((reply: any) => void)[] = [];
+  const frames: (() => void)[] = [];
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: async () => new Promise(resolve => pending.push(resolve)), frame: (cb) => { frames.push(cb); } });
+  const updates: (string | undefined)[] = [];
+  host.onState((_, only) => updates.push(only));
+  for (const q of ['git', 'gi', 'git']) {
+    host.suggest!(q);
+    host.searchHistory!(q);
+  }
+  const reply = (i: number, title: string) => {
+    const engine = { id: 'google', name: 'Google' };
+    const row = { title, url: 'https://' + title + '.example/', key: 'hist:00000000000000a' + i, visits: 1, last: Date.now(), searchPage: false };
+    pending[i]({ ok: true, result: { query: 'git', items: [title], engine } });
+    pending[i + 1]({ ok: true, result: { query: 'git', rows: [row] } });
+  };
+  reply(4, 'new');
+  await tick();
+  reply(2, 'middle');
+  reply(0, 'old');
+  await tick();
+  assert.deepEqual(updates, [], 'the next frame');
+  for (const next of frames.splice(0)) next();
+  assert.deepEqual(updates, ['palette']);
+  assert.deepEqual(host.getState()!.search.items, ['new']);
+  assert.deepEqual(host.getState()!.history.rows.map((r: { title: string }) => r.title), ['new']);
+  host.destroy();
+});
+
 test('the app host: layout reports go to the app once per change; what only the app does', async () => {
   const b = bridge();
   const host = createAppHost({ hello: hello(), post: b.post });
@@ -147,7 +216,29 @@ test('the app host: layout reports go to the app once per change; what only the 
   assert.equal(b.posts.at(-1)!.op, 'perform'); // one just posted
   assert.equal(host.perform('nav.back'), false, 'history goes to the copy');
   assert.equal(host.perform('window.close'), false);
+  assert.equal(host.perform('window.minimize'), false, 'over a browser\'s page: the browser\'s own');
   assert.equal(host.perform('notice', { id: 'n', action: 'ok' }), true);
+});
+
+test("a split's divider dragged, or the sidebar's edge: the app told it began, each frame's layout posted, then that it's over", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', layoutText: true, pageHosted: true }), post: b.post });
+  const at = (w: number) => ({
+    insets: { left: 260, top: 8, right: 8, bottom: 8 }, radius: 6, radii: [6, 6, 6, 6],
+    outer: { left: 260, top: 8, right: 8, bottom: 8, radius: 6 }, container: { width: 1280, height: 800 },
+    split: 's', panes: [{ id: 'a', rect: [260, 8, w, 784] }, { id: 'b', rect: [268 + w, 8, 1004 - w, 784] }],
+  });
+  for (const name of ['split.resizing', 'sidebar.resizing']) {
+    host.reportLayout(at(500));
+    b.posts.length = 0;
+    host.perform(name, { on: true });
+    for (let i = 1; i <= 20; i++) host.reportLayout(at(500 - i));
+    host.reportLayout(at(480));
+    host.perform(name, { on: false });
+    assert.deepEqual(b.posts.map((p) => p.op), ['perform', ...Array(20).fill('layout'), 'perform'], name);
+    assert.deepEqual([b.posts[0], b.posts.at(-1)], [{ op: 'perform', name, arg: { on: true } }, { op: 'perform', name, arg: { on: false } }]);
+    assert.deepEqual(JSON.parse(b.posts[20].json).panes, at(480).panes);
+  }
 });
 
 test("the app host: the page's own layout reports held while a theme switch moves its card, the motion's said, then as before", () => {
@@ -195,6 +286,80 @@ test("the app host: a layout of another mode, or measured with the sidebar alone
   host.reportLayout({ ...g, mode: 'fullscreen' });
   const sent = b.posts.filter((p) => p.op === 'layout').map((p) => [p.geometry.mode, p.geometry.pageOutside]);
   assert.deepEqual(sent, [['windowed', false], ['fullscreen', false], ['fullscreen', true]]);
+});
+
+test('a Library translation must preserve all pane identities, gaps and sizes', () => {
+  const at = (x: number) => ({
+    insets: { left: 260 + x, top: 48, right: 8 - x, bottom: 8 },
+    outer: { left: 260 + x, top: 8, right: 8 - x, bottom: 8, radius: 6 },
+    radius: 0, radii: [0, 0, 6, 6], container: { width: 1280, height: 800 }, split: 'pair',
+    panes: [{ id: 'one', rect: [260 + x, 48, 500, 744] }, { id: 'two', rect: [772 + x, 48, 500, 744] }],
+  });
+  assert.equal(pageTranslation(at(100), at(30)), -70);
+  const under = at(30);
+  under.insets.top += 40;
+  under.insets.bottom -= 40;
+  assert.equal(pageTranslation(at(100), under), null, 'its panes stayed');
+  for (const p of under.panes) p.rect[1] += 40;
+  assert.equal(pageTranslation(at(100), under), -70, 'down under a look\u2019s bars on the way');
+  const moved = at(30);
+  moved.panes[1].rect[0]++;
+  assert.equal(pageTranslation(at(0), moved), null);
+  moved.panes[1].rect = at(30).panes[1].rect;
+  moved.panes[1].id = 'three';
+  assert.equal(pageTranslation(at(0), moved), null);
+  moved.panes.pop();
+  assert.equal(pageTranslation(at(0), moved), null);
+});
+
+test('Only a covering sidebar edge waits for paint during a hosted resize', () => {
+  for (const right of [false, true]) {
+    const b = bridge();
+    const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageState: 'shown' }), post: b.post });
+    const move = (x: number) => {
+      const insets = { left: right ? 8 : x, top: 48, right: right ? x : 8, bottom: 8 };
+      host.reportLayout({ insets, radius: 0, radii: [0, 0, 6, 6], outer: { ...insets, top: 8, radius: 6 }, container: { width: 1512, height: 982 } });
+    };
+    move(260);
+    host.perform('sidebar.resizing', { on: true });
+    move(280);
+    move(310);
+    move(306);
+    move(270);
+    host.perform('sidebar.resizing', { on: false });
+    move(300);
+    host.perform('sidebar.resizing', { on: true, keep: { width: 1100, height: 900 } });
+    move(320);
+    assert.deepEqual(b.posts.filter(p => p.op === 'layout').map(p => !!p.afterPaint), [false, true, true, false, false, false, false]);
+    host.destroy();
+  }
+});
+
+test('Library covers before moving a tile away and uncovers after requesting its return, on either side', () => {
+  for (const right of [false, true]) {
+    const b = bridge();
+    const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageState: 'shown' }), post: b.post });
+    const move = (x: number, shrink = 0) => {
+      const insets = { left: right ? 8 - x : 260 + x, top: 48, right: right ? 260 + x : 8 - x, bottom: 8 + shrink };
+      host.reportLayout({ insets, radius: 0, radii: [0, 0, 6, 6], outer: { ...insets, top: 8, radius: 6 }, container: { width: 1512, height: 982 } });
+    };
+    move(0);
+    host.perform('sidebar.resizing', { on: true, slide: true });
+    move(12);
+    move(25);
+    move(5);
+    move(80);
+    host.perform('sidebar.resizing', { on: false, slide: true });
+    host.perform('sidebar.resizing', { on: true });
+    move(90);
+    host.perform('sidebar.resizing', { on: false });
+    host.perform('sidebar.resizing', { on: true, slide: true });
+    move(95, 2);
+    assert.deepEqual(b.posts.filter(p => p.op === 'layout').map(p => [p.geometry.insets[right ? 'right' : 'left'], !!p.afterPaint]),
+      [[260, false], [272, true], [285, true], [265, false], [340, true], [350, false], [355, false]],
+      'only covering translations wait for WebKit, including the final step');
+    host.destroy();
+  }
 });
 
 test("the app host: Margin's own window's layout carries the colour around the page's corners, and a new colour or radii reach the app", () => {
@@ -254,6 +419,23 @@ test("the app host in Margin's own window: the page card's state from the app (h
   over.receive({ type: 'pageState', state: 'loading', label: 'Notes', bundleId: 'com.apple.Notes' });
   assert.equal(over.pageOpeningBundleId, null, '… nor an app to show the icon of');
   assert.equal(over.pageState, undefined, 'over a browser (the Windows shell): no page state');
+});
+
+test('Settings takes the page on the hosting change, with no extra render for a hidden page', () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageState: 'shown' }), post: bridge().post });
+  const drawn: string[] = [];
+  host.onState(() => drawn.push(host.launcher ? host.settingsAsked ? 'settings' : 'launcher' : 'hosted'));
+  host.receive({ type: 'marginPage', page: 'settings' });
+  assert.equal(host.settingsAsked, false);
+  assert.deepEqual(drawn, []);
+  host.receive({ type: 'pageHosted', on: false });
+  assert.deepEqual(drawn, ['settings']);
+  host.receive({ type: 'pageHosted', on: true });
+  host.receive({ type: 'marginPage', page: null });
+  assert.deepEqual(drawn, ['settings', 'hosted']);
+  host.receive({ type: 'pageHosted', on: false });
+  host.receive({ type: 'marginPage', page: 'settings' });
+  assert.deepEqual(drawn, ['settings', 'hosted', 'launcher', 'settings'], 'already local draws immediately');
 });
 
 test("the app host in Margin's own window: a card's state (minimized, elsewhere) is its card, never the launcher, though nothing's hosted (found on the PC, 2026-12-03: the launcher drew over every theme's card)", () => {
@@ -320,7 +502,7 @@ test("the app host in Margin's own window: a split pane's loader (`paneLoading`)
   assert.equal(over.paneLoading, null, 'over a browser: none');
 });
 test("the app host in Margin's own window: a split's panes covered by their own loaders (`panesCover`): each pane still loading, checked, at once and pane by pane; none over a browser", () => {
-  // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
+  // (2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
   // A split picked whose windows aren't open: the page card stays `shown` (its split drawn), each pane its loader.)
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'shown' }), post: b.post });
@@ -363,8 +545,10 @@ test("the app host in Margin's own window: a split's panes kept whose window did
   assert.equal(emits, 1, 'said again as it is: nothing drawn again');
   host.receive({ type: 'paneUnopened', items: ['<b>', 't-a', 't-a', 7, ...Array.from({ length: 20 }, (_, i) => `t-${i}`)] });
   assert.deepEqual(host.panesUnopened, ['t-a', 't-0', 't-1', 't-2', 't-3', 't-4', 't-5', 't-6'], 'ids checked, once each, a split\'s at most');
+  host.receive({ type: 'paneUnopened', items: [['t-a', 'outside'], 't-b', ['t-c', '<b>'], ['t-a', 'quit']] });
+  assert.deepEqual([host.panesUnopened, host.paneWhys], [['t-a', 't-b', 't-c'], { 't-a': 'outside' }], 'each with why, a code only');
   host.receive({ type: 'paneUnopened', items: [] });
-  assert.deepEqual(host.panesUnopened, []);
+  assert.deepEqual([host.panesUnopened, host.paneWhys], [[], {}]);
   host.receive({ type: 'paneUnopened', items: 'nope' });
   assert.deepEqual(host.panesUnopened, [], 'not a list: none');
   const again = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', paneUnopened: ['t-b'] }), post: b.post });
@@ -372,72 +556,6 @@ test("the app host in Margin's own window: a split's panes kept whose window did
   const over = createAppHost({ hello: hello({ paneUnopened: ['t-b'] }), post: b.post });
   over.receive({ type: 'paneUnopened', items: ['t-a'] });
   assert.deepEqual(over.panesUnopened, [], 'over a browser: none');
-});
-test("the app host in Margin's own window: Margin's covers over Safari's own chrome (`hostChrome`): checked by item; a cover's action sent only for an item covered", async () => {
-  const b = bridge();
-  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
-  let emits = 0;
-  host.onState(() => { emits++; });
-  assert.deepEqual(host.hostChrome, {});
-  const confirm = { kind: 'confirm', from: 'From “example.com”:', message: 'Delete?', value: 'ignored', buttons: ['Cancel', 'OK'], coverable: true };
-  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 }, 't-b': { dialog: confirm }, 't-c': { find: { value: 'x', matches: '1 match', height: 43 } } } });
-  assert.deepEqual(host.hostChrome, {
-    't-a': { bar: 52, dialog: null, find: null },
-    't-b': { bar: null, dialog: { kind: 'confirm', from: 'From “example.com”:', message: 'Delete?', value: null, buttons: ['Cancel', 'OK'], rect: null }, find: null },
-    't-c': { bar: null, dialog: null, find: { value: 'x', matches: '1 match', height: 43 } },
-  }, 'a value only for a prompt');
-  assert.equal(emits, 1);
-  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 }, 't-b': { dialog: confirm }, 't-c': { find: { value: 'x', matches: '1 match', height: 43 } } } });
-  assert.equal(emits, 1, 'said again as it is: nothing drawn again');
-  // (Checked: ids, kinds, a dialog with no button, sizes, every word bounded, at most 8 items.)
-  host.receive({ type: 'hostChrome', items: {
-    '<b>': { bar: 52 }, 't-x': { dialog: { kind: 'evil', buttons: ['OK'] } }, 't-y': { dialog: { kind: 'alert', buttons: [] } },
-    't-z': { bar: -3 }, 't-big': { bar: 9999, dialog: { kind: 'prompt', from: 'f'.repeat(900), message: 'm', value: 'v'.repeat(9000), buttons: ['A', 'B', 'C', 'D', 'E', 7] } },
-  } });
-  assert.deepEqual(Object.keys(host.hostChrome), ['t-big'], 'bad ids, kinds and empty covers dropped');
-  const big = host.hostChrome['t-big'];
-  assert.equal(big.bar, 120, 'a size bounded');
-  assert.equal(big.dialog?.from.length, 300);
-  assert.equal(big.dialog?.value?.length, 4000);
-  assert.deepEqual(big.dialog?.buttons, ['A', 'B', 'C', 'D'], 'at most 4 buttons, strings only');
-  host.receive({ type: 'hostChrome', items: { 't-r': { dialog: { kind: 'alert', buttons: ['Close'], rect: [397, 417, 440, 99] } }, 't-s': { dialog: { kind: 'alert', buttons: ['Close'], rect: [0, 0, -1, 9] } } } });
-  assert.deepEqual([host.hostChrome['t-r'].dialog?.rect, host.hostChrome['t-s'].dialog?.rect], [[397, 417, 440, 99], null], 'Safari\'s dialog\'s box, sane, or none');
-  host.receive({ type: 'hostChrome', items: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`t-${i}`, { bar: 52 }])) });
-  assert.equal(Object.keys(host.hostChrome).length, 8, 'at most 8 items');
-  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
-  b.posts.length = 0;
-  host.chromeAction('t-a', 'press', 'OK');
-  host.chromeAction('t-a', 'findNext');
-  host.chromeAction('t-a', 'click');
-  host.chromeAction('t-other', 'findNext');
-  await tick();
-  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeAction', { item: 't-a', action: 'press', title: 'OK' }], ['chromeAction', { item: 't-a', action: 'findNext' }]], 'only a known action, only for an item covered');
-  // A sheet's backdrop (2026-11-30): whole, or with its sheet's hole (which may start left of a narrow pane), alone or
-  // not; a bad hole is none (the backdrop whole); told drawn only for an item with a backdrop.
-  host.receive({ type: 'hostChrome', items: { 't-a': { backdrop: { hole: null } }, 't-b': { backdrop: { hole: [-60, 52, 520, 610] } }, 't-c': { backdrop: { hole: [0, 0, 0, 9] } }, 't-d': { backdrop: 'x' } } });
-  assert.deepEqual(host.hostChrome, {
-    't-a': { bar: null, dialog: null, find: null, backdrop: { hole: null } },
-    't-b': { bar: null, dialog: null, find: null, backdrop: { hole: [-60, 52, 520, 610] } },
-    't-c': { bar: null, dialog: null, find: null, backdrop: { hole: null } },
-  }, 'the backdrop and its hole, checked; not an object: none');
-  b.posts.length = 0;
-  host.chromeDrawn('t-b');
-  host.chromeDrawn('t-other');
-  await tick();
-  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'drawn: only for an item with a backdrop');
-  // (Its backdrop taken down: drawn without it still told, once, so Margin.app's freeze can end; never for one it never had.)
-  host.receive({ type: 'hostChrome', items: { 't-a': { backdrop: { hole: null } } } });
-  b.posts.length = 0;
-  host.chromeDrawn('t-b');
-  host.chromeDrawn('t-b');
-  host.chromeDrawn('t-z');
-  await tick();
-  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'a backdrop taken down: told once');
-  host.receive({ type: 'hostChrome', items: [] });
-  assert.deepEqual(host.hostChrome, {}, 'not an object: none');
-  const over = createAppHost({ hello: hello(), post: b.post });
-  over.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
-  assert.deepEqual(over.hostChrome, {}, 'over a browser: none');
 });
 test("the app host in Margin's own window: no word of cut panes or the pointer over one (the arrow opens a pane: docs/FLEX-SPLIT.md step 1); no slide", () => {
   const b = bridge();
@@ -469,6 +587,27 @@ test("the app host in Margin's own window: every app's known minimum (`appMin`, 
   assert.deepEqual(over.appMinimums, {}, 'over a browser: none');
 });
 
+test("the app host in Margin's own window: the pane whose window has its browser's toolbar in it (`paneOpens`), and none again; none over a browser", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.equal(host.paneOpens, null);
+  host.receive({ type: 'paneOpens', items: { 't-1': [499.4, 0] } });
+  assert.deepEqual(host.paneOpens, { item: 't-1', need: [500, 0] });
+  host.receive({ type: 'paneOpens', items: { 't-1': [500, 0] } });
+  assert.equal(emits, 1, 'said again as it is: nothing drawn again');
+  for (const items of [{}, { 't-1': 'nope' }, null, { 't-1': [1] }]) {
+    host.receive({ type: 'paneOpens', items: { 't-1': [762, 533] } });
+    assert.deepEqual(host.paneOpens, { item: 't-1', need: [762, 533] });
+    host.receive({ type: 'paneOpens', items });
+    assert.equal(host.paneOpens, null, `${JSON.stringify(items)}: none`);
+  }
+  const over = createAppHost({ hello: hello(), post: b.post });
+  over.receive({ type: 'paneOpens', items: { 't-1': [500, 0] } });
+  assert.equal(over.paneOpens, null, 'over a browser: none');
+});
+
 test("the app host in Margin's own window: a split's panes' minimums and floors (`paneMin`, a floor `[w,h,1]`), each apart; in its hello; none over a browser", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
@@ -484,8 +623,8 @@ test("the app host in Margin's own window: a split's panes' minimums and floors 
   host.receive({ type: 'paneMin', items: { 't-1': [574, 220] } });
   assert.deepEqual(host.paneFloors, {}, 'its floor gone');
   assert.equal(emits, 2);
-  host.receive({ type: 'paneMin', items: { a: [1, 2, 3], b: [1, 2, 3, 4], c: [5, 6, 1] } });
-  assert.deepEqual([host.paneMinimums, host.paneFloors], [{}, { c: [5, 6] }], 'a third number but 1, or a fourth: dropped');
+  host.receive({ type: 'paneMin', items: { a: [1, 2, 3], b: [7, 8, 3, 4], c: [5, 6, 1], d: [1, 2, 3, 4, 5] } });
+  assert.deepEqual([host.paneMinimums, host.paneFloors], [{ b: [7, 8] }, { b: [3, 4], c: [5, 6] }], 'four: both; a third number but 1, or a fifth: dropped');
   const again = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', paneMin: { 'app-2': [857, 553, 1] } }), post: b.post });
   assert.deepEqual([again.paneMinimums, again.paneFloors], [{}, { 'app-2': [857, 553] }], 'a page loaded again: its hello has them');
   const over = createAppHost({ hello: hello(), post: b.post });
@@ -525,6 +664,43 @@ test("the app host in Margin's own window: a web item's picture for its card (`p
   assert.equal(over.pagePicture ?? null, null, 'over a browser: none');
 });
 
+test("the app host in Margin's own window: an app picked in another Margin window: this one keeps its own row in front, till that row is closed or its launcher is up", () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: bridge().post });
+  const front = () => buildViewModel({ state: host.getState() as any, ui: { windowId: W, mode: host.mode }, platform: host.platform }).tab?.title ?? null;
+  const told = (open: any) => { host.receive({ type: 'changes', changes: { openTabs: { newValue: open } } }); return front(); };
+  assert.equal(front(), 'Docs');
+  // (The open rows are told as that window's then, every one, the one it picked in front.)
+  const open: any = structuredClone(stored().openTabs), theirs = structuredClone(open);
+  for (const t of Object.values(theirs.tabs) as any[]) Object.assign(t, { windowId: 99, active: t.id === 12 });
+  host.receive({ type: 'pageState', state: 'elsewhere', label: 'Docs' });
+  assert.equal(told(theirs), 'Docs', 'the other window has Mail in front, this one Docs as before');
+  // (The Archive here, nothing shown in any window: the rows are told as the first window's.)
+  host.receive({ type: 'pageState', state: 'empty' });
+  const none = structuredClone(theirs);
+  for (const t of Object.values(none.tabs) as any[]) t.active = false;
+  assert.equal(told(none), null, 'its launcher or the Archive: no row in front');
+  // (Settings is Margin's own page: nothing hosted either, but its row is this window's. Only that one: not the page's that
+  // was in front before the Archive.)
+  host.receive({ type: 'marginPage', page: 'settings' });
+  assert.equal(told(structuredClone(theirs)), null, 'Settings shown here: not the row before the Archive');
+  const settings = structuredClone(theirs);
+  settings.tabs[13].url = 'margin://settings';
+  assert.equal(told(settings), 'Docs', 'Settings shown here: its row stays in front');
+  // (The theme store the same: a page of Margin's own.)
+  settings.tabs[13].url = 'margin://themes';
+  host.receive({ type: 'marginPage', page: 'themes' });
+  assert.deepEqual([told(structuredClone(settings)), host.themesAsked, host.settingsAsked], ['Docs', true, false]);
+  host.receive({ type: 'marginPage', page: 'nothing' });
+  assert.deepEqual([host.marginPage, host.themesAsked], [null, false], 'a page this window doesn\'t have: none');
+  host.receive({ type: 'marginPage', page: null });
+  host.receive({ type: 'pageState', state: 'elsewhere', label: 'Docs' });
+  assert.equal(told(structuredClone(theirs)), 'Docs', '... as before after it');
+  delete theirs.tabs[13];
+  assert.equal(told(structuredClone(theirs)), null, 'Docs closed: nothing in front here, never the other window\'s');
+  for (const t of Object.values(open.tabs) as any[]) t.active = t.id === 11;
+  assert.equal(told(open), 'News A', 'this window picked again: as it\'s told');
+});
+
 test("the app host in Margin's own window: the app's `loading` for its items draws each one's row and the bar of the one in front", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
@@ -543,7 +719,7 @@ test('cornerFill: what the theme draws around the page\'s rounded corners, from 
   const getStyle = (e: any) => ({ ...base, ...e.style });
   const getBox = () => ({ width: 1000, height: 800 });
   const radius = (r: string) => ({ borderTopLeftRadius: r, borderTopRightRadius: r, borderBottomRightRadius: r, borderBottomLeftRadius: r });
-  // Neubrutalism: a 3 px ink border (its inner edge is the rounded page area), an ink shadow 6 px down and right over
+  // A hard-edged card: a 3 px ink border (its inner edge is the rounded page area), an ink shadow 6 px down and right over
   // the space's colour as a spread: ink at the bottom right only.
   const nb = { borderTopWidth: '3px', borderLeftWidth: '3px', borderRightWidth: '3px', borderBottomWidth: '3px', borderTopStyle: 'solid', borderTopColor: 'rgb(17, 17, 17)', ...radius('18px'), boxShadow: 'rgb(17, 17, 17) 6px 6px 0px 0px, rgb(255, 222, 0) 0px 0px 0px 1512px' };
   assert.deepEqual(cornerFill(el(nb) as any, { getStyle, getBox }), { fills: ['rgb(255, 222, 0)', 'rgb(255, 222, 0)', 'rgb(17, 17, 17)', 'rgb(255, 222, 0)'], edge: { width: 3, color: 'rgb(17, 17, 17)' } });
@@ -582,6 +758,8 @@ test('the sidebar\'s width: fixed only beside a tile; under a hosted window it\'
     setThemeSettings: (v: any, o?: { live?: boolean }) => { saved.push(v); if (!o?.live) { width = v.sidebarWidth; log.push(`save ${v.sidebarWidth}`); } },
     host: { send: async () => undefined, perform: (name: string, arg: any) => { log.push(`${name} ${arg.on}`); return true; } },
   };
+  const pageDrag: boolean[] = [];
+  rt.resizePage = (on: boolean) => pageDrag.push(on);
   installResize(rt);
   const ev = (x: number) => ({ button: 0, pointerId: 1, clientX: x, target: handle, preventDefault() {}, stopPropagation() {} });
   pageOutside = true;
@@ -612,6 +790,7 @@ test('the sidebar\'s width: fixed only beside a tile; under a hosted window it\'
   assert.deepEqual(log, ['sidebar.resizing true', 'save 310', 'layout', 'sidebar.resizing false'], 'let go: saved, the last layout reported, then told it\'s over');
   listeners.pointerup(ev(310));
   assert.equal(log.length, 4, 'over once');
+  assert.deepEqual(pageDrag, [true, false], 'the page follows one drag, only after movement');
   // A press let go without a move: saved as before, nothing told.
   log.length = 0;
   listeners.pointerdown(ev(310));
@@ -644,6 +823,7 @@ test('the sidebar\'s edge stops where the page area would be narrower than the h
     setThemeSettings: (v: any, o?: { live?: boolean }) => { if (o?.live) live.push(v.sidebarWidth); else { width = v.sidebarWidth; saves.push(width); } },
     host,
   };
+  rt.resizePage = () => {};
   installResize(rt);
   const ev = (x: number) => ({ button: 0, pointerId: 1, clientX: x, target: handle, preventDefault() {}, stopPropagation() {} });
   // Slow: one point a move, past the floor (the page area 1100 at a 404 sidebar).
@@ -803,7 +983,7 @@ test("the app host in Margin's own window: said by the hello's host, its mode th
   assert.equal(createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageSlides: false }), post: bridge().post }).pageSlides, false, 'the hello\'s word');
   assert.equal(host.pageOutside, false, 'window mode: laid out with a page area of its own');
   assert.equal(host.sidebarDocked, false, 'an app\'s window in the page area: the sidebar as the person keeps it (Margin\'s window is in front of that window)');
-  // The view model: Keep open off, hidden; out over the app's window from the edge (Tirth, 2026-11-20; docked whatever
+  // The view model: Keep open off, hidden; out over the app's window from the edge (2026-11-20; docked whatever
   // its setting until then); Keep open on, docked.
   const state = host.getState() as PageState;
   const closed = { ...state, settings: { ...state.settings, sidebarPinnedOpen: false } };
@@ -848,13 +1028,44 @@ test("the app host: Margin's own window hosting another app's window beside it (
   assert.equal(plain.window.pageOutside, false);
 });
 
-test('chromeRects: the first window-controls with a box, every drag region with one', () => {
+test('the window\'s buttons: minimize goes to the app, the window in front told from its list and drawn again as it changes', () => {
+  const list = (focused?: boolean) => [{ windowId: 9, id: 9, state: 'normal', focused: false }, { windowId: W, id: W, state: 'fullscreen', ...(focused == null ? {} : { focused }) }];
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', windows: list(false) }), post: b.post });
+  assert.equal(host.focused, false, 'from the hello');
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window', windows: list() }), post: b.post }).focused, true, 'not said: in front');
+  assert.equal(createAppHost({ hello: hello({ windows: list(false) }), post: b.post }).focused, true, 'over a browser\'s page there are no buttons of ours');
+  const drawn: boolean[] = [];
+  host.onState(() => drawn.push(!!host.focused));
+  host.receive({ type: 'windows', list: list(true) });
+  host.receive({ type: 'windows', list: list(true) });
+  host.receive({ type: 'windows', list: list(false) });
+  assert.deepEqual(drawn, [true, false], 'drawn again each time it changes, only then');
+  host.receive({ type: 'state', state: stored(), windows: list(true) });
+  assert.equal(host.focused, true, 'a state\'s own list too');
+  for (const name of ['window.close', 'window.minimize', 'window.fullscreen']) {
+    assert.equal(host.perform(name), true);
+    assert.deepEqual(b.posts.at(-1), { op: 'perform', name, arg: null });
+  }
+  host.destroy();
+});
+
+test('chromeRects: every drag region with a box (the window\'s buttons are the theme\'s own, pressed in the page)', () => {
   type FakeEl = { getBoundingClientRect: () => { left: number, top: number, width: number, height: number } };
   const el = (r: number[]): FakeEl => ({ getBoundingClientRect: () => ({ left: r[0], top: r[1], width: r[2], height: r[3] }) });
   const root = (controls: FakeEl[], drags: FakeEl[]) => ({ querySelectorAll: (sel: string) => (sel === 'm-window-controls' ? controls : sel === 'm-drag-region' ? drags : []) }) as unknown as Element;
-  assert.deepEqual(chromeRects(root([el([0, 0, 0, 0]), el([6.2, 7, 60, 14])], [el([80, 0, 180, 28]), el([0, 0, 0, 10])])), { controls: [6, 7, 60, 14], drags: [[80, 0, 180, 28]] });
-  assert.deepEqual(chromeRects(root([el([0, 0, 0, 0])], [])), { controls: null, drags: [] }, 'hidden (full screen): none');
-  assert.deepEqual(chromeRects(null), { controls: null, drags: [] });
+  assert.deepEqual(chromeRects(root([el([6.2, 7, 60, 14])], [el([80, 0, 180.2, 28]), el([0, 0, 0, 10])])), { drags: [[80, 0, 180, 28]] });
+  assert.deepEqual(chromeRects(root([], [])), { drags: [] });
+  assert.deepEqual(chromeRects(null), { drags: [] });
+});
+
+test('chromeRects: a button over a drag region stays a button; a row scrolled away under it takes nothing from it', () => {
+  type Box = { getBoundingClientRect: () => { left: number, top: number, width: number, height: number, right: number, bottom: number }, contains: (el: unknown) => boolean };
+  const el = (l: number, t: number, w: number, h: number): Box => { const e: Box = { getBoundingClientRect: () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }), contains: (o) => o === e }; return e; };
+  const strip = el(50, 0, 200, 30), hide = el(60, 4, 28, 20), wide = el(200, 0, 50, 30), under = el(100, 10, 40, 40);
+  const hit = (x: number, y: number) => [hide, wide].find((b) => { const r = b.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; }) ?? strip;
+  const root = { querySelectorAll: (sel: string) => (sel === 'm-drag-region' ? [strip] : [hide, wide, under]), getRootNode: () => ({ elementFromPoint: hit }) } as unknown as Element;
+  assert.deepEqual(chromeRects(root).drags, [[50, 0, 10, 30], [88, 0, 112, 30], [60, 0, 28, 4], [60, 24, 28, 6]]);
 });
 
 test('applyChanges leaves the old values alone', () => {
@@ -936,7 +1147,7 @@ test('hitRects: a box counts only as far as the ancestors that clip it show it, 
   assert.deepEqual(hits(slid({ overflowX: 'hidden', overflowY: 'auto' })), { rects: [], all: false });
   assert.deepEqual(hits(slid({ contain: 'paint' })), { rects: [], all: false });
   assert.deepEqual(hits(slid({})), { rects: [], all: true }, 'nothing clips: every row over the page counts');
-  // A swipe whose rows reach the sidebar's edges (Pixel's, Neubrutalism's `--m-swipe-bleed`: ui/behaviors/swipe.ts)
+  // A swipe whose rows reach the sidebar's edges (a theme's `--m-swipe-bleed`: ui/behaviors/swipe.ts)
   // clips with a clip-path past its box, not overflow: its rows slid under the page are nothing there either
   // (2026-12-10: they counted, and Margin.app's catch fill shaded the hosted page in their shape for the whole swipe).
   // The space's head and its list each slide (two parts), one row of each 18 px into the page.
@@ -986,11 +1197,39 @@ test('hitRects: a box counts only as far as the ancestors that clip it show it, 
   assert.deepEqual(hits(listed({ transform: 'matrix(1, 0, 0, 1, 0, 0)' })), { rects: [], all: false }, 'held by the list: cut at its edge, off the slot');
 });
 
+test('one change said in several parts is drawn once, all of it there; a state without its icons keeps the ones it has', () => {
+  const b = bridge();
+  const icons = { 'https://a.example': { data: 'data:image/png;base64,iVBORw0KGgoAAAA=', href: '', at: 1 } };
+  const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageSlides: false, pageState: 'shown' }), post: b.post });
+  const drawn: unknown[] = [];
+  host.onState(() => drawn.push([host.pageHosted, host.pageSlides, host.pageState]));
+  host.together(() => {
+    host.receive({ type: 'pageHosted', on: false });
+    host.receive({ type: 'pageSlides', on: true });
+    host.receive({ type: 'pageState', state: 'empty', label: null });
+  });
+  assert.deepEqual(drawn, [[false, true, 'empty']]);
+  host.together(() => host.receive({ type: 'pageHosted', on: false }));
+  assert.equal(drawn.length, 1, 'nothing changed: nothing drawn');
+  host.receive({ type: 'pageHosted', on: true });
+  assert.equal(drawn.length, 2, 'alone: at once, as before');
+  // (margin-core's state, its `favicons` only when they changed: MarginWindowController `sendState`.)
+  const state = stored();
+  host.receive({ type: 'state', state: { ...state, favicons: icons } });
+  assert.deepEqual(host.getState()!.favicons, icons);
+  const { favicons: _none, ...rest } = { ...state, favicons: {} };
+  host.receive({ type: 'state', state: rest });
+  assert.deepEqual(host.getState()!.favicons, icons, 'not said: kept');
+  host.receive({ type: 'state', state: { ...rest, favicons: {} } });
+  assert.deepEqual(host.getState()!.favicons, {}, 'said to be none: none');
+});
+
 test('dist/app is up to date with app/shared/host and extension/ (run `npm run build`)', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'margin-app-test-'));
   try {
     buildApp(tmp);
-    assert.deepEqual(readdirSync(join(root, 'dist/app')).sort(), [...APP_FILES].sort());
+    assert.deepEqual(readdirSync(join(root, 'dist/app')).sort(), [...APP_FILES, PICTURES_DIR].sort());
+    assert.deepEqual(readdirSync(join(root, 'dist/app', PICTURES_DIR)).sort(), readdirSync(join(tmp, PICTURES_DIR)).sort(), 'the theme store’s pictures');
     for (const f of APP_FILES) assert.ok(readFileSync(join(tmp, f)).equals(readFileSync(join(root, 'dist/app', f))), `dist/app/${f} is stale`);
     const js = readFileSync(join(tmp, 'overlay.js'), 'utf8');
     assert.ok(js.includes('name:"safari"') && !js.includes('name:"chrome"'), 'Safari\'s profile, only');
@@ -1003,6 +1242,11 @@ test('dist/app is up to date with app/shared/host and extension/ (run `npm run b
       assert.equal(pkg.id, id);
       assert.equal(JSON.parse(pkg.manifest).id, id);
       assert.ok(typeof pkg.html === 'string' && typeof pkg.css === 'string' && typeof pkg.files === 'object');
+      // What the page would make of it, worked out by the build: the very same, whatever the page is given (`clean`).
+      const files = Object.fromEntries(Object.entries(pkg.files as Record<string, string>).map(([path, data]) => [path, new Uint8Array(Buffer.from(data, 'base64'))]));
+      const made = cleanTheme({ ...pkg, files });
+      assert.ok(made.ok, id);
+      assert.deepEqual(JSON.parse(readFileSync(join(tmp, cleanThemeFile(id)), 'utf8')), JSON.parse(JSON.stringify({ manifest: made.manifest, tree: made.tree, css: made.css })), `${id}: as the page cleans it`);
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -1034,7 +1278,7 @@ test('the app host and themes: the index from the hello and `themes`; Import, a 
   host.receive({ type: 'themes', list: 'evil' });
   assert.deepEqual(host.userThemes, [], 'not a list: ignored');
   host.receive({ type: 'themeFile', kind: 'zip', zip: '' });
-  assert.deepEqual(got, ['themeFile'], 'what the picker read goes to the overlay');
+  assert.deepEqual(got, ['themes', 'themeFile'], 'a list, and what the picker read, go to the overlay too');
   const performed = () => b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]);
   assert.equal(host.perform('theme.import'), true);
   assert.equal(host.perform('theme.save', {}), false, 'no value');
@@ -1048,14 +1292,25 @@ test('the app host and themes: the index from the hello and `themes`; Import, a 
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, linked: true, path: '/etc' }), true);
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, link: 'mine' }), true);
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, link: '../evil' }), true, 'a bad link: a plain save');
+  // (`space`: the theme store's, which alone uses it then: only in Margin's own window. This is a copy's overlay.)
+  assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, space: 'work' }), true);
   assert.equal(host.perform('theme.unlink', { id: 'mine' }), true);
   assert.equal(host.perform('theme.unlink', { id: '../x' }), false);
   assert.equal(host.perform('theme.unlink', {}), false);
   await tick();
   assert.deepEqual(performed(), [['theme.import', null], ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.remove', { id: 'mine' }],
     ['theme.link', null], ['theme.save', { value: { format: 2, id: 'mine' }, linked: true }], ['theme.save', { value: { format: 2, id: 'mine' }, link: 'mine' }],
-    ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.unlink', { id: 'mine' }]]);
+    ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.unlink', { id: 'mine' }]]);
   host.destroy();
+  const own = bridge();
+  const window = createAppHost({ hello: hello({ host: 'app-window' }), post: own.post });
+  const value = { format: 2, id: 'mine' };
+  window.perform('theme.save', { value, space: 'work' });
+  window.perform('theme.save', { value, space: 7 });
+  window.perform('theme.save', { value, link: 'mine', space: 'work' });
+  await tick();
+  assert.deepEqual(own.posts.filter((p) => p.name === 'theme.save').map((p) => p.arg), [{ value, space: 'work' }, { value }, { value, link: 'mine' }], 'a linked folder read again: whoever uses it, no space');
+  window.destroy();
 });
 
 
@@ -1134,7 +1389,7 @@ test("the app host in Margin's own window: the start screen held up (`stuck` wit
   assert.equal(browserPage.perform('startup.skip'), false, 'over a browser (not Margin\'s own window): never');
 });
 
-// An app with only minimized windows (Tirth, 2026-12-03; margin-core session/minimized.rs): `minimized`, its name and
+// An app with only minimized windows (2026-12-03; margin-core session/minimized.rs): `minimized`, its name and
 // app, `pageRestorable` only while the card is up and its window can be brought back; its Show it here asked of the app
 // only then.
 test("the app host in Margin's own window: the minimized card, whether it can be brought back, and its Show it here", async () => {
@@ -1156,13 +1411,20 @@ test("the app host in Margin's own window: the minimized card, whether it can be
   assert.equal(browserPage.perform('minimized.restore'), false, "over a browser (not Margin's own window): never");
 });
 
-// An app open outside Margin, a window of the person's that its open would have taken (Tirth, 2026-12-07; margin-core
+// An app open outside Margin, a window of the person's that its open would have taken (2026-12-07; margin-core
 // session/outside.rs): `outside`, its name and app; its Open in Margin asked of the app only while the card is up.
 test("the app host in Margin's own window: the outside card and its Open in Margin", async () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'outside', pageOpening: 'Notes', pageOpeningBundleId: 'com.apple.Notes' }), post: b.post });
   assert.deepEqual([host.pageState, host.pageOpening, host.pageOpeningBundleId, host.pageRestorable, host.launcher], ['outside', 'Notes', 'com.apple.Notes', false, false], 'its hello has the card');
   assert.equal(host.perform('outside.take'), true, 'Open in Margin: asked of the app');
+  assert.equal(host.outsideActivates, false);
+  const desktop = createAppHost({ hello: hello({ host: 'app-window', pageState: 'outside', outsideActivates: true }), post: bridge().post });
+  assert.equal(desktop.outsideActivates, true);
+  // A split's panes as tiles in Margin's Space (the single-Space route): said by the hello alone, never over a browser.
+  assert.equal(host.paneTiles, false);
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window', paneTiles: true }), post: bridge().post }).paneTiles, true);
+  assert.equal(createAppHost({ hello: hello({ paneTiles: true }), post: bridge().post }).paneTiles, false);
   assert.equal(host.perform('minimized.restore'), false, 'not the minimized card: no Show it here');
   await Promise.resolve();
   assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => p.name), ['outside.take']);
@@ -1172,6 +1434,30 @@ test("the app host in Margin's own window: the outside card and its Open in Marg
   assert.equal(host.perform('outside.take'), false, 'the card gone: refused');
   const browserPage = createAppHost({ hello: hello({ pageState: 'outside', pageOpening: 'Notes' }), post: bridge().post });
   assert.equal(browserPage.perform('outside.take'), false, "over a browser (not Margin's own window): never");
+});
+
+// An item that couldn't be shown (margin-core session/failed.rs): `failed`, its name, app and why; its button asked of the
+// app only while it's up, and what macOS has in the way only by the whys it knows.
+test("the app host in Margin's own window: the card of an item that couldn't be shown, why, and what its button asks", async () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'failed', pageOpening: 'Notes', pageOpeningBundleId: 'com.apple.Notes', pageWhy: 'window' }), post: b.post });
+  assert.deepEqual([host.pageState, host.pageOpening, host.pageWhy, host.launcher], ['failed', 'Notes', 'window', false], 'its hello has the card, no launcher over it');
+  assert.equal(host.perform('failed.retry'), true);
+  assert.equal(host.perform('failed.fix', { why: 'accessibility', stray: 1 }), true);
+  assert.equal(host.perform('failed.fix', { why: 'window' }), false, 'nothing of macOS\'s');
+  assert.equal(host.perform('browser.fix', { browser: 'chrome', action: 'show' }), true, 'a browser asking something shown');
+  await Promise.resolve();
+  assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg ?? null]), [['failed.retry', null], ['failed.fix', { why: 'accessibility' }], ['browser.fix', { browser: 'chrome', action: 'show' }]]);
+  let emitted = 0;
+  host.onState(() => { emitted++; });
+  host.receive({ type: 'pageState', state: 'failed', label: 'Notes', bundleId: 'com.apple.Notes', why: 'ended' });
+  assert.deepEqual([host.pageWhy, emitted], ['ended', 1], 'another why alone is news');
+  host.receive({ type: 'pageState', state: 'outside', label: 'Chrome', bundleId: 'com.google.Chrome', why: 'quitting' });
+  assert.deepEqual([host.pageState, host.pageWhy], ['outside', 'quitting']);
+  host.receive({ type: 'pageState', state: 'failed', label: 'Notes', why: '<b>' });
+  assert.equal(host.pageWhy, null, 'a code only');
+  host.receive({ type: 'pageState', state: 'loading', label: 'Notes', why: 'window' });
+  assert.deepEqual([host.pageWhy, host.perform('failed.retry')], [null, false], 'only while the card is up');
 });
 
 // The profiles' names Margin.app tells (M2.10: a space's tooltip shows its profile): kept as the platform's
@@ -1225,7 +1511,7 @@ test('the app host: a layout push\'s number said back once its frame is on its w
   host.receive({ type: 'nonsense', seq: -1 });
   assert.equal(frames.length, 0, 'an old, a repeated or a bad number: nothing');
   host.drawnAfter(9); // (the overlay's own, for hostedFrame and hostedFrames)
-  host.receive({ type: 'hostChrome', items: {}, seq: 8 });
+  host.receive({ type: 'hostStrip', height: 0, seq: 8 });
   await tick();
   await tick();
   assert.deepEqual(drawn(), [4, 5, 9], 'the highest said');
@@ -1249,12 +1535,10 @@ test("the app host in Margin's own window: the covered route's strip (`hostStrip
   host.receive({ type: 'hostStrip', height: 32 });
   assert.deepEqual(host.hostChrome, {}, 'not hosting: none');
   host.receive({ type: 'pageHosted', on: true });
-  assert.deepEqual(host.hostChrome, { 'm-page': { bar: 32, dialog: null, find: null } }, 'the page area\'s bar (behaviors/chrome.ts: the item shown there\'s title and site)');
+  assert.deepEqual(host.hostChrome, { 'm-page': { bar: 32 } }, 'the page area\'s bar (behaviors/chrome.ts: the item shown there\'s title and site)');
   const before = emits;
   host.receive({ type: 'hostStrip', height: 32 });
   assert.equal(emits, before, 'the same: nothing drawn again');
-  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
-  assert.deepEqual(Object.keys(host.hostChrome), ['t-a', 'm-page'], 'beside covers of its own');
   host.receive({ type: 'hostStrip', height: 9999 });
   assert.equal(host.hostChrome['m-page'].bar, 120, 'bounded');
   for (const height of [0, -4, 'x', null]) {
@@ -1286,6 +1570,25 @@ test("the app host in Margin's own window: the band above a stacked pane (`hostB
   browser.receive({ type: 'hostBand', height: 70 });
   assert.equal(browser.paneBand, 0, 'over a browser: never');
 });
+test("the app host in Margin's own window: Safari's windows without their toolbar (`hostBare`, SafariBare.swift), said once; over a browser never", () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'windowed' }), post: bridge().post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.equal(host.safariBare, false, 'until Margin.app says so: their toolbar, its band (behaviors/split.ts)');
+  host.receive({ type: 'hostBare', on: true });
+  assert.equal(host.safariBare, true);
+  const before = emits;
+  host.receive({ type: 'hostBare', on: true });
+  assert.equal(emits, before, 'the same: nothing drawn again');
+  for (const on of [false, 'true', 1, null]) {
+    host.receive({ type: 'hostBare', on: true });
+    host.receive({ type: 'hostBare', on });
+    assert.equal(host.safariBare, false, `${on}: their toolbar`);
+  }
+  const browser = createAppHost({ hello: hello({}), post: bridge().post });
+  browser.receive({ type: 'hostBare', on: true });
+  assert.equal(browser.safariBare, false, 'over a browser: never');
+});
 test("the app host in Margin's own window: the covered strip over a split's panes side by side: each pane's own bar", () => {
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'windowed' }), post: bridge().post });
   host.receive({ type: 'pageHosted', on: true });
@@ -1296,6 +1599,72 @@ test("the app host in Margin's own window: the covered strip over a split's pane
   assert.equal(host.hostChrome['t-a'].bar, 21);
   host.reportLayout(g);
   assert.deepEqual(Object.keys(host.hostChrome), ['m-page'], 'no split: the page area\'s');
+});
+test('toolbar reports are local to this window, tab and URL and never redraw its page', () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: bridge().post });
+  const tint = host.toolbarTints!;
+  const msg = { type: 'toolbarTint', tabId: 123, url: 'https://site.example/', color: '#cc0033' };
+  const changes: number[] = [];
+  let renders = 0;
+  host.onState(() => { renders++; });
+  const off = tint.onChange(id => changes.push(id));
+  host.receive(msg);
+  host.receive(msg);
+  host.receive({ ...msg, color: 'url(https://invalid)' });
+  host.receive({ ...msg, url: 'file:///bad' });
+  assert.equal(tint.get(123, msg.url), msg.color);
+  assert.equal(tint.get(124, msg.url), null);
+  assert.equal(tint.get(123, msg.url + 'next'), null);
+  assert.equal(tint.get(123, msg.url + 'next', true), msg.color);
+  for (const url of ['https://other.example/', 'http://site.example/', 'https://site.example:8443/', 'https://site.example@other.example/']) {
+    assert.equal(tint.get(123, url, true), null, url);
+  }
+  assert.equal(tint.get(124, msg.url, true), null);
+  assert.deepEqual(changes, [123]);
+  host.receive({ ...msg, color: '' });
+  assert.equal(tint.get(123, msg.url), null);
+  off();
+  host.receive(msg);
+  host.receive({ ...msg, url: msg.url + 'next', color: null });
+  assert.equal(tint.get(123, msg.url + 'next', true), null, 'an explicit clear overrides the same-origin preview');
+  assert.equal(tint.get(123, msg.url), msg.color, 'a late clear is scoped to its own document');
+  assert.deepEqual(changes, [123, 123]);
+  assert.equal(renders, 0);
+  for (let id = 1000; id < 1130; id++) host.receive({ ...msg, tabId: id });
+  assert.equal(tint.get(123, msg.url), null, 'old tabs age out');
+});
+test('where a tab can go: as its page said, as it was while it loads, and never off for a page that said nothing', () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: bridge().post });
+  const at = host.pageHistory!, url = 'https://site.example/', lit = { back: true, forward: true }, off = { back: false, forward: false };
+  const changes: number[] = [];
+  let renders = 0;
+  host.onState(() => { renders++; });
+  const stop = at.onChange((id) => changes.push(id));
+  assert.deepEqual([at.get(5, url), at.get(5, url, true), at.get(null, url)], [lit, off, lit]);
+  const msg = { type: 'pageHistory', tabId: 5, url, back: false, forward: false };
+  host.receive(msg);
+  host.receive(msg);
+  for (const bad of [{ back: 1 }, { url: 'file:///x' }, { tabId: 'x' }, { forward: undefined }]) host.receive({ ...msg, ...bad });
+  assert.deepEqual([at.get(5, url), at.get(6, url)], [off, lit]);
+  assert.deepEqual(at.get(5, url + 'a.pdf'), { back: true, forward: false }, 'gone on to a page that says nothing');
+  assert.deepEqual(at.get(5, url + 'a.pdf', true), off, 'on its way there: as it was');
+  host.receive({ ...msg, back: true });
+  assert.deepEqual(at.get(5, url), { back: true, forward: false });
+  stop();
+  host.receive(msg);
+  assert.deepEqual([changes, renders], [[5, 5], 0]);
+});
+test('toolbar ink: black at 60% or white at 85%, the one that reads better', () => {
+  for (const [bg, ink] of [['#ffffff', '#666666'], ['#000000', '#d9d9d9'], ['#242426', '#dedede'], ['#cc0033', '#f7d9e0'], ['#808080', '#ececec'], ['#f6d32d', '#625412']]) assert.equal(toolbarInk(bg), ink, bg);
+});
+test('toolbar text with more contrast asked for keeps 4.5:1 over site colours, including middle greys', () => {
+  assert.equal(toolbarInk('var(--invalid)'), null);
+  for (let i = 0; i <= 255; i++) {
+    const c = i.toString(16).padStart(2, '0');
+    for (const bg of ['#' + c.repeat(3), '#' + c + '0033', '#00' + c + 'ff']) {
+      assert.ok(contrast(hexToRgb(bg)!, hexToRgb(toolbarInk(bg, true)!)!) >= 4.5, bg);
+    }
+  }
 });
 test("the app host in Margin's own window: the quiet loader's fills (`pageQuiet`, issue #43), each an item and a `#rrggbb` colour or none; drawn again only while loading; none over a browser", () => {
   const b = bridge();
@@ -1349,4 +1718,87 @@ test('clipPathBox: the box a clip-path leaves, read against the border box', () 
   assert.deepEqual(clipPathBox('inset(0px -10px)', r, 100, 50), { left: 80, top: 50, right: 320, bottom: 150 });
   for (const v of ['none', '', 'path("M0 0H1V1Z")', 'url(#c)', 'circle(farthest-side)', 'polygon(calc(100% - 2px) 0px, 0px 0px)', 'inset(1em)'])
     assert.equal(clipPathBox(v, r), null, v);
+});
+
+// Settings › Browser's buttons (decisions/2026-12-18-browser-settings.md): asked of Margin.app in its own window only,
+// a browser's name (or Margin's own) and one of the fixes, nothing else from the page.
+test("the app host in Margin's own window: Settings › Browser's fixes asked of the app, only as they should be", async () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: b.post });
+  assert.equal(host.platform.features.browserChoice, true);
+  assert.equal(host.perform('browser.fix', { browser: 'chrome', action: 'extensions', path: '/etc' }), true);
+  assert.equal(host.perform('browser.fix', { browser: 'edge', action: 'quit' }), true);
+  assert.equal(host.perform('browser.fix', { browser: 'margin', action: 'access' }), true);
+  for (const bad of [{ browser: 'chrome', action: 'rm -rf' }, { browser: '../x', action: 'quit' }, { action: 'quit' }, null]) {
+    assert.equal(host.perform('browser.fix', bad), false, JSON.stringify(bad));
+  }
+  await Promise.resolve();
+  assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]),
+    [['browser.fix', { browser: 'chrome', action: 'extensions' }], ['browser.fix', { browser: 'edge', action: 'quit' }], ['browser.fix', { browser: 'margin', action: 'access' }]]);
+  const overlay = createAppHost({ hello: hello(), post: bridge().post });
+  assert.equal(overlay.platform.features.browserChoice, false, 'over a browser: no Browser category');
+  assert.equal(overlay.perform('browser.fix', { browser: 'chrome', action: 'quit' }), false);
+  host.destroy();
+});
+
+test('what Margin’s window on the Mac reads itself, before the core, comes to it as an object, never as text', () => {
+  // (Text it hands on unread: the theme's look and the page's first drawing never reached the app, 2026-12-28.)
+  const own = /const OWN_BODY = new Set\(\[([^\]]+)\]\)/.exec(readFileSync(join(root, 'app/shared/host/overlay.ts'), 'utf8'))!;
+  const kept = new Set([...own[1].matchAll(/'(\w+)'/g)].map((m) => m[1]));
+  const shell = (file: string, from: string, to: string) => {
+    const text = readFileSync(join(root, 'app/platforms/macos/shell', file), 'utf8'), start = text.indexOf(from), end = text.indexOf(to, start);
+    assert.ok(start >= 0 && end > start, `${file}: ${from}`);
+    return text.slice(start, end);
+  };
+  const window = [...shell('MarginWindowController.swift', 'func pageSaid(_ op', 'private func presentLibrary').matchAll(/if op == "(\w+)"/g)].map((m) => m[1]);
+  const view = [...shell('OverlayWebView.swift', 'switch op {', 'default:').matchAll(/case "(\w+)":/g)].map((m) => m[1]);
+  assert.ok(window.length >= 5 && view.length >= 5, 'both lists read');
+  for (const op of [...window, ...view]) assert.ok(kept.has(op), `${op} is read by the window: it belongs in overlay.ts's OWN_BODY`);
+});
+
+test("the app host in Margin's own window: its light or dark kept till all who asked let go; each request told as it's asked and once it's over", async () => {
+  const b = bridge(), asks: string[] = [];
+  const host = createAppHost({
+    hello: hello({ host: 'app-window' }), post: b.post,
+    onAsk: (type, payload, answered) => { asks.push(`${type} ${payload.theme ?? payload.id}`); void answered.then(() => asks.push('over')); },
+  });
+  const holds = () => b.posts.filter((p) => p.op === 'appearance').map((p) => p.hold);
+  assert.equal(host.holdAppearance(true, 'theme'), true);
+  host.holdAppearance(true); // (a space of another theme coming in, meanwhile)
+  host.holdAppearance(false, 'theme');
+  assert.deepEqual(holds(), [true, true], 'the other still keeps it');
+  host.holdAppearance(false);
+  assert.deepEqual(holds(), [true, true, false]);
+  const sent = host.send('setSpaceTheme', { spaceId: 'home', theme: 'aqua' });
+  assert.deepEqual(asks, ['setSpaceTheme aqua'], 'before the app has it');
+  await sent;
+  await tick();
+  assert.deepEqual(asks, ['setSpaceTheme aqua', 'over']);
+  asks.length = 0;
+  host.perform('prompt', { id: 'remove-theme:mine', action: 'cancel' });
+  assert.deepEqual(asks, []);
+  host.perform('prompt', { id: 'remove-theme:mine', action: 'remove' });
+  assert.deepEqual(asks, ['theme.remove mine']);
+  await tick();
+  assert.deepEqual(asks, ['theme.remove mine', 'over']);
+  host.destroy();
+});
+
+test('Set Up only in the app, with a known request and no path or plan from the page', () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', marginPage: 'start' }), post: b.post });
+  assert.equal(host.marginPage, 'start');
+  assert.equal(host.perform('import.look', { from: 'chrome', path: '/tmp', plan: {} }), true);
+  assert.deepEqual(b.posts.at(-1)?.arg, { from: 'chrome' });
+  assert.equal(host.perform('import.pick', { from: '../../folder' }), false);
+  assert.equal(host.perform('import.file', {}), false);
+  assert.equal(host.perform('import.run', { look: 'a', opensIn: 'chrome', take: { spaces: [1] } }), false);
+  const overlay = createAppHost({ hello: hello({}), post: b.post });
+  assert.equal(overlay.perform('import.first', { from: 'chrome' }), false);
+  const seen: string[] = [];
+  const off = host.onImport!(msg => seen.push(msg.step));
+  host.receive({ type: 'import', step: 'sources', rows: [] });
+  off();
+  host.receive({ type: 'import', step: 'stopped' });
+  assert.deepEqual(seen, ['sources']);
 });

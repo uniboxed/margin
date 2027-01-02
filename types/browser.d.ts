@@ -110,6 +110,7 @@ interface MarginBrowserApi {
     lastError?: { message?: string };
     getURL(path: string): string;
     getManifest(): any;
+    reload?(): void;
     sendMessage(message: any): Promise<any>;
     sendNativeMessage(application: string, message: any): Promise<any>;
     connectNative(application: string): BrowserPort;
@@ -147,7 +148,7 @@ interface MarginBrowserApi {
     get(windowId: number, options?: { populate?: boolean }): Promise<BrowserWindow>;
     getAll(options?: { populate?: boolean, windowTypes?: string[] }): Promise<BrowserWindow[]>;
     getLastFocused(options?: { populate?: boolean }): Promise<BrowserWindow>;
-    create(properties: { url?: string | string[], focused?: boolean, state?: string, type?: string, left?: number, top?: number, width?: number, height?: number, tabId?: number }): Promise<BrowserWindow>;
+    create(properties: { url?: string | string[], focused?: boolean, state?: string, type?: string, left?: number, top?: number, width?: number, height?: number, tabId?: number, incognito?: boolean }): Promise<BrowserWindow>;
     update(windowId: number, properties: { focused?: boolean, state?: string, left?: number, top?: number, width?: number, height?: number }): Promise<BrowserWindow>;
     remove(windowId: number): Promise<void>;
     WINDOW_ID_NONE?: number;
@@ -175,6 +176,11 @@ interface MarginBrowserApi {
     onAdded?: BrowserEvent<(permissions: { origins?: string[], permissions?: string[] }) => void>;
     onRemoved?: BrowserEvent<(permissions: { origins?: string[], permissions?: string[] }) => void>;
   };
+  /** Private windows: whether the person lets this extension into them; whether a page's own script runs in one. */
+  extension?: {
+    isAllowedIncognitoAccess?(): Promise<boolean>;
+    inIncognitoContext?: boolean;
+  };
   alarms?: {
     get(name: string): Promise<{ name: string, scheduledTime: number, periodInMinutes?: number } | undefined>;
     create(name: string, info: { when?: number, delayInMinutes?: number, periodInMinutes?: number }): void | Promise<void>;
@@ -187,6 +193,11 @@ interface MarginBrowserApi {
   /** Chrome's: a search with the browser's engine. */
   search?: {
     query(options: { text: string, tabId?: number, disposition?: 'CURRENT_TAB' | 'NEW_TAB' | 'NEW_WINDOW' }): Promise<void>;
+  };
+  /** Safari 27.3's and Chrome's: one hidden extension page (Safari keeps one open: engines/webkit/safari/foreground.ts). */
+  offscreen?: {
+    createDocument(options: { url: string, reasons: string[], justification: string }): Promise<void>;
+    hasDocument?(): Promise<boolean>;
   };
   webNavigation?: {
     onCommitted: BrowserEvent<(details: { tabId: number, frameId: number, documentId?: string, url: string, timeStamp: number, transitionType?: string }) => void>;

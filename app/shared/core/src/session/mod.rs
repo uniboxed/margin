@@ -29,12 +29,18 @@
 pub mod app_keys;
 pub mod app_settings;
 mod archive;
+pub mod bring;
+pub mod browser_setup;
+mod came_back;
 pub mod card;
 pub mod choice;
 mod copy_set;
+mod desks;
 pub mod elsewhere;
+pub mod engine_op;
 pub mod events;
 mod exec;
+mod failed;
 pub mod first_run;
 pub mod host_id;
 mod hosting;
@@ -45,18 +51,20 @@ pub mod links;
 mod loading;
 mod minimized;
 mod navigate;
-mod outside;
+pub mod outside;
 mod page_area;
+mod page_closed;
 mod page_settings;
 pub mod pip;
 mod presses;
+pub mod private;
+pub mod private_window;
 pub mod push;
 pub mod quick;
 pub mod quiet_loader;
 pub mod quit;
 mod relearn;
 mod requests;
-pub mod restart;
 pub mod restored;
 pub mod route;
 pub mod screen;
@@ -84,11 +92,13 @@ use std::task::Poll;
 
 use serde_json::{Map, Value, json};
 
+use crate::browsers;
 use crate::geometry::Rect;
 use crate::host::layout::{Placement, Size};
 use crate::hosted_browser::Role;
 use crate::json::{self, Object};
 use crate::page::Pace;
+use engine_op::EngineOp;
 use exec::Exec;
 pub use hosting::HostTarget;
 pub use items::Split;
@@ -115,6 +125,15 @@ pub trait Ports {
     fn window(&self, id: Option<i64>) -> Option<i64>;
     /// Every Margin window's id.
     fn window_ids(&self) -> Vec<i64>;
+    /// Which of Margin's Desktops a window is on (macOS: each has one of its own; anywhere else they're all on the one).
+    fn desk(&self, _window: i64) -> i64 {
+        0
+    }
+    /// Whether a hosted window can be shown in that Margin window without another one's, on another Desktop, losing its own:
+    /// it's on that Desktop, or can be brought there (an app's windows go there together).
+    fn comes_along(&self, _host: &str, _window: i64) -> bool {
+        true
+    }
     /// The engine's host shown in Margin's Space (`HostedEngine.shown`).
     fn engine_shown(&self) -> Option<String>;
     /// Whether the engine shows one (`HostedEngine.shown != nil`: the Safari waker's look, nothing allocated).
@@ -126,7 +145,12 @@ pub trait Ports {
     /// A browser's copies linked now (Safari's: `safari_profiles`; Chrome's and Edge's: none unless the platform
     /// hosts them).
     fn profiles(&self, browser: &str) -> Vec<String> {
-        if browser == "safari" { self.safari_profiles() } else { Vec::new() }
+        if browsers::tabbed(browser) { self.safari_profiles() } else { Vec::new() }
+    }
+    /// The one of them a page that names no profile opens in: the platform keeps which it was, so it's the same one each time
+    /// (the Mac's `BrowserCopyKept`). None: none linked, or the one kept is waited for.
+    fn first_profile(&self, browser: &str) -> Option<String> {
+        self.profiles(browser).into_iter().min()
     }
     /// The epoch of a profile's link now (`HostedLinks.linkEpoch`), None: not linked.
     fn link_epoch(&self, profile: &str) -> Option<String>;
@@ -170,8 +194,21 @@ pub trait Ports {
     /// card), and whether its window can be brought back (its click shown).
     fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool);
     /// A Margin window's card for its item whose app is open outside Margin (`HostedWindow.setOutside`; None: no card),
-    /// with Open in Margin. (An OS whose engine never asks first draws none.)
-    fn set_outside(&self, _window: i64, _label: Option<&str>, _app: Option<&str>) {}
+    /// with what opens it here; `why`: what its quit, asked of it, is waiting for. (An OS whose engine never asks first
+    /// draws none.)
+    fn set_outside(&self, _window: i64, _label: Option<&str>, _app: Option<&str>, _why: Option<&str>) {}
+    /// A Margin window's card for its item that couldn't be shown (`HostedWindow.setFailed`; None: no card), and why
+    /// (failed.rs `why`; None: no reason to tell).
+    fn set_failed(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>);
+    /// A Margin window left for another one, that one's item in its place by now (elsewhere.rs `arrived`): it hosts
+    /// nothing and has its card (None: its launcher). (The Mac's, whole under the other one, doesn't tell its page: none
+    /// of it is seen, and in use again it's there as it was.)
+    fn leave_window(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+        self.set_elsewhere(window, label, app, None);
+        self.set_hosted(window, None);
+        self.set_showing(window, None, None, Pace::Usual);
+        self.window_set_hosting(window, false);
+    }
     /// What the start screen says is wrong now (`HostedWindow.setStartupStuck`; None: nothing).
     fn set_startup_stuck(&self, window: i64, why: Option<&str>);
     /// None of the engine's windows under a Margin window (`cover(nil)`); its page area measured while hosting and at
@@ -194,8 +231,8 @@ pub trait Ports {
     fn woken_by_menu(&self, profile: &str) -> bool;
     fn unopenable(&self, profile: &str) -> bool;
     /// The running Safari Margin hosts (HostEngine `safariRun`: its process, whether it has Margin's hosting arguments,
-    /// whether Margin hosts any window of it now); None: none runs. Read once a Safari show (restart.rs).
-    fn safari_run(&self) -> Option<restart::SafariRun>;
+    /// whether Margin hosts any window of it now); None: none runs. Read once a Safari show (outside.rs).
+    fn safari_run(&self) -> Option<outside::SafariRun>;
     /// A line for the app's log (Diagnostics), said at once.
     fn log(&self, warn: bool, text: &str);
     /// The profile's settings as Margin's windows draw them (`DataSetWindowSource.drawnSettings`: each theme's own under
@@ -215,6 +252,14 @@ pub trait Ports {
     /// The screen held from a pick until its show is over (screen.rs; the engine's freeze, HostEngine `holdPick`): its
     /// token for `releaseScreen`; None: not held (no freeze to take here).
     fn hold_screen(&self, _window: i64) -> Option<i64> {
+        None
+    }
+    /// The one window of a Safari copy's at the place of a window the engine hosts (`host`: its id), by the copy's own
+    /// list of its windows and their bounds and the window server's bounds of the hosted one, within a point, no other
+    /// hosted window there too (HostEngine `copyWindowByPlace`): asked only when the copy's background started again and
+    /// that window's id was found neither by its pages nor by elimination (relearn.rs). None: none, or more than one, or
+    /// not read (a platform that keeps no such list).
+    fn safari_window_at(&self, _profile: &str, _host: &str) -> Option<i64> {
         None
     }
     /// A picture of a host's window as it shows now, taken by the OS itself (a JPEG or PNG data address), within
@@ -253,9 +298,14 @@ pub trait Ports {
     /// A split's panes' floors (docs/PEEK-SPLIT.md §4c: a window-mode window's own size, which its pane is never laid
     /// out below), by item, told with the minimums; none: `[]`. None on a platform whose splits don't host window mode.
     fn set_pane_floors(&self, _window: i64, _floors: &[(String, Size)]) {}
-    /// A split's panes kept in it whose window didn't open (`HostedWindow.setPanesUnopened`): their boxes say so, with a
-    /// way to try again; none: `[]`.
-    fn set_panes_unopened(&self, window: i64, items: &[String]);
+    /// A split's panes kept in it whose window didn't open (`HostedWindow.setPanesUnopened`), each with why (failed.rs
+    /// `why`): their boxes say so, with what helps; none: `[]`.
+    fn set_panes_unopened(&self, window: i64, items: &[(String, &str)]);
+    /// Whether they do say so here (Windows' don't yet): a split with such panes counts as laid out then (screen.rs
+    /// `same_panes`), else it's laid out again as it's picked, each of its panes under its loader.
+    fn draws_unopened(&self) -> bool {
+        true
+    }
     /// A split's panes covered by their own loaders while its windows come (`HostedWindow.setPanesCover`, its page core's
     /// page/cover.rs: each pane's item, loader's words, icon's app, and whether it's held until the cover ends); none:
     /// over.
@@ -267,8 +317,8 @@ pub trait Ports {
         true
     }
     /// The band its page draws above a Chrome or Edge pane stacked below another (page points: their windows' top band,
-    /// lying under Margin's window in the gap, the page's `hostBand`); None: none drawn (the Mac's), so a stacked split
-    /// of them is never laid out (layout.rs `band_short`).
+    /// lying under Margin's window in the gap, the page's `hostBand`); None: none measured (the Mac's:
+    /// `Options::item_band`).
     fn pane_band(&self, _window: i64) -> Option<f64> {
         None
     }
@@ -316,20 +366,15 @@ pub enum Command {
     Ask { profile: String, kind: String, payload: Object },
     /// A Swift job of the session's queue (HostedSession `enqueue`'s body), its turn come: answered when it's over.
     Run { job: u64 },
-    /// An engine operation (`open` `{ target, placement, space, window, item }` → `{ shown, placed }` or
-    /// `{ failed, why }`, `parkShown` `{ why }`, `close` `{ host }`, `show` `{ host }` → a result as `open`'s,
-    /// `setLayout` `{ main, mainRect, extras: [{ target, role, rect }], focused, placement, window, space }` →
-    /// `{ results: [[host, result, said]] }` (`said`: the result as the Swift writes it), `focusPages` and
-    /// `toolbarsRest` `{ hosts }`, `pageRectChanged` `{ placement, rects? }` → `{ placed }`, `start` `{ bundle }` → `{ started }`,
-    /// `prepare` `{ target, window, space }` → as `open`'s, at that window's launcher's page area): answered when it's
-    /// over.
-    Engine { op: String, args: Object },
+    /// An engine operation (engine_op.rs): answered when it's over.
+    Engine { op: EngineOp, args: Object },
     /// The Safari waker's (Safari's own window mechanics, the Mac's): `ensureLinked` `{ profile }` → `{ linked }`
     /// (woken through Safari's menu if it has no window, `margin_session_link_wanted` read at each look),
     /// `closeWoken` `{ profile, except, why }`. (The launch's preparation's `ensureLinked` says `prepare`: its look
     /// is `margin_session_prepare_wanted`.) Chrome's and Edge's, where a platform hosts them: `ensureLinked`
     /// `{ profile, browser }` → `{ linked, why? }` (the browser started in that profile's folder: host/browser_start.rs;
-    /// not linked, `why` `"profile"` or `"start"`: hosting.rs `browser_linked`).
+    /// not linked, `why` `"profile"`, `"start"` or `"outside"`, the person's own browser running: hosting.rs
+    /// `browser_copy`).
     Waker { op: String, args: Object },
     /// An `Ask` given up (its pick overtaken): `id` is that ask's command id. Carried out like it (`HostedLinks.cancel`:
     /// the link's `cancel`, the copy told), answered at once; the ask's own answer, if it still comes, is let go.
@@ -349,7 +394,7 @@ impl Command {
             }
             Command::Cancel { profile, id: ask } => json!({ "op": "cancel", "id": id, "profile": profile, "ask": ask }),
             Command::Run { job } => json!({ "op": "run", "id": id, "job": job }),
-            Command::Engine { op, args } => json!({ "op": "engine", "id": id, "name": op, "args": args }),
+            Command::Engine { op, args } => json!({ "op": "engine", "id": id, "name": op.name(), "args": args }),
             Command::Waker { op, args } => json!({ "op": "waker", "id": id, "name": op, "args": args }),
             Command::Reply { to, value } => json!({ "op": "reply", "id": id, "to": to, "value": value }),
             Command::Done { then } => json!({ "op": "done", "id": id, "then": then }),
@@ -498,9 +543,25 @@ pub struct Options {
     /// tab strip (a band of 29 DIPs, not a normal window's 80: the covered route's strip smaller), found by their
     /// bounds and title (the platform's strict evidence: their title is the page's, never Margin's mark).
     pub item_popups: bool,
+    /// A Chrome or Edge web item with no profile (its space names none: the Mac, where Settings picks the browser, not
+    /// its profile) opens in its browser's first copy linked, else in the copy its start links (the waker's
+    /// `ensureLinked { profile: "", browser }` answering its `profile`). Off (Windows): said, as before ("no … profile").
+    pub any_browser_profile: bool,
+    /// The top band of a Chrome or Edge item's own window, where it's the same for all and nothing measures it (the
+    /// Mac: its popup's title bar): `Session::item_band`.
+    pub item_band: Option<f64>,
     /// The platform can open another Margin window (the Mac's ⌘N): the command bar's New Window (library/commands.rs)
     /// runs; Windows has one Margin window yet, so it's greyed there.
     pub new_windows: bool,
+    /// Margin's window is always over the display (the Mac): the command bar's Full Page, called Full Screen where the
+    /// window can be in full screen (Windows).
+    pub page_alone: bool,
+    /// Safari's windows made before their pages are asked for (the Mac's Desktop windows, HostSafari.swift): one with no
+    /// page yet is a blank one, one asked for is never given up for another pick (it's the next one's), a profile's first
+    /// pane window with nothing open in it is kept, and Safari starts behind an app already shown too.
+    pub ready_ahead: bool,
+    /// The platform opens browsers' private windows as items of Margin's (the Mac: private.rs).
+    pub private_windows: bool,
 }
 
 impl Default for Options {
@@ -524,10 +585,15 @@ impl Default for Options {
             quit_wait: None,
             quit_unread: 1.0,
             hosts_windowed: false,
-            browsers: vec!["safari".into()],
+            browsers: vec![browsers::DEFAULT.into()],
             item_windows: Vec::new(),
             item_popups: false,
+            any_browser_profile: false,
+            item_band: None,
             new_windows: true,
+            page_alone: true,
+            ready_ahead: false,
+            private_windows: false,
         }
     }
 }
@@ -566,7 +632,12 @@ impl Options {
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_else(|| was.item_windows.clone()),
             item_popups: v.get("itemWindowType").and_then(Value::as_str).map_or(was.item_popups, |t| t == "popup"),
+            any_browser_profile: b("anyBrowserProfile", was.any_browser_profile),
+            item_band: json::num(v.get("itemBand")).filter(|b| b.is_finite() && *b >= 0.0).or(was.item_band),
             new_windows: b("newWindows", was.new_windows),
+            page_alone: b("pageAlone", was.page_alone),
+            ready_ahead: b("readyAhead", was.ready_ahead),
+            private_windows: b("privateWindows", was.private_windows),
         }
     }
 }
@@ -730,12 +801,6 @@ pub enum Input {
     Notice {
         kind: String,
     },
-    /// A hosted app's note (events.rs `host_note`).
-    HostNote {
-        kind: String,
-        host: String,
-        route: Option<String>,
-    },
     /// A profile's split-pane window given back (events.rs `close_pane_window`).
     ClosePaneWindow {
         profile: String,
@@ -756,10 +821,15 @@ pub enum Input {
     },
     AppMinimumsChanged,
     /// A Margin window made, before its page loads (the first of a run: the item it showed last, the start screen),
-    /// `from` the window it was made from (New Window's: window_space.rs).
+    /// `from` the window it was made from (New Window's: window_space.rs), `private`: a private one (private_window.rs).
+    /// Back after a restart: `space` the one it was on; `more`: others come after it, and the last alone shows again what
+    /// it showed.
     WindowOpened {
         window: i64,
         from: Option<i64>,
+        private: bool,
+        space: Option<String>,
+        more: bool,
     },
     /// A Margin window brought in front (its item from another window shown here again).
     WindowFocused {
@@ -791,7 +861,11 @@ pub enum Input {
         /// Its browser, when the shell says it at a link that came up: the copy's set asked for once for the import
         /// (copy_set.rs). None: a link gone, or a shell that doesn't say it.
         browser: Option<String>,
+        /// Whether that copy is let into its browser's private windows, as its hello says it (None: not said).
+        private_access: Option<bool>,
     },
+    /// The pages' windows the last Margin left as it ended, taken back by the platform (came_back.rs).
+    CameBack(Vec<came_back::Page>),
     /// Margin quits (the engine's `quitAll` began): a copy's request made for it isn't waited for once its copy isn't
     /// reading it (`ask_held`).
     Quitting,
@@ -906,11 +980,6 @@ impl Input {
                     .and_then(Value::as_array)
                     .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()),
             }),
-            "hostNote" => Ok(Input::HostNote {
-                kind: s("kind").ok_or("no kind")?.to_string(),
-                host: s("host").ok_or("no host")?.to_string(),
-                route: s("route").map(str::to_string),
-            }),
             "closePaneWindow" => Ok(Input::ClosePaneWindow {
                 profile: s("profile").ok_or("no profile")?.to_string(),
                 role: s("role").ok_or("no role")?.to_string(),
@@ -924,6 +993,9 @@ impl Input {
             "windowOpened" => Ok(Input::WindowOpened {
                 window: swift_int(o.get("window")).ok_or("no window")?,
                 from: swift_int(o.get("from")),
+                private: json::flag(o.get("private")) == Some(true),
+                space: s("space").map(str::to_string),
+                more: json::flag(o.get("more")) == Some(true),
             }),
             "windowFocused" => Ok(Input::WindowFocused { window: swift_int(o.get("window")).ok_or("no window")? }),
             "windowClosing" => Ok(Input::WindowClosing {
@@ -941,7 +1013,11 @@ impl Input {
             "linked" => Ok(Input::Linked {
                 profile: s("profile").ok_or("no profile")?.to_string(),
                 browser: s("browser").map(str::to_string),
+                private_access: json::flag(o.get("privateAccess")),
             }),
+            "cameBack" => Ok(Input::CameBack(
+                json::array(o.get("pages")).ok_or("no pages")?.iter().filter_map(came_back::Page::read).collect(),
+            )),
             "quitting" => Ok(Input::Quitting),
             "settingsChanged" => Ok(Input::SettingsChanged),
             "presence" => Ok(Input::Presence(pip::Presence {
@@ -1006,32 +1082,51 @@ pub(crate) struct Core {
     /// How the host uses a theme switch's largest page area. None for a drag.
     keeping: Cell<Option<page_area::FollowSize>>,
     placing: Cell<bool>,
+    /// By Margin window: the page area and the hosts' rects just placed there (a split's layout, a placing: what
+    /// `place_again` would send, its token aside) and when, so the one placing queued behind them that would send the
+    /// same, within `PLACED_FOR`, is skipped (page_area.rs `placed_key`; fix/split-drop-smooth).
+    placed: RefCell<std::collections::BTreeMap<i64, (Value, f64)>>,
     /// Hosts asked for (`host`, any window's), counted: a show that waited for its copy outside the queue reads
     /// whether another window's show took the engine meanwhile.
     hosts_asked: Cell<u64>,
+    /// By Margin window: the row asked for there last (requests.rs `asked`).
+    asks: RefCell<std::collections::BTreeMap<i64, requests::Ask>>,
     /// By Margin window: its card's item whose app has only minimized windows, and the host target its click restores
     /// (minimized.rs).
     minimized: RefCell<std::collections::BTreeMap<i64, (String, Value)>>,
     /// By Margin window: its card's item whose app is open outside Margin (outside.rs); and the opens its Open in
     /// Margin asked for (Margin window, item), each used up by that open.
     outside: RefCell<std::collections::BTreeMap<i64, String>>,
+    /// The browsers open outside Margin asked to quit, and what that waits for (outside.rs `outside_stage`).
+    outside_whys: RefCell<std::collections::BTreeMap<String, &'static str>>,
+    /// By Margin window: its card's item that couldn't be shown, and why; and what each show under way ended with, by its
+    /// window and item (failed.rs).
+    failed: RefCell<std::collections::BTreeMap<i64, (String, &'static str)>>,
+    failing: RefCell<std::collections::BTreeMap<(i64, String), Option<&'static str>>>,
     outside_taken: RefCell<std::collections::BTreeSet<(i64, String)>>,
+    /// The row closed while an app was opening, and the windows that need its successor.
+    closing_apps: RefCell<std::collections::BTreeMap<String, Vec<i64>>>,
     /// When Margin began to quit (`Input::Quitting`), on the caller's clock.
     quit_at: Cell<Option<f64>>,
     /// The profiles whose copy was found stalled at this quit (`ask_held`): nothing more asked of them.
     quit_stalled: RefCell<std::collections::BTreeSet<String>>,
-    /// The question about a Safari the person opened (restart.rs): the process it was asked for, how far it went.
-    restart_ask: Cell<Option<(i64, restart::Asked)>>,
     /// The palette's search: the engine macOS names, the suggestions asked and kept (suggest.rs).
     suggest: RefCell<suggest::Suggest>,
     /// Margin's page-feature settings as the linked copies were last told them (page_settings.rs).
     page_settings: RefCell<Option<Value>>,
     /// The link from another app a rule moved to another space, the `link-routed` notice is about (links.rs).
     link_routed: RefCell<Option<links::Routed>>,
+    // One local return point for the last outside link, for this session only.
+    before_link: RefCell<Option<(i64, String)>>,
     /// The window whose space is set quietly as it opens (window_space.rs): its `setSpace` ask let go.
     quiet_space: Cell<Option<i64>>,
     /// The last Margin window the person closed this run, none other open then: the next window shows its space.
     last_closed: Cell<Option<i64>>,
+    /// The Margin window left for the one being shown its item, as it was until that's in its place (elsewhere.rs).
+    left: Cell<Option<i64>>,
+    /// The Desktop the session works on, and by each of the others the Margin window that hosts there (desks.rs).
+    desk: Cell<i64>,
+    desks: RefCell<std::collections::BTreeMap<i64, i64>>,
     /// Whether Margin asked this start to be the default browser (links.rs).
     browser_asked: Cell<bool>,
     /// Links from other apps kept while there's no Margin window, opened once one opens (links.rs).
@@ -1039,6 +1134,19 @@ pub(crate) struct Core {
     /// The quick windows open now, and how many were ever made (quick.rs).
     quick_windows: RefCell<Vec<quick::Quick>>,
     quick_made: Cell<u64>,
+    /// The browsers' private windows that are items now, and how many were ever made (private.rs): in memory only.
+    private: RefCell<Vec<private::Private>>,
+    private_made: Cell<u64>,
+    /// Margin's own private windows (private_window.rs), closed ones known as such still; an address asked for before its
+    /// window is there; whether each copy is let into its browser's private windows (browser, copy), as it said; the copies that
+    /// are and get none all the same; whether the line about it was put off. In memory only.
+    private_windows: RefCell<private_window::PrivateWindows>,
+    private_wanted: RefCell<Option<private_window::Wanted>>,
+    private_access: RefCell<std::collections::BTreeMap<(String, String), bool>>,
+    private_whole: RefCell<BTreeSet<String>>,
+    private_not_now: Cell<bool>,
+    /// Margin's windows in the order they were last in use, the one used last at the end.
+    windows_used: RefCell<Vec<i64>>,
     /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
     /// of keys held.
     opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
@@ -1049,16 +1157,28 @@ pub(crate) struct Core {
     /// Each Safari window's id its copy no longer has and the one it was found again as, per profile (relearn.rs): a show
     /// asked with the old one goes to the new.
     window_renames: RefCell<std::collections::BTreeMap<(String, i64), i64>>,
+    /// Each Safari window's id its copy no longer has and that wasn't found again among its copy's windows, per profile
+    /// (relearn.rs): a show refused there makes a new one (requests.rs `show_web`).
+    windows_lost: RefCell<std::collections::BTreeSet<(String, i64)>>,
+    /// Per profile whose windows are looked for after its copy linked again (relearn.rs): the last word on what plays in
+    /// each window Margin doesn't know (yet), said again once it turns out to be one of its own.
+    media_early: RefCell<std::collections::BTreeMap<String, relearn::Early>>,
     /// A pane-window check queued (events.rs `pane_check_soon`): the changes before it run, taken by that one.
     pane_check_due: Cell<bool>,
     /// Each web item's page colour as its copy last said it, and the Margin windows whose page was told a quiet
     /// loader's fill (quiet_loader.rs).
     page_colors: RefCell<quiet_loader::Colors>,
+    /// What pages said of themselves before their tabs were known as their items' (route.rs `tab_known`).
+    early_words: RefCell<Vec<route::EarlyWord>>,
+    /// The items of pages a site made itself (a PDF, tab_opened.rs): gone with their tab, never opened again.
+    made_pages: RefCell<BTreeSet<String>>,
     quiet_loader_in: RefCell<std::collections::BTreeSet<i64>>,
     /// The first run's space, until a window's page opens its editor (first_run.rs).
     first_space: RefCell<Option<String>>,
     /// The pick holds of the screen held, and the windows a pick covered (screen.rs).
     holds: RefCell<screen::Holds>,
+    /// The item a page's new tab was just made, its window there in the page's place already (tab_opened.rs `there`).
+    comes_over: RefCell<Option<String>>,
     /// Auto-archive's (archive.rs): the items in use at the last change of what's in use; those that left it, their
     /// use not yet written; when this run first saw an item never used (wall seconds); the items each Safari copy's
     /// window plays in its mini player (its last `media` push); its passes' run (0: not begun).
@@ -1104,31 +1224,53 @@ impl Session {
             following: Cell::new(false),
             keeping: Cell::new(None),
             placing: Cell::new(false),
+            placed: RefCell::default(),
             hosts_asked: Cell::new(0),
+            asks: RefCell::default(),
             minimized: RefCell::new(std::collections::BTreeMap::new()),
             outside: RefCell::new(std::collections::BTreeMap::new()),
+            outside_whys: RefCell::default(),
+            failed: RefCell::default(),
+            failing: RefCell::default(),
             outside_taken: RefCell::new(std::collections::BTreeSet::new()),
+            closing_apps: RefCell::default(),
             quit_at: Cell::new(None),
             quit_stalled: RefCell::new(std::collections::BTreeSet::new()),
-            restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),
             page_settings: RefCell::new(None),
             link_routed: RefCell::new(None),
+            before_link: RefCell::new(None),
             quiet_space: Cell::new(None),
             last_closed: Cell::new(None),
+            left: Cell::new(None),
+            desk: Cell::new(0),
+            desks: RefCell::default(),
             browser_asked: Cell::new(false),
             links_waiting: RefCell::new(Vec::new()),
             quick_windows: RefCell::new(Vec::new()),
             quick_made: Cell::new(0),
+            private: RefCell::new(Vec::new()),
+            private_made: Cell::new(0),
+            private_windows: RefCell::default(),
+            private_wanted: RefCell::default(),
+            private_access: RefCell::default(),
+            private_whole: RefCell::default(),
+            private_not_now: Cell::new(false),
+            windows_used: RefCell::default(),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
             window_renames: RefCell::new(std::collections::BTreeMap::new()),
+            windows_lost: RefCell::default(),
+            media_early: RefCell::default(),
             pane_check_due: Cell::new(false),
             page_colors: RefCell::default(),
+            early_words: RefCell::default(),
+            made_pages: RefCell::default(),
             quiet_loader_in: RefCell::default(),
             first_space: RefCell::new(None),
             holds: RefCell::default(),
+            comes_over: RefCell::default(),
             in_view: RefCell::default(),
             leaving: RefCell::default(),
             first_seen: RefCell::default(),
@@ -1185,10 +1327,22 @@ impl Session {
         self.0.pinned_or_favorite(item)
     }
 
+    /// A private Margin window (private_window.rs): typed, read by the shell per window, nothing allocated.
+    pub fn is_private_window(&self, window: i64) -> bool {
+        self.0.is_private_window(window)
+    }
+
+    /// Whether a Margin window's page may ask `name` (private_window.rs, its list): true for every normal window.
+    pub fn may(&self, window: i64, name: &str) -> bool {
+        self.0.may(window, name)
+    }
+
     /// A new app's open, awaiting its window, still wanted for `item` in Margin window `window` (the engine's
     /// `wanted`): no other item asked for there since, and the window still there.
     pub fn open_wanted(&self, window: i64, item: &str) -> bool {
-        !self.0.superseded(window, item) && self.0.ports.window(Some(window)).is_some()
+        !self.0.closing_apps.borrow().contains_key(item)
+            && !self.0.superseded(window, item)
+            && self.0.ports.window(Some(window)).is_some()
     }
 
     // ---- commit 9's typed entries (the loading bar, the copies' messages, the UI's numbers and rows) ----
@@ -1231,18 +1385,41 @@ impl Session {
         self.0.open_row(item)
     }
 
+    /// A previous item can be closed or hidden. Ask rechecks it against the current library.
+    pub fn before_link(&self, window: i64) -> Option<String> {
+        self.0.before_link.borrow().as_ref().filter(|(w, _)| *w == window).map(|(_, id)| id.clone())
+    }
+
     /// The open items the UI draws (`kept`: the library's snapshot keeps it as a tab in a space).
-    pub fn live_plan(&self, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
-        self.0.live_plan(kept)
+    pub fn live_plan(&self, of: Option<i64>, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
+        self.0.live_plan(of, kept)
     }
 
     /// What a Margin window draws (step 4 part 6, one call a draw): `library`'s kept snapshot with the items this
     /// session has open as the window's open tabs (`live_plan`), `tail` (the profile's `"settings":…,"favicons":…`)
     /// spliced in. Nothing of the library is parsed or written again.
-    pub fn state_text(&self, library: &crate::library::Library, tail: &str) -> String {
-        let plan = self.0.live_plan(&mut |item| library.keeps(item));
-        let new_windows = self.0.options.borrow().new_windows;
-        library.state_text_for(plan.as_ref().map(|(w, rows)| (*w, rows.as_slice())), tail, new_windows)
+    /// `window`: the one that draws it (its own item in front); None: the one hosting.
+    pub fn state_text(&self, library: &crate::library::Library, tail: &str, window: Option<i64>) -> String {
+        let platform = {
+            let o = self.0.options.borrow();
+            crate::library::commands::Platform {
+                new_windows: o.new_windows,
+                page_alone: o.page_alone,
+                private_windows: o.private_windows,
+            }
+        };
+        // (A private window's: a text of its own, nothing of the library read for it: private_window.rs.)
+        if let Some(w) = window
+            && let Some(own) = self.0.reading(|c| c.private_state_text(w, tail, platform))
+        {
+            return own;
+        }
+        let plan = self.0.live_plan(window, &mut |item| library.keeps(item));
+        // (The private windows nobody asked for, beside the library's state and never in it: private.rs.)
+        let own = self.0.private_text(window);
+        let with = own.map(|own| if tail.is_empty() { own } else { format!("{own},{tail}") });
+        let tail = with.as_deref().unwrap_or(tail);
+        library.state_text_for(plan.as_ref().map(|(w, rows)| (*w, rows.as_slice())), tail, platform)
     }
 
     /// The windows of a copy's Margin draws (`drawn`'s `hosted`).
@@ -1383,6 +1560,15 @@ impl Core {
         }
     }
 
+    /// A read that asks the shell for something (a port): a call of its that comes back in meanwhile hands nothing out, as in
+    /// any entry's.
+    fn reading<T>(&self, f: impl FnOnce(&Core) -> T) -> T {
+        self.depth.set(self.depth.get() + 1);
+        let read = f(self);
+        self.depth.set(self.depth.get() - 1);
+        read
+    }
+
     fn input(&self, input: Input) -> (Option<Value>, Option<String>) {
         match input {
             Input::Options(v) => {
@@ -1471,7 +1657,6 @@ impl Core {
             Input::KeysHeld { host, bundle, keys } => {
                 return (Some(self.keys_held(host.as_deref(), &bundle, keys)), None);
             }
-            Input::HostNote { kind, host, route } => self.host_note(&kind, &host, route.as_deref()),
             Input::ClosePaneWindow { profile, role } => match state::role_named(&role) {
                 Some(r @ crate::hosted_browser::Role::Pane(_)) => self.close_pane_window(&profile, r),
                 _ => self.refused("closePaneWindow", &format!("not a pane's role: {role:?}")),
@@ -1479,23 +1664,36 @@ impl Core {
             Input::SweepPaneWindows => self.sweep_pane_windows(),
             Input::ProfileNamesKnown => self.profile_names_known(),
             Input::ForgetInLayouts { host } => {
-                self.forget_in_layouts(&host);
+                self.forget_in_layouts(&host, false);
                 // (A host gone: a show waiting for its window's copy looks again.)
                 self.exec.notify();
             }
             Input::RefreshPaneMinimums { window } => self.refresh_pane_minimums(window),
             Input::AppMinimumsChanged => self.app_minimums_changed(),
-            Input::WindowOpened { window, from } => {
-                self.window_space_at_open(window, from);
-                self.resume_last(window);
-                // (Links kept until a Margin window is there: links.rs.)
-                self.release_links(window);
+            Input::WindowOpened { window, from, private: true, .. } => self.private_window_opened(window, from),
+            Input::WindowOpened { window, from, private: false, space, more } => {
+                self.private_windows.borrow_mut().remove(&window);
+                self.window_used(window);
+                self.window_space_at_open(window, from, space);
+                if !more {
+                    self.resume_last(window);
+                    // (Links kept until a Margin window is there: links.rs.)
+                    self.release_links(window);
+                }
             }
-            Input::WindowFocused { window } => self.focused(window),
+            Input::WindowFocused { window } => {
+                self.window_used(window);
+                self.focused(window);
+            }
             Input::WindowClosing { window, then } => return (Some(json!(self.window_closing(window, then))), None),
             Input::WindowClosed { window, quitting } => {
                 self.suggest.borrow_mut().forget(window);
-                self.window_space_at_close(window, quitting);
+                self.window_not_used(window);
+                if self.is_private_window(window) {
+                    self.private_window_closed(window, quitting);
+                } else {
+                    self.window_space_at_close(window, quitting);
+                }
                 self.window_closed(window);
                 self.pip_window_closed(window);
             }
@@ -1505,21 +1703,25 @@ impl Core {
             Input::LastItem { window } => {
                 let last = self
                     .last_item_of(window)
+                    .filter(|_| !self.is_private_window(window))
                     .map(|(item, target, name)| json!({ "item": item, "name": name, "target": target.json() }));
                 return (Some(last.unwrap_or(Value::Null)), None);
             }
-            Input::Linked { profile, browser } => {
+            Input::Linked { profile, browser, private_access } => {
                 self.exec.notify();
+                self.private_unlinked(&profile);
                 if let Some(browser) = browser {
+                    self.private_linked(&browser, &profile, private_access);
                     self.page_settings_to(&profile);
                     self.copy_linked(&browser, &profile);
                     // (Its windows found again: Safari's ids for them are new if its background started again,
                     // relearn.rs.)
-                    if browser == "safari" {
+                    if browsers::tabbed(&browser) {
                         self.relearn_soon(&profile);
                     }
                 }
             }
+            Input::CameBack(pages) => self.came_back(pages),
             Input::SettingsChanged => {
                 self.page_settings_changed();
                 self.archive_settings_changed();
@@ -1531,6 +1733,7 @@ impl Core {
                     self.quit_at.set(Some(self.ports.now()));
                 }
                 self.archive_quitting();
+                self.made_pages_gone(|_| true);
                 self.exec.notify();
             }
         }
@@ -1817,8 +2020,8 @@ impl Core {
     }
 
     /// An engine operation, or the Safari waker's, answered when it's over.
-    pub(crate) async fn engine(&self, op: &str, args: Value) -> Value {
-        let command = Command::Engine { op: op.to_string(), args: object(args) };
+    pub(crate) async fn engine(&self, op: EngineOp, args: Value) -> Value {
+        let command = Command::Engine { op, args: object(args) };
         self.exec.command(command).await
     }
 

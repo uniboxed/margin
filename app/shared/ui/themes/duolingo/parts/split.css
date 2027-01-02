@@ -1,0 +1,25 @@
+/* Split View: cards side by side, each in its thick line; the one with the keys in a blue one,
+   strong enough to be seen on a white page (3 to 1). The space between them, taken
+   hold of, shows a thick rounded handle. */
+.duolingo { --m-split-gap: 10px; }
+/* (Round at its foot only, as the page's card is under its bar.) */
+.duolingo m-pane { border-radius: 0 0 var(--card-radius, 16px) var(--card-radius, 16px); box-shadow: var(--pane-shadow); --m-pane-ground: var(--snow); }
+/* With the lesson bar put away, the top panes meet the frame directly. A lower pane still has its name band. */
+.duolingo.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-page-toolbar]) m-pane:not(m-divider[m-band] + m-pane, m-divider[m-band] + m-split-group m-pane) { border-radius: var(--card-radius); }
+/* (Its line goes on round the corners at its foot, which Margin covers in the ground.) */
+.duolingo m-pane::before { box-shadow: 0 0 0 2px var(--swan), 0 0 0 100vmax var(--m-pane-ground, transparent); }
+.duolingo m-page[m-split] { background: var(--snow); }
+/* (The ring is inside its edges, over its app's own: what stands out of them the page's card cuts off. With its toolbar
+   over it, round both: `m-pane-card` takes the pane's own shadow.) */
+.duolingo m-pane[m-focused][m-tools] { box-shadow: inset 0 0 0 2px var(--ring), var(--pane-shadow); }
+.duolingo m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--ring); pointer-events: none; }
+.duolingo m-divider { background: var(--snow); }
+.duolingo m-divider::after { content: ""; position: absolute; left: calc(50% - 3px); top: calc(50% - 26px); width: 6px; height: 52px; border-radius: 3px; background: var(--accent); opacity: 0; }
+.duolingo m-divider[m-axis="column"]::after { left: calc(50% - 26px); top: calc(50% - 3px); width: 52px; height: 6px; }
+.duolingo m-divider:is(:hover, :focus-visible, [m-dragging])::after { opacity: 1; }
+/* (The band over a lower pane is that card's own bar: round at the top, its line all round.) */
+.duolingo m-divider[m-band] { color: var(--k-fg); }
+.duolingo m-divider[m-band]::before { content: ""; position: absolute; inset: 0; border-radius: 16px 16px 0 0; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan); pointer-events: none; }
+.duolingo m-divider > m-band-title { color: var(--k-muted); font: 800 15px/20px var(--k-font); opacity: 1; }
+.duolingo m-pane > m-pane-open { border: 2px solid var(--swan); border-bottom-width: 4px; border-radius: 12px; background: var(--snow); box-shadow: none; color: var(--k-fg); }
+.duolingo m-drop-zone { box-sizing: border-box; border: 3px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--accent) 22%, transparent); }

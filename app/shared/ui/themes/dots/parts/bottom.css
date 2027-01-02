@@ -1,0 +1,68 @@
+/* The foot: three widgets, the Library a round one, the spaces a pill, + the round one turned black. (With five spaces and more
+   both give way in a narrow sidebar, so seven are 20px wide each from 210 on.) */
+.dots .margin-sidebar .bar { --round: 38px; --room: 4px; position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: var(--round) minmax(0, 1fr) var(--round); gap: var(--room); height: 38px; margin: 0 0 10px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); }
+.dots .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --round: clamp(24px, (var(--width) - 210px) * .28 + 24px, 38px); --room: clamp(2px, (var(--width) - 210px) * .045 + 2px, 4px); margin-inline: clamp(-4px, (var(--width) - 234px) / 3, 0px); }
+.dots .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; align-self: center; width: auto; height: var(--round); padding: 0; border-radius: 19px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .margin-sidebar .bar .bar-button::before { display: none; }
+.dots .margin-sidebar .bar .bar-button:hover { background: var(--k-field-hover); }
+.dots .margin-sidebar .bar .bar-button:active { background: var(--k-active); }
+.dots .margin-sidebar .bar :is(.bar-button, .chip):focus-visible { outline: var(--focus); outline-offset: 1px; }
+.dots .margin-sidebar .bar .bar-button svg.k-i { position: relative; width: 18px; height: 18px; opacity: 1; transform: none; transition: none; }
+.dots .margin-sidebar .bar .add { background: var(--turned); color: var(--on-turned); box-shadow: none; }
+.dots .margin-sidebar .bar .add:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots .margin-sidebar .bar .add:active { background: color-mix(in srgb, var(--turned) 72%, var(--on-turned)); }
+.dots .margin-sidebar .bar .ask[aria-expanded="true"] { background: var(--turned); color: var(--on-turned); }
+.dots .margin-sidebar .bar .add .plus-icon { transition: transform 200ms var(--d-out); }
+.dots .margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { transform: rotate(45deg); }
+/* The ring of dots follows the Library's button as it shrinks. Its center stays the center of the button. */
+.dots .margin-sidebar .receiving { position: absolute; inset: -3px; pointer-events: none; }
+.dots .margin-sidebar .receiving::before { content: ""; position: absolute; inset: 0; background: conic-gradient(var(--lit) calc(var(--received, 0) * 1turn), light-dark(#c4c4ca, #55555b) 0); mask: radial-gradient(circle at 56.6% 8.4%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 69.1% 12.5%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 79.8% 20.2%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 87.5% 30.9%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 91.6% 43.4%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 91.6% 56.6%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 87.5% 69.1%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 79.8% 79.8%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 69.1% 87.5%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 56.6% 91.6%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 43.4% 91.6%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 30.9% 87.5%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 20.2% 79.8%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 12.5% 69.1%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 8.4% 56.6%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 8.4% 43.4%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 12.5% 30.9%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 20.2% 20.2%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 30.9% 12.5%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 43.4% 8.4%, #000 1.4px, transparent 1.8px); }
+.dots .margin-sidebar .receiving.unsure::before { --received: .25; animation: dots-round 1.4s steps(20, end) infinite; }
+@keyframes dots-round { to { transform: rotate(1turn); } }
+
+.dots .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 38px; padding: 0 var(--room); border-radius: 19px; background: var(--card); box-shadow: var(--line); }
+.dots .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 20px; max-width: 34px; height: 38px; padding: 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
+.dots .margin-sidebar .chip-face { position: relative; pointer-events: none; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; }
+.dots .margin-sidebar .chip-face::before { content: ""; position: absolute; inset: 5px max(-1 * var(--room), 50% - 14px); border-radius: 14px; }
+.dots .margin-sidebar .chip.active .chip-face::before { background: var(--k-active); }
+.dots .margin-sidebar .chip:not(.active):hover .chip-face::before { background: var(--k-hover); }
+.dots .margin-sidebar .chip:not(.active):active .chip-face::before { background: var(--k-press); }
+.dots .margin-sidebar .chip-face::after { content: ""; position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--k-muted); opacity: 0; }
+/* (An icon with a hair of the ink round it, so a pale one, ✨, reads on a light card.) */
+.dots .margin-sidebar .chip-icon { position: relative; display: block; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.dots .margin-sidebar .chip:not(.active, :hover) .chip-icon { filter: grayscale(1) opacity(.8); }
+/* (One without: its letters, made of dots.) */
+.dots .margin-sidebar .chip.iconless .chip-icon { font: 15px/15px var(--matrix); text-shadow: none; }
+.dots .margin-sidebar .chip.making .chip-face::after { background: var(--k-fg); opacity: 1; }
+.dots .margin-sidebar .chip:focus-visible { border-radius: 15px; outline-offset: -8px; }
+.dots .margin-sidebar .chip.m-drop-into .chip-face::before { background: none; box-shadow: inset 0 0 0 2px var(--k-fg); }
+/* More than fit: the one in front's icon, the others dots; one under the pointer shows its icon. */
+.dots .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
+.dots .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: none; width: 30px; }
+.dots .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { display: none; }
+.dots .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { left: 50%; top: 50%; width: min(5px, 60%); height: auto; aspect-ratio: 1; translate: -50% -50%; opacity: 1; }
+.dots .margin-sidebar .spaces .chip.making { pointer-events: none; }
+/* Its name, over the bar after a moment. */
+.dots .margin-sidebar .chip-tip { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; justify-content: center; gap: 10px; height: 36px; padding: 0 16px; border-radius: 18px; background: var(--turned); color: var(--on-turned); font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.dots .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dots .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 90px; overflow: hidden; text-overflow: ellipsis; font-weight: 450; opacity: .8; }
+.dots .margin-sidebar .tip-keys { flex: none; display: flex; gap: 1px; font-weight: 450; opacity: .8; }
+.dots .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
+.dots[m-list-more] .margin-sidebar .bar { box-shadow: none; }
+.dots[m-starting] .spaces::before { content: ""; flex: none; width: 40px; height: 6px; background: radial-gradient(circle, var(--k-muted) 2.5px, transparent 3px) 0 0 / 16px 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .dots .margin-sidebar .chip[m-hover-hint] .chip-tip { transition-duration: 0s; }
+  .dots .margin-sidebar .receiving::before { animation: none !important; }
+  .dots .margin-sidebar .bar .add .plus-icon { transition: none; }
+}
+
+/* With Ask, let seven space icons fit before falling back to dots. The Library keeps its progress ring. */
+.dots .margin-sidebar .bar.asking { grid-template-columns: 38px minmax(0, 1fr) 32px 32px; align-items: center; }
+.dots .margin-sidebar .bar.asking :is(.ask, .add) { width: 32px; height: 32px; }
+.dots .margin-sidebar .bar.asking .spaces { padding: 0 2px; }
+.dots .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --round: clamp(26px, (var(--width) - 210px) / 5 + 26px, 36px); grid-template-columns: var(--round) minmax(0, 1fr) var(--round) var(--round); gap: 2px; margin-inline: 0; }
+.dots .margin-sidebar .bar.asking:has(.chip:nth-of-type(6)) { --round: clamp(20px, (var(--width) - 210px) / 5 + 20px, 36px); gap: 1px; margin-inline: clamp(-9px, (var(--width) - 210px) / 6 - 9px, 0px); }
+.dots .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) .bar-button { width: var(--round); height: var(--round); }
+.dots .margin-sidebar .bar.asking .ask .answer-dot { top: min(2px, 50% - 12px); right: min(2px, 50% - 12px); }
+/* The halo of the last icon shouldn't add two pixels to the row's measured width. */
+.dots .margin-sidebar .bar.asking .chip-face::before { inset-inline: max(0px, 50% - 14px); }

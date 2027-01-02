@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "ubuntu",
+  "name": "Ubuntu",
+  "version": "1.0.0",
+  "author": "Margin",
+  "tagline": "A black panel, a dock and an orange dot",
+  "description": "Like an Ubuntu desktop: the date in a black panel, your favorites and spaces in the dock at the edge, and one window with round corners on aubergine. Orange dots show what’s open.",
+  "licence": "Fonts: Ubuntu Font Licence 1.0, see fonts/LICENSE-UbuntuSans.txt. Icons: drawn for Margin, see icons/SOURCES.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "fonts": [
+    { "family": "Ubuntu Sans", "file": "fonts/ubuntu-sans-latin.woff2", "weight": "100 800",
+      "unicodeRange": "U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2009, U+2013-2015, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2032-2033, U+2039-203A, U+2044, U+2074, U+20AC, U+2212, U+2215" },
+    { "family": "Ubuntu Sans", "file": "fonts/ubuntu-sans-latin-ext.woff2", "weight": "100 800",
+      "unicodeRange": "U+0100-0130, U+0132-0151, U+0154-024F, U+1E2C-1E2D, U+1E6C-1E6D, U+1E80-1E85, U+1E9E, U+1ECA-1ECB, U+1EF2-1EF3, U+20AE, U+20B4, U+20B8-20B9, U+20BD" }
+  ],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 350, "min": 260, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 260, "sidebarMax": 500, "sidebarDefault": 350 }
+}

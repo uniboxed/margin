@@ -336,8 +336,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
+name = "margin-browsers"
+version = "0.2.0"
+
+[[package]]
 name = "margin-chromium"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -345,10 +349,12 @@ dependencies = [
 
 [[package]]
 name = "margin-connector"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "libc",
+ "margin-browsers",
  "margin-chromium",
+ "margin-gecko",
  "margin-windows",
  "serde_json",
  "tempfile",
@@ -357,13 +363,14 @@ dependencies = [
 
 [[package]]
 name = "margin-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
  "getrandom",
  "hex",
  "indexmap",
+ "margin-browsers",
  "serde",
  "serde_json",
  "sha2",
@@ -373,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "margin-ffi"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "base64",
  "margin-core",
@@ -382,8 +389,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "margin-gecko"
+version = "0.2.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "margin-windows"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "base64",
  "margin-core",

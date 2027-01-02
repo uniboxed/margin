@@ -7,15 +7,17 @@
 //! not possible). Beside it a window's last item, a web item, gated on it (`resume_last`): behind its own loader in the
 //! page area, Margin usable meanwhile; held up (after `startupWait`) its loader says Safari is slow; the gate ends as
 //! the browser is ready or another item is picked, then the last item shown if nothing else was picked meanwhile.
-//! (Until 2026-12-10 a start screen covered the whole window meanwhile, with Try again and Continue without Safari;
-//! Tirth: "we shouldn't show the full screen loader". Its state stays, never shown: `StartScreen::shown`.)
+//! (Until 2026-12-10 a start screen covered the whole window meanwhile, with Try again and Continue without Safari; no
+//! full-screen loader is shown any more. Its state stays, never shown: `StartScreen::shown`.)
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::exec::begin;
 use super::hosting::HostTarget;
 use super::target::Target;
 use super::{Core, Field, choice};
+use crate::browsers;
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::json;
@@ -70,14 +72,13 @@ pub struct StartScreen {
     pub later: Option<(i64, String, f64)>,
 }
 
-/// Safari's bundle id (ExtensionLink.swift `safariIdentifier`).
-pub const SAFARI: &str = "com.apple.Safari";
-
-/// The app whose icon the loader shows for an item: an app's own, Safari for a web item, none for Margin's own page.
+/// The app whose icon the loader shows for an item: an app's own, a web item's browser's, none for Margin's own
+/// page.
 pub fn loader_app(target: &Target) -> Option<&str> {
     match target {
         Target::App { bundle, .. } => Some(bundle),
-        Target::Web { .. } => Some(SAFARI),
+        Target::Web { browser, .. } => Some(super::loading::web_icon(browser)),
+        Target::Private { browser } => browsers::mac_bundle(browser),
         Target::Margin { .. } => None,
     }
 }
@@ -101,8 +102,8 @@ pub struct LastItem {
 }
 
 /// The item a Margin window showed last, of its space's items: the selected one (the newest used if several; among
-/// equal ones the smallest id), else, none selected, the newest used of them all; if it can be hosted (a web item:
-/// Safari's only, for now).
+/// equal ones the smallest id), else, none selected, the newest used of them all. A web item's of whatever browser
+/// (whether this platform hosts it: `last_item_of`).
 pub fn last_item<'a>(items: impl IntoIterator<Item = Candidate<'a>>) -> Option<LastItem> {
     // (Swift's `selected as? Bool == true`, `num(lastUsed) ?? 0`, and `.max` with the ids compared the other way.)
     let used = |c: &Candidate<'_>| json::num(c.value.get("lastUsed")).unwrap_or(0.0);
@@ -130,13 +131,10 @@ pub fn last_item<'a>(items: impl IntoIterator<Item = Candidate<'a>>) -> Option<L
         Target::App { bundle, name } => {
             (if name.is_empty() { bundle.clone() } else { name.clone() }, Some(bundle.clone()))
         }
-        Target::Web { browser, .. } => {
-            if browser != "safari" {
-                return None;
-            }
-            (title.unwrap_or("Safari").to_owned(), None)
-        }
+        Target::Web { browser, .. } => (title.unwrap_or(browsers::name(browser)).to_owned(), None),
         Target::Margin { .. } => (title.unwrap_or("Margin").to_owned(), None),
+        // (Never in the library, so never the last item: private.rs.)
+        Target::Private { .. } => return None,
     };
     Some(LastItem { item: last.id.to_owned(), target, name, app })
 }
@@ -281,7 +279,7 @@ impl Core {
     }
 
     /// Held up: until Continue without Safari, a pick, Try again, or the browser ready after all. Re-checked only when
-    /// what it reads changes (the start screen's state, the window's item asked for: Tirth, 2026-11-23), never on a
+    /// what it reads changes (the start screen's state, the window's item asked for: 2026-11-23), never on a
     /// look: nothing wakes while it's up and idle.
     async fn held_up(&self, retries: i64, moved: &dyn Fn() -> bool) {
         let over = || {
@@ -312,13 +310,18 @@ impl Core {
         let candidates = items.iter().map(|(id, value, target)| Candidate { id, value, target: target.clone() });
         let last = last_item(candidates)?;
         let target = self.target_of(&last.item)?;
+        // (A page of a browser this platform doesn't host: nothing to show again.)
+        if matches!(&target, Target::Web { browser, .. } if !browsers::tabbed(browser) && !self.hosts_browser(browser))
+        {
+            return None;
+        }
         let name = last.app.as_deref().and_then(|a| self.ports.app_name(a)).unwrap_or(last.name);
         Some((last.item, target, name))
     }
 
     /// The first Margin window opened in a run (as it's made, before its page loads): the item it showed last shown
     /// again behind the loader from its first frame; a web item's waits behind its own loader, in the page area, while
-    /// the default browser gets ready (no start screen over the window since 2026-12-10, Tirth).
+    /// the default browser gets ready (no start screen over the window since 2026-12-10).
     pub(crate) fn resume_last(&self, w: i64) {
         if self.read(|s| s.resumed) || self.hosting().is_some() || self.ports.engine_shown().is_some() {
             return;
@@ -329,7 +332,8 @@ impl Core {
         // Only what the first item shown needs is waited for (docs/LINK-RESILIENCE.md §2 rule 1): a web item, the
         // preparation of its profile (`prepare_browser`); an app, Margin's own page or no item (the launcher): nothing,
         // the window shows it at once while the browser's preparation runs out of sight.
-        let needs_browser = matches!(&last, Some((_, Target::Web { .. }, _)));
+        // (Another browser's page: that browser is started by the page's own show, nothing of Safari's waited for.)
+        let needs_browser = matches!(&last, Some((_, Target::Web { browser, .. }, _)) if browsers::tabbed(browser));
         let gate =
             needs_browser && self.options.borrow().prepares_browser && self.start(|st| st.startup != Startup::Done);
         if !gate && let Some((item, _, _)) = &last {
@@ -359,7 +363,7 @@ impl Core {
         }
         self.ports.window_set_hosting(w, true);
         if gate && let Some((item, target, name)) = &last {
-            // (No start screen over the whole window (Tirth, 2026-12-10: "we shouldn't show the full screen loader"):
+            // (No start screen over the whole window (2026-12-10):
             // Margin's window as it is, its sidebar usable at once, the web item's own loader in its page area while
             // the default browser gets ready behind it; another item picked meanwhile ends the wait.)
             self.set_start(|st| st.waiting = true);
@@ -426,10 +430,11 @@ impl Core {
         self.exec.enqueue(async move {
             c.resume_show_in(w, &item, target).await;
             c.set_resuming(None);
-            c.showing(w, None, None, Pace::Usual);
-            // (Something else asked for meanwhile: its own show decides; else nothing shown is the launcher.)
+            // (Something else asked for meanwhile: its own show decides, the loader is its own; else nothing shown is
+            // the launcher.)
             let asked = c.requested_in(w);
             if asked.is_none() || asked.as_deref() == Some(item.as_str()) {
+                c.showing(w, None, None, Pace::Usual);
                 c.uncover_panes(w);
                 c.set_requested(w, None);
                 c.settle_hosting();
@@ -443,8 +448,9 @@ impl Core {
         let own = matches!(target, Target::Margin { .. });
         let ready = own || {
             let wait = self.options.borrow().prepare_window_wait;
+            let hosts_windowed = self.options.borrow().hosts_windowed;
             let up = || {
-                (self.ports.window_full_screen(w) && self.ports.has_hosted_placement(w))
+                ((hosts_windowed || self.ports.window_full_screen(w)) && self.ports.has_hosted_placement(w))
                     || self.requested_in(w).as_deref() != Some(item)
             };
             self.wait(wait, up).await
@@ -486,8 +492,14 @@ impl Core {
         {
             return;
         }
+        self.end_hosting(id);
+        self.ports.changed();
+    }
+
+    /// Return the page area to Margin. A local page can take it before the outgoing window finishes parking.
+    /// Any deferred browser preparation stays on the serial queue behind that park.
+    pub(super) fn end_hosting(&self, id: i64) {
         self.set_hosting(None);
-        // (Nothing shown now: the browser's window kept for this, made ready out of sight.)
         if let Some((w, p, started)) = self.start(|st| st.later.clone())
             && let Some(c) = self.rc()
         {
@@ -497,25 +509,8 @@ impl Core {
         if self.margin_page(id).is_none() {
             self.edit(Field::Shown, |s| s.shown.remove(&id)); // (Margin's own page shown there: still the one shown)
         }
-        let there = || self.ports.window(Some(id)).is_some();
-        if there() {
-            self.ports.set_hosted(id, None);
-        }
-        if there() {
-            self.ports.clear_cover(id);
-        }
-        // (Hosting off before the loader's words go: words cleared on a card still loading draw "Opening…" for a frame.)
-        if there() {
-            self.ports.window_set_hosting(id, false);
-        }
-        if there() {
-            self.ports.set_loading(id, None, None);
-        }
-        if there() {
-            self.showing(id, None, None, Pace::Usual);
-        }
+        self.shows_launcher(id);
         self.refresh_loading();
-        self.ports.changed();
     }
 
     /// The palette's Settings or Archive in Margin's window (the UI's `openLauncher`): Settings its own tab, drawn by
@@ -533,7 +528,7 @@ impl Core {
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
             if c.ports.engine_shown().is_some() && c.hosting() == Some(id) {
-                c.engine("parkShown", json!({ "why": "the launcher asked for in Margin's window" })).await;
+                c.engine(EngineOp::ParkShown, json!({ "why": "the launcher asked for in Margin's window" })).await;
             }
             c.settle_hosting();
             if c.ports.window(Some(id)).is_some() {
@@ -558,7 +553,7 @@ impl Core {
 
     // ---- the default browser made ready at launch ----
 
-    /// The person's default browser made ready out of sight at Margin's launch (Tirth, 2026-11-16): started with no
+    /// The person's default browser made ready out of sight at Margin's launch (2026-11-16): started with no
     /// Dock icon if it isn't running, the copy of the profile the first item shown needs linked (the last item's when
     /// it's a web item, else the space's: docs/LINK-RESILIENCE.md §2 rule 2), Margin's window asked of it and taken to
     /// ready by the engine's early full screen, then parked out of sight: the window the first show uses. Other
@@ -582,30 +577,30 @@ impl Core {
             self.note(format!("browser not prepared: {why}"));
             self.preparation_over();
         };
-        if name != "safari" {
-            return skip(format!("{name} isn't hosted yet"));
+        // (Chrome and Edge: each web item has a window of its own, asked of its copy at its show; the browser starts
+        // then, as Windows starts it: nothing made ready out of sight here.)
+        if !browsers::tabbed(name) {
+            return skip(format!("{name} starts at its first web item's show"));
         }
-        // (A Safari the person opened whose question isn't over: nothing made ready in it, which would host it as it
-        // is; it's asked about at the first show the person wants, restart.rs.)
-        if super::restart::step(self.ports.safari_run(), self.restart_ask.get()) != super::restart::Step::Go {
-            return skip("Safari was opened outside Margin (asked about at its first show)".into());
+        // (A Safari the person opened: left alone; a page's own card says so once one is picked, outside.rs.)
+        if super::outside::theirs(self.ports.safari_run()) {
+            return skip("Safari was opened outside Margin (its first page's card says so)".into());
         }
         if !self.ports.prepares_out_of_sight() {
-            return skip("the early full screen isn't available, so it can't be made ready out of sight".into());
+            return self.start_browser_behind(bundle, started).await;
         }
         // 1. the browser started at once, beside Margin's own window going full screen, not after it.
         let mut starting = self
             .exec
-            .command(super::Command::Engine { op: "start".into(), args: super::object(json!({ "bundle": bundle })) });
+            .command(super::Command::Engine { op: EngineOp::Start, args: super::object(json!({ "bundle": bundle })) });
         begin(&mut starting).await;
         // 2. a Margin window in full screen, its page area measured.
         let wait = self.options.borrow().prepare_window_wait;
         let up = || {
-            self.ports
-                .window(None)
+            self.normal_window(None)
                 .is_some_and(|w| self.ports.window_full_screen(w) && self.ports.has_idle_placement(w))
         };
-        let w = if self.wait(wait, up).await { self.ports.window(None) } else { None };
+        let w = if self.wait(wait, up).await { self.normal_window(None) } else { None };
         let Some(w) = w else {
             let wait = whole(self.options.borrow().prepare_window_wait);
             return skip(format!("no Margin window in full screen with its page area within {wait} s"));
@@ -619,10 +614,12 @@ impl Core {
         if json::flag(starting.await.get("started")) != Some(true) {
             return skip(format!("{bundle} couldn't be started with no Dock icon"));
         }
-        // (The last item's own profile when it's a web item: the one its show resolves, not the space's.)
+        // (The last item's own profile when it's a page of Safari's: the one its show resolves, not the space's.)
         let last = if self.options.borrow().resumes_last { self.last_item_of(w) } else { None };
         let mut p = match last {
-            Some((_, Target::Web { profile, .. }, _)) => self.resolve(profile.as_deref()),
+            Some((_, Target::Web { browser, profile }, _)) if browsers::tabbed(&browser) => {
+                self.resolve(profile.as_deref())
+            }
             _ => self.resolve(space_profile.as_deref()),
         };
         // (A profile with no window is woken through Safari's menu only for a preparation that can still happen:
@@ -653,6 +650,50 @@ impl Core {
         // 4. its window made ready out of sight, one at a time with the person's requests.
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move { c.prepare_window(w, p, started).await });
+    }
+
+    /// macOS 27: no window can be made ready out of sight (no private Space to park one in), so the browser is only
+    /// started, hidden with no Dock icon, behind Margin's window: its first web item then asks a window of a running
+    /// Safari whose copies have linked (~1 s), not of one still starting (~4–5 s: the real Mac 2026-12-18 14:56, its
+    /// first web tab after an app). Started once Margin's window is in full screen and the item it shows again is in
+    /// place (nothing being resumed or opened), so that item's launch and placing aren't slowed. A page of Safari's
+    /// shown again starts it itself: nothing here then. Its restored
+    /// windows are closed by the poll's sweep, as for any Safari Margin starts (SafariWaker `sweep`).
+    async fn start_browser_behind(&self, bundle: &str, started: f64) {
+        let skip = |why: String| {
+            self.note(format!("browser not started behind Margin's window: {why}"));
+            self.preparation_over();
+        };
+        let wait = self.options.borrow().prepare_window_wait;
+        let up = || self.normal_window(None).is_some_and(|w| self.ports.window_full_screen(w));
+        let Some(w) = (if self.wait(wait, up).await { self.normal_window(None) } else { None }) else {
+            return skip(format!("no Margin window in full screen within {} s", whole(wait)));
+        };
+        let last = if self.options.borrow().resumes_last { self.last_item_of(w) } else { None };
+        // (Another browser's page starts its own: Safari is made ready behind it as behind an app.)
+        if matches!(&last, Some((_, Target::Web { browser, .. }, _)) if browsers::tabbed(browser)) {
+            return skip("its item shown again is a web item: Safari started by its show".into());
+        }
+        // (An app shown on the Desktop is never in the way of Safari's start, hidden and with no Dock icon.)
+        let ahead = self.options.borrow().ready_ahead;
+        let settled = || self.read(|s| s.resuming.is_none()) && (ahead || self.hosting().is_none());
+        if !self.wait(wait, settled).await {
+            return skip(format!("its item shown again still opening after {} s", whole(wait)));
+        }
+        let answer = self
+            .exec
+            .command(super::Command::Engine { op: EngineOp::Start, args: super::object(json!({ "bundle": bundle })) })
+            .await;
+        if json::flag(answer.get("started")) == Some(true) {
+            let ms = ((self.ports.now() - started) * 1000.0).round() as i64;
+            self.note(format!(
+                "browser started behind Margin's window, hidden with no Dock icon, {ms} ms into the start"
+            ));
+        } else {
+            let why = answer.get("why").and_then(Value::as_str).unwrap_or("not started");
+            self.note(format!("browser not started behind Margin's window: {why}"));
+        }
+        self.preparation_over();
     }
 
     /// A profile's main window made (a show's, hosting.rs `request_window`): the start's preparation of it, left for
@@ -690,7 +731,8 @@ impl Core {
         self.edit(Field::PreparingWindow, |s| s.preparing_window = Some(w));
         self.edit(Field::PreparingProfile, |s| s.preparing_profile = Some(p.clone()));
         let t0 = self.ports.now();
-        let result = self.engine("prepare", json!({ "target": target.json(), "window": w, "space": space })).await;
+        let result =
+            self.engine(EngineOp::Prepare, json!({ "target": target.json(), "window": w, "space": space })).await;
         self.edit(Field::PreparingWindow, |s| s.preparing_window = None);
         self.edit(Field::PreparingProfile, |s| s.preparing_profile = None);
         if was_active && !self.ports.margin_active() {
@@ -735,7 +777,10 @@ mod tests {
             loader_app(&Target::App { bundle: "com.apple.Notes".into(), name: "Notes".into() }),
             Some("com.apple.Notes")
         );
-        assert_eq!(loader_app(&Target::Web { browser: "chrome".into(), profile: Some("p".into()) }), Some(SAFARI));
+        let web = |browser: &str| Target::Web { browser: browser.into(), profile: Some("p".into()) };
+        assert_eq!(loader_app(&web("chrome")), Some("com.google.Chrome"));
+        assert_eq!(loader_app(&web("firefox")), Some("org.mozilla.firefox"));
+        assert_eq!(loader_app(&web("vivaldi")), Some("com.apple.Safari"), "one Margin doesn't host");
         assert_eq!(loader_app(&Target::Margin { page: "settings".into() }), None);
     }
 
@@ -791,11 +836,9 @@ mod tests {
         let one = |target| last_item([Candidate { id: "i", value: &v, target }]);
         assert_eq!(one(app("")).map(|l| (l.name, l.app)), Some(("com.x".into(), Some("com.x".into()))));
         assert_eq!(one(app("X")).map(|l| l.name), Some("X".into()));
-        assert_eq!(
-            one(Some(Target::Web { browser: "chrome".into(), profile: None })),
-            None,
-            "another browser's: not hosted yet"
-        );
+        let page = |browser: &str| one(Some(Target::Web { browser: browser.into(), profile: None }));
+        assert_eq!(page("safari").map(|l| (l.name, l.app)), Some(("Safari".into(), None)), "its browser's, no title");
+        assert_eq!(page("chrome").map(|l| (l.name, l.app)), Some(("Chrome".into(), None)));
         assert_eq!(one(Some(Target::Margin { page: "settings".into() })).map(|l| l.name), Some("Margin".into()));
         assert_eq!(one(None), None, "the last one has no target: none (not the one before it)");
         let titled = json!({"selected":true,"lastUsed":3,"title":"Docs"});

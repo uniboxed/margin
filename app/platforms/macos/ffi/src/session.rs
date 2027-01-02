@@ -178,6 +178,11 @@ enum PortKind {
     SetMinimized = 69,
     SetOutside = 70,
     FrontWindow = 71,
+    LeaveWindow = 72,
+    SetFailed = 73,
+    // (Margin's Desktops, one for each of its windows.)
+    Desk = 74,
+    ComesAlong = 75,
 }
 
 const NONE: i64 = i64::MIN;
@@ -197,9 +202,9 @@ pub type MarginSessionFollow =
     extern "C" fn(ctx: *mut c_void, placement: *const MarginPlacement, rects: *const MarginHostRect, n: usize);
 
 pub struct MarginSession {
-    session: Session,
+    pub(crate) session: Session,
     follow: std::rc::Rc<std::cell::Cell<Option<MarginSessionFollow>>>,
-    library: *const MarginLibrary,
+    pub(crate) library: *const MarginLibrary,
 }
 
 struct SwiftPorts {
@@ -330,6 +335,19 @@ impl Ports for SwiftPorts {
             return out.texts;
         }
         Self::strings(&self.ask(json!({ "port": "safariProfiles" })), "profiles")
+    }
+    fn profiles(&self, browser: &str) -> Vec<String> {
+        if margin_core::browsers::tabbed(browser) {
+            return self.safari_profiles();
+        }
+        // (Chrome's and Edge's copies: asked when one of their items is shown, rare, JSON.)
+        Self::strings(&self.ask(json!({ "port": "browserProfiles", "browser": browser })), "profiles")
+    }
+    fn first_profile(&self, browser: &str) -> Option<String> {
+        if margin_core::browsers::tabbed(browser) {
+            return self.safari_profiles().into_iter().min();
+        }
+        Self::string(&self.ask(json!({ "port": "browserProfile", "browser": browser })), "profile")
     }
     fn link_epoch(&self, profile: &str) -> Option<String> {
         if let Some(c) = self.call {
@@ -471,12 +489,38 @@ impl Ports for SwiftPorts {
             json!({ "port": "setMinimized", "window": window, "label": label, "app": app, "restorable": restorable }),
         );
     }
-    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
         if let Some(c) = self.call {
-            self.number(c, PortKind::SetOutside, Some(window), false, [label, app, None]);
+            self.number(c, PortKind::SetOutside, Some(window), false, [label, app, why]);
             return;
         }
-        self.ask(json!({ "port": "setOutside", "window": window, "label": label, "app": app }));
+        self.ask(json!({ "port": "setOutside", "window": window, "label": label, "app": app, "why": why }));
+    }
+    fn set_failed(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
+        if let Some(c) = self.call {
+            self.number(c, PortKind::SetFailed, Some(window), false, [label, app, why]);
+            return;
+        }
+        self.ask(json!({ "port": "setFailed", "window": window, "label": label, "app": app, "why": why }));
+    }
+    fn desk(&self, window: i64) -> i64 {
+        if let Some(c) = self.call {
+            return self.number(c, PortKind::Desk, Some(window), false, [None; 3]);
+        }
+        json::int(self.ask(json!({ "port": "desk", "window": window })).get("desk")).unwrap_or(0)
+    }
+    fn comes_along(&self, host: &str, window: i64) -> bool {
+        if let Some(c) = self.call {
+            return self.number(c, PortKind::ComesAlong, Some(window), false, [Some(host), None, None]) == 1;
+        }
+        self.ask(json!({ "port": "comesAlong", "host": host, "window": window })).get("comes") != Some(&json!(false))
+    }
+    fn leave_window(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+        if let Some(c) = self.call {
+            self.number(c, PortKind::LeaveWindow, Some(window), false, [label, app, None]);
+            return;
+        }
+        self.ask(json!({ "port": "leaveWindow", "window": window, "label": label, "app": app }));
     }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         if let Some(c) = self.call {
@@ -513,12 +557,12 @@ impl Ports for SwiftPorts {
         self.ask(json!({ "port": "wokenByMenu", "profile": profile })).get("woken").and_then(Value::as_bool)
             == Some(true)
     }
-    fn safari_run(&self) -> Option<margin_core::session::restart::SafariRun> {
+    fn safari_run(&self) -> Option<margin_core::session::outside::SafariRun> {
         // (Rare: read once a Safari show, by its JSON port.)
         let a = self.ask(json!({ "port": "safariRun" }));
         let pid = a.get("pid").and_then(Value::as_i64)?;
         let flag = |k: &str| a.get(k).and_then(Value::as_bool) == Some(true);
-        Some(margin_core::session::restart::SafariRun { pid, hosting: flag("hosting"), hosted: flag("hosted") })
+        Some(margin_core::session::outside::SafariRun { pid, hosting: flag("hosting"), hosted: flag("hosted") })
     }
     fn unopenable(&self, profile: &str) -> bool {
         if let Some(c) = self.call {
@@ -556,6 +600,10 @@ impl Ports for SwiftPorts {
     }
     fn url_host(&self, url: &str) -> Option<String> {
         Self::string(&self.ask(json!({ "port": "urlHost", "url": url })), "host")
+    }
+    fn safari_window_at(&self, profile: &str, host: &str) -> Option<i64> {
+        // (Only after a copy started again, a window found by nothing else: rare, JSON.)
+        json::int(self.ask(json!({ "port": "safariWindowAt", "profile": profile, "host": host })).get("id"))
     }
     fn hold_screen(&self, window: i64) -> Option<i64> {
         // (Once a pick that changes the page area's layout: rare, JSON.)
@@ -665,8 +713,11 @@ impl Ports for SwiftPorts {
     fn set_pane_floors(&self, window: i64, floors: &[(String, Size)]) {
         self.ask(json!({ "port": "setPaneFloors", "window": window, "minimums": Self::sizes(floors) }));
     }
-    fn set_panes_unopened(&self, window: i64, items: &[String]) {
-        self.ask(json!({ "port": "setPanesUnopened", "window": window, "items": items }));
+    fn set_panes_unopened(&self, window: i64, items: &[(String, &str)]) {
+        let ids: Vec<&String> = items.iter().map(|(i, _)| i).collect();
+        let whys: serde_json::Map<String, Value> =
+            items.iter().filter(|(_, y)| !y.is_empty()).map(|(i, y)| (i.clone(), json!(y))).collect();
+        self.ask(json!({ "port": "setPanesUnopened", "window": window, "items": ids, "whys": whys }));
     }
     fn set_panes_cover(&self, window: i64, panes: &[margin_core::page::cover::CoverPane]) {
         let list = margin_core::page::cover::CoverPane::list_json(panes);
@@ -1138,6 +1189,28 @@ pub unsafe extern "C" fn margin_session_pinned(s: *const MarginSession, item: *c
     }
 }
 
+/// Whether `window` is a private Margin window (false for a null session). Nothing allocated.
+///
+/// # Safety
+/// As [`margin_session_link_wanted`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_session_private_window(s: *const MarginSession, window: i64) -> bool {
+    session(s).is_some_and(|s| s.is_private_window(window))
+}
+
+/// Whether `window`'s page may ask `name` (`len` bytes of UTF-8): its private window's list; true for every normal
+/// window, false for a null session or a name that isn't text. No JSON.
+///
+/// # Safety
+/// As [`margin_session_link_wanted`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_session_may(s: *const MarginSession, window: i64, name: *const u8, len: usize) -> bool {
+    match (session(s), text(name, len)) {
+        (Some(s), Some(n)) => s.may(window, n),
+        _ => false,
+    }
+}
+
 /// Whether the launch's preparation may still wake its profile (the Safari waker's look for it; false for a null
 /// session). Nothing allocated.
 ///
@@ -1309,7 +1382,8 @@ pub unsafe extern "C" fn margin_session_item_of_tab(
 /// What a Margin window draws (step 4 part 6, one call a draw, no JSON in): the session's library's kept snapshot
 /// with the items the session has open as tabs (session/ui.rs `live_plan`), and `tail` (`tail_len` bytes: the
 /// profile's `"settings":…,"favicons":…`; empty or null: none) before the last brace. Its text, freed with
-/// `margin_buffer_free`; `null` with no library. Null: a null session or `out_len`.
+/// `margin_buffer_free`; `null` with no library. `window`: the Margin window that draws it (its own item in front); 0:
+/// the one hosting. Null: a null session or `out_len`.
 ///
 /// # Safety
 /// `s` from [`margin_session_new`] (or null), not freed, its library alive; `tail` `tail_len` readable bytes (or
@@ -1317,6 +1391,7 @@ pub unsafe extern "C" fn margin_session_item_of_tab(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn margin_session_state(
     s: *const MarginSession,
+    window: i64,
     tail: *const u8,
     tail_len: usize,
     out_len: *mut usize,
@@ -1325,7 +1400,7 @@ pub unsafe extern "C" fn margin_session_state(
     let Some(m) = (unsafe { s.as_ref() }) else { return std::ptr::null_mut() };
     let tail = text(tail, tail_len).unwrap_or("");
     let state = match crate::data::library(m.library) {
-        Some(l) => m.session.state_text(l, tail),
+        Some(l) => m.session.state_text(l, tail, (window != 0).then_some(window)),
         None => "null".to_string(),
     };
     crate::data::bytes(state, out_len)

@@ -1,0 +1,19 @@
+/* The pane's headings: semibold, what they can do at their end under the pointer. */
+.fluent .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 38px; padding: 0 4px 0 12px; border-radius: 4px; background: none; color: var(--fg); font: 600 14px/20px var(--k-font); }
+.fluent .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: center; width: 18px; height: 20px; font-size: 14px; line-height: 20px; text-align: center; color: var(--fg); text-shadow: 0 0 1px var(--fg), 0 0 1px var(--fg); }
+.fluent .margin-sidebar .space-title.iconless .emoji { display: none; }
+.fluent .margin-sidebar .space-title .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 4px; color: var(--muted); }
+.fluent .margin-sidebar .space-title:not(:hover, :focus-within) :is(.title-more, .title-chevron[aria-expanded="true"]) { position: absolute; right: 4px; opacity: 0; pointer-events: none; }
+.fluent .margin-sidebar .space-title :is(.title-chevron, .title-more):hover { background: var(--hover); color: var(--fg); }
+.fluent .margin-sidebar .space-title :is(.title-chevron, .title-more):active { background: var(--press); }
+.fluent .margin-sidebar .space-title :is(.title-chevron, .title-more):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.arcadia.fluent .margin-sidebar .space-title .title-more svg.k-i { width: 18px; height: 18px; }
+.arcadia.fluent .margin-sidebar .space-title .title-chevron svg.k-i { width: 13px; height: 13px; transform: rotate(180deg); transition: transform var(--w-fast) var(--w-in); }
+.arcadia.fluent .margin-sidebar .space-title .title-chevron[aria-expanded="false"] svg.k-i { transform: none; }
+.fluent .margin-sidebar .space-title .m-renaming ~ :is(.title-more, .title-chevron) { visibility: hidden; }
+.arcadia.fluent[m-starting] .space-title .title { flex: none; width: 90px; height: 8px; border-radius: 4px; background: var(--hover); }
+.arcadia.fluent[m-starting] .space-title .emoji { height: 16px; border-radius: 4px; background: var(--hover); }
+@media (prefers-reduced-motion: reduce) { .arcadia.fluent .margin-sidebar .space-title .title-chevron svg.k-i { transition: none; } }
+/* (Out over the page the spaces' row is right above, their names on it.) */
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .space-title { margin-top: 2px; }

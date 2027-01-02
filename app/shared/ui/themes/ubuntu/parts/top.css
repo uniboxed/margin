@@ -1,0 +1,40 @@
+/* The header's buttons: flat, 34 px, the fill at once. */
+.ubuntu .head-button, .ubuntu .keep-open { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 6px; color: var(--k-fg); }
+.ubuntu :is(.head-button, .keep-open):hover { background: var(--k-hover); }
+.ubuntu :is(.head-button, .keep-open):active { background: var(--k-press); }
+.ubuntu :is(.head-button, .keep-open):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.arcadia.ubuntu .margin-sidebar .top svg.k-i { width: 16px; height: 16px; }
+.arcadia.ubuntu[data-side="right"] .toggle-icon { scale: -1 1; }
+.ubuntu .top { flex: none; display: flex; align-items: center; gap: 2px; }
+.ubuntu .top > .spacer { flex: 1; align-self: stretch; }
+
+/* In the header on the page: its parts are the header's own. (What moves the window is the 6 px over them, and the panel:
+   the whole place of a drag region does, a button on it too.) */
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { position: absolute; inset: 0 0 auto; height: 6px; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { order: 0; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { order: 9; }
+/* (The sidebar on the right: they stay at the window's right end, so over the list, in its header.) */
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { position: absolute; right: calc(var(--u-dock) + var(--u-gap) - var(--card-left) + 9px); }
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { order: 8; }
+
+/* Rows over the list: out over the page, in a window as narrow as the sidebar. */
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .top { box-sizing: border-box; height: 46px; padding: 0 9px 0 6px; grid-area: 1 / 2; }
+.arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .top { grid-area: 1 / 1; }
+/* (The narrowest: these give a little, so Close is whole.) */
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .top :is(.nav, .keep-open) { flex: 0 1 34px; min-width: 28px; }
+
+/* The window's buttons: rounds of 24 px, 30 apart, their thin signs always there. */
+.arcadia.ubuntu .margin-sidebar .window-controls { flex: none; display: flex; align-items: center; gap: 0; }
+.arcadia.ubuntu .margin-sidebar .window-controls:empty { display: none; }
+.ubuntu .win-button { width: 30px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--k-fg); }
+.ubuntu .win-button > svg { width: 24px; height: 24px; box-sizing: border-box; padding: 4px; border-radius: 12px; background: var(--k-hover); fill: none; stroke: currentColor; stroke-width: 1.15; }
+.ubuntu .win-button:hover > svg { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .win-button:active > svg { background: color-mix(in srgb, var(--k-fg) 34%, transparent); }
+.ubuntu .win-button:focus-visible { outline: none; }
+.ubuntu .win-button:focus-visible > svg { outline: 2px solid var(--u-orange); outline-offset: 1px; }
+.ubuntu .window-controls:not([data-front]) .win-button:not(:hover, :active) > svg { background: none; opacity: .55; }
+.ubuntu .window-controls:not([data-full]) .shrink, .ubuntu .window-controls[data-full] .grow { display: none; }
+
+.arcadia.ubuntu.creating:is([data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top .nav { visibility: hidden; }
+.arcadia.ubuntu:is(.library-open, [m-library-swipe]).library-wide .top .nav { opacity: .45; }
+.arcadia.ubuntu .nav:disabled { opacity: .45; }

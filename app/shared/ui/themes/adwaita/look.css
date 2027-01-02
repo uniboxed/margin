@@ -1,0 +1,189 @@
+/* GNOME (DESIGN.md): libadwaita as GNOME ships it. A grey sidebar and a white content pane, each with a flat header bar of its
+   own; the page's title in the middle with its site under it; round buttons at the right end; boxed lists, pills, one accent.
+   Its parts are in parts/; here are its tokens, light and dark, and the few rules for what it doesn't own. Fills are the
+   ink's own at libadwaita's strengths (hover 7%, chosen 10%, pressed 16%), so they fit any ground. */
+.arcadia.adwaita {
+  --m-own-top: 1;
+  --space-default: #3584e4;
+  --k-font: Inter, "Adwaita Sans", Cantarell, system-ui, sans-serif;
+  --k-tint: 1.5%;
+  --k-base-light: #ebebed;
+  --k-base-dark: #2e2e32;
+  --k-fg: light-dark(rgb(0 0 6 / 82%), #ffffff);
+  --k-muted: light-dark(rgb(0 0 6 / 62%), rgb(255 255 255 / 66%));
+  --k-hover: light-dark(rgb(0 0 6 / 6%), rgb(255 255 255 / 7%));
+  --k-press: light-dark(rgb(0 0 6 / 14%), rgb(255 255 255 / 16%));
+  --k-active: light-dark(rgb(0 0 6 / 9%), rgb(255 255 255 / 11%));
+  --k-behind: light-dark(rgb(0 0 6 / 5%), rgb(255 255 255 / 6%));
+  --k-line: light-dark(rgb(0 0 6 / 9%), rgb(0 0 6 / 36%));
+  --k-field: light-dark(rgb(0 0 6 / 8%), rgb(255 255 255 / 10%));
+  --k-field-hover: light-dark(rgb(0 0 6 / 12%), rgb(255 255 255 / 15%));
+  --k-surface: light-dark(#ffffff, #36363a);
+  --k-surface-fg: light-dark(#333338, #ffffff);
+  --k-surface-muted: light-dark(#626268, #bebec3);
+  --k-surface-line: light-dark(rgb(0 0 6 / 9%), rgb(255 255 255 / 10%));
+  --k-select: light-dark(rgb(0 0 6 / 9%), rgb(255 255 255 / 10%));
+  --k-shadow: 0 0 0 1px rgb(0 0 0 / 5%), 0 1px 5px 1px rgb(0 0 0 / 9%), 0 2px 14px 3px rgb(0 0 0 / 5%);
+  --k-page: light-dark(#fafafb, #222226);
+  --k-page-card: light-dark(#ffffff, #36363a);
+  --k-row: 34px;
+  --k-gap: 2px;
+  --k-row-pad: 10px;
+  --k-tile: 40px;
+  --k-tile-gap: 6px;
+  --k-fav-end: 13px;
+  --k-r: 9px;
+  --k-r-field: 9px;
+  --k-r-card: 12px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 600;
+  --k-icon: 16px;
+  --k-icon-gap: 12px;
+  --k-mark: 16px;
+  --k-mark-s: 14px;
+  --k-mark-menu: 16px;
+  --k-sound: 1;
+  --k-switch: 46px;
+  --k-switch-h: 26px;
+  --k-knob: 20px;
+  --k-knob-h: 20px;
+  --k-knob-in: 3px;
+  --pad: 6px;
+  /* The window: two header bars over its two panes, the page flush under its own. */
+  --frame-radius: 0px;
+  --header: light-dark(#ffffff, #2e2e32);
+  --sheet-bar: light-dark(#ffffff, #2e2e32); /* (the bars of what floats: never see-through, as the store can make the window's) */
+  --shade: light-dark(rgb(0 0 6 / 12%), rgb(0 0 6 / 36%));
+  --k-bar: 47px;
+  --k-pad: 7px;
+  --k-btn: 34px;
+  --k-lead: 0px;
+  --controls: 108px; /* three round buttons, each 34 to press */
+  --side-l: var(--width);
+  --side-r: 0px;
+  --k-new: grid;
+  --k-new-row: none;
+  --k-address-h: 47px;
+  --k-address-x: calc(var(--side-l) + 81px);
+  --tail: 202px; /* Reload, New Tab and the window's buttons */
+  --k-address: calc(100vw - var(--width) - 81px - var(--tail));
+  /* The accent's three uses: a fill words are read on, words of its own, the ring round what has the keys. */
+  --fill: var(--accent);
+  --link: var(--accent);
+  --ring: color-mix(in srgb, var(--link) 72%, transparent);
+  --danger: light-dark(#bf0000, #ffaaa4);
+  --card-shadow: 0 0 0 1px light-dark(rgb(0 0 6 / 4%), rgb(0 0 6 / 10%)), 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%);
+  --toggle: light-dark(#ffffff, rgb(255 255 255 / 20%));
+  --toggle-shadow: 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%);
+  --osd: #28282c;
+  --out: cubic-bezier(.25, .46, .45, .94);
+  /* What Margin draws itself. */
+  --own-paper: light-dark(#fafafb, #222226);
+  --own-ink: light-dark(#333338, #ffffff);
+  --own-line: light-dark(#e0e0e3, #3f3f44);
+  --own-surface: light-dark(#ffffff, #36363a);
+  --own-key: light-dark(#1c71d8, #78aeed);
+  --own-on-key: light-dark(#ffffff, #1d1d20);
+  --own-lift: 0 0 0 1px rgb(0 0 0 / 5%), 0 1px 5px 1px rgb(0 0 0 / 9%), 0 2px 14px 3px rgb(0 0 0 / 5%);
+  --own-r: 15px;
+  --own-edge: 1px solid light-dark(#dcdce0, #46464b);
+  --own-font: Inter, "Adwaita Sans", system-ui, sans-serif;
+  --own-button: light-dark(#e6e6e7, #404044);
+  --own-on-button: light-dark(#333338, #ffffff);
+  --own-main: #1c71d8;
+  --own-on-main: #ffffff;
+  --own-button-r: 9px;
+  --own-button-edge: 0;
+  --own-bar: light-dark(#ffffff, #2e2e32);
+  --own-on-bar: light-dark(#333338, #ffffff);
+}
+/* (With the header bar away the page is flush too: to the window's own edges.) */
+.arcadia.adwaita[m-bar-away] { --card-top: 0px; --card-inset: 0px; --card-far: 0px; }
+.arcadia.adwaita[data-side="right"] { --side-l: 0px; --side-r: var(--width); --tail: 88px; --k-last: var(--width); }
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.adwaita, .arcadia.adwaita .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
+    --fill: oklch(from var(--accent) min(l, .56) c h);
+    --link: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .82) c h));
+  }
+}
+@media (prefers-contrast: more) {
+  .arcadia.adwaita { --ring: var(--link); --shade: light-dark(rgb(0 0 6 / 50%), rgb(255 255 255 / 50%)); --card-shadow: 0 0 0 1px light-dark(rgb(0 0 6 / 50%), rgb(255 255 255 / 50%)); --toggle-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 50%), rgb(255 255 255 / 50%)); }
+}
+.adwaita .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+.arcadia.adwaita .page-loader, .arcadia.adwaita > m-startup, .arcadia.adwaita m-pane > m-pane-loader { --load-bg: var(--k-page); --load-tile: transparent; --load-edge: 0 0 0 0 transparent; --load-ring: var(--k-surface-fg); --load-fg: var(--k-surface-fg); }
+
+@keyframes adwaita-in { from { opacity: 0; transform: scale(.94); } }
+@keyframes adwaita-out { to { opacity: 0; } }
+@keyframes adwaita-up { from { opacity: 0; transform: translateY(16px); } }
+@keyframes adwaita-fade { from { opacity: 0; } }
+@keyframes adwaita-spin { to { transform: rotate(360deg); } }
+
+/* What Margin draws itself, in the same hand: flat bold buttons, grey entries, boxed lists, toggles, switches. */
+@layer margin-panels {
+  .ui-title { font-weight: 800; }
+  .ui-heading { font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--k-surface-fg); opacity: 1; }
+  .ui-button { min-height: 34px; padding-inline: 17px; border: 0; border-radius: 9px; background: var(--k-field); color: var(--k-surface-fg); font-weight: 700; box-shadow: none; }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-field-hover); }
+  .ui-button:where(:not(:disabled)):active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
+  .ui-button.ui-on { background: light-dark(rgb(0 0 6 / 22%), rgb(255 255 255 / 26%)); }
+  .ui-button:disabled { opacity: .5; }
+  .ui-main { background: var(--fill); color: #ffffff; }
+  .ui-main:where(:not(:disabled)):hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+  .ui-main:where(:not(:disabled)):active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
+  .ui-danger { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+  .ui-danger:where(:not(:disabled)):hover { background: color-mix(in srgb, var(--danger) 20%, transparent); color: color-mix(in srgb, var(--danger) 85%, var(--k-surface-fg)); }
+  .ui-danger:where(:not(:disabled)):active { background: color-mix(in srgb, var(--danger) 35%, transparent); color: color-mix(in srgb, var(--danger) 40%, var(--k-surface-fg)); }
+  .ui-tool, .ui-close { border: 0; border-radius: 9px; background: none; color: inherit; box-shadow: none; }
+  .ui-tool:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-hover); }
+  .ui-tool:where(:not(:disabled)):active { background: var(--k-press); }
+  .ui-tool.ui-on { background: var(--k-active); }
+  .ui-close { border-radius: 50%; background: var(--k-field); }
+  .ui-close:hover { background: var(--k-field-hover); }
+  .ui-link { color: var(--link); font-weight: 700; }
+  .ui-tabs { gap: 3px; padding: 3px; border: 0; border-radius: 9px; background: var(--k-field); box-shadow: none; }
+  .ui-tab { border: 0; border-radius: 6px; background: none; color: var(--k-surface-fg); font-weight: 700; box-shadow: none; }
+  .ui-tab:hover:not(.ui-on) { background: var(--k-hover); }
+  .ui-tab.ui-on { background: var(--toggle); color: var(--k-surface-fg); box-shadow: var(--toggle-shadow); }
+  .ui-field, .ui-select { min-height: 34px; border: 0; border-radius: 9px; background: var(--k-field); color: var(--k-surface-fg); box-shadow: none; }
+  .ui-field:hover, .ui-select:hover { background: var(--k-field-hover); }
+  .ui-field:focus, .ui-field:focus-within { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
+  .ui-card { border: 0; border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); }
+  .ui-note { color: var(--k-surface-muted); font-size: 12px; opacity: 1; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-link:focus-visible, .ui-row:focus-visible, .ui-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+}
+@layer margin-controls {
+  select { border-radius: 9px; }
+  input[type="checkbox"] { accent-color: var(--fill); }
+  input[type="range"] { accent-color: var(--fill); }
+  ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+}
+@layer margin-try-bar {
+  .ui-window { padding: 6px 6px 6px 18px; border: 0; border-radius: 23px; background: #505053; color: #ffffff; box-shadow: 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%); }
+  .ui-title { color: #ffffff; font-weight: 700; }
+  .ui-button { border-radius: 17px; background: rgb(255 255 255 / 10%); color: #ffffff; }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: rgb(255 255 255 / 15%); }
+  .ui-button:where(:not(:disabled)):active { background: rgb(255 255 255 / 21%); }
+  .ui-main { background: var(--fill); color: #ffffff; }
+  .ui-main:where(:not(:disabled)):hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+  .ui-main:where(:not(:disabled)):active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
+}
+@layer margin-page-cards {
+  .ui-button { min-height: 44px; padding-inline: 32px; border-radius: 22px; }
+}
+@layer margin-theme-store {
+  .groups .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
+  .groups .ui-tab { border-radius: 9px; }
+}
+@layer margin-easels {
+  .ui-bar { background: var(--sheet-bar); }
+}
+@layer margin-downloads {
+  .ui-card { border-radius: 12px; background: light-dark(#ffffff, #3d3d42); color: var(--k-surface-fg); }
+  .ui-title { font-size: 13px; font-weight: 700; }
+  .ui-tool { border-radius: 50%; }
+}
+@layer margin-icon-picker {
+  .ui-tabs { gap: 0; border-radius: 0 0 15px 15px; background: var(--k-hover); }
+  .ui-tab.ui-on { background: var(--toggle); }
+}

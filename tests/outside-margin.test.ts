@@ -88,6 +88,7 @@ const store = await import('../extension/background/store.ts');
 const { appLink } = await import('../extension/background/app-link.ts');
 const { setSleepTiming } = await import('../extension/background/sleep.ts');
 const { handlers } = await import('../extension/background/handlers.ts');
+const { fromStorage, pageKeys, withChanges } = await import('../extension/shared/stored.ts');
 setSleepTiming({ askMs: 150 });
 await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
@@ -145,6 +146,22 @@ test('Margin\'s page-feature settings told by the app: kept where the pages read
   await assert.rejects(handlers.pageSettings({ blockGestures: false }, { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender), /the app's request only/);
 });
 
+test('a page\'s word of what turns it (a mouse\'s wheel or a trackpad) is kept for every page, apart from the state; a page\'s only, in the copy that owns the state', async () => {
+  await setUp();
+  const from = { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender;
+  const before = JSON.stringify(await store.load());
+  await handlers.mouseWheel({ on: true }, from);
+  assert.equal(fake.local.mouseWheel, true);
+  await handlers.mouseWheel({ on: false }, { app: true } as unknown as BrowserMessageSender);
+  await handlers.mouseWheel({ on: 'no' } as unknown as { on: boolean }, from);
+  assert.equal(fake.local.mouseWheel, true, 'not the app\'s, nor anything but a yes or a no');
+  await handlers.mouseWheel({ on: false }, from);
+  assert.equal(fake.local.mouseWheel, false);
+  assert.equal(JSON.stringify(await store.load()), before, 'the state as it was');
+  assert.ok(pageKeys().includes('mouseWheel'), 'read by pages with theirs');
+  assert.equal(withChanges(fromStorage({ openTabs: { tabs: {} } }), { mouseWheel: { newValue: true } }).mouseWheel, true, 'and taken as it changes');
+});
+
 test('a hosted request says the app hosts this copy\'s windows (background/link.ts hosting)', async () => {
   linkSays({ drawn: { 2: true } });
   let said = 0;
@@ -196,4 +213,43 @@ test('a navigation command the person assigned, in a window Margin.app hosts: to
   } finally {
     appLink.push = push;
   }
+});
+
+test('in Safari the app opens the YouTube homepage directly for a new tab, an existing tab and a new window', async (t) => {
+  await setUp();
+  linkSays({ drawn: { 2: true }, hosts: true });
+  const app = { app: true } as BrowserMessageSender;
+  const home = 'https://www.youtube.com/';
+  const request = { windowId: 2, itemId: 't-home', url: 'https://youtube.com' };
+  const created = t.mock.method(chrome.tabs, 'create', async (props: { windowId: number, url: string }) => {
+    const tab = { ...props, id: 23 };
+    fake.tabs.set(tab.id, tab);
+    return tab;
+  });
+  const shown = await handlers.hostShow(request, app);
+  assert.equal(fake.tabs.get(shown.tabId).url, home);
+  assert.equal(request.url, 'https://youtube.com', 'the original request stays intact');
+  for (const url of ['https://YouTube.com/', 'http://youtube.com']) {
+    await handlers.hostNavigate({ itemId: request.itemId, url }, app);
+    assert.deepEqual(fake.updates.at(-1), { id: shown.tabId, props: { url: home, active: true } });
+  }
+
+  for (const url of [home, 'https://youtube.com/?a=b', 'https://youtube.com/#part', 'https://youtube.com/watch?v=a%2Bb',
+    'https://youtu.be/a', 'https://music.youtube.com/', 'https://youtube.com//', 'https://youtube.com./',
+    'https://youtube.com.example.org', 'https://youtube.com@other.test/', 'https://youtube.com:8443/',
+    'https://other.test/?url=https://youtube.com', 'https://other.test/download', 'about:blank']) {
+    await handlers.hostNavigate({ itemId: request.itemId, url }, app);
+    assert.equal(fake.updates.at(-1)?.props.url, url);
+  }
+
+  // The window opened at the destination can still have a blank address on its first show.
+  const opened = t.mock.method(chrome.windows, 'create', async () => {
+    fake.tabs.set(30, { id: 30, windowId: 3, active: true, url: '' });
+    return { id: 3 };
+  });
+  await handlers.newWindow({ url: request.url, hosted: true }, app);
+  assert.equal(opened.mock.calls[0].arguments[0]?.url, home);
+  const first = await handlers.hostShow({ ...request, windowId: 3, itemId: 't-first' }, app);
+  assert.equal(first.tabId, 30);
+  assert.equal(created.mock.callCount(), 1, 'the first show reuses the window’s loading tab');
 });

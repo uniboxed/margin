@@ -1,0 +1,46 @@
+.aqua .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--stripes), var(--body); color: var(--k-fg); font: 400 12px/16px var(--k-font); }
+.aqua .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.aqua .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.aqua .ns-title { flex: none; margin: 0; height: 24px; padding: 0 10px; overflow: hidden; background: var(--blue-gel); box-shadow: inset 0 0 0 1px var(--blue-edge); color: var(--blue-words); font: 700 12.5px/24px var(--k-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .ns-body { flex: 1; min-height: 0; padding: 16px 12px; overflow: hidden auto; scrollbar-width: none; }
+.aqua .ns-art { display: flex; justify-content: center; height: 52px; }
+.aqua .ns-drop { position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin: 6px -4px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 62%), transparent), radial-gradient(circle at 50% 42%, transparent 52%, rgb(0 0 0 / 30%) 74%), #5cb04a; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 36%), 0 2px 4px rgb(0 0 0 / 34%); font-size: 19px; line-height: 1; }
+.aqua .ns-drop:nth-child(2) { z-index: 1; width: 50px; height: 50px; margin-top: 0; font-size: 24px; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 62%), transparent), radial-gradient(circle at 50% 42%, transparent 52%, rgb(0 0 0 / 30%) 74%), #4a8de2; }
+.aqua .ns-drop:last-child { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 62%), transparent), radial-gradient(circle at 50% 42%, transparent 52%, rgb(0 0 0 / 30%) 74%), #e58a34; }
+.aqua .ns-text { margin: 12px 0 16px; text-align: center; }
+.aqua .ns-name { display: flex; gap: 8px; }
+.aqua .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; background: var(--k-field); box-shadow: var(--well); color: var(--k-muted); }
+.arcadia.aqua .margin-sidebar .ns-icon-box .ns-plus { position: relative; width: 11px; height: 11px; pointer-events: none; }
+.aqua .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: 400 14px/24px var(--k-font); text-align: center; caret-color: transparent; cursor: default; }
+.aqua .ns-icon-box:hover { background: light-dark(#eaf2fe, #2b3038); }
+.aqua .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus, .aqua .ns-emoji:focus + .ns-plus { display: none; }
+.aqua .ns-input { flex: 1; min-width: 0; height: 24px; padding: 0 7px; border: 0; border-radius: 0; outline: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12.5px/16px var(--k-font); }
+.aqua .ns-input::placeholder { color: var(--k-muted); }
+.aqua :is(.ns-input:focus, .ns-icon-box:focus-within) { box-shadow: var(--well), var(--glow); }
+.aqua .ns-profile { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.aqua .ns-label { flex: none; }
+/* A pop-up menu: a clear tube, its end blue with the two triangles. */
+.aqua .ns-chip { position: relative; flex: 1; min-width: 0; height: 24px; padding: 0 26px 0 11px; border-radius: 6px; background: var(--popup); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); text-align: left; }
+.aqua .ns-chosen { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .ns-colors { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 14px; }
+.aqua .ns-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 10px 12px 14px; }
+.aqua .ns-actions button { position: relative; flex: 0 1 auto; min-width: 66px; height: 24px; padding: 0 13px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); white-space: nowrap; }
+.aqua .ns-actions .ns-create { opacity: .55; }
+.aqua .ns-actions .ns-create.ready { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); opacity: 1; }
+.aqua :is(.ns-chip, .ns-cancel, .ns-create.ready):hover:not(:active) { --gel: var(--gel-lit); --popup: var(--popup-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua :is(.ns-chip, .ns-cancel, .ns-create.ready):active, .aqua .ns-chip[aria-expanded="true"] { filter: brightness(.82); }
+.aqua :is(.ns-chip, .ns-cancel, .ns-create):focus-visible { outline: 0; box-shadow: var(--glow); }
+
+.aqua .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.aqua .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.aqua .pull-button { position: absolute; top: 50%; right: -36px; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), var(--gel); box-shadow: inset 0 0 0 1px var(--gel-edge), 0 2px 5px rgb(0 0 0 / 34%); transform: translateX(calc(-1 * min(46px, var(--m-pull, 0px) * 2.2))); }
+.aqua .pull-button svg { display: block; width: 34px; height: 34px; }
+.aqua .pull-ring { fill: none; stroke: var(--sel); stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--m-pull-progress, 0)) * 100); transform: rotate(-90deg); transform-origin: 15px 15px; }
+.aqua .pull-plus { fill: none; stroke: var(--gel-words); stroke-width: 2.2; stroke-linecap: round; }
+.aqua .margin-sidebar[m-pull-armed] .pull-button { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), linear-gradient(#4d9b32, #58b53c 55%, #b8ec92); }
+.aqua .margin-sidebar[m-pull-armed] .pull-ring { stroke: #2a6b1f; }
+.aqua .margin-sidebar[m-pull-armed] .pull-plus { stroke: #0f2b09; }
+.aqua .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(0); transition: transform 140ms ease-in; }
+.arcadia.aqua[data-side="right"] .pull-button { right: auto; left: -36px; transform: translateX(min(46px, var(--m-pull, 0px) * 2.2)); }
+.arcadia.aqua[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(0); }
+@media (prefers-reduced-motion: reduce) { .aqua .pull-new * { transition: none !important; } }

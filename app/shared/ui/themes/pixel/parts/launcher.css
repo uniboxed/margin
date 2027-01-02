@@ -1,0 +1,54 @@
+/* A new tab. In Margin's window a title screen with nobody in a hurry: hills in the space's color, a sheet of paper out for
+   a walk. In a browser: a line to type in, the pins in item slots, a log of what was put away. */
+.pixel .launcher { position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 32px; padding: 14vh 32px 48px; overflow-y: auto; overscroll-behavior: none; background: var(--bg); color: var(--fg); font: 15px/20px var(--k-font); }
+.pixel .launcher > :not(.px-scene) { flex: none; width: min(656px, 100%); box-sizing: border-box; }
+.pixel .px-scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.pixel .px-scene svg { position: absolute; shape-rendering: crispEdges; }
+.pixel .px-land { left: 0; right: 0; bottom: 0; width: 100%; height: 88px; }
+.pixel .px-land .px-far { fill: color-mix(in srgb, var(--space-shown) 15%, var(--k-page)); }
+.pixel .px-land .px-near { fill: color-mix(in srgb, var(--space-shown) 28%, var(--k-page)); }
+.pixel .px-scene .px-sprite { right: 18%; bottom: 20px; width: 48px; height: 60px; }
+.pixel .px-stars { inset: 0; width: 960px; height: 520px; min-width: 100%; fill: light-dark(transparent, #6a64ad); }
+.pixel .px-moonlit { right: 14%; top: 12%; width: 52px; height: 52px; }
+.pixel .px-moon { fill: light-dark(transparent, #eceaf7); }
+.pixel .px-crater { fill: light-dark(transparent, #c3bfe0); }
+.pixel .px-cloud { fill: light-dark(#ffffff, #221f4a); }
+.pixel .px-cloud-a { left: 16%; top: 18%; width: 108px; height: 30px; }
+.pixel .px-cloud-b { right: 24%; top: 32%; width: 72px; height: 20px; }
+.pixel .launcher .search-field { display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 20px; background: var(--k-surface); box-shadow: var(--box), var(--lift); }
+.pixel .launcher .launcher-query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; outline: none; background: none; box-shadow: none; color: var(--k-surface-fg); caret-color: var(--accent); caret-shape: block; font: 20px/28px var(--k-font); }
+.pixel .launcher .launcher-query::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.pixel .launcher h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--muted); font: 400 8px/12px var(--tiny); text-transform: uppercase; }
+.pixel .launcher h2::after { content: ""; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--border) 0 4px, transparent 4px 8px); }
+.pixel .launcher :is(.pin-tiles, .archive-list) { margin: 0; padding: 0; list-style: none; }
+.pixel .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; padding: 2px; }
+.pixel .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 8px 8px; background: var(--card); box-shadow: var(--edge); color: inherit; }
+.pixel .launcher .tile .avatar { width: 32px; height: 32px; border-radius: 0; }
+.pixel .launcher .tile img.avatar.app { width: 36px; height: 36px; margin: -2px; }
+.pixel .launcher .tile .avatar.letter { font-size: 20px; }
+.pixel .launcher .tile .title { width: 100%; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .launcher .tile:hover { background: var(--k-select); }
+.pixel .launcher .tile:active > * { transform: translateY(2px); }
+.pixel .launcher .archive-row { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 24px; color: inherit; }
+.pixel .launcher .archive-row::before { content: ""; position: absolute; left: 8px; top: 9px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
+.pixel .launcher .archive-row:is(:hover, :focus-visible) { background: var(--k-hover); }
+.pixel .launcher .archive-row:is(:hover, :focus-visible)::before { visibility: inherit; }
+.pixel .launcher .archive-row .avatar { flex: none; width: 16px; height: 16px; }
+.pixel .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .launcher .archive-row .when { flex: none; color: var(--muted); }
+.pixel .launcher :is(.archive-more, .settings-summary button) { height: 32px; margin-top: 8px; padding: 0 12px 3px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--fg); font: inherit; }
+.pixel .launcher :is(.archive-more, .settings-summary button):hover { background: color-mix(in srgb, var(--key) 90%, var(--fg)); }
+.pixel .launcher .settings-summary button { margin: 0; }
+.pixel .launcher .settings h1 { font: 20px/28px var(--k-font); }
+.pixel .launcher .settings.open .settings-slot { margin-top: 12px; }
+.pixel .launcher-slot :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The Brief: a quest log. Its name on a plate, then a window for each of its groups, as in Settings. */
+.pixel .brief-page { background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px, var(--bg); color: var(--fg); font: 15px/20px var(--k-font); }
+.pixel .brief-page header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+.pixel .brief-page header span { order: 1; color: var(--muted); font: 400 8px/12px var(--tiny); letter-spacing: 0; opacity: 1; text-transform: uppercase; }
+.pixel .brief-page header::after { content: ""; order: 2; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--border) 0 4px, transparent 4px 8px); }
+.pixel .brief-page header h1 { margin: 2px; padding: 0 12px; background: var(--plate); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); color: #fff; font: 400 20px/33px var(--k-font); letter-spacing: 0; }
+.pixel .brief-page .settings-form .setting-group { margin: 0 auto 24px; padding: 0; border: 0; font: inherit; }
+.pixel .brief-page .settings-form > .help { font: inherit; }
+/* (A private window's one line, Margin's own, stands over the page on its hill, not on it.) */
+.pixel > m-private-note { padding-bottom: 100px; }

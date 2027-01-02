@@ -1,0 +1,6 @@
+Icons (icons.svg), drawn for Margin on 2026-12-29, each on a grid of 24: a line
+of 1.6 with square ends and corners, circles and straight cuts, and one solid
+figure where a sign has a head, a body or a lamp (an arrow's tip, a speaker, a
+pane). Not from any machine or website.
+
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

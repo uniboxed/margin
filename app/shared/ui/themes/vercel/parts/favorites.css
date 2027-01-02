@@ -1,0 +1,25 @@
+/* Favorites: cells of the grid from edge to edge, 1 px between each two. The one in front is underlined, as the tabs over them. */
+.vercel .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); gap: 0; margin: 0 calc(-1 * var(--pad)); padding: 0; overflow: hidden; box-shadow: inset 0 -1px 0 var(--rule); }
+.vercel .margin-sidebar:has(.favorite-tile:nth-of-type(25)) .favorites { overflow-y: auto; scrollbar-width: none; }
+.vercel .favorite-tile { position: relative; display: grid; place-items: center; box-sizing: border-box; height: var(--k-tile); color: var(--fg); text-decoration: none; cursor: default; outline: none; box-shadow: 1px 0 0 var(--rule), 0 1px 0 var(--rule); }
+.vercel .favorite-tile:hover { background: var(--hover); }
+.vercel .favorite-tile.active { background: var(--field); }
+.vercel .favorite-tile.m-pressed { background: var(--press); }
+.vercel .favorite-tile.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--fg); }
+.vercel .favorite-tile:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.vercel .favorite-tile .avatar { width: 18px; height: 18px; border-radius: 4px; }
+.vercel .favorite-tile .avatar.app { width: 22px; height: 22px; border-radius: 0; }
+.vercel .favorite-tile .v-dot { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--ready); visibility: hidden; }
+.vercel .favorite-tile.open .v-dot { visibility: visible; }
+.vercel .favorite-tile .drift-dot { position: absolute; top: 7px; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--building); }
+.vercel .favorite-tile.muted .avatar { opacity: .6; }
+.vercel .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--ring); }
+.vercel .favorites-drop { display: none; }
+.vercel:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.vercel .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 8px; box-sizing: border-box; height: var(--k-tile); border: 1px dashed var(--muted); border-radius: 6px; background: var(--ground); }
+.vercel .favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--ring); }
+.arcadia.vercel.creating .margin-sidebar .favorites { display: none; }
+.vercel .favorite-tile > .fav-sound { position: absolute; z-index: 1; bottom: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 18px; padding: 0; border-radius: 4px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); outline: none; }
+.vercel .favorite-tile > .fav-sound:hover { background: var(--soft); }
+.vercel .favorite-tile > .fav-sound:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.arcadia.vercel .margin-sidebar .favorite-tile > .fav-sound svg.k-i { width: 12px; height: 12px; opacity: 1; }

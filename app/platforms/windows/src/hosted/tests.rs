@@ -94,7 +94,7 @@ fn rig(dir: &std::path::Path) -> Rig {
 }
 
 fn hello(r: &Rig) -> Value {
-    let state = r.session.state_text(&r.library, "");
+    let state = r.session.state_text(&r.library, "", Some(r.window.id));
     serde_json::from_str(&r.window.hello(&Facts { state: &state, themes: "[]", apps: "[]", theme: None, browser: "" }))
         .unwrap()
 }

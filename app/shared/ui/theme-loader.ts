@@ -13,9 +13,16 @@
 // `readFile` and `get`/`set`, so the same code runs in pages, the app's web
 // view and the unit tests.
 import { checkCssValue, sanitizeCss, sanitizeTemplate } from './sanitize.ts';
+import { cssIn, type Scheme } from './scheme-css.ts';
 import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
-import { PACKAGE_THEMES } from './themes/packages.ts';
+import { takeMarks, type LookMarks } from './look-marks.ts';
+import { BLANK, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
+import { madeShapes, layWindow, readRecipes, wearIcons, type MadeValues } from './theme-made.ts';
+import { chosenFor, tunedCss } from './theme-options.ts';
+import { ownBlocks, pageCss, panelCss, saysOwn, type OwnBlocks, type OwnName, type OwnStyle } from './own-surfaces.ts';
+import { dress, drawingKeys, savedDrawings, type Draw } from './theme-code/wear.ts';
+import { takeLayouts } from './own-layout.ts';
 
 /** The themes Margin ships as packages (app/shared/ui/themes/<id>/, themes/packages.ts). */
 export const BUILTIN_THEMES = PACKAGE_THEMES;
@@ -214,34 +221,129 @@ function base64(bytes: Uint8Array<ArrayBufferLike>) {
  */
 export type LoadedTheme = {
   ok: true, id: string, manifest: any, report: any,
-  template: DocumentFragment, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
+  /** The name it's worn under (ui/theme-names.ts), where that isn't its `id`. */
+  worn?: string,
+  /** Try one answer against this exact theme without changing what's worn. Built-ins and made themes only. */
+  draw?: Draw, refusedDrawings?: string[],
+  template: DocumentFragment, marks?: LookMarks | null, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
+  /** What a built-in says of what Margin draws itself (ui/own-surfaces.ts); null for an imported theme. */
+  own?: OwnStyle | null,
   fonts: FontFace[], fontErrors: string[],
-  setSettings(values: Record<string, any> | null | undefined): void,
+  /** True: its sheet itself is another one now (Margin's own options: ui/theme-options.ts), not only its variables. */
+  setSettings(values: Record<string, any> | null | undefined): boolean,
+  /** Whether these settings ask for what its sheet alone can't show: a made theme's other window, or other icons (ui/theme-fields.ts
+   *  `redraw`). It's loaded and drawn anew then. */
+  outgrown(values: Record<string, any> | null | undefined): boolean,
+  /** Its sheet as it is in one light or dark, whatever the page's own is (ui/scheme-css.ts); made once, as it's needed. */
+  inScheme(scheme: Scheme): CSSStyleSheet,
+  /** The variables its sheet gives a value to, on its root or anywhere in it (ui/theme-store/worn.ts reads its root's). */
+  names(): readonly string[],
+  /** Its sheets made afresh (`sheet`, and `inScheme`'s: now with `schemes`, else as they're needed). */
+  remake(schemes: boolean): void,
+  /** Told as `sheet` is written again (`setSettings`): what its owner had changed in its rules is gone (host/overlay.ts). */
+  rewritten?: ((sheet: CSSStyleSheet) => void) | null,
   unload(): void,
 };
+
+/** A package checked and sanitized, its images `data:` URLs of their bytes: what a theme is drawn from. */
+export type CleanTheme = { manifest: any, tree: any, css: string };
+export function cleanTheme(pkg: ThemePackage) {
+  const sizes = checkPackage(pkg);
+  if (sizes.length) return { ok: false as const, errors: sizes, removed: [] };
+  const files = pkg.files ?? {};
+  const assetUrl = (path: string) => `data:${MIME[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream'};base64,${base64(files[path])}`;
+  return sanitizeTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.keys(files) }, { assetUrl });
+}
 
 /**
  * Loads a package into `document`: checked, sanitized, its template built,
  * its sheets constructed, its fonts made from bytes and added to the
  * document's fonts. A font that doesn't load is reported, not fatal.
- * @param options `settings`: the user's saved ones (settings.themes[id])
+ * @param options `clean`: what `cleanTheme` gives for this package, worked out as Margin was built (scripts/build.ts): only
+ *   for one of Margin's own, said so by the app beside the package, never by the package (host/overlay.ts `cleanOnes`);
+ *   none: worked out here (a third of a slow start's page, 2026-12-28); `worn`: the name it's worn under, where that isn't the
+ *   package's; `settings`: the user's saved ones (settings.themes[worn]); `schemes`: its sheets for either light or
+ *   dark (`inScheme`) made now, with it (a theme of the system's materials, which a sheet keeps only as it's read:
+ *   host/materials.ts)
  * */
-export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.document, settings = null }: { document?: Document, settings?: Record<string, any> | null } = {}): Promise<LoadedTheme | { ok: false, report: { errors: string[], removed: any[] } }> {
-  const sizes = checkPackage(pkg);
-  if (sizes.length) return { ok: false, report: { errors: sizes, removed: [] } };
+export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.document, clean = null, worn, settings = null, schemes = false }: { document?: Document, clean?: CleanTheme | null, worn?: string, settings?: Record<string, any> | null, schemes?: boolean } = {}): Promise<LoadedTheme | { ok: false, report: { errors: string[], removed: any[] } }> {
   const files = pkg.files ?? {};
-  const assetUrl = (path: string) => `data:${MIME[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream'};base64,${base64(files[path])}`;
-  const report = sanitizeTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.keys(files) }, { assetUrl });
+  const report = clean ? { ok: true as const, ...clean, errors: [], removed: [] } : cleanTheme(pkg);
   if (!report.ok) return { ok: false, report };
   // (A live document, with its window: themes are drawn only in one.)
   const win = doc.defaultView!;
-  const template = buildTemplate(report.tree!); // (ok: the template parsed, so there's a tree)
-  const sheet = new win.CSSStyleSheet();
-  sheet.replaceSync(report.css);
+  let template = buildTemplate(report.tree!); // (ok: the template parsed, so there's a tree)
+  const sheetOf = (css: string) => { const sheet = new win.CSSStyleSheet(); sheet.replaceSync(css); return sheet; };
   const settingsSheet = new win.CSSStyleSheet();
   const manifest = report.manifest;
-  const setSettings = (saved: Record<string, any> | null | undefined) => settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
+  // (Its own settings as variables; what Margin's own options change, in its sheet: ui/theme-options.ts. Read again only
+  // when one of those changed: a sidebar's edge being dragged comes through here with each step.)
+  // (What a built-in says of Margin's own panels is taken out of it, each panel's a sheet made as it first opens.)
+  const builtin = isPackaged(manifest.id);
+  let blocks: OwnBlocks = {};
+  const pageOf = (text: string) => {
+    if (!builtin) return text;
+    const parts = ownBlocks(text);
+    blocks = parts.blocks;
+    return parts.page + pageCss(blocks, parts.page);
+  };
+  let tuned = '{}', css = pageOf(report.css);
+  const panels = new Map<OwnName, CSSStyleSheet>();
+  let theme: LoadedTheme | null = null;
+  let made: Partial<Record<Scheme, CSSStyleSheet>> = {};
+  // (The window under a made theme: how each thing asked for is drawn, from its own package, and the icons asked for put in
+  // its template. Another set, or another shape of window, is the theme loaded anew: ui/theme-fields.ts `redraw`.)
+  const blank = BLANK.includes(manifest.id), text = (path: string) => (files[path] ? new TextDecoder().decode(files[path]) : '');
+  const recipes = blank ? readRecipes(text('recipes.txt')) : undefined;
+  const drawnAs = (saved: Record<string, any> | null | undefined) => { const made = chosenFor(manifest.id, saved).made as MadeValues; return JSON.stringify([made.icons, ...madeShapes(made)]); };
+  const shape = blank ? drawnAs(settings) : '';
+  let current = settings;
+  const arrange = (template: DocumentFragment) => {
+    if (!blank) return;
+    const made = chosenFor(manifest.id, settings).made as MadeValues, set = made.icons && text(`icons/${made.icons}.svg`);
+    const icons = set && buildTemplate(sanitizeTemplate(set).tree!).firstElementChild;
+    if (icons) wearIcons(template, icons);
+    layWindow(template, made);
+  };
+  arrange(template);
+  let extra = '';
+  const drawings = builtin ? savedDrawings(settings) : [];
+  const changed = (saved?: Record<string, any> | null) => builtin && (JSON.stringify(savedDrawings(saved)) !== JSON.stringify(drawings)
+    || drawings.length > 0 && JSON.stringify(chosenFor(manifest.id, saved)) !== tuned);
+  const setSettings = (saved: Record<string, any> | null | undefined) => {
+    if (theme && changed(saved)) return false;
+    current = saved ?? null;
+    settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
+    const chosen = chosenFor(manifest.id, saved), now = JSON.stringify(chosen);
+    if (now === tuned) return false;
+    tuned = now;
+    css = pageOf(tunedCss(report.css, manifest.id, chosen, recipes)) + extra;
+    if (!theme) return true; // (being read: its sheets are made of this)
+    theme.sheet.replaceSync(css);
+    for (const [name, sheet] of panels) { sheet.replaceSync(panelCss(blocks, name)); theme.rewritten?.(sheet); }
+    for (const scheme of ['light', 'dark'] as const) if (made[scheme]) { made[scheme].replaceSync(cssIn(css, scheme)); theme.rewritten?.(made[scheme]); }
+    theme.rewritten?.(theme.sheet);
+    return true;
+  };
   setSettings(settings);
+  // Keep the packaged tree and rules separate. When nothing is saved, pay for the sample window only on a request.
+  const drawOn = () => dress({ doc, id: manifest.id, settings: resolveSettings(manifest, current), vars: settingsCss(resolveSettings(manifest, current)) },
+    report.tree!, (tree) => { const fragment = buildTemplate(tree); arrange(fragment); return fragment; }, { template, css }, drawings);
+  const drawn = drawings.length ? drawOn() : null;
+  if (drawn) {
+    extra = drawn.css.slice(css.length);
+    template = drawn.template;
+    css = drawn.css;
+  }
+  let named: { of: string, names: readonly string[] } | null = null;
+  const names = () => {
+    if (named?.of !== css) named = { of: css, names: [...new Set(`${css}${settingsCss(resolveSettings(manifest, null))}`.match(/--[a-zA-Z][\w-]*(?=\s*:)/g))] };
+    return named.names;
+  };
+  const inScheme = (scheme: Scheme) => (made[scheme] ??= sheetOf(cssIn(css, scheme)));
+  const both = () => { inScheme('light'); inScheme('dark'); };
+  const sheet = sheetOf(css);
+  if (schemes) both();
   // (The checked manifest's fonts: theme-schema.ts.)
   const faces = manifest.fonts.map((f: { family: string, file: string, weight?: string, style?: string, unicodeRange?: string }) => new win.FontFace(f.family, files[f.file].slice().buffer, {
     weight: f.weight, style: f.style, ...(f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}), display: 'block',
@@ -252,19 +354,37 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   loaded.forEach((r, i) => {
     if (r.status === 'fulfilled') { doc.fonts.add(r.value); fonts.push(r.value); } else fontErrors.push(`${manifest.fonts[i].file}: ${r.reason?.message ?? r.reason}`);
   });
-  return {
+  const layouts = takeLayouts(template);
+  const own: LoadedTheme = theme = {
     ok: true,
     id: manifest.id,
+    ...(worn && worn !== manifest.id && { worn }),
     manifest,
     report,
     template,
+    ...(builtin && { draw: drawn?.draw ?? ((request) => drawOn().draw(request)), refusedDrawings: drawn?.refused.map((i) => drawingKeys(settings)[i].replace('marginDrawing', 'drawing.')) }),
+    marks: takeMarks(manifest.id, template),
+    own: !builtin ? null : {
+      says: (name) => saysOwn(blocks, name),
+      sheet(name) {
+        const kept = panels.get(name), text = kept ? '' : panelCss(blocks, name);
+        if (!kept && text) panels.set(name, sheetOf(text));
+        return panels.get(name) ?? null;
+      },
+      layout: (name) => (layouts.get(name)?.cloneNode(true) as DocumentFragment | undefined) ?? null,
+    },
     sheet,
     settingsSheet,
     fonts,
     fontErrors,
     setSettings,
+    outgrown: (saved) => changed(saved) || blank && drawnAs(saved) !== shape,
+    inScheme,
+    names,
+    remake(schemes) { own.sheet = sheetOf(css); made = {}; panels.clear(); if (schemes) both(); },
     unload() { for (const face of fonts) doc.fonts.delete(face); },
   };
+  return own;
 }
 
 // ---------------------------------------------------------------------------

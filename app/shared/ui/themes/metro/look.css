@@ -1,0 +1,164 @@
+/* Metro: Windows Phone's design language, drawn anew for a browser (DESIGN.md). Type, space and flat color; no shadow, no
+   rounded corner but the application bar's buttons, no line that isn't a control's edge. Every part is its own (parts/);
+   here are the values they share. The space's color is the accent; the page is white or black. */
+.arcadia.metro {
+  --space-default: #3e8bff;
+  --k-font: Selawik, "Segoe UI", system-ui, sans-serif;
+  --k-tint: 0%;
+  --k-base-light: #ffffff;
+  --k-base-dark: #000000;
+  --k-fg: light-dark(#000, #fff);
+  --k-muted: light-dark(#5b5b5b, #a5a5a5);
+  --k-hover: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 14%));
+  --k-press: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 22%));
+  --k-active: transparent;
+  --k-behind: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 9%));
+  --k-line: light-dark(#c4c4c4, #444);
+  --k-field: light-dark(#ececec, #1f1f1f);
+  --k-field-hover: light-dark(#dedede, #2e2e2e);
+  --k-surface: light-dark(#dedede, #1f1f1f);
+  --k-surface-fg: var(--k-fg);
+  --k-surface-muted: light-dark(#4b4b4b, #b4b4b4);
+  --k-surface-line: transparent;
+  --k-shadow: 0 0 #0000;
+  --k-select: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 16%));
+  --k-page: light-dark(#fff, #000);
+  --k-row: 36px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --k-mark: 20px;
+  --k-mark-s: 16px;
+  --k-size: 20px;
+  --k-weight: 300;
+  --k-active-weight: 400;
+  --k-row-pad: 14px;
+  --k-tile: 54.5px;
+  --k-tile-gap: 6px;
+  --k-fav-end: 10px;
+  --k-title-room: 62px;
+  --pad: 14px;
+  --float-inset: 0px;
+  --float-radius: 0px;
+  --frame-inset: 0px;
+  --frame-radius: 0px;
+  /* The application bar and what rises from it; a box to type in; how things come and go. */
+  --chrome: light-dark(#dedede, #1f1f1f);
+  --chrome-ink: light-dark(#000, #fff);
+  --box: light-dark(#fff, #000);
+  --box-ink: light-dark(#000, #fff);
+  --box-muted: light-dark(#5b5b5b, #a5a5a5);
+  --box-line: light-dark(#8a8a8a, #8a8a8a);
+  --box-hover: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 18%));
+  /* (What floats over a dark page has no shadow to show its edge.) */
+  --float-edge: 0 0 0 1px light-dark(transparent, #4a4a4a);
+  /* (A pane's own edge: the page's color, over the room between two.) */
+  --pane-shadow: 0 0 0 1px var(--k-page);
+  --metro-out: cubic-bezier(.1, .9, .2, 1);
+  --metro-in: cubic-bezier(.7, 0, 1, .5);
+}
+/* The accent two ways: a fill that white is read on, and an ink read on the page. (A gray one would only dim the words, so
+   it goes to the page's own ink. Everywhere the accent is set: the
+   window, and the copy of a space sliding in.) */
+.arcadia.metro,
+.arcadia.metro :is(.m-swipe-ghost, .m-space-coming),
+.arcadia.metro .margin-sidebar { --fill: color-mix(in srgb, var(--accent) 80%, #000); --accent-ink: var(--k-over, light-dark(color-mix(in srgb, var(--accent) 76%, #000), color-mix(in srgb, var(--accent) 80%, #fff))); }
+@supports (color: oklch(from red min(l, .5) c h)) {
+  .arcadia.metro,
+.arcadia.metro :is(.m-swipe-ghost, .m-space-coming),
+.arcadia.metro .margin-sidebar { --fill: light-dark(oklch(from var(--accent) min(l, .54) c h), oklch(from var(--accent) clamp(.36, l, .54) c h)); --accent-ink: var(--k-over, light-dark(oklch(from var(--accent) min(l, .5, c * 12) c h), oklch(from var(--accent) max(l, .76, 1 - c * 6) min(c, .16) h))); }
+}
+.metro .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+/* How things come: risen, fallen in from above, swung down, or turned in like a page on its spine; and how they go. */
+@keyframes metro-rise { from { transform: translateY(18px); opacity: 0; } }
+@keyframes metro-fall { from { transform: translateY(-100%); } }
+@keyframes metro-swing { from { transform: perspective(1200px) rotateX(-38deg); opacity: 0; } }
+/* (A notice comes in from the window's edge, never see-through and only a little: it's read and pressed from its first frame.) */
+@keyframes metro-notice { from { transform: translateX(var(--from, 28px)); } }
+@keyframes metro-turn { from { transform: perspective(900px) rotateY(-24deg); opacity: 0; } }
+@keyframes metro-shown { from { opacity: 0; } }
+@keyframes metro-gone { to { opacity: 0; } }
+/* The other side of a sign turned over: the check in the link's place once an address is copied. */
+@keyframes metro-over { from { transform: scaleX(0); } }
+/* The five dots: in fast, across the middle slowly, out fast. */
+@keyframes metro-dots { 0% { transform: translateX(-30px); opacity: 1; animation-timing-function: cubic-bezier(0, .7, .4, 1); } 22% { transform: translateX(38cqw); opacity: 1; } 54% { transform: translateX(58cqw); opacity: 1; animation-timing-function: cubic-bezier(.6, 0, 1, .3); } 76%, 100% { transform: translateX(100cqw); opacity: 1; } }
+@keyframes metro-dots-all { 0% { transform: translateX(-120px); opacity: 0; } 25%, 75% { opacity: 1; } 100% { transform: translateX(120px); opacity: 0; } }
+
+/* What Margin draws itself (themes/README.md): on the page's own black or white, square, words large and light, buttons
+   outlined, what's chosen in the accent. What only one of them has is in parts/, in a file by its name. */
+.arcadia.metro {
+  --own-paper: var(--k-page);
+  --own-ink: var(--k-fg);
+  --own-line: var(--k-line);
+  --own-surface: var(--k-field);
+  --own-key: var(--accent-ink);
+  --own-on-key: var(--k-page);
+  --own-lift: none;
+  --own-r: 0px;
+  --own-edge: 2px solid var(--box-line);
+  --own-font: var(--k-font);
+  --own-button: var(--k-page);
+  --own-on-button: var(--k-fg);
+  --own-main: var(--fill);
+  --own-on-main: #fff;
+  --own-button-r: 0px;
+  --own-button-edge: 2px solid var(--k-fg);
+  --own-bar: var(--k-page);
+  --own-on-bar: var(--k-fg);
+  --own-hi: var(--k-line);
+  --own-lo: var(--k-line);
+  --arrow: linear-gradient(45deg, transparent 50%, currentColor 50%) right 16px center / 6px 6px no-repeat, linear-gradient(135deg, currentColor 50%, transparent 50%) right 10px center / 6px 6px no-repeat;
+}
+@layer margin-controls {
+  ::selection { background: var(--fill); color: #fff; }
+  input, textarea { caret-color: var(--accent-ink); }
+  select { appearance: none; min-height: 34px; padding: 0 30px 0 10px; border: 2px solid var(--box-line); border-radius: 0; background: var(--arrow), var(--box); color: var(--box-ink); }
+  select:hover { border-color: var(--k-fg); }
+  input[type="checkbox"] { appearance: none; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 2px solid var(--box-line); border-radius: 0; background: var(--box); }
+  input[type="checkbox"]:hover { border-color: var(--k-fg); }
+  input[type="checkbox"]:checked { border-color: var(--fill); background: var(--fill); }
+  input[type="checkbox"]::after { content: ""; box-sizing: border-box; width: 8px; height: 14px; margin-top: -4px; border: solid transparent; border-width: 0 2px 2px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(45deg); }
+  input[type="checkbox"]:checked::after { border-color: #fff; transform: rotate(45deg); }
+  input[type="range"] { appearance: none; height: 28px; background: linear-gradient(var(--box-line), var(--box-line)) no-repeat 50% / 100% 8px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 12px; height: 26px; border: 0; border-radius: 0; background: var(--k-fg); box-shadow: 0 0 0 2px var(--k-page); }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 0; background: var(--box-line) padding-box; }
+}
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 0; background: var(--k-page); color: var(--k-fg); box-shadow: var(--float-edge); }
+  .ui-bar { min-height: 52px; padding: 8px 16px; border: 0; background: none; color: inherit; }
+  .ui-title { font: 300 28px/36px var(--k-font); letter-spacing: -.02em; text-transform: lowercase; }
+  .ui-heading { color: var(--accent-ink); font: 400 17px/24px var(--k-font); letter-spacing: 0; opacity: 1; text-transform: lowercase; }
+  .ui-button { min-height: 36px; padding: 0 14px; border: 2px solid currentColor; border-radius: 0; background: none; color: inherit; font: 400 15px/20px var(--k-font); text-transform: lowercase; box-shadow: none; }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-hover); }
+  .ui-button.ui-on { border-color: var(--fill); background: var(--fill); color: #fff; }
+  .ui-main { border-color: var(--fill); background: var(--fill); color: #fff; }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--fill) 86%, #000); color: #fff; }
+  .ui-danger { color: light-dark(#b3121d, #ff8a80); }
+  .ui-button:enabled:active { border-color: var(--k-fg); background: var(--k-fg); color: var(--k-page); transform: none; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: .5; }
+  .ui-tool, .ui-close { border-radius: 0; color: inherit; }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: var(--k-press); }
+  .ui-tool:enabled:active, .ui-close:active { background: var(--fill); color: #fff; transform: none; }
+  .ui-link { color: var(--accent-ink); text-decoration: none; text-transform: lowercase; }
+  .ui-link:hover { text-decoration: underline; }
+  /* A few to choose one of: a pivot's words. */
+  .ui-tabs { gap: 0 18px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ui-tab { padding: 0; border-radius: 0; background: none; color: var(--k-muted); box-shadow: none; font-weight: 300; text-transform: lowercase; }
+  .ui-tab:hover:not(.ui-on) { background: none; color: var(--k-fg); }
+  .ui-tab.ui-on { background: none; color: var(--accent-ink); box-shadow: none; font-weight: 400; }
+  .ui-field { min-height: 38px; padding: 0 10px; border: 2px solid var(--box-line); border-radius: 0; background: var(--box); color: var(--box-ink); font: 400 16px/22px var(--k-font); box-shadow: none; }
+  .ui-field:hover { border-color: var(--k-fg); background: var(--box); }
+  .ui-field:is(:focus, :focus-visible) { border-color: var(--fill); outline: none; box-shadow: none; }
+  .ui-field::placeholder { color: var(--box-muted); opacity: 1; text-transform: lowercase; }
+  .ui-row { border-radius: 0; }
+  .ui-row:enabled:active { background: var(--fill); color: #fff; }
+  .ui-card { border: 0; border-radius: 0; background: var(--k-field); box-shadow: none; }
+  .ui-note { color: var(--k-muted); font-size: 13px; opacity: 1; }
+  .ui-row:enabled:active .ui-note { color: inherit; }
+  .ui-foot { border: 0; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-close:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible, .ui-link:focus-visible { outline: 2px solid var(--k-fg); outline-offset: 2px; }
+  .ui-row:focus-visible, .ui-tool:focus-visible { outline-offset: -2px; }
+}

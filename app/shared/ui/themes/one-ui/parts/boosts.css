@@ -1,0 +1,18 @@
+/* A Boost: a small pop-up window, its wells round and pale, its samples large. */
+@layer margin-boosts {
+  .ui-window { border-radius: 30px; box-shadow: var(--k-shadow); font: 500 14px/1.4 var(--k-font); }
+  .ui-title { font: 700 15.5px/1.4 var(--k-font); letter-spacing: 0; }
+  .editor .well { border-radius: 18px; font-weight: 600; }
+  .editor .well:not(:disabled, .on):hover { background: light-dark(#d5d7df, #3a3b43); }
+  .editor .well.on { background: var(--wash); color: var(--key); }
+  .editor .samples { border-radius: 20px; }
+  .editor .ui-select { appearance: none; height: 32px; padding: 0 32px 0 12px; border-radius: 16px; background: var(--u-drop), var(--k-surface); text-overflow: ellipsis; }
+  .editor .tools .ui-button { border-radius: 16px; }
+  aside { border-radius: 30px; }
+  aside nav { background: none; box-shadow: none; }
+  aside nav .ui-button { background: var(--k-surface); border-radius: 17px; }
+  aside nav .ui-button[aria-pressed="true"] { background: var(--fill); color: #ffffff; }
+  .gallery .ui-card { border-radius: 24px; }
+  .gallery .ui-card strong { border-radius: 20px; }
+  .gallery .ui-card b { font-weight: 700; }
+}

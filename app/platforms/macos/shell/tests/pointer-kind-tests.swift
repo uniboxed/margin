@@ -64,7 +64,7 @@ import AppKit
           PointerClassifier.hapticFeedback() == PointerClassifier.hapticFeedbackOn(actuate))
     check("pointer: haptics play only with both the trackpad and the switch",
           PointerClassifier.hapticsPlay() == (hasActuator && PointerClassifier.hapticFeedbackOn(actuate)))
-    let suite = "margin-tests-\(UUID().uuidString)"
+    let suite = testSuite("pointer")
     if let defaults = UserDefaults(suiteName: suite) {
         check("pointer: interface sounds: on unless said off", PointerClassifier.interfaceSounds(defaults))
         defaults.set(0, forKey: "com.apple.sound.uiaudio.enabled")

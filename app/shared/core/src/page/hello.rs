@@ -12,14 +12,19 @@
 use std::fmt::Write;
 
 use super::Page;
+use super::features::{self, Feature};
+use crate::browsers::{self, Pages};
 use crate::shortcuts::{Os, settings_defaults};
 
 /// What the window reads for its hello (texts are JSON, as the Swift made them, unless said).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
+#[cfg_attr(test, derive(Default))]
 pub struct HelloFacts<'a> {
     pub window_id: i64,
-    /// The OS Margin runs on, as the page names it: `mac`, `windows` (the platform's, never empty).
-    pub os: &'a str,
+    /// The OS Margin runs on (its keys; the page asks it for its words).
+    pub os: Os,
+    /// What this OS's app can do that not every one does (features.rs): its own list.
+    pub features: &'a [Feature],
     /// The browser (a string), the window's mode (a string).
     pub browser: &'a str,
     pub mode: &'a str,
@@ -41,6 +46,11 @@ pub struct HelloFacts<'a> {
     pub theme: Option<&'a str>,
     /// A split's panes kept in it whose window didn't open (`[]`: none, not said).
     pub pane_unopened: &'a str,
+    /// An outside app can be brought forward but its windows must stay on their desktop.
+    pub outside_activates: bool,
+    /// A split's panes are tiles in Margin's Space (the single-Space route): a cut one's rest across is past its pane's
+    /// end, never before it (host/model/panes.rs `pane_frame`), so its page draws its arrow there.
+    pub pane_tiles: bool,
 }
 
 /// A string as JSONSerialization writes it, quoted.
@@ -72,6 +82,13 @@ fn opt(out: &mut String, s: Option<&str>) {
     }
 }
 
+/// The browsers a page can be of (app/engines/browsers): their names, and what the page asks of one.
+fn browsers_json() -> String {
+    // (`bundle`: the app a page of its is drawn with the icon of, loading.rs `web_icon`: the page has its name by it.)
+    let row = |b: &browsers::Browser| serde_json::json!({ "id": b.id, "name": b.name, "engine": b.engine.name(), "tabbed": b.pages == Pages::Tabs, "bundle": browsers::mac_bundle(b.id) });
+    serde_json::Value::from(browsers::ALL.iter().map(row).collect::<Vec<_>>()).to_string()
+}
+
 impl Page {
     /// The hello's JSON text.
     pub fn hello(&self, f: &HelloFacts) -> String {
@@ -84,10 +101,14 @@ impl Page {
         o.push_str(",\"host\":\"app-window\",\"platform\":{\"browser\":");
         ns_string(&mut o, f.browser);
         o.push_str(",\"os\":");
-        ns_string(&mut o, f.os);
-        o.push_str(",\"app\":true},\"shortcuts\":");
+        ns_string(&mut o, f.os.page_name());
+        o.push_str(",\"app\":true,\"features\":");
+        o.push_str(&features::json(f.features));
+        o.push_str(",\"browsers\":");
+        o.push_str(&browsers_json());
+        o.push_str("},\"shortcuts\":");
         // (Settings' shortcut defaults: the core's for this OS, the page has none of its own.)
-        o.push_str(&settings_defaults(Os::from_page_name(f.os)).to_string());
+        o.push_str(&settings_defaults(f.os).to_string());
         o.push_str(",\"state\":");
         o.push_str(f.state);
         o.push_str(",\"windows\":");
@@ -101,6 +122,12 @@ impl Page {
         let slides = self.page_slides();
         self.slides_said.set(slides);
         o.push_str(if slides { ",\"pageSlides\":true" } else { ",\"pageSlides\":false" });
+        if f.outside_activates {
+            o.push_str(",\"outsideActivates\":true");
+        }
+        if f.pane_tiles {
+            o.push_str(",\"paneTiles\":true");
+        }
         o.push_str(",\"layoutText\":true,\"saidText\":true,\"marginPage\":");
         opt(&mut o, f.margin_page);
         o.push_str(",\"pageMinWidth\":");
@@ -138,6 +165,10 @@ impl Page {
         // (The minimized card's click: only when its window can be brought back.)
         if self.minimized_restorable() {
             o.push_str(",\"pageRestorable\":true");
+        }
+        if let Some(why) = self.card_why() {
+            o.push_str(",\"pageWhy\":");
+            ns_string(&mut o, why);
         }
         if self.starting() {
             o.push_str(",\"pageStarting\":true");
@@ -178,7 +209,8 @@ mod tests {
     fn a_hello() {
         let p = Page::default();
         let f = HelloFacts {
-            os: "mac",
+            os: Os::MacOs,
+            features: &[Feature::Pip],
             window_id: 3,
             browser: "safari",
             mode: "fullscreen",
@@ -196,13 +228,24 @@ mod tests {
             hosted_frames: "[]",
             theme: None,
             pane_unopened: "[]",
+            outside_activates: false,
+            pane_tiles: false,
         };
         let h = p.hello(&f);
         let v: serde_json::Value = serde_json::from_str(&h).unwrap_or_default();
         assert_eq!(v["windowId"], 3);
         assert_eq!(v["platform"]["os"], "mac");
+        assert_eq!(v["platform"]["features"], serde_json::json!(["pip"]), "what its app says it can do");
+        assert_eq!(v["platform"]["browsers"][1]["name"], "Chrome");
+        assert_eq!(v["platform"]["browsers"][0]["tabbed"], true);
+        assert!(v.get("outsideActivates").is_none());
+        let external = p.hello(&HelloFacts { outside_activates: true, ..f.clone() });
+        assert!(external.contains("\"outsideActivates\":true"));
+        assert!(v.get("paneTiles").is_none());
+        let tiles = p.hello(&HelloFacts { pane_tiles: true, ..f.clone() });
+        assert!(tiles.contains("\"paneTiles\":true"));
         let on_windows: serde_json::Value =
-            serde_json::from_str(&p.hello(&HelloFacts { os: "windows", ..f.clone() })).unwrap_or_default();
+            serde_json::from_str(&p.hello(&HelloFacts { os: Os::Windows, ..f.clone() })).unwrap_or_default();
         assert_eq!(on_windows["platform"]["os"], "windows", "the platform's own OS, never a fixed one");
         // Settings' shortcut defaults, the core's for that OS (shortcuts.rs settings_defaults): never the Mac's on Windows.
         assert_eq!(v["shortcuts"], crate::shortcuts::settings_defaults(crate::shortcuts::Os::MacOs));

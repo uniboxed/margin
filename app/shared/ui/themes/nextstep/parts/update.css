@@ -1,0 +1,17 @@
+/* A new version: a small panel at the viewer's foot; its keys under the pointer. */
+.nextstep .release-slot { position: relative; flex: none; height: 41px; margin: 0 6px 5px; z-index: 5; }
+.nextstep .release-card { position: absolute; bottom: 0; width: 100%; box-sizing: border-box; padding: 19px 5px 0; overflow: hidden; border: 1px solid #000000; background: var(--n-face); box-shadow: var(--n-cell); color: var(--n-fg); font: 13px/20px var(--n-font); outline: none; }
+.nextstep .release-card > .nx-tbar { height: 17px; padding: 0 5px; overflow: hidden; font: 700 12px/16px var(--n-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .release-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .release-controls { display: none; flex-wrap: wrap; justify-content: flex-end; gap: 3px; padding: 3px 0 5px; }
+.nextstep .release-card:is(:hover, :focus-within, :focus-visible) .release-controls { display: flex; }
+.nextstep .release-card:focus-visible { box-shadow: inset 0 0 0 2px var(--n-fg); }
+.nextstep .release-controls .nx-key { min-width: 0; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.nextstep .release-controls .notes { display: grid; place-items: center; width: 26px; padding: 0; }
+.nextstep .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 2px; right: 2px; width: 14px; height: 14px; color: inherit; }
+.nextstep .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.nextstep .release-close:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.nextstep .release-close:active { background: color-mix(in srgb, currentColor 34%, transparent); }
+.nextstep .release-close:focus-visible { outline: 1px solid currentColor; outline-offset: 0; }
+.arcadia.nextstep .margin-sidebar .release-close svg.k-i { width: 11px; height: 11px; }

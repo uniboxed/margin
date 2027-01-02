@@ -8,7 +8,7 @@
 // window server's), each display's visible frame (below the menu bar, clear of the Dock) its area. The page fills the
 // panel; `moveTo` asks the app to put the panel at a box, every frame of a drag or a glide.
 //
-// What the person can do with it (Arc's picture in picture as the model: the numbers in pip-motion.ts):
+// What the person can do with it (the numbers in pip-motion.ts):
 // - **Move it**: drag it anywhere, to another display too (the app says the press, its moves and its release: `drag`;
 //   or two fingers on it, the trackpad's scroll). Two fingers: it stays where they leave it. A drag let go: it stays
 //   where it's left; thrown (let go fast), it glides on the spring to the corner of its display nearest where the throw
@@ -19,7 +19,7 @@
 //   left somewhere, about the fingers, and stays there.
 // - **Its place kept** (`place`, `keep`: the app keeps it): the next one opens where the last rested, at its width.
 // - **Its buttons** (shown while the pointer is over it, or while it's paused): Back to Tab, close, play or pause,
-//   10 s back and on, mute, and the scrubber with the time; laid out for its size (Arc's size classes).
+//   10 s back and on, mute, and the scrubber with the time; laid out for its size (in size classes).
 // - A double-click: back to the tab.
 // Reduce Motion: no glide (placed at once), no fade.
 import {
@@ -27,6 +27,7 @@ import {
   pinchAnchor, pinched, placeArea, placeOf, restAfterDrag, restAt, restPoint, screenOf, sizeAt, sizeClass,
 } from './pip-motion.ts';
 import { hoverMarks } from './hover-marks.ts';
+import { ownVars, type OwnLook } from './own-tokens.ts';
 
 export type PipView = {
   id: number, title: string, host: string, manual: boolean,
@@ -54,7 +55,7 @@ type Env = {
   reducedMotion?: () => boolean,
 };
 
-// Its look: Arc's (a black video with a 20% white hairline, rounded; its buttons on glass), its buttons shown where the
+// Its look: a black video with a 20% white hairline, rounded, its buttons on glass, shown where the
 // app says the pointer is (`m-hover`: never WebKit's :hover, which sticks in a panel that's never key), with macOS's own glass
 // where the web view has the system's materials (`-apple-visual-effect`, Margin.app turns its system appearance on for
 // this page), a plain dark fill where not.
@@ -74,7 +75,15 @@ m-pip [m-pip-poster]{position:absolute;inset:0;display:none;flex-direction:colum
 m-pip[m-unavailable] [m-pip-poster],m-pip[m-waiting] [m-pip-poster]{display:flex}
 m-pip [m-pip-poster] b{font-weight:600;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 m-pip [m-pip-poster] span{opacity:.7}
-m-pip [m-pip-controls]{position:absolute;inset:0;opacity:0;transition:opacity .16s ease;background:linear-gradient(rgba(0,0,0,.35),transparent 30%,transparent 66%,rgba(0,0,0,.45))}
+/* (It can't be shown, its buttons stay: the words right above the ones in the middle, the name given up to them, it's on
+   the way back beside the close. The least one: below, in small.) */
+m-pip[m-unavailable] [m-pip-poster]{justify-content:flex-end;padding-bottom:0}
+m-pip[m-unavailable] [m-pip-poster]::after{content:"";flex:none;height:calc(50% + 28px)}
+m-pip[m-unavailable][m-size="large"] [m-pip-poster]::after{height:calc(50% + 36px)}
+m-pip[m-unavailable]:is([m-hover],[m-paused],[m-dragging]) [m-pip-poster] b{display:none}
+m-pip[m-unavailable][m-size="tiny"] [m-pip-poster]{padding:4px;font-size:10.5px}
+m-pip[m-unavailable][m-size="tiny"] [m-pip-poster]::after{height:4px}
+m-pip [m-pip-controls]{position:absolute;inset:0;opacity:0;transition:opacity .16s ease;background:linear-gradient(rgba(0,0,0,.35),transparent 30%,transparent 64%,rgba(0,0,0,.5) 88%,rgba(0,0,0,.55))}
 m-pip:is([m-hover],[m-paused],[m-dragging]) [m-pip-controls]{opacity:1}
 m-pip[m-dragging] [m-pip-controls] button{pointer-events:none}
 m-pip button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;color:#fff;border-radius:999px;cursor:default;transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .12s}
@@ -106,6 +115,8 @@ m-pip [m-pip-scrub]{flex:1 1 auto;height:16px;display:flex;align-items:center;cu
 m-pip [m-pip-scrub] i{display:block;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
 m-pip [m-pip-scrub] i b{display:block;height:100%;width:var(--m-pip-progress,0%);background:#fff;border-radius:2px}
 m-pip [m-pip-mute]{width:26px;height:26px;flex:none}
+/* (No glass on these two, so a plain ground, or a white film swallows them.) */
+m-pip [m-pip-skip]{background:rgba(28,28,30,.5)}
 m-pip[m-size="large"] [m-pip-middle] [m-pip-play]{width:60px;height:60px}
 m-pip[m-size="large"] [m-pip-middle] [m-pip-play] svg{width:28px;height:28px}
 m-pip[m-size="large"] [m-pip-middle] button{width:44px;height:44px}
@@ -122,6 +133,20 @@ m-pip[m-tucked="right"] [m-pip-tab] svg{transform:scaleX(-1)}
 @keyframes m-pip-out{from{opacity:1;scale:1}to{opacity:0;scale:.92}}
 @media (prefers-reduced-motion:reduce){m-pip{animation-name:m-pip-fade}m-pip[m-closing]{animation:none;opacity:0}m-pip button{transition:none}}
 @keyframes m-pip-fade{from{opacity:0}to{opacity:1}}
+/* In the theme's look (ui/own-tokens.ts): its corners and edge, its buttons, its accent on the scrubber (the dark
+   one: it lies on the video). The film stays as it is. */
+m-pip[m-own]{border-radius:min(var(--own-r),24px);font-family:var(--own-font,system-ui),system-ui,sans-serif}
+m-pip[m-own]::after{border:var(--own-edge);box-shadow:none}
+m-pip[m-own] :is([m-pip-glass],[m-pip-skip],[m-pip-mute],[m-pip-rate]){-apple-visual-effect:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--own-button);color:var(--own-on-button);border:var(--own-button-edge);border-radius:var(--own-button-r)}
+m-pip[m-own] [m-pip-play][m-pip-play]{background:var(--own-main);color:var(--own-on-main)}
+m-pip[m-own] [m-pip-scrub]{color-scheme:dark}
+m-pip[m-own] [m-pip-scrub] i{border-radius:min(var(--own-button-r),4px)}
+m-pip[m-own] [m-pip-scrub] i b{border-radius:0;background:var(--own-key)}
+m-pip[m-own] [m-pip-tab]{background:var(--own-paper);color:var(--own-ink)}
+m-pip[m-own=raised]::after{border:0;box-shadow:inset 1px 1px var(--own-hi),inset -1px -1px #000,inset -2px -2px var(--own-lo)}
+m-pip[m-own=raised] :is([m-pip-glass],[m-pip-skip],[m-pip-mute],[m-pip-rate]){box-shadow:inset 1px 1px var(--own-hi),inset -1px -1px #000,inset -2px -2px var(--own-lo)}
+m-pip[m-own=raised] button[m-hover]{transform:none}
+m-pip[m-own=raised] button:active{transform:none;box-shadow:inset 1px 1px #000,inset -1px -1px var(--own-hi),inset 2px 2px var(--own-lo)}
 `;
 
 // SF-like glyphs, drawn here (no icon font): play, pause, 10 s back and on, close, back to the tab, speaker, chevron.
@@ -183,6 +208,18 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
     (doc.head ?? doc.documentElement).appendChild(s);
   }
 
+  // The theme's look (null: its own, above), kept for each one opened.
+  let look: OwnLook | null = null;
+  let dressed: string[] = [];
+  function dress(e: HTMLElement) {
+    for (const name of dressed) e.style.removeProperty(name);
+    const vars = look ? ownVars(look) : {};
+    dressed = Object.keys(vars);
+    for (const name of dressed) e.style.setProperty(name, vars[name]);
+    e.style.colorScheme = look ? look.mode ?? 'light dark' : '';
+    if (look) e.setAttribute('m-own', look.light.hi ? 'raised' : ''); else e.removeAttribute('m-own');
+  }
+
   function build() {
     style();
     const e = doc.createElement('m-pip');
@@ -196,6 +233,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
         <div m-pip-middle><button m-pip-skip="-10" title="Back 10 seconds">${svg('back10')}</button><button m-pip-play m-pip-glass title="Play">${svg('play')}</button><button m-pip-skip="10" title="Forward 10 seconds">${svg('fwd10')}</button></div>
         <div m-pip-bottom><span m-pip-time>0:00</span><div m-pip-scrub title="Seek"><i><b></b></i></div><button m-pip-rate title="Playback Speed">1×</button><button m-pip-mute title="Mute">${svg('sound')}</button></div>
       </div>`;
+    dress(e);
     canvas = e.querySelector('canvas');
     ctx = canvas?.getContext('2d', { alpha: false }) ?? null;
     listen(e);
@@ -556,7 +594,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
     const poster = e.querySelector('[m-pip-poster]');
     if (poster) {
       (poster.querySelector('b') as HTMLElement).textContent = next.title || next.host || '';
-      (poster.querySelector('span') as HTMLElement).textContent = next.unavailable ? 'This video can\'t be shown here' : next.host || '';
+      (poster.querySelector('span') as HTMLElement).textContent = next.unavailable ? 'This video can’t be shown here' : next.host || '';
     }
     const play = e.querySelector('[m-pip-play]');
     if (play) {
@@ -596,6 +634,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
   /** Gone: faded out, then the panel taken away (`ask`: the person's close, told to the core). */
   function close(ask: boolean) {
     if (ask) perform('pip.close');
+    hover.at();
     stopMotion();
     view = null;
     drag = null; scrubbing = null; pinchStart = null; wheel = null;
@@ -684,6 +723,8 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
   return {
     show,
     frame,
+    /** What it's drawn in: the theme's look, or null for its own. */
+    look(to: OwnLook | null) { look = to; if (el) dress(el); },
     drag: dragAt,
     pinch,
     wheelPhase,

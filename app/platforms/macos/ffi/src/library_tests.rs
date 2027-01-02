@@ -1,6 +1,6 @@
 // The library object through the FFI (data.rs `margin_library_*`, step 4 part 7) with the Mac's sorter: every kind of
-// the shared vectors through library.js's entry with libicucore's collation (the Mac's vectors pin the system one,
-// Tirth's answer after commit 1), the FFI entry the Swift tests' shadow calls, and the object with Swift's callbacks,
+// the shared vectors through library.js's entry with libicucore's collation (the Mac's vectors pin the system one), the
+// FFI entry the Swift tests' shadow calls, and the object with Swift's callbacks,
 // each of which calls back in (the library's reads, the rules' entry, and the session reading the library in place
 // while the library's perform is under way: session.rs `LibraryRef`).
 
@@ -48,7 +48,7 @@ fn every_vector_through_the_entry_with_the_macs_sorter() {
 #[test]
 fn the_ffi_entry_is_library_js() {
     assert_eq!(rules(std::ptr::null(), "nope", &json!([])), json!({ "error": "no function nope" }));
-    assert_eq!(rules(std::ptr::null(), "actions", &json!([]))["value"].as_array().map(Vec::len), Some(59));
+    assert_eq!(rules(std::ptr::null(), "actions", &json!([]))["value"].as_array().map(Vec::len), Some(65));
     // Ties by the person's sorter (en-US here): `a` < `A` < `b`, `_` before `-`.
     let values =
         json!({ "spaces": { "b": { "name": "B" }, "A": { "name": "A" }, "a": { "name": "a" }, "x_1": {}, "x-1": {} } });
@@ -71,7 +71,7 @@ fn the_ffi_entry_is_library_js() {
 
 #[test]
 fn the_ffi_entry_parses_addresses() {
-    // Tirth's answer 11: a link rule routes and `https://a.com` is `https://a.com/` (JavaScriptCore's rules, with no
+    // answer 11: a link rule routes and `https://a.com` is `https://a.com/` (JavaScriptCore's rules, with no
     // URL, did neither: gone at the switch).
     let values = json!({
         "spaces": { "a": { "name": "A", "order": 0 } },
@@ -215,14 +215,14 @@ fn the_library_object_through_the_ffi_called_back_into() {
     let tail = r#""settings":{"theme":"pixel"},"favicons":{}"#;
     let mut n = 0;
     // SAFETY: the live session; the tail's bytes.
-    let drawn = read(unsafe { crate::margin_session_state(session, tail.as_ptr(), tail.len(), &mut n) }, n);
+    let drawn = read(unsafe { crate::margin_session_state(session, 0, tail.as_ptr(), tail.len(), &mut n) }, n);
     assert_eq!(
         drawn["openTabs"]["keptTabs"], snap["openTabs"]["keptTabs"],
         "nothing open in the session: the snapshot's"
     );
     assert_eq!((drawn["settings"].clone(), drawn["favicons"].clone()), (json!({ "theme": "pixel" }), json!({})));
     // SAFETY: as above, no tail.
-    let mut plain = read(unsafe { crate::margin_session_state(session, std::ptr::null(), 0, &mut n) }, n);
+    let mut plain = read(unsafe { crate::margin_session_state(session, 0, std::ptr::null(), 0, &mut n) }, n);
     // (What the library's actions would pick, said after the snapshot: margin-core library/picks.rs.)
     let picks = plain.as_object_mut().and_then(|o| o.remove("picks"));
     assert_eq!(picks.as_ref().map(|p| p["afterClose"].is_object()), Some(true), "the picks: {picks:?}");
@@ -235,7 +235,7 @@ fn the_library_object_through_the_ffi_called_back_into() {
     assert_eq!(commands.as_ref().map(|c| c["list"].is_array()), Some(true), "the commands: {commands:?}");
     assert_eq!(plain, snap, "no tail: the snapshot itself, the picks and the commands");
     // SAFETY: a null session.
-    assert!(unsafe { crate::margin_session_state(std::ptr::null(), std::ptr::null(), 0, &mut n) }.is_null());
+    assert!(unsafe { crate::margin_session_state(std::ptr::null(), 0, std::ptr::null(), 0, &mut n) }.is_null());
     let theme = |l: *const MarginLibrary, w: i64| {
         let mut buf = [0u8; 64];
         // SAFETY: l null or live; the buffer's 64 bytes.
@@ -251,6 +251,17 @@ fn the_library_object_through_the_ffi_called_back_into() {
         (theme(l, 1), theme(l, 9), theme(std::ptr::null(), 1)),
         (Some("pixel".into()), Some("pixel".into()), None)
     );
+    // The theme a theme is drawn with: a made one's built-in, else itself.
+    let base = |l: *const MarginLibrary, id: &str| {
+        let mut buf = [0u8; 64];
+        // SAFETY: l null or live; the id's bytes; the buffer's 64.
+        let len = unsafe { margin_library_theme_base(l, id.as_ptr(), id.len(), buf.as_mut_ptr(), buf.len()) };
+        (len >= 0).then(|| String::from_utf8_lossy(&buf[..len as usize]).into_owned())
+    };
+    let made = json!({ "collection": "madeThemes", "id": "made-rain", "value": { "name": "Rain", "base": "luna" } });
+    lib_call(l, json!({ "type": "apply", "entries": [made], "at": 1.0 }));
+    assert_eq!((base(l, "made-rain"), base(l, "pixel")), (Some("luna".into()), Some("pixel".into())));
+    assert_eq!(base(std::ptr::null(), "pixel"), None);
     let mut short = [0u8; 2];
     // SAFETY: l live; a 2-byte buffer: too small, the length said, nothing written.
     assert_eq!(unsafe { margin_library_space_theme(l, 1, short.as_mut_ptr(), short.len()) }, 5);
@@ -275,7 +286,7 @@ fn the_library_object_through_the_ffi_called_back_into() {
     assert_eq!(appearance(l, 1), 2, "a dark alone (no colour picked yet): dark");
     set(json!(null));
     assert_eq!(appearance(l, 1), 0, "none again");
-    assert_eq!(lib_call(l, json!({ "type": "actions" }))["actions"].as_array().map(Vec::len), Some(59));
+    assert_eq!(lib_call(l, json!({ "type": "actions" }))["actions"].as_array().map(Vec::len), Some(65));
     let refused = lib_call(l, json!({ "type": "perform", "action": "renameSpace", "payload": { "spaceId": "none" } }));
     assert_eq!((refused["ok"].clone(), refused["error"].clone()), (json!(false), json!("no such space")));
     // The stored rev and the values (Library.swift's reads: all, or one collection's).
@@ -338,6 +349,29 @@ fn without_callbacks_library_swifts_defaults() {
         .and_then(|s| s.set.item("spaces", id).map(|i| i.updated_at))
         .expect("stored");
     assert!(at > 1.7e12, "stored at the wall clock's ms: {at}");
+    // SAFETY: from margin_library_new, freed once.
+    unsafe { margin_library_free(l) };
+}
+
+#[test]
+fn the_themes_margin_has_said_through_the_ffi() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let root = dir.path().to_string_lossy().to_string();
+    // SAFETY: the root's bytes; no ctx needed.
+    let l =
+        unsafe { margin_library_new(root.as_ptr(), root.len(), false, std::ptr::null_mut(), None, None, None, None) };
+    let ask =
+        |action: &str, payload: Value| lib_call(l, json!({ "type": "perform", "action": action, "payload": payload }));
+    let made = ask("createSpace", json!({ "name": "A", "color": "#ff8800", "theme": "gone" }));
+    let id = made["result"]["spaceId"].clone();
+    ask("renameSpace", json!({ "spaceId": id, "background": { "colors": ["#ff8800"] } }));
+    assert_eq!(lib_call(l, json!({ "type": "themes", "ids": ["mine", 5] })), json!({ "log": [] }));
+    let named = ask("renameSpace", json!({ "spaceId": id, "name": "B", "theme": null }));
+    assert_eq!(named["ok"], json!(true));
+    let mut store = margin_core::data::store::DataStore::new(dir.path()).flat();
+    let set = store.load(&margin_core::data::library::key()).expect("stored");
+    let space = set.set.item("spaces", id.as_str().expect("an id")).and_then(|i| i.value.as_ref());
+    assert_eq!(space.expect("kept")["background"]["colors"], json!(["#ff8800"]), "a theme that isn't there: no change");
     // SAFETY: from margin_library_new, freed once.
     unsafe { margin_library_free(l) };
 }

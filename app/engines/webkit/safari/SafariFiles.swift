@@ -25,9 +25,6 @@ import SQLite3
 nonisolated enum SafariFiles {
     enum Access: Equatable, Sendable { case granted, denied, noSafari }
 
-    // System Settings at Full Disk Access (its public URL): the set-up window's step opens it.
-    static let fullDiskAccessURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
-
     // Can Margin.app read `file` in Safari's folder: a read attempt, nothing more.
     static func access(_ folder: URL, file: String) -> Access {
         let path = folder.appendingPathComponent(file).path

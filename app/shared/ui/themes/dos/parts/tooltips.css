@@ -1,0 +1,7 @@
+/* A tip: one yellow row, the name and its key (a text screen had none; ours). */
+.arcadia:where(.dos) m-tool-hint {
+  position: fixed; z-index: 2147483632; pointer-events: none; display: block; width: max-content; max-width: min(405px, 100vw - 10px); min-height: 20px; padding: 0 9px; border-radius: 0;
+  background: #ffff55; box-shadow: 9px 10px 0 var(--shade); color: #000000; font: 400 16px/20px var(--k-font); text-align: left; overflow-wrap: anywhere;
+}
+.arcadia:where(.dos) m-tool-hint[m-kind="row"] { background: #ffff55; color: #000000; }
+.arcadia:where(.dos) m-tool-hint kbd { margin-left: 18px; padding: 0; background: none; color: inherit; font: inherit; white-space: nowrap; }

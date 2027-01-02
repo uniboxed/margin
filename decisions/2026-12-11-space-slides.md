@@ -1,6 +1,6 @@
 # Slides at a close, a white menu bar at a first open, and a slide while switching spaces fast (`fix/space-slides`, 2026-12-11)
 
-Tirth (2026-12-11): opening any app showed the menu bar as it opened; switching spaces fast slid Margin's window away
+Seen 2026-12-11: opening any app showed the menu bar as it opened; switching spaces fast slid Margin's window away
 and back; closing Music slid the display to the Desktop.
 
 **What the log and the screen showed:**

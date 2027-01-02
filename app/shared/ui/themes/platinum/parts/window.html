@@ -1,0 +1,69 @@
+<div class="arcadia" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-class:framed="{{window.frameWhenHidden}}" m-class:loading="{{tab.loading}}" m-class:newtab="{{launcher}}" m-class:library-open="{{library.open}}" m-class:library-wide="{{library.wide}}" m-class:creating="{{newSpace}}" m-style:--space-color="{{space.color}}" m-style:--lib-cards="{{library.count}}">
+
+  <!-- (`look: …` comments: where a look on this window, ui/themes/looks/, puts its own parts; `icon: …`: the icon after it,
+       which a look has one of its own for. Nothing of Arcadia's.)
+       Rows carry their ids as data-* (for the tests that drive the sidebar).
+       The page card: the browser's page goes in its box (Margin's <m-page>).
+       Its huge spread shadow is the frame around it, in the space's tint,
+       so the card itself stays clear. -->
+  <m-page class="page" m-resize-box="inset"></m-page>
+
+  <!-- The page card while an item opens (Margin.app says so on the root:
+       m-page-state="loading"): opaque, exactly over the page's place, with
+       the "page-loader" part in it. Empty, and drawing nothing, otherwise. -->
+  <m-page-loader class="page-loader" m-resize-box="inset"></m-page-loader>
+
+  <!-- The launcher (Margin's new-tab page, Margin.app's page area with nothing in it, its Settings tab), in the page
+       card: before the sidebar, so the sidebar out over the page lies over it as over any page. -->
+  <m-launcher class="launcher-slot" m-resize-box="inset"></m-launcher>
+
+  <!-- The hover zone at the sidebar's edge that brings a hidden sidebar out (m-peek: written for the left; Margin turns
+       it round with the sidebar on the right, the zone placed there in theme.css). -->
+  <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
+
+  <!-- look: ground -->
+  <!-- part: sidebar -->
+
+  <!-- part: library -->
+
+  <!-- The page's window's frame, above the sidebar: flat and gray behind another app, so it's told (the one thing that differs
+       from Arcadia's window). -->
+  <div class="card-edge" m-resize-box="inset" aria-hidden="true" m-attr:data-front="{{window.focused}}">
+    <!-- part: progress -->
+  </div>
+
+  <!-- part: palette -->
+
+  <m-menu class="menu-slot"></m-menu>
+  <m-folder-card></m-folder-card>
+  <m-notice class="notice-slot"></m-notice>
+  <m-prompt class="prompt-slot"></m-prompt>
+
+  <!-- part: menu -->
+
+  <!-- part: folder-card -->
+
+  <!-- part: space-editor -->
+
+  <!-- part: notice -->
+
+  <!-- part: prompt -->
+
+  <!-- part: loader -->
+
+  <!-- part: launcher -->
+
+  <!-- part: settings-form -->
+
+  <m-preview class="preview-slot"></m-preview>
+  <m-toast class="toast-slot"></m-toast>
+
+  <!-- part: toast -->
+
+  <!-- part: preview -->
+
+  <!-- look: own -->
+  <!-- look: marks -->
+  <!-- part: picker -->
+  <!-- part: quick-bar -->
+</div>

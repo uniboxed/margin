@@ -1,11 +1,12 @@
 # A release, from a version tag (v0.2.0: numbers only, as browsers take a version; matching extension/manifest.json and the Rust workspace's version):
 # everything built, checksums, and a draft GitHub Release with notes from the Conventional Commits since the
-# previous tag (scripts/release-notes.mjs). Nothing is published until someone presses Publish on the draft.
+# previous tag, or the ones written for it (docs/releases/<version>.md; scripts/release-notes.mjs). Nothing is published until someone presses Publish on the draft.
 #
-#   Margin-<version>-macOS.zip           Margin.app (Safari's extension inside, and the connector for Chrome and Edge)
-#   Margin-<version>-windows-x64.zip     margin.exe and margin-connector.exe (Windows, compile-checked so far)
-#   Margin-<version>-windows-arm64.zip   the same for Windows on Arm
-#   margin-<version>-safari-extension.zip, margin-<version>-chromium-extension.zip
+#   Margin.dmg                           what people download: Margin.app in a window of Margin's own, beside the Applications folder
+#                                        (scripts/disk-image.sh). No version in its name, so one link is always the newest's
+#   Margin-<version>-macOS.zip           the same Margin.app (Safari's extension inside, and the connector for the other browsers), for Margin's own updates
+#   Margin-<version>-macOS.zip.sig       its signature, for Margin's own updates (scripts/updates.mts; a release without it is never offered)
+#   margin-<version>-safari-extension.zip, margin-<version>-chromium-extension.zip, margin-<version>-firefox-extension.xpi (not signed by Mozilla)
 #                                        the extension builds, for loading by hand while developing
 #
 # Margin.app is signed with a Developer ID and notarized when these secrets are set (Settings → Secrets and
@@ -16,13 +17,27 @@
 #   APPLE_TEAM_ID                the team's ID
 #   NOTARY_KEY_ID, NOTARY_ISSUER_ID, NOTARY_KEY_P8 (base64)
 #                                an App Store Connect API key for notarytool
-# workflow_dispatch builds everything without making a release (to try the build).
+# A tag needs them, and one more, in the environment `updates` (open to main and version tags only, so only the job that
+# drafts the release names it: a build from another branch would be refused before its first step):
+#   MARGIN_UPDATE_KEY            the key the updates are signed with
+# And two there for the Chrome Web Store (docs/UPDATES.md "The Chrome Web Store"). Without them the store gets nothing and the release is as ever:
+#   CHROME_STORE_KEY             the store's service account, its JSON key
+#   CHROME_STORE_PUBLISHER       the publisher's id (a variable, not a secret)
+# Margin for Windows isn't released yet: CI builds and tests it (ci.yml), and no release has it.
+# workflow_dispatch builds everything without making a release (to try the build). A nightly (nightly.yml) calls this for its
+# Margin.app only, with a version of its own.
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: A nightly's version (0.2.0.14)
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -40,6 +55,8 @@ jobs:
       - uses: actions/checkout@v7
       - id: v
         name: The tag matches the code's version
+        env:
+          NIGHTLY: ${{ inputs.version }}
         run: |
           manifest=$(node -p "require('./extension/manifest.json').version")
           cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -47,10 +64,11 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             [ "${GITHUB_REF_NAME#v}" = "$manifest" ] || { echo "::error::tag $GITHUB_REF_NAME, but the code's version is $manifest"; exit 1; }
           fi
-          echo "version=$manifest" >> "$GITHUB_OUTPUT"
+          echo "version=${NIGHTLY:-$manifest}" >> "$GITHUB_OUTPUT"
 
   extension:
     name: Extension builds
+    if: inputs.version == ''
     needs: version
     runs-on: ubuntu-latest
     steps:
@@ -67,48 +85,18 @@ jobs:
           mkdir -p out
           (cd dist/webkit && zip -qr "../../out/margin-$v-safari-extension.zip" .)
           (cd dist/chromium && zip -qr "../../out/margin-$v-chromium-extension.zip" .)
+          (cd dist/gecko && zip -qr "../../out/margin-$v-firefox-extension.xpi" .)
       - uses: actions/upload-artifact@v7
         with:
           name: extension
           path: out/
 
-  windows:
-    name: Windows (${{ matrix.arch }})
-    needs: version
-    runs-on: windows-latest
-    strategy:
-      matrix:
-        include:
-          - arch: x64
-            target: x86_64-pc-windows-msvc
-          - arch: arm64
-            target: aarch64-pc-windows-msvc
-    steps:
-      - uses: actions/checkout@v7
-      - name: Rust (stable, by the runner's own rustup)
-        run: rustup toolchain install stable --profile minimal --no-self-update --target ${{ matrix.target }} && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: ${{ matrix.target }}
-      - run: cargo build --release --locked -p margin-windows -p margin-connector --target ${{ matrix.target }}
-        env:
-          MARGIN_APP_VERSION: ${{ needs.version.outputs.version }}
-      - name: Zip
-        shell: pwsh
-        run: |
-          $v = "${{ needs.version.outputs.version }}"
-          New-Item -ItemType Directory -Force out | Out-Null
-          $dir = "target/${{ matrix.target }}/release"
-          Compress-Archive -Path "$dir/margin.exe", "$dir/margin-connector.exe" -DestinationPath "out/Margin-$v-windows-${{ matrix.arch }}.zip"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: windows-${{ matrix.arch }}
-          path: out/
-
   macos:
     name: Margin.app (macOS)
     needs: version
-    runs-on: macos-latest
+    # GitHub's Mac with Xcode 27: Margin.app asks macOS 27.3 for its permission in words only that SDK has. What's built
+    # opens on macOS 27.0 and later (scripts/mac-target.sh; checked below).
+    runs-on: xcode-27
     env:
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
     steps:
@@ -121,7 +109,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Rust (stable, by the runner's own rustup)
-        run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-apple-darwin,x86_64-apple-darwin && rustup default stable
+        run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-apple-darwin && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: The Developer ID certificate, in a keychain of this run's own
         if: env.HAS_SIGNING == 'true'
@@ -143,30 +131,46 @@ jobs:
         env:
           MARGIN_TEAM: ${{ secrets.APPLE_TEAM_ID }}
           MARGIN_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          MARGIN_VERSION: ${{ inputs.version }}
         run: |
           # A failed build fails here (tee alone would answer for it), not as a missing app later.
           set -o pipefail
           if [ "$HAS_SIGNING" = true ]; then sh scripts/safari.sh --no-install | tee build.log
           else MARGIN_SIGN_IDENTITY= sh scripts/safari.sh --unsigned --no-install | tee build.log; fi
           echo "APP=$(tail -1 build.log)" >> "$GITHUB_ENV"
-      - name: For every Mac it says it supports (Apple silicon and Intel, macOS 14 or later)
+      - name: For the Macs it says it's for (Apple silicon alone, macOS 27.0 or later)
         run: |
+          . scripts/mac-target.sh
+          { [ "$MAC_ARCH" = arm64 ] && [ "$MIN_MACOS" = 27.0 ]; } || { echo "::error::scripts/mac-target.sh says $MAC_ARCH and macOS $MIN_MACOS: change the words people read, then this line"; exit 1; }
           for bin in "$APP/Contents/MacOS/Margin" "$APP/Contents/PlugIns/Margin Extension.appex/Contents/MacOS/Margin Extension" "$APP/Contents/Helpers/margin-connector" "$APP/Contents/Helpers/margin-helper"; do
             archs=$(lipo -archs "$bin")
-            case " $archs " in *" arm64 "*) ;; *) echo "::error::$bin has no Apple silicon code ($archs)"; exit 1 ;; esac
-            case " $archs " in *" x86_64 "*) ;; *) echo "::error::$bin has no Intel code ($archs)"; exit 1 ;; esac
+            [ "$archs" = "$MAC_ARCH" ] || { echo "::error::$bin is for $archs, not $MAC_ARCH alone"; exit 1; }
             minos=$(otool -l "$bin" | awk '/LC_BUILD_VERSION/{f=1} f&&/minos/{print $2; exit}')
-            [ "$minos" = "14.0" ] || { echo "::error::$bin needs macOS $minos, not 14.0"; exit 1; }
+            [ "$minos" = "$MIN_MACOS" ] || { echo "::error::$bin needs macOS $minos, not $MIN_MACOS"; exit 1; }
+            echo "$archs, macOS $minos: ${bin#"$APP/Contents/"}"
           done
-          [ "$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")" = "14.0" ] || { echo "::error::Margin.app's Info.plist asks for a newer macOS than 14.0"; exit 1; }
+          # (Any other program in it, whoever built it: none for another kind of Mac.)
+          others=$(find "$APP" -type f -print0 | xargs -0 file | grep "Mach-O" | grep -E "x86_64|i386" || true)
+          [ -z "$others" ] || { echo "::error::not for $MAC_ARCH alone: $others"; exit 1; }
+          for plist in "$APP/Contents/Info.plist" "$APP/Contents/PlugIns/Margin Extension.appex/Contents/Info.plist"; do
+            asks=$(plutil -extract LSMinimumSystemVersion raw "$plist")
+            [ "$asks" = "$MIN_MACOS" ] || { echo "::error::$plist asks for macOS $asks, not $MIN_MACOS"; exit 1; }
+            echo "macOS $asks: ${plist#"$APP/Contents/"}"
+          done
       - name: Zip
         run: |
           mkdir -p out
           ditto -c -k --keepParent "$APP" "out/Margin-${{ needs.version.outputs.version }}-macOS.zip"
-      - name: Ready for notarizing (no debugging entitlement, a Developer ID signature with a secure timestamp)
+      - name: Ready for notarizing (its entitlements but no debugging one, a Developer ID signature with a secure timestamp)
         if: env.HAS_SIGNING == 'true'
         run: |
-          for bin in "$APP" "$APP/Contents/PlugIns/Margin Extension.appex" "$APP/Contents/Helpers/margin-connector" "$APP/Contents/Helpers/margin-helper"; do
+          # (Notarization doesn't miss them: 0.1.0 went out without any, and Safari never listed its extension.)
+          has() { [ "$(codesign -d --entitlements - --xml "$1" 2>/dev/null | plutil -extract "$(echo "$2" | sed 's/[.]/\\./g')" raw - 2>/dev/null)" = true ] || { echo "::error::$1 is signed without $2"; exit 1; }; }
+          has "$APP/Contents/PlugIns/Margin Extension.appex" com.apple.security.app-sandbox
+          has "$APP" com.apple.security.personal-information.calendars
+          sparkle="$APP/Contents/Frameworks/Sparkle.framework"
+          for bin in "$APP" "$APP/Contents/PlugIns/Margin Extension.appex" "$APP/Contents/Helpers/margin-connector" "$APP/Contents/Helpers/margin-helper" \
+            "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
             if codesign -d --entitlements - "$bin" 2>/dev/null | grep -q get-task-allow; then echo "::error::$bin has get-task-allow"; exit 1; fi
             codesign -dvv "$bin" 2>&1 | grep -q "^Authority=Developer ID Application" || { echo "::error::$bin isn't signed with the Developer ID"; exit 1; }
             codesign -dvv "$bin" 2>&1 | grep -q "^Timestamp=" || { echo "::error::$bin has no secure timestamp"; exit 1; }
@@ -180,18 +184,49 @@ jobs:
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
         run: |
           zip="out/Margin-${{ needs.version.outputs.version }}-macOS.zip"
-          echo "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
-          out=$(xcrun notarytool submit "$zip" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --output-format json)
-          echo "$out"
-          id=$(echo "$out" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
-          if ! echo "$out" | grep -q '"status" *: *"Accepted"'; then
-            xcrun notarytool log "$id" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
-            rm "$RUNNER_TEMP/notary.p8"
-            echo "::error::notarization: not accepted (Apple's log above)"; exit 1
-          fi
-          rm "$RUNNER_TEMP/notary.p8"
+          sh scripts/notarize.sh "$zip"
           xcrun stapler staple "$APP"
           rm "$zip" && ditto -c -k --keepParent "$APP" "$zip"
+      # (A nightly is only ever an update: nobody downloads it by hand.)
+      - name: The disk image people download
+        if: inputs.version == ''
+        env:
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+        run: |
+          [ "$HAS_SIGNING" = true ] || IDENTITY=
+          sh scripts/disk-image.sh "$APP" out/Margin.dmg "$IDENTITY"
+          if [ "$HAS_SIGNING" = true ]; then
+            sh scripts/notarize.sh out/Margin.dmg
+            xcrun stapler staple out/Margin.dmg
+            # As macOS asks on a person's Mac, for the image and for the app in it.
+            spctl --assess --type open --context context:primary-signature -vv out/Margin.dmg
+            spctl --assess --type execute -vv "$APP"
+          fi
+      - name: It can update itself
+        if: env.HAS_SIGNING == 'true'
+        run: node scripts/updates.mts app "$APP"
+      # As on a person's Mac, with what's signed for them: only a build that's given out is signed this way, so nobody
+      # working on Margin would notice.
+      - name: It starts, and macOS lists its extension for Safari
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          extension="$APP/Contents/PlugIns/Margin Extension.appex" listed=false
+          open -g "$APP"
+          for _ in $(seq 60); do
+            if pluginkit -mADv -i com.unibox.margin.Extension | grep -qF "$extension"; then listed=true; break; fi
+            sleep 1
+          done
+          if [ "$listed" = false ]; then
+            log show --last 3m --style compact --predicate 'process == "pkd" AND eventMessage CONTAINS "rejecting"' | tail -20
+            echo "::error::macOS doesn't list Margin's extension, so Safari never would"; exit 1
+          fi
+          sleep 10
+          pgrep -x Margin >/dev/null || { echo "::error::Margin.app doesn't stay open"; exit 1; }
+          echo "Listed, and Margin.app runs."
+          pkill -x Margin
       - uses: actions/upload-artifact@v7
         with:
           name: macos
@@ -200,8 +235,9 @@ jobs:
   release:
     name: Draft the release
     if: github.ref_type == 'tag'
-    needs: [version, extension, windows, macos]
+    needs: [version, extension, macos]
     runs-on: ubuntu-latest
+    environment: updates
     permissions:
       contents: write
     steps:
@@ -215,9 +251,13 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Signed for Margin's own updates
+        env:
+          MARGIN_UPDATE_KEY: ${{ secrets.MARGIN_UPDATE_KEY }}
+        run: node scripts/updates.mts sign "out/Margin-${{ needs.version.outputs.version }}-macOS.zip"
       - name: Checksums
         run: (cd out && sha256sum * > SHA256SUMS.txt)
-      - name: Notes from the commits since the last release
+      - name: Notes, as written for this release, else from the commits since the last one
         run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
       - name: Draft
         env:
@@ -225,3 +265,28 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" out/* --draft --verify-tag \
             --title "Margin ${{ needs.version.outputs.version }}" --notes-file notes.md
+
+  # Google looks at a version for days, so it gets it with the draft. It can't go live by that: store.yml does it, once it's
+  # approved and the release is public. (A job of its own: whatever the store says, the draft is there.)
+  store:
+    name: To the Chrome Web Store, for review
+    if: github.ref_type == 'tag'
+    needs: [version, extension, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: updates
+    concurrency:
+      group: chrome-store
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+          path: out
+      - env:
+          CHROME_STORE_KEY: ${{ secrets.CHROME_STORE_KEY }}
+          CHROME_STORE_PUBLISHER: ${{ vars.CHROME_STORE_PUBLISHER }}
+        run: node scripts/chrome-store.mts send "out/margin-${{ needs.version.outputs.version }}-chromium-extension.zip"

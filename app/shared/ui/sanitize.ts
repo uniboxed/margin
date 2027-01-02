@@ -112,9 +112,24 @@ export function isDataUrl(value: unknown, { fonts = false } = {}) {
 // form Margin stores icons in. Checked when the value arrives, not when the
 // theme loads, since the value isn't the theme's.
 // (Each icon checked once, not each time a row is built or drawn: its whole base64 read by a pattern, every row's at
-// each tab switch, 2026-12-08. The answers past 2 M characters of icons dropped: shared/per-text.ts.)
-const iconChecked = perText((value: string) => /^data:image\//.test(value) && /;base64,/.test(value) && isDataUrl(value), { kept: 2000, chars: 2_000_000 });
-export const checkIconUrl = (value: unknown): value is string => typeof value === 'string' && iconChecked(value);
+// each tab switch, 2026-12-08. Room for all the icons one drawing can have: the app keeps up to 4 MB of sites' (margin-core
+// session/app_settings.rs ICONS_BUDGET), and the installed apps' come with them. With less, `perText` drops every answer in the
+// middle of each drawing and all are checked again: 42 ms a tab switch instead of 9, 2026-12-28.)
+export const ICONS_CHECKED = { kept: 4000, chars: 6_000_000 };
+const iconChecked = perText((value: string) => /^data:image\//.test(value) && /;base64,/.test(value) && isDataUrl(value), ICONS_CHECKED);
+export const checkIconUrl = (value: unknown): value is string => typeof value === 'string' && iconChecked(value) && !(undrawable.size && undrawable.has(value));
+
+// An icon of the right form that couldn't be drawn all the same (a site's damaged file, a kind this engine can't read):
+// no icon from then on, so its row has its letter, as a site's with none, and not an empty box. Told by the page as its
+// image fails (ui/runtime.ts). Past this many, or one this long (a picture, not an icon), it's left as it is.
+const undrawable = new Set<string>();
+const UNDRAWABLE_KEPT = 300, ICON_CHARS = 64_000;
+/** True: not known before, so what shows it is to be drawn again. */
+export function iconFailed(value: unknown): boolean {
+  if (!checkIconUrl(value) || value.length > ICON_CHARS || undrawable.size >= UNDRAWABLE_KEPT) return false;
+  undrawable.add(value);
+  return true;
+}
 
 // The opening item's icon (`pageLoader.icon`: Margin.app's loader, the installed app's icon) binds where an icon
 // does, and only in the loader: an <img>'s `m-icon` (checked as a row's icon, checkIconUrl), or tested (`m-if`,
@@ -332,12 +347,14 @@ const HTML_ELEMENTS = new Set([
 ]);
 // Margin's own elements: control flow and slots.
 const MARGIN_ELEMENTS = new Set([
-  'm-for', 'm-if', 'm-else', 'm-page', 'm-window-controls', 'm-drag-region', 'm-palette', 'm-notice', 'm-menu', 'm-editor',
+  'm-for', 'm-if', 'm-else', 'm-page', 'm-window-controls', 'm-drag-region', 'm-palette', 'm-notice', 'm-menu', 'm-folder-card', 'm-editor',
   'm-launcher', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-preview-page',
   // Margin's own bar over a quick window (ui/quick-bar.ts: drawn in its own panel by Margin.app).
   'm-quick-bar',
   // Edit Theme Color in a theme's own picker (M2.9 step 5b): its slot, and Margin's controls Margin fills and works.
   PICKER_SLOT, PICKER_FIELD, PICKER_SLIDER, PICKER_DIAL,
+  // Where a part of one of Margin's own surfaces goes (ui/own-layout.ts), in an `own-` part only.
+  'm-piece',
 ]);
 // Dropped with everything inside them. (Raw-text elements never get this far.)
 const DROP = new Set([
@@ -389,6 +406,7 @@ const ELEMENT_ATTRS: Record<string, string[]> = {
   progress: ['value', 'max'],
   meter: ['value', 'min', 'max', 'low', 'high', 'optimum'],
   template: ['m-part'],
+  'm-piece': ['of'],
 };
 
 // Attributes a binding may set (`{{}}` in the value, or `m-attr:`).
@@ -399,32 +417,39 @@ const BINDABLE = (name: string, element: string) => /^aria-[a-z]+$/.test(name) |
 // (ui/behaviors/ implements them; they stay on the element, so a theme's CSS
 // can select them).
 const BEHAVIORS: Record<string, string[]> = {
-  'm-drag': ['tab', 'pin', 'folder', 'space', 'favorite'],
+  'm-drag': ['tab', 'split', 'pin', 'folder', 'space', 'favorite'],
   'm-drop': ['folder', 'space', 'tabs', 'pins', 'favorites'],
   'm-resize': ['sidebar'],
   'm-resize-box': ['width', 'inset'],
   'm-peek': ['left', 'right', 'top', 'bottom'],
   'm-rename': ['space', 'folder', 'tab', 'pin', 'favorite'],
   'm-scroll': ['tabs', 'palette', 'archive'],
+  // (The tab list's own scroller, drawn by the theme: Margin places its knob and marks it `m-scrolling`, ui/behaviors/scroll.ts.)
+  'm-scroller': ['tabs'],
   'm-swipe': ['spaces'],
   // (Margin says when the bar's items don't fit at their roomy size: `m-crowded`, ui/behaviors/fit.ts.)
   'm-fit': ['items'],
+  // (The time, on a <time> with nothing in it: Margin writes it there, ui/behaviors/clock.ts.)
+  'm-clock': ['time', 'date', 'weekday', 'weekday-short', 'day'],
   'm-ground': ['float', 'space'],
   // (Never empty: a double-click there doesn't open the palette, ui/empty.ts. Only ever less of a theme empty: no other value.)
   'm-empty': ['never'],
-  'm-input': ['palette', 'space-name', 'space-emoji', 'launcher', 'preview', 'library-search', 'new-space-name', 'new-space-emoji', ...['number', 'toggle', 'choice', 'list', 'shortcut', 'color'].map((k) => `setting-${k}`)],
+  'm-input': ['palette', 'space-name', 'space-emoji', 'launcher', 'preview', 'library-search', 'new-space-name', 'new-space-emoji', 'quick-space', 'folder-search', 'settings-search', ...['number', 'toggle', 'choice', 'list', 'shortcut', 'color'].map((k) => `setting-${k}`)],
 };
 // Which element each of Margin's inputs is: a Settings list is a <textarea>,
 // a choice a <select> (Margin draws its options), the rest <input>s (Margin
 // sets a number's and a toggle's type).
 const INPUT_ELEMENT = (value: string) => (value === 'setting-list' ? 'textarea' : value === 'setting-choice' ? 'select' : 'input');
 // Named parts a theme supplies (`<template m-part>`), which the runtime puts
-// in its slots: `menu` in <m-menu>, `space-editor` in <m-editor>, `palette`
+// in its slots: `menu` in <m-menu>, `folder-card` in <m-folder-card>, `space-editor` in <m-editor>, `palette`
 // in <m-palette>, `notice` in <m-notice>, `launcher` in <m-launcher>,
 // `prompt` in <m-prompt>, `settings` in <m-settings>, `page-loader` in
 // <m-page-loader> (the page card while an item opens: Margin.app's window), `background-picker` in <m-picker>
 // (Edit Theme Color: ui/picker/part.ts).
-const PARTS = new Set(['palette-row', 'notice', 'menu-item', 'window-controls', 'menu', 'space-editor', 'palette', 'launcher', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', PICKER_PART]);
+// How a built-in arranges one of Margin's own surfaces (ui/own-layout.ts): `own-<name>`, an `<m-piece of>` where each
+// part of it goes.
+export const OWN_PARTS = Object.freeze(['site-panel', 'picker', 'library-panels', 'theme-store'].map((name) => `own-${name}`));
+const PARTS = new Set([...OWN_PARTS, 'palette-row', 'notice', 'menu-item', 'window-controls', 'menu', 'space-editor', 'palette', 'launcher', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', 'folder-card', PICKER_PART]);
 
 // Margin's own words (PLAN.md §4: "a theme can still draw misleading text"):
 // the parts that show Margin's menus, notices, prompts and confirmations
@@ -434,13 +459,13 @@ const PARTS = new Set(['palette-row', 'notice', 'menu-item', 'window-controls', 
 // the theme wrote there is removed and reported, and so is a static value of
 // an attribute that shows or speaks text. Icons (svg shapes), images and
 // decoration stay. ui/render.ts applies the same rule again as it compiles.
-export const GUARDED_PARTS = Object.freeze(['menu', 'menu-item', 'notice', 'space-editor', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', PICKER_PART]);
+export const GUARDED_PARTS = Object.freeze([...OWN_PARTS, 'menu', 'menu-item', 'notice', 'space-editor', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', PICKER_PART]);
 // The elements a part is put in.
-const SLOT_ELEMENTS = new Set(['m-palette', 'm-notice', 'm-menu', 'm-editor', 'm-launcher', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-quick-bar', PICKER_SLOT]);
+const SLOT_ELEMENTS = new Set(['m-palette', 'm-notice', 'm-menu', 'm-folder-card', 'm-editor', 'm-launcher', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-quick-bar', 'm-window-controls', PICKER_SLOT]);
 export const GUARDED_SLOTS = Object.freeze(['m-menu', 'm-notice', 'm-editor', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-quick-bar', PICKER_SLOT]);
 // Attributes whose value is shown (a tooltip, a placeholder, an image's
 // stand-in) or spoken (a screen reader's label).
-export const TEXT_ATTRS = Object.freeze(['title', 'alt', 'placeholder', 'aria-label', 'aria-description', 'aria-roledescription',
+export const TEXT_ATTRS = Object.freeze(['title', 'data-help', 'alt', 'placeholder', 'aria-label', 'aria-description', 'aria-roledescription',
   'aria-valuetext', 'aria-placeholder', 'aria-braillelabel', 'aria-brailleroledescription']);
 const GUARDED_PART_SET: Set<string | undefined> = new Set(GUARDED_PARTS); // (asked of a template with no part too)
 const GUARDED_SLOT_SET = new Set(GUARDED_SLOTS);
@@ -580,6 +605,7 @@ function cleanNode(node: ParsedNode, ctx: Ctx): CleanNode | CleanNode[] | null {
     sub.forDepth = ctx.forDepth + 1;
     if (sub.forDepth > LIMITS.forDepth) { ctx.errors.push(`template: <m-for> nested deeper than ${LIMITS.forDepth}`); return null; }
   }
+  if (lname === 'm-piece' && !ctx.part?.startsWith('own-')) { report(ctx.removed, 'element', 'm-piece', 'only in an "own-" part', at); return null; }
   if (lname === 'm-else' && !ctx.inIf) { report(ctx.removed, 'element', 'm-else', 'outside <m-if>', at); return null; }
   sub.inIf = lname === 'm-if';
   // Where the preview card's window goes (docs/PEEK-SPLIT.md §2): the `preview` part's own element, one, outside any list, with
@@ -761,6 +787,7 @@ function marginAttr(element: string, ns: string, name: string, value: string, ct
     default:
       if (Object.hasOwn(BEHAVIORS, name)) {
         if (name === 'm-input' && element !== INPUT_ELEMENT(value)) { drop(name, `only on <${INPUT_ELEMENT(value)}>`); return null; }
+        if (name === 'm-clock' && element !== 'time') { drop(name, 'only on <time>'); return null; }
         return BEHAVIORS[name].includes(value) ? [name, value] : (drop(name, `unknown ${name} value`), null);
       }
       drop(name, 'not one of Margin\'s attributes');
@@ -1034,7 +1061,7 @@ const FUNCTIONS = new Set([
   'rect', 'xywh', 'format', 'local', 'tech', 'counter', 'counters', 'view', 'scroll', 'anchor', 'anchor-size',
   // selectors and at-rule preludes
   'is', 'not', 'has', 'where', 'nth-child', 'nth-last-child', 'nth-of-type', 'nth-last-of-type', 'host', 'host-context',
-  'slotted', 'part', 'lang', 'dir', 'state', 'selector', 'style', 'font-format', 'font-tech', 'supports', 'layer',
+  'slotted', 'part', 'picker', 'lang', 'dir', 'state', 'selector', 'style', 'font-format', 'font-tech', 'supports', 'layer',
 ]);
 // Properties that write text on the page: a theme's stylesheet writes none
 // (only `""`, an empty box to decorate), so the words in Margin's menus,
@@ -1072,7 +1099,7 @@ function writesText(prop: string, items: Cv[]): string | null {
 // theme.json says `systemMaterials`; everywhere else the browser drops the declaration, so a theme writes its plain
 // look first and this inside `@supports (-apple-visual-effect: …)`). One keyword from this list and nothing else:
 // no var(), no second value, so a material Margin doesn't know never reaches the window server.
-export const VISUAL_EFFECTS = Object.freeze(['none', '-apple-system-glass-material', '-apple-system-glass-material-subdued',
+export const VISUAL_EFFECTS = Object.freeze(['none', '-apple-system-glass-material', '-apple-system-glass-material-clear', '-apple-system-glass-material-subdued',
   '-apple-system-blur-material', '-apple-system-blur-material-thin', '-apple-system-blur-material-ultra-thin',
   '-apple-system-blur-material-thick', '-apple-system-blur-material-chrome', '-apple-system-vibrancy-label', '-apple-system-vibrancy-fill']);
 function visualEffect(items: Cv[]): string | null {

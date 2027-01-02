@@ -1,0 +1,29 @@
+/* Favorites: a toggle group. One box round them, four across; the one in front, and the one under the pointer, a fill set in from it. */
+.shadcn .favorites { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); box-sizing: border-box; height: calc(var(--fav-h) - var(--k-fav-end)); margin: 0 0 var(--k-fav-end); padding: 0; gap: 0; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--border), var(--xs); }
+.shadcn .favorites:has(.favorite-tile:nth-of-type(5)) { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.shadcn .margin-sidebar:has(.favorite-tile:nth-of-type(25)) .favorites { overflow-y: auto; scrollbar-width: none; }
+.shadcn .favorite-tile { position: relative; display: grid; place-items: center; box-sizing: border-box; height: var(--k-tile); padding: 3px; border-radius: 8px; color: var(--fg); text-decoration: none; cursor: default; }
+.shadcn .favorite-tile::before { content: ""; position: absolute; inset: 3px; border-radius: 6px; }
+.shadcn .favorite-tile:hover::before { background: var(--hover); }
+.shadcn .favorite-tile.active::before { --more: light-dark(transparent, rgb(255 255 255 / 8%)); background: linear-gradient(var(--more), var(--more)), var(--active); }
+@media (prefers-contrast: more) { .shadcn .favorite-tile.active::before { outline: 1.5px solid currentColor; outline-offset: -1.5px; } }
+.shadcn .favorite-tile:focus-visible { outline: none; }
+.shadcn .favorite-tile:focus-visible::before { outline: 2px solid var(--ring); }
+.shadcn .favorite-tile .avatar { position: relative; width: 16px; height: 16px; border-radius: 4px; }
+.shadcn .favorite-tile .avatar.app { width: 20px; height: 20px; border-radius: 0; }
+/* Open but not in front: a short line under it. */
+.shadcn .favorite-tile.open:not(.active)::after { content: ""; position: absolute; left: calc(50% - 4px); bottom: 5px; width: 8px; height: 2px; border-radius: 1px; background: var(--muted); opacity: .6; }
+.shadcn .favorite-tile .drift-dot { position: absolute; top: 6px; right: max(5px, calc(50% - 15px)); width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+.shadcn .favorite-tile.muted .avatar { opacity: .6; }
+.shadcn .favorites.m-drop-into { outline: 2px solid var(--ring); outline-offset: -1px; }
+.shadcn .favorites-drop { display: none; }
+.shadcn:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.shadcn .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: var(--k-tile); border: 1px dashed var(--muted); border-radius: 8px; background: var(--ground); }
+.shadcn .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--ring); background: var(--soft); }
+.arcadia.shadcn.creating .margin-sidebar .favorites { display: none; }
+/* Playing, or muted: its speaker in the corner, a press for it. */
+.shadcn .favorite-tile > .fav-sound { position: absolute; z-index: 1; top: 3px; left: calc(50% + 3px); display: grid; place-items: center; width: 18px; height: 16px; padding: 0; border-radius: 5px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); }
+.shadcn .favorite-tile > .fav-sound::after { content: ""; position: absolute; inset: -3px -3px -4px; }
+.shadcn .favorite-tile > .fav-sound:hover { background: var(--k-select); }
+.shadcn .favorite-tile > .fav-sound:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
+.shadcn .favorite-tile > .fav-sound svg.k-i { width: 11px; height: 11px; stroke-width: 2.4; }

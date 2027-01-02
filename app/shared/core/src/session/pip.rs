@@ -6,7 +6,7 @@
 //!
 //! - **Starts** when a web item playing a video (its copy's `media` push: a source `playing` and `video`) leaves the
 //!   screen in a Margin window (it was shown there, alone or in a split, and isn't now: another item picked, another
-//!   space, the split left), or stops being seen with it as the person leaves Margin (Arc's start on switching apps):
+//!   space, the split left), or stops being seen with it as the person leaves Margin:
 //!   that window's Space no longer the one shown, Margin hidden, or another app (not one Margin hosts) brought in
 //!   front (`presence`, the platform's facts: [`Presence`]); with Settings' "Picture in picture when you leave a
 //!   playing video" on (`autoPip`, on when unset); or at the person's word for the item shown (`pip.open`: the command
@@ -202,7 +202,7 @@ impl Core {
     }
 
     /// The items shown now, each with its Margin window: shown in one, or a pane of its layout.
-    fn shown_now(&self) -> BTreeMap<String, i64> {
+    pub(crate) fn shown_now(&self) -> BTreeMap<String, i64> {
         self.read(|s| {
             let mut out = BTreeMap::new();
             for (w, item) in &s.shown {

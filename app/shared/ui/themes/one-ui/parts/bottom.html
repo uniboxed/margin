@@ -1,0 +1,22 @@
+    <!-- The taskbar, as pills on the tablet's own ground: the Library (the button of all apps), the spaces and + under the list; the
+         favorites under the page; what plays; the time. -->
+    <footer class="bar" m-class:asking="{{ask}}">
+      <div class="u-tabs">
+        <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="archive-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+          <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
+        </button>
+        <nav class="spaces" aria-label="Spaces" m-fit="items">
+          <m-for each="spaces" as="s">
+            <button class="chip" data-space-id="{{s.id}}" data-motion-class="active" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true"><m-if test="s.iconless">{{s.abbr}}<m-else>{{s.emoji}}</m-else></m-if></span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+          </m-for>
+          <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
+        </nav>
+        <m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" d="M3 17L4 13C-1 5 4 2 10 2S18 5 18 9S15 16 9 16L7 15Z M7 8H13M7 11H11"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
+        <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+      </div>
+      <div class="u-dock">
+        <!-- part: favorites -->
+      </div>
+      <!-- part: player -->
+      <span class="u-clock docked-only" aria-hidden="true"><time m-clock="time"></time><time m-clock="date"></time></span>
+    </footer>

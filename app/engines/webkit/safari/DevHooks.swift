@@ -10,7 +10,7 @@
 // - Off unless `defaults write com.unibox.margin MarginDevHooks -bool YES`. Read at each notification, never kept:
 //   turned off, the next one is refused.
 // - `host { app: bundle id }` or `host { url: http(s) address }`: what a palette pick does, in Margin's front window;
-//   `host { forget: test, apps? }`: the items the checks themselves added, removed from the library.
+//   `host { forget: test, apps? }`: remove only the named app items. Omit apps for the legacy web fixture.
 // - For the check of Margin's window in front of what it hosts (2026-11-17, /tmp/margin-toolbar-test/hosted/check10):
 //   `host { key: palette }`: Margin's palette key, as its hot key runs it; `host { key: close }`: what a press outside a
 //   field of Margin's does (the palette goes); `host { sidebar: <points> }`: the front window's sidebar that wide, as a
@@ -28,6 +28,9 @@
 //   press does nothing (no row, button, field, handle or drag region under it), in the window server's coordinates:
 //   the sidebar's empty part by the double-click's own rule (app/shared/ui/empty.ts, the page's `devEmptySpot`),
 //   where a double-click opens the palette (docs/SIDEBAR-PRESS.md).
+// - A private window without its keys (HostPrivate.swift): `host { private: new }`, with `url` at that address, in the front
+//   window's space, as ⇧⌘N does it; `host { private: close }`: the one in front closed, as its row's button does;
+//   `host { say: private }`: each one's browser, window number, place and whether it's in front, in one line.
 // - Each notification is one log line, honoured or refused: the kind, ids and the sender's pid (as it says it). The
 //   address itself is never logged.
 
@@ -52,11 +55,22 @@ protocol DevHookWorld: AnyObject {
     func devUI(_ action: String, arg: String?, done: @escaping (String) -> Void) // a theme action in the front window's page
     func devState(done: @escaping (String) -> Void) // the front page's tab, card and split, in one line
     func devLayout() -> String // the front window's visible hosts (session and engine), in one line
+    func devPrivate(_ what: String, url: String?) -> String? // a private window opened (`new`) or closed (`close`); nil if asked
+    func devPrivates() -> String // the private windows there are, in one line
     func devCollect() -> String // a full garbage collection of Margin's pages' JavaScript (memory measured after it), in one line
 }
 
 // DEV-HOOK: the hook itself.
 final class DevHooks {
+    // App-only checks can share the library with someone's localhost tabs.
+    static func testItem(_ item: JSONObject, apps: Set<String>) -> Bool {
+        let bundle = (item["target"] as? JSONObject)?["bundleId"] as? String
+        if !apps.isEmpty { return bundle.map(apps.contains) == true }
+        if let bundle { return bundle == "test.margin.pane" }
+        guard let url = item["url"] as? String, let host = URL(string: url)?.host else { return false }
+        return ["example.com", "example.org", "127.0.0.1", "localhost"].contains(host)
+    }
+
     // A `ui` action's argument as the page takes it: a number, or an open item's row number for its library id (the UI
     // names an open item by its row's number: a pane's id from `say: state` was refused, 2026-11-21), else the id.
     static func uiArgument(_ arg: String?, row: (String) -> Int?) -> Any {
@@ -110,10 +124,12 @@ final class DevHooks {
         guard let world else { return refuse("no shell") }
         switch kind {
         case .host:
-            // `forget`: the items the on-screen checks themselves added, removed from the library (only these test
-            // targets: the kit's test app, example.com / example.org).
             if fields["forget"] == "test" {
-                if let why = world.devForgetTestItems(also: (fields["apps"] ?? "").split(separator: ",").map(String.init).filter { id in id.count <= 155 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-") } }) { return refuse(why) }
+                let apps = (fields["apps"] ?? "").split(separator: ",").map(String.init).filter { id in
+                    id.count <= 155 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-") }
+                }
+                guard fields["apps"] == nil || !apps.isEmpty else { return refuse("no valid app to forget") }
+                if let why = world.devForgetTestItems(also: apps) { return refuse(why) }
                 return say("dev hook: host forget test items \(asked)")
             }
             if let key = fields["key"] {
@@ -140,6 +156,14 @@ final class DevHooks {
                 if let why = world.devSwipe(plan: plan, done: { [weak self] line in self?.say("dev hook: swipe: \(line) \(asked)") }) { return refuse(why) }
                 return say("dev hook: host swipe \(plan) \(asked)")
             }
+            if let what = fields["private"] {
+                guard what == "new" || what == "close" else { return refuse("not new or close") }
+                let url = fields["url"]
+                if let url, !(url.hasPrefix("https://") || url.hasPrefix("http://")) || url.count > 2000 { return refuse("not an http(s) address") }
+                if let why = world.devPrivate(what, url: url) { return refuse(why) }
+                return say("dev hook: host private \(what)\(url == nil ? "" : ", at an address") \(asked)")
+            }
+            if fields["say"] == "private" { return say("dev hook: private: \(world.devPrivates()) \(asked)") }
             if fields["say"] == "front" { return say("dev hook: front: \(world.devFront()) \(asked)") }
             // A theme action in the front window's page (the on-screen checks of the preview card and split view): `ui` its name,
             // `arg` a number or a short id; `say: state` what the page shows of the tab, card and split; `say: layout`
@@ -219,14 +243,8 @@ final class DevHooks {
 // DEV-HOOK: the shell's side.
 extension Shell: DevHookWorld {
     func devForgetTestItems(also apps: [String]) -> String? {
-        let bundles = Set(["test.margin.pane"] + apps)
-        let test: (JSONObject) -> Bool = { v in
-            let target = v["target"] as? JSONObject
-            if let b = target?["bundleId"] as? String, bundles.contains(b) { return true }
-            guard let url = v["url"] as? String, let host = URL(string: url)?.host else { return false }
-            return host == "example.com" || host == "example.org" || host == "127.0.0.1" || host == "localhost"
-        }
-        let ids = library.items().filter { test($0.value) }.map(\.id)
+        let bundles = Set(apps)
+        let ids = library.items().filter { DevHooks.testItem($0.value, apps: bundles) }.map(\.id)
         for id in ids { library.perform("removeItem", ["tabId": id]) }
         Diagnostics.note("dev hook: \(ids.count) test item(s) removed from the library")
         return nil
@@ -351,6 +369,22 @@ extension Shell: DevHookWorld {
         guard let pool = w.webView.configuration.value(forKey: "processPool") as? NSObject, pool.responds(to: selector) else { return "not in this WebKit" }
         _ = pool.perform(selector)
         return "asked of the page's process (pid \((w.webView.value(forKey: "_webProcessIdentifier") as? NSNumber)?.intValue ?? 0))"
+    }
+
+    func devPrivate(_ what: String, url: String?) -> String? {
+        guard let w = marginWindows?.front else { return "no Margin window" }
+        var ask: JSONObject = ["windowId": w.id]
+        if let url { ask["url"] = url }
+        let said = hosted?.uiRequest(what == "new" ? "private.open" : "private.close", ask)
+        return (said?["value"] as? JSONObject)?["ok"] as? Bool == true ? nil : "the core didn't take it"
+    }
+    func devPrivates() -> String {
+        let its = host?.hosts.values.filter(\.isPrivate).sorted { $0.id.raw < $1.id.raw } ?? []
+        guard !its.isEmpty else { return "none" }
+        return its.map { h in
+            let b = host?.sys.bounds(window: h.window)
+            return "\(h.id) window \(h.window) at \(b.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))×\(Int($0.height))" } ?? "?")\(host?.shown == h.id ? ", in front" : "")"
+        }.joined(separator: "; ") + "; its keys \(privateKeys ? "its own" : "Margin's")"
     }
 
     func devLayout() -> String {

@@ -1,6 +1,6 @@
 # A space's slide shows across the sidebar's whole slot (`fix/swipe-whole-slot`, 2026-12-09)
 
-2026-12-09. Tirth, swiping between spaces in Neubrutalism: empty cut-out strips in the sidebar. The slide was cut
+2026-12-09. Swiping between spaces in Neubrutalism: empty cut-out strips in the sidebar. The slide was cut
 at the edges of the swiping part (`overflow: clip` on the `m-swipe` element, behaviors/swipe.ts). In Arcadia and
 Material that part is the whole sidebar, from the window's edge to the page card. In Neubrutalism and Pixel it's a
 column inside the window's frame and gutter: the rows stopped 10 px (Pixel 16 px) short of the window's edge and

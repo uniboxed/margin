@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -67,7 +67,9 @@ test('Chrome on the Mac: the real connector finds the app, and the copy links fr
     buildTo(ext, { profile: 'chrome', manifest: 'chrome' });
     const cargo = process.env.CARGO ?? (existsSync(join(homedir(), '.cargo/bin/cargo')) ? join(homedir(), '.cargo/bin/cargo') : 'cargo');
     execFileSync(cargo, ['build', '-q', '--release', '-p', 'margin-connector', '--manifest-path', join(ROOT, 'Cargo.toml')], { stdio: 'ignore' });
-    const binary = join(ROOT, 'target/release/margin-connector');
+    // (A copy outside the checkout: run by Chrome from the Documents folder, macOS asks the person and it waits.)
+    const binary = join(root, 'margin-connector');
+    copyFileSync(join(ROOT, 'target/release/margin-connector'), binary);
     const socketPath = join(root, 'r.sock');
     relay = await relaySocket(socketPath, app);
 

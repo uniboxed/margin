@@ -30,22 +30,28 @@
 //! command's Windows default; everything else is as written. When the extension gets Windows defaults of its own
 //! (the Chromium link), this stays harmless: they're taken as written.
 
+use crate::browsers;
 use crate::time::Secs;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::hash::Hash;
 
-/// The OS whose keys these are.
+/// The OS Margin runs on: whose keys these are, and what a page's hello says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(test, derive(Default))]
 pub enum Os {
+    #[cfg_attr(test, default)]
     MacOs,
     Windows,
 }
 
 impl Os {
-    /// The OS a page's hello names (`platform.os`: `windows`, or `win` in the Windows shell's; anything else the Mac).
-    pub fn from_page_name(name: &str) -> Os {
-        if matches!(name, "windows" | "win") { Os::Windows } else { Os::MacOs }
+    /// Its name in a page's hello (`platform.os`).
+    pub const fn page_name(self) -> &'static str {
+        match self {
+            Os::MacOs => "mac",
+            Os::Windows => "windows",
+        }
     }
 }
 
@@ -64,7 +70,7 @@ pub enum AppCommand {
     FocusAddress,
     TogglePin,
     ReopenArchived,
-    /// Quick Tab (its key's name kept from when it was "Little Arc").
+    /// Quick Tab (its key's name kept from its first name, as it's stored).
     LittleArc,
     AddSplit,
     Space1,
@@ -95,10 +101,26 @@ pub enum AppCommand {
     MovePaneRight,
     MovePaneUp,
     MovePaneDown,
+    /// Ask Smart Intelligence about what's shown (docs/BRIEF.md): the Mac's, and only while Ask is on (the shell's).
+    /// Ask's own panel opened or closed instead, where there is one (page/features.rs `Ask`).
+    AskIntelligence,
+    /// The controls of the theme shown, and the list of its changes, in that panel (page/features.rs `ThemeChanges`).
+    EditTheme,
+    ThemeChanges,
+    /// A browser's private window inside Margin (session/private.rs). Its default key given to another command is that
+    /// one's.
+    NewPrivateWindow,
+    /// The toolbar shown or hidden in the theme drawn (app/shared/ui/toolbar-shown.ts). The last one, as the newest: its
+    /// default key given to any other command is that one's.
+    ToggleToolbar,
 }
 
 impl AppCommand {
-    pub const ALL: [AppCommand; 39] = [
+    /// Built and on no OS yet, so without a key: none held, none in Settings, none taken from a person's own. Empty once
+    /// the apps have `Feature::ThemeChanges` (the Mac's test of it, app/platforms/macos/ffi/src/features.rs).
+    pub const LATER: &[AppCommand] = &[];
+
+    pub const ALL: [AppCommand; 44] = [
         AppCommand::NextTab,
         AppCommand::PrevTab,
         AppCommand::NextSpace,
@@ -138,6 +160,11 @@ impl AppCommand {
         AppCommand::MovePaneRight,
         AppCommand::MovePaneUp,
         AppCommand::MovePaneDown,
+        AppCommand::AskIntelligence,
+        AppCommand::EditTheme,
+        AppCommand::ThemeChanges,
+        AppCommand::NewPrivateWindow,
+        AppCommand::ToggleToolbar,
     ];
 
     /// Its name in the `keys` message and the overlay's `command` push.
@@ -182,6 +209,11 @@ impl AppCommand {
             AppCommand::MovePaneRight => "move-pane-right",
             AppCommand::MovePaneUp => "move-pane-up",
             AppCommand::MovePaneDown => "move-pane-down",
+            AppCommand::AskIntelligence => "ask-intelligence",
+            AppCommand::EditTheme => "edit-theme",
+            AppCommand::ThemeChanges => "theme-changes",
+            AppCommand::NewPrivateWindow => "new-private-window",
+            AppCommand::ToggleToolbar => "toggle-toolbar",
         }
     }
 
@@ -195,11 +227,15 @@ impl AppCommand {
     }
 
     /// Margin's or a hosted browser's, never taken from a hosted app that isn't a browser (Terminal, Notes keep
-    /// their own ⌘L, ⌘D, ⌘1–9: [`held`]).
+    /// their own ⌘L, ⌘D, ⌘1–9, Mail its ⇧⌘D: [`held`]).
     pub fn browser_only(self) -> bool {
         matches!(
             self,
-            AppCommand::CopyUrl | AppCommand::FocusAddress | AppCommand::TogglePin | AppCommand::ReopenArchived
+            AppCommand::CopyUrl
+                | AppCommand::FocusAddress
+                | AppCommand::TogglePin
+                | AppCommand::ReopenArchived
+                | AppCommand::ToggleToolbar
         ) || self.item_number().is_some()
     }
 
@@ -447,6 +483,11 @@ impl fmt::Display for Combo {
 /// numbered space and row keys) have none on Windows until its hosted design decides them: the Windows shell's old
 /// design binds none of them, whatever a copy sends ([`bindings_from`]).
 pub fn default_for(command: AppCommand, os: Os) -> Option<&'static str> {
+    if AppCommand::LATER.contains(&command) { None } else { planned(command, os) }
+}
+
+/// [`default_for`], with what's on no OS yet.
+fn planned(command: AppCommand, os: Os) -> Option<&'static str> {
     use AppCommand as C;
     Some(match (os, command) {
         (Os::MacOs, C::NextTab) => "Alt+Meta+ArrowDown",
@@ -488,6 +529,11 @@ pub fn default_for(command: AppCommand, os: Os) -> Option<&'static str> {
         (Os::MacOs, C::MovePaneRight) => "Ctrl+Alt+Shift+ArrowRight",
         (Os::MacOs, C::MovePaneUp) => "Ctrl+Alt+Shift+ArrowUp",
         (Os::MacOs, C::MovePaneDown) => "Ctrl+Alt+Shift+ArrowDown",
+        (Os::MacOs, C::AskIntelligence) => "Ctrl+Meta+KeyI",
+        (Os::MacOs, C::EditTheme) => "Ctrl+Meta+KeyE",
+        (Os::MacOs, C::ThemeChanges) => "Ctrl+Shift+Meta+KeyE",
+        (Os::MacOs, C::NewPrivateWindow) => "Shift+Meta+KeyN",
+        (Os::MacOs, C::ToggleToolbar) => "Shift+Meta+KeyD",
         (Os::Windows, C::NextTab) => "Ctrl+Alt+ArrowDown",
         (Os::Windows, C::PrevTab) => "Ctrl+Alt+ArrowUp",
         (Os::Windows, C::NextSpace) => "Ctrl+Alt+ArrowRight",
@@ -523,6 +569,7 @@ pub fn mac_written(command: AppCommand) -> &'static [&'static str] {
 /// app/shared/ui/settings-form.ts draws it): `defaults`, each command the OS has by its name, and its default;
 /// `readAsDefault`, by command, the combinations a copy may have saved that the keys read as that default there
 /// ([`bindings_from`]: on Windows, the Mac-written ones), so Settings shows the key that's held, not the text saved.
+/// `reserved`: the menu's own combinations ([`reserved`]), which no field takes.
 /// The one copy of the defaults the page gets: it has none of its own (tests/fixtures/shortcut-defaults.json ties
 /// the extension's own copy, used while Margin.app isn't linked, to these).
 pub fn settings_defaults(os: Os) -> serde_json::Value {
@@ -538,7 +585,50 @@ pub fn settings_defaults(os: Os) -> serde_json::Value {
             read.insert(command.name().into(), written.into());
         }
     }
-    serde_json::json!({ "defaults": out, "readAsDefault": read })
+    let kept: Vec<_> =
+        reserved(os).iter().map(|(combo, name)| serde_json::json!({ "combo": combo, "name": name })).collect();
+    serde_json::json!({ "defaults": out, "readAsDefault": read, "reserved": kept })
+}
+
+/// The combinations of the menu's own commands on an OS (the Mac's: MarginWindow.swift `MarginMenu`, a quick window's
+/// ⌘O), each with its name as the menu says it: a shortcut recorded in Settings can't be one of them. A hot key of
+/// Margin's comes before every app's menu, so Copy or Quit taken for one would be gone in all of them.
+pub fn reserved(os: Os) -> &'static [(&'static str, &'static str)] {
+    match os {
+        Os::MacOs => &[
+            ("Meta+KeyN", "New Window"),
+            ("Meta+KeyW", "Close Tab"),
+            ("Shift+Meta+KeyW", "Close Window"),
+            ("Meta+KeyQ", "Quit"),
+            ("Alt+Meta+KeyQ", "Quit"),
+            ("Meta+KeyH", "Hide"),
+            ("Alt+Meta+KeyH", "Hide Others"),
+            ("Meta+KeyM", "Minimize"),
+            ("Meta+Comma", "Settings"),
+            ("Meta+BracketLeft", "Back"),
+            ("Meta+BracketRight", "Forward"),
+            ("Meta+KeyR", "Reload Page"),
+            ("Ctrl+Meta+KeyF", "Enter Full Screen"),
+            ("Meta+KeyO", "Open in Space"),
+            ("Meta+KeyC", "Copy"),
+            ("Meta+KeyV", "Paste"),
+            ("Meta+KeyX", "Cut"),
+            ("Meta+KeyA", "Select All"),
+            ("Meta+KeyZ", "Undo"),
+            ("Shift+Meta+KeyZ", "Redo"),
+            ("Meta+Backquote", "the next window"),
+        ],
+        Os::Windows => &[
+            ("Ctrl+KeyN", "New Window"),
+            ("Alt+F4", "Close Window"),
+            ("Ctrl+KeyC", "Copy"),
+            ("Ctrl+KeyV", "Paste"),
+            ("Ctrl+KeyX", "Cut"),
+            ("Ctrl+KeyA", "Select All"),
+            ("Ctrl+KeyZ", "Undo"),
+            ("Ctrl+KeyY", "Redo"),
+        ],
+    }
 }
 
 /// Safari's own sidebar key, Margin's sidebar key too there (ShellSafariSidebar.swift: Safari's sidebar kept closed
@@ -610,13 +700,18 @@ enum AppKeyField {
 
 /// Margin.app's own keys' fields (`settings.appKeys`: extension/shared/app-keys.ts `APP_KEYS`, `COMMANDS`): a field's
 /// id, its command's name (a numbered one's prefix, its digit after; an arrow one's, its arrow's end after), its kind.
-const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 10] = [
+const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 15] = [
     ("focusAddress", "focus-address", AppKeyField::One),
     ("copyUrl", "copy-url", AppKeyField::One),
     ("togglePin", "toggle-pin", AppKeyField::One),
     ("reopenArchived", "reopen-archived", AppKeyField::One),
     ("littleArc", "little-arc", AppKeyField::One),
+    ("privateWindow", "new-private-window", AppKeyField::One),
+    ("toggleToolbar", "toggle-toolbar", AppKeyField::One),
     ("addSplit", "add-split", AppKeyField::One),
+    ("askIntelligence", "ask-intelligence", AppKeyField::One),
+    ("editTheme", "edit-theme", AppKeyField::One),
+    ("themeChanges", "theme-changes", AppKeyField::One),
     ("spaceDigits", "space-", AppKeyField::Digits),
     ("itemDigits", "item-", AppKeyField::Digits),
     ("paneFocus", "focus-pane-", AppKeyField::Arrows),
@@ -634,22 +729,25 @@ fn with_code(combo: Combo, code: &str) -> Option<Combo> {
 
 /// Margin's own settings as the `keys` shape ([`bindings_from`]'s `{ command: [combination] }`): the ones its
 /// Settings page shows and edits (app/shared/ui/settings-form.ts), read as it reads them. A field with a combination
-/// saved names its command(s) with it; `appKeys`' `''` names them with none (turned off); anything else (none saved,
-/// not a combination, a numbered key's without a digit, an arrow one's without an arrow, another shape) names nothing,
-/// so its default holds, as Settings shows it. The palette (the new tab) and the new window have no setting.
+/// saved names its command(s) with it; `''` names them with none (turned off); anything else (none saved,
+/// not a combination, one with no ⌘, ⌥ or ⌃ (⇧ and a letter is typing), a numbered key's without a digit, an arrow one's
+/// without an arrow, another shape) names nothing, so its default holds, as Settings shows it. The palette (the new tab) and the new window have no setting.
 pub fn settings_keys(settings: &serde_json::Map<String, serde_json::Value>) -> HashMap<String, Vec<String>> {
     use serde_json::Value;
     let combo = |v: Option<&Value>| v.and_then(Value::as_str).and_then(Combo::parse);
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
     let navigation = settings.get("shortcuts").and_then(Value::as_object);
-    for (field, command) in NAVIGATION_FIELDS {
-        if let Some(c) = combo(navigation.and_then(|n| n.get(field))) {
+    let mut own = |command: AppCommand, saved: Option<&Value>| {
+        if saved.and_then(Value::as_str) == Some("") {
+            out.insert(command.name().into(), Vec::new()); // (turned off)
+        } else if let Some(c) = combo(saved) {
             out.insert(command.name().into(), vec![c.text()]);
         }
+    };
+    for (field, command) in NAVIGATION_FIELDS {
+        own(command, navigation.and_then(|n| n.get(field)));
     }
-    if let Some(c) = combo(settings.get("sidebarShortcut")) {
-        out.insert(AppCommand::ToggleSidebar.name().into(), vec![c.text()]);
-    }
+    own(AppCommand::ToggleSidebar, settings.get("sidebarShortcut"));
     let own = settings.get("appKeys").and_then(Value::as_object);
     for (field, command, kind) in APP_KEY_FIELDS {
         let Some(saved) = own.and_then(|o| o.get(field)) else { continue };
@@ -715,8 +813,9 @@ pub fn bindings_for_front(
 }
 
 /// The keys Margin holds now, of `bindings` (Margin hosting apps in its own window): a hosted app in front
-/// (`margin_in_front` false) keeps its sidebar key, and its own ⌘L, ⌘D, ⌘1–9… unless it's a browser
-/// ([`AppCommand::browser_only`]); a numbered key with nothing behind it (more than the window's `spaces`, or its
+/// (`margin_in_front` false) keeps its own ⌘L, ⌘D, ⌘1–9… unless it's a browser
+/// ([`AppCommand::browser_only`]); the sidebar's key is Margin's over it too (in full screen with the sidebar hidden
+/// it's the only key to it); a numbered key with nothing behind it (more than the window's `spaces`, or its
 /// sidebar's rows, `items`: its page says them) isn't held at all, so the press reaches the app in front (a hot key
 /// can't pass one on). Counts not said yet: every number held.
 pub fn held(
@@ -729,7 +828,7 @@ pub fn held(
     bindings
         .iter()
         .filter(|(_, command)| {
-            if !margin_in_front && (**command == AppCommand::ToggleSidebar || (command.browser_only() && !browser)) {
+            if !margin_in_front && command.browser_only() && !browser {
                 return false;
             }
             if let (Some(n), Some(spaces)) = (command.space_number(), spaces) {
@@ -748,8 +847,23 @@ pub fn held(
         .collect()
 }
 
-/// What's in front, for the hosted gates ([`hosted_active`], [`guards_quit`], [`guards_app_keys`],
-/// [`guards_safari_keys`]).
+/// The keys Margin holds while a private window of a browser's has them (session/private.rs), of the ones [`held`] says:
+/// that browser's own are its own there, as in any window of its (a new tab, its address field, a bookmark, its tabs by
+/// number, the tab closed last). Margin's row for it isn't a page's, so there's nothing of its Margin could copy, pin or ask
+/// about. A key the person gave the command bar themselves stays Margin's: only ⌘T goes.
+pub fn held_in_private(held: &Bindings) -> Bindings {
+    let new_tab = default_for(AppCommand::Palette, Os::MacOs).and_then(Combo::parse);
+    held.iter()
+        .filter(|(combo, command)| match command {
+            AppCommand::Palette => Some(**combo) != new_tab,
+            AppCommand::AskIntelligence => false,
+            c => !c.browser_only(),
+        })
+        .map(|(c, a)| (*c, *a))
+        .collect()
+}
+
+/// What's in front, for the hosted gates ([`hosted_active`], [`guards_quit`], [`guards_app_keys`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Front {
     /// The front app's pid (`None`: unread).
@@ -790,15 +904,7 @@ pub fn guards_app_keys(f: Front, quitting: bool) -> bool {
     !quitting && f.pid != Some(f.own) && hosted_active(f)
 }
 
-/// Whether a hosted Safari window's print and save keys ([`AppKey::safari_only`]: ⌘P, ⌘S) are Margin's: the hosted
-/// app's keys are ([`guards_app_keys`]) and the host in front is a Safari window (`safari`). Margin passes each on to
-/// Safari exactly as pressed (host/sheet.rs), so a page that handles it still gets it; another app's ⌘P and ⌘S are
-/// never held.
-pub fn guards_safari_keys(f: Front, quitting: bool, safari: bool) -> bool {
-    safari && guards_app_keys(f, quitting)
-}
-
-/// Open in ⟨space⟩'s key in a quick window (Little Arc's ⌘O; session/quick.rs): held only while a quick window of
+/// Open in ⟨space⟩'s key in a quick window (⌘O; session/quick.rs): held only while a quick window of
 /// Margin's is the front app's window ([`guards_quick_keys`]), so Safari's own ⌘O (Open File…) is its own everywhere else.
 pub const QUICK_KEY: &str = "Meta+KeyO";
 
@@ -810,7 +916,7 @@ pub fn guards_quick_keys(front_quick: bool, quitting: bool) -> bool {
 
 /// A Chrome or Edge app, any channel (bundle ids `com.google.Chrome…`, `com.microsoft.edgemac…`).
 pub fn is_chromium_bundle(bundle: &str) -> bool {
-    bundle.starts_with("com.google.Chrome") || bundle.starts_with("com.microsoft.edgemac")
+    browsers::is_mac_app_of(browsers::Engine::Chromium, bundle)
 }
 
 /// A hosted app that is a browser (the browser-only keys are Margin's there): one of the browsers Margin links with
@@ -823,9 +929,7 @@ pub fn is_browser_app(bundle: &str, linked: &HashSet<String>) -> bool {
 /// A hosted app's own key Margin takes while that app is in front ([`guards_app_keys`]), and what it is: in the
 /// window Margin hosts each would take the window out of Margin (or close every tab of a Safari window), so Margin
 /// does what its own menu would (⌘W its Close Tab) or nothing; in another window of the app's (a meeting, a draft),
-/// ⌘W closes it and ⌘M minimizes it, as there. The shell does each. ⌘P and ⌘S only in a hosted Safari window
-/// ([`AppKey::safari_only`]): Safari's own sheet would force its full-screen toolbar down; Margin passes the key on to
-/// Safari as it was pressed under its backdrop (host/sheet.rs, host/chrome.rs). Windows holds none of these yet.
+/// ⌘W closes it and ⌘M minimizes it, as there. The shell does each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppKey {
     CloseTab,
@@ -839,14 +943,10 @@ pub enum AppKey {
     HideOthers,
     /// Out of Margin's Space, into one of its own.
     FullScreen,
-    /// Safari: Print (its sheet).
-    Print,
-    /// Safari: Save As (its sheet).
-    Save,
 }
 
 impl AppKey {
-    pub const ALL: [AppKey; 9] = [
+    pub const ALL: [AppKey; 7] = [
         AppKey::CloseTab,
         AppKey::CloseWindow,
         AppKey::CloseOthers,
@@ -854,13 +954,7 @@ impl AppKey {
         AppKey::Hide,
         AppKey::HideOthers,
         AppKey::FullScreen,
-        AppKey::Print,
-        AppKey::Save,
     ];
-    /// Held only while a hosted Safari window is in front ([`guards_safari_keys`]), never for another app.
-    pub fn safari_only(self) -> bool {
-        matches!(self, AppKey::Print | AppKey::Save)
-    }
     /// Its combination as Settings write one.
     pub fn text(self) -> &'static str {
         match self {
@@ -871,8 +965,6 @@ impl AppKey {
             AppKey::Hide => "Meta+KeyH",
             AppKey::HideOthers => "Alt+Meta+KeyH",
             AppKey::FullScreen => "Ctrl+Meta+KeyF",
-            AppKey::Print => "Meta+KeyP",
-            AppKey::Save => "Meta+KeyS",
         }
     }
     /// For the log: "⌘W".
@@ -885,9 +977,11 @@ impl AppKey {
             AppKey::Hide => "⌘H",
             AppKey::HideOthers => "⌥⌘H",
             AppKey::FullScreen => "⌃⌘F",
-            AppKey::Print => "⌘P",
-            AppKey::Save => "⌘S",
         }
+    }
+    /// The browser's own in a private window of its: the tab, or the window with all of them, closes there as anywhere.
+    pub fn private_keeps(self) -> bool {
+        matches!(self, AppKey::CloseTab | AppKey::CloseWindow | AppKey::CloseOthers)
     }
     pub fn combo(self) -> Combo {
         Combo::parse(self.text()).unwrap_or(Combo { code: "KeyW", modifiers: Modifiers::META })
@@ -898,11 +992,11 @@ impl AppKey {
 pub const QUIT_KEYS: [(&str, bool); 2] = [("Meta+KeyQ", false), ("Alt+Meta+KeyQ", true)];
 
 /// Windows' quit guard: Alt+F4 (a window's own Close there) asks Margin's quit first while Margin or an app it hosts
-/// is in front, as ⌘Q does on the Mac (Tirth, 2026-11-30): never the hosted app's window alone, never Margin's tab.
+/// is in front, as ⌘Q does on the Mac (2026-11-30): never the hosted app's window alone, never Margin's tab.
 pub const WINDOWS_QUIT_KEYS: [(&str, bool); 1] = [("Alt+F4", false)];
 
 /// A hosted app's own key as Margin holds it on an OS (None: not held there). The Mac: each of [`AppKey`]'s. Windows
-/// (Tirth, 2026-12-01): only what would take the window out of Margin, Ctrl+F4 (a window's or document's own close),
+/// (2026-12-01): only what would take the window out of Margin, Ctrl+F4 (a window's or document's own close),
 /// as Margin's Close Tab; Ctrl+W stays the app's own close of a tab or document, which never takes its window out of
 /// Margin, unlike ⌘W on the Mac; Alt+F4 is the quit guard's. No Safari window there.
 pub fn app_key_combo(key: AppKey, os: Os) -> Option<Combo> {
@@ -979,8 +1073,8 @@ impl<K: Clone> KeysFront<K> {
 #[derive(Clone, Debug, PartialEq)]
 pub enum KeyRoute {
     /// Pushed to the front overlay as `{"type":"command","name":…}` (with `repeat` for a tab key): the palette
-    /// and the sidebar, with no round trip through the browser; the tab keys, which the overlay highlights at once
-    /// and then asks the copy for (overlay.ts navTab; 2026-11-07). [`command_push`] writes it.
+    /// and the sidebar, with no round trip through the browser; the tab keys, whose row the page works out and
+    /// highlights at once (ui/behaviors/tab-keys.ts; 2026-11-07). [`command_push`] writes it.
     Overlay { name: &'static str, repeat: Option<bool> },
     /// ⌘N: a new Margin window from the front overlay's window (`across.rs` `new_margin_window`).
     NewWindow,
@@ -1094,8 +1188,8 @@ pub struct AppShortcuts {
     /// The quit guard and the hosted app's keys, held apart from Margin's keys by their own rules.
     guards_quit: bool,
     guards_app_keys: bool,
-    /// A hosted Safari window's print and save keys ([`AppKey::safari_only`]), by their own rule.
-    guards_safari_keys: bool,
+    /// A private window has the keys: the ones it keeps ([`AppKey::private_keeps`]) aren't held.
+    in_private: bool,
     /// Open in ⟨space⟩'s key while a quick window has the keys ([`guards_quick_keys`]).
     guards_quick_keys: bool,
     /// The ones another app holds (tried again each time they're taken).
@@ -1106,6 +1200,26 @@ pub struct AppShortcuts {
     /// Mac's unless told another OS's.
     quit: &'static [(&'static str, bool)],
     os: Os,
+    /// The guards' keys by letter ([`AppShortcuts::set_letters`]).
+    letters: Letters,
+}
+
+/// Where a keyboard layout has the letters macOS's own keys go by: a letter's key as [`KEYS`] names it (`KeyW`: its
+/// place on a US keyboard), and the key that types it with ⌘ held. One not named: that same place.
+pub type Letters = BTreeMap<&'static str, &'static str>;
+
+/// The letters the guards hold ([`AppKey`], [`QUIT_KEYS`], [`QUICK_KEY`]).
+pub const GUARD_LETTERS: [&str; 6] = ["KeyW", "KeyM", "KeyH", "KeyQ", "KeyF", "KeyO"];
+
+/// The letters from a layout's Mac key codes (`{ "KeyW": 6, … }`); a key that isn't one of [`KEYS`]: left out.
+pub fn letters_from_mac(codes: &HashMap<String, u16>) -> Letters {
+    GUARD_LETTERS
+        .iter()
+        .filter_map(|l| {
+            let code = codes.get(*l)?;
+            KEYS.iter().find(|k| k.2 == *code).map(|k| (*l, k.0))
+        })
+        .collect()
 }
 
 impl AppShortcuts {
@@ -1126,13 +1240,14 @@ impl AppShortcuts {
             active: false,
             guards_quit: false,
             guards_app_keys: false,
-            guards_safari_keys: false,
+            in_private: false,
             guards_quick_keys: false,
             unavailable: Vec::new(),
             key_repeat,
             repeating: None,
             quit: &QUIT_KEYS,
             os: Os::MacOs,
+            letters: Letters::new(),
         }
     }
 
@@ -1142,6 +1257,36 @@ impl AppShortcuts {
         self.quit = quit_keys(os);
         self.os = os;
         self
+    }
+
+    /// The keyboard's layout, at start and as it changes. The guards hold macOS's own keys, and those go by the letter
+    /// typed: on a French keyboard ⌘W is the key a US one has for Z, and the guard held that one's place, so ⌘Z closed a
+    /// tab and the real ⌘W the hosted window. (Margin's own keys go by their place, as they are recorded.) The ones held
+    /// now are let go and taken again. Returns the combinations another app holds.
+    pub fn set_letters(&mut self, registrar: &mut dyn HotKeyRegistrar, letters: Letters) -> Vec<Combo> {
+        if letters == self.letters {
+            return Vec::new();
+        }
+        Self::guard(registrar, false, &self.guards_held());
+        self.letters = letters;
+        Self::guard(registrar, true, &self.guards_held())
+    }
+
+    fn guards_held(&self) -> Vec<(u32, Combo)> {
+        [
+            (self.guards_quit, self.quit_ids()),
+            (self.guards_app_keys, self.app_keys()),
+            (self.guards_quick_keys, self.quick_ids()),
+        ]
+        .into_iter()
+        .filter(|g| g.0)
+        .flat_map(|g| g.1)
+        .collect()
+    }
+
+    /// A guard's combination where the layout has its letter.
+    fn placed(&self, combo: Combo) -> Combo {
+        self.letters.get(combo.code).map_or(combo, |&code| Combo { code, modifiers: combo.modifiers })
     }
 
     pub fn bindings(&self) -> &[(Combo, AppCommand)] {
@@ -1156,9 +1301,6 @@ impl AppShortcuts {
     pub fn guards_app_keys(&self) -> bool {
         self.guards_app_keys
     }
-    pub fn guards_safari_keys(&self) -> bool {
-        self.guards_safari_keys
-    }
     pub fn guards_quick_keys(&self) -> bool {
         self.guards_quick_keys
     }
@@ -1170,8 +1312,7 @@ impl AppShortcuts {
             return Vec::new();
         }
         self.guards_quick_keys = active;
-        let keys: Vec<(u32, Combo)> = Combo::parse(QUICK_KEY).map(|c| (Self::QUICK_KEY_ID, c)).into_iter().collect();
-        Self::guard(registrar, active, &keys)
+        Self::guard(registrar, active, &self.quick_ids())
     }
 
     /// The quit guard held or let go (⌘Q, ⌥⌘Q: [`guards_quit`] says when). Returns the combinations another app
@@ -1188,32 +1329,41 @@ impl AppShortcuts {
     /// The hosted app's own keys held or let go ([`guards_app_keys`] says when). Returns the combinations another
     /// app holds ("⌘W is another app's: a hosted app keeps it").
     pub fn set_app_key_guard(&mut self, registrar: &mut dyn HotKeyRegistrar, active: bool) -> Vec<Combo> {
-        if active == self.guards_app_keys {
-            return Vec::new();
-        }
-        self.guards_app_keys = active;
-        Self::guard(registrar, active, &self.app_keys(false))
+        self.set_app_key_guard_in(registrar, active, false)
     }
 
-    /// A hosted Safari window's print and save keys held or let go ([`guards_safari_keys`] says when). Returns the
-    /// combinations another app holds.
-    pub fn set_safari_key_guard(&mut self, registrar: &mut dyn HotKeyRegistrar, active: bool) -> Vec<Combo> {
-        if active == self.guards_safari_keys {
+    /// The same by which window has them: with a private one's (`private`) the ones it keeps let go, and taken again with
+    /// a page's of the same browser. Only what changes is taken or let go.
+    pub fn set_app_key_guard_in(
+        &mut self,
+        registrar: &mut dyn HotKeyRegistrar,
+        active: bool,
+        private: bool,
+    ) -> Vec<Combo> {
+        if (active, private) == (self.guards_app_keys, self.in_private) {
             return Vec::new();
         }
-        self.guards_safari_keys = active;
-        Self::guard(registrar, active, &self.app_keys(true))
+        let of = |s: &Self| if s.guards_app_keys { s.app_keys() } else { Vec::new() };
+        let was = of(self);
+        (self.guards_app_keys, self.in_private) = (active, private);
+        let now = of(self);
+        let without = |a: &[(u32, Combo)], b: &[(u32, Combo)]| -> Vec<(u32, Combo)> {
+            a.iter().filter(|k| !b.contains(k)).copied().collect()
+        };
+        Self::guard(registrar, false, &without(&was, &now));
+        Self::guard(registrar, true, &without(&now, &was))
     }
 
-    /// The hosted app's keys held on its OS (`safari`: the Safari-only ones, else the others) with their ids
-    /// ([`AppKey::ALL`]'s order from `APP_KEY_ID_BASE`, whatever the OS holds).
-    fn app_keys(&self, safari: bool) -> Vec<(u32, Combo)> {
+    /// The hosted app's keys held on its OS with their ids ([`AppKey::ALL`]'s order from `APP_KEY_ID_BASE`, whatever the
+    /// OS holds).
+    fn app_keys(&self) -> Vec<(u32, Combo)> {
         AppKey::ALL
             .iter()
             .enumerate()
-            .filter(|(_, k)| k.safari_only() == safari)
+            .filter(|(_, k)| !(self.in_private && k.private_keeps()))
             .filter_map(|(i, k)| {
-                app_key_combo(*k, self.os).map(|c| (Self::APP_KEY_ID_BASE + u32::try_from(i).unwrap_or(0), c))
+                app_key_combo(*k, self.os)
+                    .map(|c| (Self::APP_KEY_ID_BASE + u32::try_from(i).unwrap_or(0), self.placed(c)))
             })
             .collect()
     }
@@ -1222,8 +1372,14 @@ impl AppShortcuts {
         self.quit
             .iter()
             .enumerate()
-            .filter_map(|(i, (t, _))| Combo::parse(t).map(|c| (Self::QUIT_ID_BASE + u32::try_from(i).unwrap_or(0), c)))
+            .filter_map(|(i, (t, _))| {
+                Combo::parse(t).map(|c| (Self::QUIT_ID_BASE + u32::try_from(i).unwrap_or(0), self.placed(c)))
+            })
             .collect()
+    }
+
+    fn quick_ids(&self) -> Vec<(u32, Combo)> {
+        Combo::parse(QUICK_KEY).map(|c| (Self::QUICK_KEY_ID, self.placed(c))).into_iter().collect()
     }
 
     fn guard(registrar: &mut dyn HotKeyRegistrar, active: bool, keys: &[(u32, Combo)]) -> Vec<Combo> {
@@ -1246,8 +1402,8 @@ impl AppShortcuts {
         }
         if id >= Self::APP_KEY_ID_BASE {
             let key = AppKey::ALL.get(usize::try_from(id - Self::APP_KEY_ID_BASE).ok()?)?;
-            let held = if key.safari_only() { self.guards_safari_keys } else { self.guards_app_keys };
-            return held.then_some(Hit::AppKey(*key));
+            let ours = self.guards_app_keys && !(self.in_private && key.private_keeps());
+            return ours.then_some(Hit::AppKey(*key));
         }
         if id >= Self::QUIT_ID_BASE {
             let (_, keep_windows) = self.quit.get(usize::try_from(id - Self::QUIT_ID_BASE).ok()?)?;
@@ -1487,7 +1643,7 @@ mod tests {
             assert_eq!(AppCommand::parse(command.name()), Some(command));
         }
         assert!(AppCommand::NextSpace.repeats() && !AppCommand::Palette.repeats() && !AppCommand::NewWindow.repeats());
-        assert_eq!(AppCommand::ALL.len(), 39);
+        assert_eq!(AppCommand::ALL.len(), 44);
         assert_eq!(AppCommand::parse("move-pane-down"), Some(AppCommand::MovePaneDown));
         assert!(
             !AppCommand::FocusPaneLeft.browser_only() && !AppCommand::FocusPaneLeft.repeats(),
@@ -1513,7 +1669,8 @@ mod tests {
                 "item-6",
                 "item-7",
                 "item-8",
-                "item-9"
+                "item-9",
+                "toggle-toolbar"
             ]
         );
         assert_eq!(route(AppCommand::Palette, false, true), KeyRoute::Overlay { name: "palette", repeat: None });
@@ -1535,9 +1692,24 @@ mod tests {
     #[test]
     fn the_defaults() {
         let mac = default_bindings(Os::MacOs);
-        assert_eq!(mac.len(), 39, "every command a key by default on the Mac");
+        assert_eq!(
+            mac.len(),
+            AppCommand::ALL.len() - AppCommand::LATER.len(),
+            "every command a key by default on the Mac"
+        );
+        // (Those on no OS yet have none, whatever a person's settings say; the ones they'll have are free.)
+        for command in AppCommand::LATER {
+            assert_eq!(default_for(*command, Os::MacOs), None, "{command:?}");
+            let own = keys(&[(command.name(), &["Meta+F6"])]);
+            assert_eq!(bindings_from(&own, Os::MacOs, false).get(&c("Meta+F6")), None, "{command:?}");
+            let text = planned(*command, Os::MacOs).expect("one planned");
+            assert_eq!(c(text).text(), text, "{command:?}: as it's written");
+            assert_eq!(mac.get(&c(text)), None, "{command:?}: free");
+            assert!(reserved(Os::MacOs).iter().all(|(r, _)| *r != text), "{command:?}: no menu's");
+            assert_eq!(default_for(*command, Os::Windows), None);
+        }
         assert_eq!(mac.get(&c("Meta+KeyN")), Some(&AppCommand::NewWindow));
-        assert_eq!(mac.values().collect::<HashSet<_>>().len(), 39);
+        assert_eq!(mac.values().collect::<HashSet<_>>().len(), mac.len());
         // The Mac app's own, exactly.
         for (command, text) in [
             (AppCommand::CopyUrl, "Shift+Meta+KeyC"),
@@ -1554,6 +1726,11 @@ mod tests {
             (AppCommand::FocusPaneDown, "Ctrl+Alt+ArrowDown"),
             (AppCommand::MovePaneRight, "Ctrl+Alt+Shift+ArrowRight"),
             (AppCommand::MovePaneUp, "Ctrl+Alt+Shift+ArrowUp"),
+            (AppCommand::AskIntelligence, "Ctrl+Meta+KeyI"),
+            (AppCommand::EditTheme, "Ctrl+Meta+KeyE"),
+            (AppCommand::ThemeChanges, "Ctrl+Shift+Meta+KeyE"),
+            (AppCommand::NewPrivateWindow, "Shift+Meta+KeyN"),
+            (AppCommand::ToggleToolbar, "Shift+Meta+KeyD"),
         ] {
             assert_eq!(mac.get(&c(text)), Some(&command), "{text}");
         }
@@ -1595,6 +1772,14 @@ mod tests {
                 assert_eq!(said["defaults"][command.name()], combo.text(), "{}", command.name());
             }
         }
+        // The menu's own combinations: each one a combination, and none a field's default (Settings refuses them).
+        for os in [Os::MacOs, Os::Windows] {
+            for (text, name) in reserved(os) {
+                assert_eq!(Combo::parse(text).map(|c| c.text()).as_deref(), Some(*text), "{name}");
+                let held = default_bindings(os).get(&c(text)).copied();
+                assert!(held.is_none_or(|c| c == AppCommand::NewWindow), "{name}: {held:?}");
+            }
+        }
         // A Mac-written combination saved: Windows binds its command's default for it, and Settings reads it so.
         for (name, texts) in win["readAsDefault"].as_object().into_iter().flatten() {
             let command = AppCommand::parse(name).unwrap_or(AppCommand::NewWindow);
@@ -1604,9 +1789,6 @@ mod tests {
                 assert_eq!(bound.iter().find(|(_, v)| **v == command).map(|(k, _)| *k), default, "{name} {t}");
             }
         }
-        assert_eq!(Os::from_page_name("windows"), Os::Windows);
-        assert_eq!(Os::from_page_name("win"), Os::Windows);
-        assert_eq!(Os::from_page_name("mac"), Os::MacOs);
     }
 
     // The keys Margin holds come from Margin's own settings (the ones its Settings page shows and edits: `shortcuts`,
@@ -1626,6 +1808,24 @@ mod tests {
             let other = settings(serde_json::json!({ "theme": "pixel", "sidebarPinnedOpen": true, "themes": {} }));
             assert_eq!(settings_bindings(&other, os), default_bindings(os), "{os:?}");
         }
+    }
+
+    #[test]
+    fn a_shortcut_that_is_only_typing_is_never_held() {
+        let s =
+            settings(serde_json::json!({ "sidebarShortcut": "Shift+KeyA", "shortcuts": { "nextTab": "Shift+KeyB" },
+            "appKeys": { "togglePin": "Shift+KeyD", "copyUrl": "Shift+Alt+KeyC" } }));
+        let b = settings_bindings(&s, Os::MacOs);
+        assert!(["Shift+KeyA", "Shift+KeyB", "Shift+KeyD"].iter().all(|t| Combo::parse(t).is_none()), "no combination");
+        assert!(b.keys().all(|k| k.modifiers() != Modifiers::SHIFT));
+        for (text, command) in [
+            ("Alt+KeyS", AppCommand::ToggleSidebar),
+            ("Alt+Meta+ArrowDown", AppCommand::NextTab),
+            ("Meta+KeyD", AppCommand::TogglePin),
+        ] {
+            assert_eq!(command_of(&b, text), Some(command), "its default holds, as Settings shows");
+        }
+        assert_eq!(command_of(&b, "Alt+Shift+KeyC"), Some(AppCommand::CopyUrl), "with ⌥ too it's a shortcut");
     }
 
     #[test]
@@ -1698,6 +1898,22 @@ mod tests {
         assert_eq!(command_of(&mac, "Meta+KeyD"), None, "⌘D free for the app in front");
         assert_eq!(command_of(&mac, "Shift+Meta+KeyC"), Some(AppCommand::CopyUrl));
         assert_eq!(mac.len(), default_bindings(Os::MacOs).len() - 1 - 9 - 4);
+    }
+
+    // Held over a page and an app too, the sidebar's key is one more reason to turn one off: every one Settings has can be.
+    #[test]
+    fn the_sidebars_key_and_the_navigations_can_be_turned_off_too() {
+        let s = settings(
+            serde_json::json!({ "sidebarShortcut": "", "shortcuts": { "nextTab": "", "prevTab": "Alt+Meta+KeyK" } }),
+        );
+        for os in [Os::MacOs, Os::Windows] {
+            let b = settings_bindings(&s, os);
+            let held: HashSet<AppCommand> = b.values().copied().collect();
+            assert!(!held.contains(&AppCommand::ToggleSidebar) && !held.contains(&AppCommand::NextTab), "{os:?}");
+            assert_eq!(command_of(&b, "Alt+Meta+KeyK"), Some(AppCommand::PrevTab), "{os:?}");
+            assert!(held.contains(&AppCommand::NextSpace), "{os:?}: one not named keeps its default");
+            assert_eq!(b.len(), default_bindings(os).len() - 2, "{os:?}");
+        }
     }
 
     #[test]
@@ -1785,25 +2001,92 @@ mod tests {
         assert_eq!(moved.get(&c("Meta+Digit1")), None);
         assert_eq!(moved.get(&c("Meta+Digit2")), Some(&AppCommand::Item2));
         let native = held(&all, false, false, Some(3), Some(5));
-        for k in ["Meta+KeyL", "Meta+KeyD", "Meta+Digit1", "Alt+KeyS"] {
+        for k in ["Meta+KeyL", "Meta+KeyD", "Shift+Meta+KeyD", "Meta+Digit1"] {
             assert_eq!(native.get(&c(k)), None, "a native app in front keeps its {k}");
         }
+        assert_eq!(native.get(&c("Alt+KeyS")), Some(&AppCommand::ToggleSidebar), "the sidebar's key over an app");
         assert_eq!(native.get(&c("Ctrl+Digit3")), Some(&AppCommand::Space3));
         assert_eq!(native.get(&c("Ctrl+Digit4")), None, "past the window's spaces");
         assert_eq!(native.get(&c("Ctrl+Shift+Equal")), Some(&AppCommand::AddSplit));
         assert_eq!(native.get(&c("Alt+Meta+KeyN")), Some(&AppCommand::LittleArc));
+        assert_eq!(
+            native.get(&c("Ctrl+Meta+KeyI")),
+            Some(&AppCommand::AskIntelligence),
+            "about the app as about a page"
+        );
         let chrome = held(&all, false, true, Some(3), Some(5));
         assert_eq!(chrome.get(&c("Meta+KeyD")), Some(&AppCommand::TogglePin));
         assert_eq!(chrome.get(&c("Meta+KeyL")), Some(&AppCommand::FocusAddress));
         assert_eq!(chrome.get(&c("Meta+Digit5")), Some(&AppCommand::Item5));
         assert_eq!(chrome.get(&c("Meta+Digit6")), None, "past the sidebar's rows");
-        assert_eq!(chrome.get(&c("Alt+KeyS")), None, "the sidebar key stays the app's");
+        assert_eq!(chrome.get(&c("Alt+KeyS")), Some(&AppCommand::ToggleSidebar), "and over a page");
         assert_eq!(held(&all, true, false, None, None).len(), all.len(), "Margin in front, counts not said: all");
         assert!(
             held(&all, true, false, Some(1), Some(0))
                 .values()
                 .all(|v| v.item_number().is_none() && v.space_number().unwrap_or(1) <= 1)
         );
+    }
+
+    #[test]
+    fn a_private_windows_keys_are_its_browsers_and_come_back_in_a_page_of_the_same_browser() {
+        let all = held(&default_bindings(Os::MacOs), false, true, Some(3), Some(5));
+        let private = held_in_private(&all);
+        for k in [
+            "Meta+KeyT",
+            "Meta+KeyL",
+            "Meta+KeyD",
+            "Shift+Meta+KeyD",
+            "Shift+Meta+KeyC",
+            "Shift+Meta+KeyT",
+            "Meta+Digit1",
+            "Meta+Digit5",
+        ] {
+            assert!(all.contains_key(&c(k)), "{k}: Margin's over a page");
+            assert_eq!(private.get(&c(k)), None, "{k}: the browser's own in its private window");
+        }
+        assert_eq!(private.get(&c("Ctrl+Meta+KeyI")), None, "Smart Intelligence has no page to be asked of");
+        for (k, command) in [
+            ("Shift+Meta+KeyN", AppCommand::NewPrivateWindow),
+            ("Meta+KeyN", AppCommand::NewWindow),
+            ("Alt+Meta+KeyN", AppCommand::LittleArc),
+            ("Alt+Meta+ArrowDown", AppCommand::NextTab),
+            ("Alt+Meta+ArrowRight", AppCommand::NextSpace),
+            ("Ctrl+Digit2", AppCommand::Space2),
+            ("Ctrl+Shift+Equal", AppCommand::AddSplit),
+            ("Alt+KeyS", AppCommand::ToggleSidebar),
+        ] {
+            assert_eq!(private.get(&c(k)), Some(&command), "{k}: Margin's, to leave it by");
+        }
+        // The app-key guard: ⌘W and the like let go there, held again by one call for the page beside it.
+        let mut fake = FakeRegistrar::default();
+        let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
+        let app = |fake: &FakeRegistrar, k: &str| fake.held.values().any(|h| *h == c(k));
+        keys_.set_app_key_guard_in(&mut fake, true, false);
+        assert!(app(&fake, "Meta+KeyW") && app(&fake, "Shift+Meta+KeyW") && app(&fake, "Meta+KeyM"));
+        keys_.set_app_key_guard_in(&mut fake, true, true);
+        assert!(!app(&fake, "Meta+KeyW") && !app(&fake, "Shift+Meta+KeyW") && app(&fake, "Meta+KeyM"));
+        keys_.set_app_key_guard_in(&mut fake, true, false);
+        assert!(app(&fake, "Meta+KeyW") && app(&fake, "Shift+Meta+KeyW"));
+    }
+
+    #[test]
+    fn who_gave_its_key_to_another_command_keeps_it() {
+        let s = settings(serde_json::json!({ "appKeys": { "copyUrl": "Shift+Meta+KeyN" } }));
+        let mac = settings_bindings(&s, Os::MacOs);
+        assert_eq!(command_of(&mac, "Shift+Meta+KeyN"), Some(AppCommand::CopyUrl));
+        let moved = settings(serde_json::json!({ "appKeys": { "privateWindow": "Alt+Shift+KeyN" } }));
+        let mac = settings_bindings(&moved, Os::MacOs);
+        assert_eq!(command_of(&mac, "Alt+Shift+KeyN"), Some(AppCommand::NewPrivateWindow));
+        assert_eq!(command_of(&mac, "Shift+Meta+KeyN"), None);
+        assert_eq!(default_for(AppCommand::NewPrivateWindow, Os::Windows), None, "Windows: none yet");
+        // (The toolbar's, the newest: any other's before it, the private window's too.)
+        for field in ["privateWindow", "togglePin", "littleArc"] {
+            let s = settings(serde_json::json!({ "appKeys": { field: "Shift+Meta+KeyD" } }));
+            let its = command_of(&settings_bindings(&s, Os::MacOs), "Shift+Meta+KeyD");
+            assert!(its.is_some_and(|c| c != AppCommand::ToggleToolbar), "{field}: {its:?}");
+        }
+        assert_eq!(default_for(AppCommand::ToggleToolbar, Os::Windows), None, "Windows: no toolbar over the page yet");
     }
 
     #[test]
@@ -1865,15 +2148,9 @@ mod tests {
                 "Meta+KeyM",
                 "Meta+KeyH",
                 "Alt+Meta+KeyH",
-                "Ctrl+Meta+KeyF",
-                "Meta+KeyP",
-                "Meta+KeyS"
-            ]
-        );
-        assert_eq!(
-            AppKey::ALL.iter().filter(|k| k.safari_only()).copied().collect::<Vec<_>>(),
-            [AppKey::Print, AppKey::Save],
-            "⌘P and ⌘S alone are Safari's only"
+                "Ctrl+Meta+KeyF"
+            ],
+            "never ⌘P or ⌘S: a hosted app's own"
         );
         assert!(
             AppKey::ALL.iter().all(|k| k.combo().modifiers().contains(Modifiers::META) && k.combo().text() == k.text())
@@ -1882,7 +2159,7 @@ mod tests {
 
     #[test]
     fn on_windows_the_hosted_apps_keys_margin_holds_are_only_ctrl_f4_its_close_tab() {
-        // (Tirth, 2026-12-01: Ctrl+W there is the app's own close of a tab or document, never out of Margin; only what
+        // (2026-12-01: Ctrl+W there is the app's own close of a tab or document, never out of Margin; only what
         // would take the window out of Margin is held, Ctrl+F4 here, Alt+F4 by the quit guard.)
         assert_eq!(app_key_combo(AppKey::CloseTab, Os::Windows), Combo::parse("Ctrl+F4"));
         assert!(
@@ -1897,53 +2174,15 @@ mod tests {
         let id = fake.id("Ctrl+F4");
         assert_eq!(id, AppShortcuts::APP_KEY_ID_BASE, "Close Tab's id, as on the Mac");
         assert_eq!(keys_.press(id, 0.0), Some(Hit::AppKey(AppKey::CloseTab)));
-        assert!(keys_.set_safari_key_guard(&mut fake, true).is_empty());
-        assert_eq!(fake.held.len(), 1, "no Safari window on Windows: nothing more held");
         keys_.set_app_key_guard(&mut fake, false);
         assert!(fake.held.is_empty());
         assert_eq!(keys_.press(id, 0.0), None, "let go: the front app's again");
     }
 
     #[test]
-    fn a_hosted_safari_windows_print_and_save_keys_are_margins_only_there() {
-        let f =
-            |pid: Option<u32>, hosted: bool| Front { pid, own: 1, hosted, window_open: true, on_current_space: true };
-        assert!(guards_safari_keys(f(Some(20), true), false, true), "a hosted Safari window in front");
-        assert!(!guards_safari_keys(f(Some(20), true), false, false), "another hosted app: its own ⌘P and ⌘S");
-        assert!(!guards_safari_keys(f(Some(1), false), false, true), "Margin itself in front: its own menu");
-        assert!(!guards_safari_keys(f(Some(30), false), false, true), "an app Margin doesn't host");
-        assert!(!guards_safari_keys(f(Some(20), true), true, true), "quitting");
-        let mut fake = FakeRegistrar::default();
-        let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
-        assert!(keys_.set_app_key_guard(&mut fake, true).is_empty());
-        assert_eq!(fake.held.len(), 7, "the hosted app's own keys: never ⌘P or ⌘S for any app");
-        assert!(!fake.held.values().any(|k| *k == c("Meta+KeyP") || *k == c("Meta+KeyS")));
-        assert!(keys_.set_safari_key_guard(&mut fake, true).is_empty());
-        assert_eq!(fake.held.len(), 9);
-        let p = fake.id("Meta+KeyP");
-        let s_ = fake.id("Meta+KeyS");
-        assert_eq!(
-            (keys_.press(p, 0.0), keys_.press(s_, 0.0)),
-            (Some(Hit::AppKey(AppKey::Print)), Some(Hit::AppKey(AppKey::Save)))
-        );
-        assert_eq!(p, AppShortcuts::APP_KEY_ID_BASE + 7, "ids in AppKey::ALL's order");
-        // (Another app in front: let go, the others kept.)
-        keys_.set_safari_key_guard(&mut fake, false);
-        assert_eq!(fake.held.len(), 7);
-        assert_eq!(keys_.press(p, 0.0), None, "let go: the front app's again");
-        let w = fake.id("Meta+KeyW");
-        assert_eq!(keys_.press(w, 0.0), Some(Hit::AppKey(AppKey::CloseTab)));
-        // (Held alone, the hosted app's other keys let go: a press of theirs is nothing.)
-        keys_.set_safari_key_guard(&mut fake, true);
-        keys_.set_app_key_guard(&mut fake, false);
-        assert_eq!(fake.held.len(), 2);
-        assert_eq!((keys_.press(w, 0.0), keys_.press(p, 0.0)), (None, Some(Hit::AppKey(AppKey::Print))));
-    }
-
-    #[test]
     fn open_in_is_margins_only_while_a_quick_window_has_the_keys() {
-        // (Little Arc's ⌘O, Open in ⟨space⟩: Margin's only while a quick window of its is the front app's window;
-        // anywhere else ⌘O is the app's own, Safari's Open File… included. Tirth, 2026-12-05.)
+        // (⌘O, Open in ⟨space⟩: Margin's only while a quick window of its is the front app's window;
+        // anywhere else ⌘O is the app's own, Safari's Open File… included. 2026-12-05.)
         assert!(guards_quick_keys(true, false));
         assert!(!guards_quick_keys(false, false), "another window or app in front: the app's own");
         assert!(!guards_quick_keys(true, true), "Margin quitting: let go");
@@ -1961,7 +2200,7 @@ mod tests {
 
     #[test]
     fn the_quit_guard_by_the_oss_own_keys() {
-        // (Windows: Alt+F4 asks Margin's quit first, as ⌘Q does on the Mac: Tirth, 2026-11-30.)
+        // (Windows: Alt+F4 asks Margin's quit first, as ⌘Q does on the Mac: 2026-11-30.)
         assert_eq!(quit_keys(Os::Windows), &[("Alt+F4", false)]);
         assert_eq!(quit_keys(Os::MacOs), &QUIT_KEYS[..], "the Mac's unchanged");
         let mut fake = FakeRegistrar::default();
@@ -2013,6 +2252,50 @@ mod tests {
             keys_.press(u32::try_from(t).expect("an id"), 0.0),
             Some(Hit::Command(Run { command: AppCommand::Palette, is_repeat: false }))
         );
+    }
+
+    #[test]
+    fn the_guards_go_by_the_letter_the_layout_types() {
+        let mut fake = FakeRegistrar::default();
+        let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
+        keys_.set_quit_guard(&mut fake, true);
+        keys_.set_app_key_guard(&mut fake, true);
+        let held = |fake: &FakeRegistrar| fake.held.values().map(Combo::text).collect::<HashSet<_>>();
+        let us = held(&fake);
+        // A French keyboard: W where a US one has Z, Q where it has A, M where it has the semicolon.
+        let french: HashMap<String, u16> =
+            [("KeyW", 6), ("KeyQ", 0), ("KeyM", 41), ("KeyH", 4), ("KeyF", 3), ("KeyO", 31)]
+                .map(|(l, n)| (l.to_string(), n))
+                .into();
+        assert!(keys_.set_letters(&mut fake, letters_from_mac(&french)).is_empty());
+        let now = held(&fake);
+        for k in ["Meta+KeyZ", "Shift+Meta+KeyZ", "Alt+Meta+KeyZ", "Meta+KeyA", "Alt+Meta+KeyA", "Meta+Semicolon"] {
+            assert!(now.contains(k), "{k} held: {now:?}");
+        }
+        for k in ["Meta+KeyW", "Meta+KeyQ", "Meta+KeyM"] {
+            assert!(!now.contains(k), "{k} is another letter there: {now:?}");
+        }
+        assert_eq!(now.len(), us.len());
+        assert_eq!(keys_.press(fake.id("Meta+KeyZ"), 0.0), Some(Hit::AppKey(AppKey::CloseTab)));
+        assert_eq!(keys_.press(fake.id("Meta+KeyA"), 0.0), Some(Hit::Quit { keep_windows: false }));
+        // The same layout said again: nothing done. Margin's own keys stay where they were recorded.
+        let before = fake.registrations;
+        keys_.set_letters(&mut fake, letters_from_mac(&french));
+        assert_eq!(fake.registrations, before);
+        keys_.set_active(&mut fake, true);
+        assert!(held(&fake).contains("Meta+KeyT"));
+        keys_.set_active(&mut fake, false);
+        // A guard taken later goes by it too, and all are let go as they were taken.
+        keys_.set_quick_key_guard(&mut fake, true);
+        keys_.set_letters(&mut fake, Letters::from([("KeyO", "KeyS"), ("KeyW", "Comma")]));
+        assert!(held(&fake).contains("Meta+KeyS") && held(&fake).contains("Meta+Comma"));
+        assert!(held(&fake).contains("Meta+KeyQ"), "one not named: its own place");
+        keys_.set_quick_key_guard(&mut fake, false);
+        keys_.set_quit_guard(&mut fake, false);
+        keys_.set_app_key_guard(&mut fake, false);
+        assert!(fake.held.is_empty(), "{:?}", fake.held);
+        // (A key of the layout's that isn't one Margin knows: the letter stays at its own place.)
+        assert!(letters_from_mac(&HashMap::from([("KeyW".to_string(), 200)])).is_empty());
     }
 
     #[test]
@@ -2078,7 +2361,7 @@ mod tests {
         let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
         assert!(fake.held.is_empty() && !keys_.is_active(), "not held at first");
         keys_.set_active(&mut fake, true);
-        let all = AppCommand::ALL.len();
+        let all = AppCommand::ALL.len() - AppCommand::LATER.len(); // (those have no key yet)
         assert!(fake.held.len() == all && keys_.is_active(), "held while active");
         keys_.set_active(&mut fake, true);
         assert_eq!(fake.registrations, all, "not registered twice");
@@ -2127,7 +2410,7 @@ mod tests {
 
     #[test]
     fn a_rebind_keeps_the_keys_it_still_holds_and_a_held_keys_repeat() {
-        // (Tirth, 2026-11-25: holding ⌥⌘↓ stopped as the run went from a Safari tab to an app. The keys Margin holds
+        // (2026-11-25: holding ⌥⌘↓ stopped as the run went from a Safari tab to an app. The keys Margin holds
         // change with the app in front, a browser's ⌘L and ⌘D or not: each such rebind let go of every key and took
         // them again, which ended the held key's repeat and let go of the very key being held. Now a rebind lets go
         // only of the keys it drops and takes only those it adds; a key kept keeps its id, held throughout.)

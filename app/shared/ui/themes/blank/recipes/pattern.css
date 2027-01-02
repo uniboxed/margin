@@ -1,0 +1,2 @@
+/* (The wall has a pattern: the Library, which comes over it, keeps to the wall's color.) */
+.arcadia.blank .library { background-color: var(--b-ground); }

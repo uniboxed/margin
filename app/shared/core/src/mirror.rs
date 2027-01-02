@@ -312,12 +312,15 @@ mod tests {
             profile: "P1".into(),
             browser: "safari".into(),
             ext: None,
+            build: None,
             owner: true,
             instance_id: None,
             origin: Some(origin.into()),
             since: Some(since),
             pid: None,
             sockets_off: None,
+            private_access: None,
+            needs_app: None,
         }
     }
 

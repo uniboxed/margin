@@ -1,107 +1,43 @@
-# A space's background: Arc's picker in Margin (M2.9, study and plan, 2026-11-24)
+# A space's background (M2.9, 2026-11-24)
 
-Branch `feat/space-backgrounds`, from `refactor/hosted-only` at `71e11707`. Commit scope: `m2.9`, the next of Track 2's Arc features (M2.1–M2.8).
+Commit scope: `m2.9`, of Track 2's features (M2.1–M2.8 before it).
 
-What Tirth asked for (2026-11-24):
+What it's for:
 
 - Every theme keeps its own background as its default.
-- Arc's "Edit Theme Color" panel sets a background over **any** theme.
-- The dial holds more textures than Arc's, such as Neubrutalism's dots.
-- It should look and work like Arc's, not like Zen's copy of it.
+- The "Edit Theme Color" panel sets a background over **any** theme.
+- The dial holds several textures, dots among them.
 - Pictures as backgrounds as well.
 
-The prototype was approved (glass panel included): <https://claude.ai/artifact/7yzYiJesbzwzLcwVipM6uy>.
-
-Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps 1–7 and 9; step 8, the Arc import,
-waits for the onboarding screen (Tirth's choice). Where it stands: DECISIONS.md "M2.9: a space's background, where it
-stands".
-
----
-
-# Part A: the study
-
-## Sources
-
-- **Arc 1.174.2, installed on Tirth's Mac**, read locally:
-  - `~/Library/Application Support/Arc/StorableSidebar.json`: six real `windowTheme`s, the exact saved format.
-  - `Arc.app/Contents/MacOS/Arc`: Swift type metadata and strings. These give the model's types, enum cases and coding keys, the editor's state and actions, and its tooltips.
-  - Asset catalog names (`xcrun assetutil --info`) of `ARC_SpaceStyleEditor.bundle` and `ARC_WindowThemeUI.bundle`, plus the shader names in `default.metallib`.
-  - Nothing was disassembled, and the Metal shaders' maths wasn't read. **No Arc asset (textures, Lottie files, images, preset values) goes into Margin.**
-- Four open-source Arc importers: Crest `ArcSidebar.cs`, Wren `arc.rs`, VictorKildahl/cra#30 and denchiklut/oa#103.
-- Zen's rebuild (zen-browser/desktop at d265627, MPL-2.0): `src/zen/spaces/ZenGradientGenerator.mjs`. Read only, no code taken.
-- AppKit headers in the installed macOS SDK: `NSHapticFeedback.h`, `NSEvent.h`, `NSTouch.h`, `NSGlassEffectView.h`.
-
-## Arc's model (from the binary's types, confirmed by the saved file)
-
-```text
-WindowTheme
-  background: Background            .single(Style)
-  windowAppearance?
-  primaryColorPalette               { tintedLight, midTone, shaded, shadedDark }
-  semanticColorPalette              .appearanceBased { light: P, dark: P } or .single
-    P = { foregroundPrimary, foregroundSecondary, foregroundTertiary, background, backgroundExtra,
-          focus, hover, cutoutColor, title, subtitle, minContrastColor, maxContrastColor }
-
-Style
-  contentOverBackgroundAppearance   Appearance: light | dark | auto (absent)
-  isVibrant: Bool                   translucency
-  color: ColorType
-    .basicColor(...)                older, plain
-    .blendedSingleColor             { color, translucencyStyle, modifiers }
-    .blendedGradient                { baseColors[], overlayColors[], translucencyStyle, modifiers, wheel }
-
-BlendedBackgroundModifiers { noiseFactor, intensityFactor, overlay }
-Overlay       grain | sand | denim | tweed
-Wheel         .complimentary(...) | .analogous(...)     (Arc's spelling)
-```
-
-Colours are `{red, green, blue, alpha, colorSpace: "extendedSRGB"}` floats. Extended sRGB means values can fall below 0 or rise above 1 (seen: blue −0.24).
-
-Tirth's spaces hold three looks, each saved twice:
-
-| stored `color` (pad) | midTone (derived) | shadedDark | intensity | noise | overlay | look |
-|---|---|---|---|---|---|---|
-| `#fff9e5` | `#eab200` | `#705500` | 0.373 | 0.45 | grain | light, vibrant |
-| `#dcf3fc` | `#54c8f1` | `#006087` | 0.460 | 0.55 | grain | light, vibrant |
-| `#f29bbb` | `#f29bbb` | `#ad1856` | 0.877 | 1.00 | grain | light, vibrant |
-
-- The stored colour is the pad's colour. Arc then derives tones from it, and a **semantic palette for both light and dark**: text, hover, focus, background, title and contrast colours. That's how one colour themes every surface of Arc.
-- Noise moves in steps of 0.05. Intensity is continuous.
-
-## The panel, control by control
-
-| Control | Arc's view / action (from the binary) | What it does |
-|---|---|---|
-| ✨ ☀ ☾ | `LightDarkToggleView`, `LoopingToggleView` (Lottie), `didSetAutomatic/Light/DarkAppearance` | The space's appearance, with animated icons |
-| Dotted field + knobs | `SpaceStyleColorPadView`, `PadWheel`, `Knob {color, position, isSelected}`, pad state `{keyColor, numberOfComplimentaryColors, wheel, knobs, saturation, lightnessRange}`, image `DotGrid` | A hidden wheel: angle → hue, distance → lightness. The extra knobs follow the key colour by the wheel rule. |
-| − / + | `EditColorButtonsView`, `didAddColor`, `didRemoveColor`, `didDeleteAllColors` | Adds or removes a following colour. With none left: "Tap to pick a color for this space" |
-| Swatches ‹ › | `SpaceStyleEditorColorSet`, `currentPresetPage`, "Set space color to …" | Pages of nine presets |
-| Wavy slider | `SineSlider`, `SineWave {maxAmplitude, …}`, label "Intensity" | Intensity; the wave grows with the value |
-| Dial | `SpaceStyleDialView`, `NoiseFactorGesture {rotation, dialClick, scrollWheel, drag}`, `didTapNoiseKnob`, tooltip "Cycle noise texture", knob faces Grain/Sand/Denim/Tweed | Turn, scroll or drag sets the amount; click cycles the texture |
-| (keys) | `undoStack`, `registerUndo`, `didKeyDownEscape` | One undo step per gesture, Escape |
-| (menu) | "Edit Theme Color" in `SpaceMenu.swift` | Where the panel opens from |
-
-Arc's harmonies are only complementary and analogous. Arc draws the background in Metal, in three passes:
-
-1. The colours over an underlay colour at the intensity's alpha.
-2. The texture, tiled, blended between spaces while switching.
-3. Output around a cut-out where the page sits.
+Built (2026-11-25): steps 1–7 and 9, and step 8 since, with bringing things over from other browsers
+(`app/shared/core/src/bring/`). The plan as it was written, with what was built noted beside it: its code paths, line
+numbers and theme names are of that time. Since then Windows keeps and serves pictures too (a space's own light or dark is
+still the Mac's alone), and most built-in themes draw a picker of their own. How a theme takes part:
+`app/shared/ui/themes/README.md`, "A space's background".
 
 ---
 
-# Part B: the plan
-
-## Decisions (Tirth, 2026-11-24)
+## Decisions (2026-11-24)
 
 1. **Per space, with "Use for all spaces".**
-2. **Light / dark / auto per space**, like Arc. It sets Margin's UI and the derived palette. Safari's pages follow Safari, and the tooltip says so.
+2. **Light / dark / auto per space.** It sets Margin's UI and the derived palette. Safari's pages follow Safari, and the
+   tooltip says so.
 3. **Translucency** of the window stays with the Liquid Glass theme only, for now.
 4. **Dial textures**: grain, sand, denim and tweed (Margin's own versions), plus dots and grid.
-5. **Arc import** carries each space's `windowTheme` into `background`. (No Arc importer exists yet; see step 8.)
+5. **An import** from another browser carries each space's look into `background` (see step 8).
 6. **Pictures**: yes.
 7. **The UI**: Margin's HTML controls, on real system glass.
-8. **Margin's default picker is glass.** Every theme without a picker of its own gets it, Arcadia among them: no picker code goes in Arcadia, so it looks like Arc's. This is an exception to "no blur anywhere" (DECISIONS.md:5138) and to "system glass only in Liquid Glass" (DECISIONS.md:5204): it is Margin's own chrome, not a theme's surface. Where the system has no glass (Windows for now, the extension), it is drawn opaque. It's recorded in DECISIONS.md with step 5.
-10. **A theme may draw its own picker** (Tirth, 2026-11-24, after the per-theme prototype): a `background-picker` part, as for the menu, the editor and the preview card. The theme lays out and styles Margin's picker elements in HTML and CSS (no JavaScript, as everywhere in a theme); Margin's code works them. A theme with no part (or no slot for it) gets Margin's default panel; an element a theme leaves out isn't shown (its choice: Escape and a press outside still close it); an unknown variant is the default variant. Material, Neubrutalism and Pixel ship their own; Liquid Glass and Arcadia use the default. See step 5b.
+8. **Margin's default picker is glass.** Every theme without a picker of its own gets it, Arcadia among them: no picker
+   code goes in Arcadia. This is an exception to "no blur anywhere" (DECISIONS.md:5138) and to "system glass only in
+   Liquid Glass" (DECISIONS.md:5204): it is Margin's own chrome, not a theme's surface. Where the system has no glass
+   (Windows for now, the extension), it is drawn opaque. It's recorded in DECISIONS.md with step 5.
+10. **A theme may draw its own picker** (2026-11-24, after the per-theme prototype): a `background-picker` part, as for
+    the menu, the editor and the preview card. The theme lays out and styles Margin's picker elements in HTML and CSS
+    (no JavaScript, as everywhere in a theme); Margin's code works them. A theme with no part (or no slot for it) gets
+    Margin's default panel; an element a theme leaves out isn't shown (its choice: Escape and a press outside still
+    close it); an unknown variant is the default variant. The kit's example (`skills/margin-theme/template/`) ships its
+    own; the built-ins use the default (Material's, Neubrutalism's and Pixel's own went 2026-12-27, when they became
+    looks on Arcadia's window or left). See step 5b.
 9. **Feedback on detents**:
    - Mac with a finger on a trackpad: haptics.
    - Mac with a mouse, and Windows: a short sound.
@@ -143,7 +79,7 @@ Arc's harmonies are only complementary and analogous. Arc draws the background i
 - **Haptics, per the SDK header:**
   - `NSHapticFeedbackManager.defaultPerformer` is "the most appropriate feedback performer for the current input device", and "Force Touch trackpads will not perform the feedback if the user isn't currently touching the trackpad".
   - So a haptic sent while a mouse is in use does nothing. Margin has to know which device is in use to play a sound instead.
-- **Arc import:** there's no Arc importer (`StorableSidebar` and `windowTheme` match nothing). Margin.app has no sandbox entitlements.
+- Margin.app has no sandbox entitlements.
 
 ## The design
 
@@ -171,10 +107,17 @@ background?: {
     (2026-12-08, decisions/2026-12-08-space-appearance-alone.md): the space's own appearance with nothing drawn, so
     Edit Theme Color's Light and Dark work before a colour is picked.
 - **Update** uses `theme`'s three-way rule on `renameSpace`'s `background`: an object sets it (after the reading rule), `null` clears it, and anything else leaves it.
-- **`color` stays.** The picker's save sends `color: colors[0]` with the background in the same request, so older builds, the extension's copies and anything that reads `color` keep working. The core doesn't couple the two.
+- **`color` stays.** The picker's save sends `color: colors[0]` with the background in the same request, so older builds, the extension's copies and anything that reads `color` keep working. The core remembers the color with the background.
+- **It belongs to the space's theme** (2026-12-29, decisions/2026-12-29-a-background-per-theme.md). The space given another
+  theme (its own, the profile's, or its theme removed from Margin) has that theme's own ground, or what it had there
+  before; `color` goes with it. In a theme new to it, `color` stays, and is `painted` where it was the background's first color:
+  the space is known by it, its theme isn't drawn in it. `renameSpace` takes `painted` with a color or a background; unsaid,
+  another color isn't, and one whose background is taken away is. What it had in the themes it left is kept in the space's `backgrounds`
+  (`library/model/spaces.rs` `wear`), bounded at 64. The page isn't told of them.
 - **New spaces** start without a background. `createSpace` doesn't copy it from the current space; it does copy `theme`.
 - The extension's data set carries the field through `data-set.ts` unchanged. The extension doesn't draw it.
-- The colours are stored as picked. The followers' angles are Margin's: 180°, 120°/240°, ±38°. A background from Arc import may not match them, so the picker shows stored colours as they are until a knob is dragged.
+- The colours are stored as picked. The followers' angles are Margin's: 180°, 120°/240°, ±38°. A background brought in
+  by an import may not match them, so the picker shows stored colours as they are until a knob is dragged.
 
 ### 2. Drawing: Margin's layer, under any theme (built: step 2)
 
@@ -209,7 +152,7 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
 
   `--space-color` is as today. Every value is a plain colour, checked again with `checkCssValue`.
 - **Corner fill:** `cornerFill` takes an optional `ground` (the runtime's `backgroundAt`): outside the card, a sharp
-  shadow the theme still paints wins (Neubrutalism's ink), then Margin's colour at that point (`rgb(…)`, what
+  shadow the theme still paints wins (Windows 95's edge), then Margin's colour at that point (`rgb(…)`, what
   `fill.rs` reads), then an ancestor's background. The runtime tells the host each time the drawn ground changes
   (`onGround`), and the overlay measures again.
 - **The theme contract** (themes README, "A space's background"): under `[m-background]` a theme stops painting its
@@ -219,14 +162,12 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   the background's until step 3. Each built-in theme:
   - Arcadia, Material: the frame's spread and the docked sidebar clear; in the sidebar Margin's text and translucent
     fills (Material's tonal surfaces named one by one: a role mixed from another at the root comes resolved); the
-    sidebar out over the page drawn on the same background (2026-11-25, Tirth: it was a card of `--m-bg`, no grain):
+    sidebar out over the page drawn on the same background (2026-11-25: it was a card of `--m-bg`, no grain):
     the panel marked `m-ground="float"`, Margin draws a copy of the layer in it while the sidebar is hidden or out,
     lined up with the window's (ui/background.ts `float`); Material's active indicator keeps its tonal container.
   - Liquid Glass: the ground is `--m-bg`, the lights go (the glass bends the background), and `color-scheme` follows
     `m-appearance`: its colours are all `light-dark()`, so the whole theme, panels included, follows the background.
-  - Neubrutalism: the card keeps its ink shadow, its dots give way (Dots is a texture), the space's name takes
-    `--m-fg`; cards stay paper and ink.
-  - Pixel: the ground is `--m-bg`, the dots give way, the card keeps its pixel border; the sidebar stays its dark panel.
+  - Pixel: the dots give way, the card keeps its pixel border.
 - **A theme without the contract** keeps its own look: its ground covers the layer, all but the smoothing of the
   page card's rounded corners (a pixel's worth of edge mixes in a little of the background). A larger cut would hide
   that but leave a seam of the page round the card in every theme that takes part, so the cut is exact.
@@ -253,7 +194,7 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   them, keep theirs.
 - **Windows:** not yet: Margin's Windows app has no per-space theme or library window yet; its appearance (WebView2's
   `PreferredColorScheme`) comes with those. The extension's overlay over a browser's page stays the system's too.
-- Every built-in theme has a light and a dark look (Neubrutalism and Pixel since 2026-12-08), so the whole theme
+- Every built-in theme has a light and a dark look (Pixel since 2026-12-08), so the whole theme
   follows the space's light or dark in Margin.app's window.
 - Safari's pages aren't affected, and the tooltip says so.
 
@@ -267,17 +208,20 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   - preset pages (five pages of nine, today's 8 `SPACE_COLORS` on page one; a preset is its exact colour);
   - the wavy slider (the intensity);
   - the dial (turn the ring, drag the centre, scroll; a click or a sideways swipe the next texture; at 0 a texture starts at 25%);
-  - Use for All Spaces, Done.
+  - Theme's Own: no color, picture or light or dark of the space's, the theme's ground as it is (off while it is already). `null`
+    is saved, and the color it opened with, `painted` if it was that background's. In a theme's own picker, the item `picker.own`.
+  - Use for All Spaces, Done. With no colour picked, every space gets this one's own colour and no background, so they look alike; pressed again, before anything else changes, it takes that back ("Undo for All Spaces"). ⌘Z and Escape put every space back too.
+  - The slider, the dial and + with no colour picked start from the space's own colour. Light and Dark don't (decisions/2026-12-08-space-appearance-alone.md).
   - A picture (step 7, built): Add Picture… (Margin.app's file picker) or a file dropped on the panel; then its
     thumbnail (Change Picture…), Fill / Fit / Tile, Remove Picture. Only where the host serves pictures (Margin.app);
     a theme's own picker has the same items (`picker.picture`).
 - **Live:** while a gesture runs, the background layer is redrawn once a frame (`rt.previewBackground`, held). Nothing is saved until the gesture ends.
 - **Saving:**
-  - Each gesture's end (a click, a drag let go, a burst of scrolling or keys at rest, 350 ms) saves once: `space.setBackground {space, background, color}` (Margin's own action, behaviour-only), sent as `renameSpace {spaceId, background, color}`, the key colour the space's colour. It's drawn ahead until the state has it. (The plan said one save on close. Saving per gesture lets the window's appearance, which follows the state (step 3), change at the click, and loses nothing when the window goes. `space.update` wasn't used because it is the editor's whole save, with a name and an emoji.)
+  - Each gesture's end (a click, a drag let go, a burst of scrolling or keys at rest, 350 ms) saves once: `space.setBackground {space, background, color, painted}` (Margin's own action, behaviour-only), sent as `renameSpace {spaceId, background, color, painted}`, the key colour the space's colour. It's drawn ahead until the state has it. (The plan said one save on close. Saving per gesture lets the window's appearance, which follows the state (step 3), change at the click, and loses nothing when the window goes. `space.update` wasn't used because it is the editor's whole save, with a name and an emoji.)
   - ⌘Z goes back a saved step, saving it again. Escape restores the value from when the panel opened, the space's own colour with it, then closes it. Closing any other way saves what's drawn and not saved yet (a burst, a drag).
   - Done, a press outside, another space shown, or the space gone: closed, what's saved kept.
   - "Use for all spaces" saves the same value to every space of the profile, one request each.
-- **Where it opens:** "Edit Theme Color…" in the space's menu (`menu-items.ts`, after Rename Space), where the menu was. For a space not shown, Margin switches to it first and opens once it's shown (its background is drawn only for the space shown). `space.editBackground` is a theme's to name too (a theme's button: the picker opens beside it). The space editor has no button yet: its save sends the colour it shows and would overwrite the key colour the picker saved, so it waits until the editor shows the background's.
+- **Where it opens:** "Edit Theme Color…" in the space's menu (`menu-items.ts`, after Rename Space), where the menu was. For a space not shown, Margin switches to it first and opens once it's shown (its background is drawn only for the space shown). `space.editBackground` is a theme's to name too (a theme's button: the picker opens beside it). The space editor's swatches change a space's own colours too: the one pressed becomes the key colour, the rest of its background as it was, and only when one is pressed (decisions/2026-12-28-spaces-icons-and-colors.md).
 - **While it's open**, Margin.app gives the page the keys and is told the panel takes the pointer (`overlay.ts`: `panelOpen`, `panelRect`), as for Margin's menus.
 - **Its glass:** see step 5. **Its ticks:** an `onTick` hook, step 6.
 
@@ -324,7 +268,8 @@ of evidence counts. The setting is read where it's used, since the core has no s
     - **Scrolls on the dial:** `hasPreciseScrollingDeltas` plus a non-empty `phase`.
     - **If neither works for tap-to-click:** indirect touches (`allowedTouchTypes = .indirect`) on the panel's host view.
   - **Haptics hardware:** the IORegistry's `AppleMultitouchDevice` entries carry `ActuationSupported`. With no such device connected, it's always sound.
-  - **Tirth's Mac has** the built-in trackpad and a Magic Trackpad (both `ForceSupported` and `ActuationSupported`), and **no mouse**:
+  - **The Mac it's checked on has** the built-in trackpad and a Magic Trackpad (both `ForceSupported` and
+    `ActuationSupported`), and **no mouse**:
     - The trackpad cases are checked by hand on both: physical click, tap-to-click, a force click, and scrolling on the dial.
     - **The mouse case is checked with synthesized events.** `CGEvent` mouse-down, drag and line-scroll events carry what a plain USB mouse sends (subtype `.mouseEvent`, no pressure, no touches, no precise deltas, no phase). The classifier's Swift tests feed it those. They stand in for a real mouse, which stays a manual check (below).
   - Magic Mouse is untested (none available). Its surface may report touches and phases, which could look like a trackpad. If it does, haptics play to no effect: silence, not a wrong sound. The setting fixes it, and the manual check covers it.
@@ -364,32 +309,19 @@ requests (`send`), not `perform`. Windows' `serve.rs` route comes with its libra
   `margin_backgrounds_prune_unused(store, library)`. A picture is decoded and encoded again off the main thread.
 - **The palette from a picture:** its average colour, computed at ingest, stored beside the file and sent with the snapshot.
 
-### 8. Arc import
+### 8. An import from another browser
 
-- Margin has no Arc importer. This step adds **spaces and their backgrounds only**:
-  - read `StorableSidebar.json`;
-  - make a space per Arc space (name, its key colour as `color`, and `background`).
-- **The mapping:**
-
-  | Arc | Margin |
-  |---|---|
-  | `blendedSingleColor.color` | `colors: [color]` |
-  | `blendedGradient.baseColors` | `colors` (first three) |
-  | `wheel` | `wheel` |
-  | `intensityFactor` | `intensity` |
-  | `noiseFactor` | `amount` (snapped to 0.05) |
-  | `overlay` | `texture` |
-  | `contentOverBackgroundAppearance` | `appearance` (absent → `auto`) |
-
-  Extended-sRGB values are clamped to 0–1. `isVibrant` and `translucencyStyle` are ignored (decision 3).
-- Pins, folders and tabs from Arc are a separate feature, not this milestone.
-- The fixtures are made-up `windowTheme`s in Arc's exact shape (single colour, gradient, dark, absent appearance, extended-sRGB values out of range, unknown overlay). Tirth's own six go in only if he agrees, and then only the `windowTheme` objects, with no names or tabs.
+- This step adds **spaces and their backgrounds only**: a space per space found (its name, its key colour as `color`,
+  and its look as `background`: colours, wheel, intensity, texture, amount and appearance, the nearest of each).
+- Colours outside sRGB are clamped to 0–1. The other browser's translucency is ignored (decision 3).
+- Pins, folders and tabs are a separate feature, not this milestone.
+- The fixtures are made up: a single colour, a gradient, dark, no appearance, colours out of range, an unknown texture.
 
 ## Order (one commit each; `npm run test:quick` before each; `npm run gate` once before merging)
 
 | # | Commit | Touches | Tests |
 |---|---|---|---|
-| 0 | Spikes (no product code; results in DECISIONS.md) | throwaway, on this branch | A small event logger Tirth runs on both trackpads (click, tap-to-click, force click, scroll); synthesized `CGEvent` mouse events through the same logger; A vs B measurements; `NSView.appearance` on the web view, with and without system appearance; reading Arc's file from Margin.app; the UI-sound preference |
+| 0 | Spikes (no product code; results in DECISIONS.md) | throwaway, on this branch | A small event logger run on both trackpads (click, tap-to-click, force click, scroll); synthesized `CGEvent` mouse events through the same logger; A vs B measurements; `NSView.appearance` on the web view, with and without system appearance; the UI-sound preference |
 | 1 | `feat(m2.9)`: a space's background in the library | core `state.rs`, `model/spaces.rs`, `actions.rs` (`rename_space`), `values.rs`, `snapshot.rs` (an object-or-absent writer); TS `model.ts`, `library.ts`, `types/margin.d.ts`, `data-set.ts`; vectors (`generate.ts`, `edges.ts`, re-recorded); `docs/DATA.md` | Rust unit tests per rule, an edge case per wrong type, the vectors on both sides, data-set round-trip |
 | 2 | `feat(m2.9)`: Margin's background layer and palette under every theme | `ui/background.ts`, `background-look.ts`, `color.ts`, `textures.ts` (new), `runtime.ts`, `render.ts`, `view-model.ts`, `host-app.ts` `cornerFill`, `overlay.ts`, the five themes' CSS, themes README | Theme tests: each theme with and without a background, light, dark, more contrast, every texture, a theme without the contract, `--m-fg` on `--m-bg` ≥ 4.5:1, corner fill sRGB, cross-fade, reduced motion |
 | 3 | `feat(m2.9)`: appearance per space | core `object.rs`, FFI `data.rs`, `Library.swift`, `HostedSession.swift`, `MarginWindowController.swift` (Windows later, with its library windows) | Core and FFI tests; a Swift unit test of WebKit's side; end-to-end: the window and its page follow the shown space |
@@ -398,7 +330,7 @@ requests (`send`), not `perform`. Windows' `serve.rs` route comes with its libra
 | 5b | `feat(m2.9)`: a theme's own picker, the `background-picker` part (built: part 1 the mechanism, part 2 the three themes) | `ui/picker/panel.ts` (its elements as parts' slots: `<m-picker-field>`, `-appearance`, `-colors`, `-swatches`, `-intensity`, `-texture`, `-foot`), `render.ts`, `sanitize.ts`, themes README; Material's, Neubrutalism's and Pixel's parts | Theme tests: a part drawn and working in both engines, the default without one, an element left out, a part's bad CSS or markup refused; each built-in theme's picker opens, drags, saves |
 | 6 | `feat(m2.9)`: haptic or sound ticks (built; the spike's event log not taken: every kind of evidence counts) | Swift device detection, `said.rs`/FFI/`PageCore.swift` (`haptic.level`), picker, settings (`model.ts` + core) | Unit tests of the choice table (kind × setting × platform); the rate limit; Swift tests of the classifier with synthesized events |
 | 7 | `feat(m2.9)`: pictures as backgrounds (built in three: 7a the store and the route, 7b drawn, 7c the pickers; Windows' `serve.rs` with its library windows) | core store (new), scheme route (Swift), `serve.rs`, picker button and drop, snapshot's average colour | Store tests (atomic, bad input, size cap, metadata stripped, cleanup); the route refuses everything but a stored id; security tests (a theme can't load it); e2e: add, show, remove |
-| 8 | `feat(m2.9)`: Arc import of spaces and their backgrounds (later: with the onboarding screen) | core importer (new), Settings entry | Fixture tests over the six real `windowTheme`s and malformed input |
+| 8 | `feat(m2.9)`: an import of spaces and their backgrounds (later: with the onboarding screen) | core importer (new), Settings entry | Fixture tests, malformed input too |
 | 9 | `docs(m2.9)`: DECISIONS.md, themes README, TESTING.md manual checks (built: each step's own, and the summary) | docs | |
 
 Steps 1, 2 and 4 contain no Swift and can run alongside the Mac session's work. Steps 3, 5, 6 and 7 touch `MarginWindowController.swift` and `OverlayWebView.swift`, so they rebase onto `refactor/hosted-only` first.
@@ -409,10 +341,9 @@ Written up in TESTING.md: "Edit Theme Color's glass", "A theme's own Edit Theme 
 "A space's picture". None has been done on the real screen yet.
 
 - Haptics on the built-in and Magic Trackpad, with click and tap-to-click, and nothing doubled.
-- **With a real mouse (when one is at hand; none on Tirth's Mac):** sound on a USB or Bluetooth mouse, and what a Magic Mouse gets.
+- **With a real mouse (when one is at hand):** sound on a USB or Bluetooth mouse, and what a Magic Mouse gets.
 - The glass panel in all five themes, light and dark, in a window and in full screen.
 - Per-space appearance switching Arcadia, Material and Liquid Glass. Safari's pages unchanged.
-- Arc import from the real `StorableSidebar.json`.
 - Windows: Acrylic panel (if B), sound ticks, `PreferredColorScheme`.
 
 ## Risks

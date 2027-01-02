@@ -1,6 +1,6 @@
 # Margin's slide starts about 0.7 s sooner: no set-up window at launch, the full-screen ask as the page's script runs (`perf/startup-slide`, 2026-12-05)
 
-Issue #32. Tirth: "let's do that and please work on it properly".
+Issue #32.
 
 - **Measured first** (a start trace, below; cold launches by `open`, as a click; macOS 27.2, Apple silicon):
   - from the process's start: AppKit's launch done at +653 ms, the page asked to load at +837, drawn at +1610, the
@@ -43,7 +43,7 @@ Issue #32. Tirth: "let's do that and please work on it properly".
     had no other windows in these recordings.
 - **Tests:** margin-window-tests.swift (`revealStep`: waits for its page, pushes once, shown only once that push is
   drawn); every Swift check passes (2526).
-- **Left (issue #32's step 3, a decision for Tirth):** keeping Margin warm in the background with its window made out of
+- **Left (issue #32's step 3, still to decide):** keeping Margin warm in the background with its window made out of
   sight would bring the slide to about 0.1–0.2 s after the click, at a resident cost to measure first. Also left, as
   small parts: the page's own first draw (about 0.75 s, a third of it its web process starting), and AppKit's own start
   before Margin's delegate (about 0.3 s, NSApplication's setup).

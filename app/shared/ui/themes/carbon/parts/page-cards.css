@@ -1,0 +1,19 @@
+/* What stands in a page's place: at its start, as a page of Carbon's own: words, then the button under them. */
+.arcadia:where(.carbon) > m-page-restore { gap: 16px; }
+.arcadia:where(.carbon) > m-page-restore > [m-restore-detail] { max-width: min(480px, 100% - 48px); color: var(--c-text2); font: 400 14px/20px var(--k-font); opacity: 1; }
+.arcadia:where(.carbon) > m-page-restore > [m-restore-action], .arcadia:where(.carbon) m-pane-unopened > m-pane-retry { box-sizing: border-box; min-height: 48px; padding: 0 64px 0 16px; border: 0; border-radius: 0; background: var(--c-fill); box-shadow: none; color: #ffffff; font: 400 14px/48px var(--k-font); text-align: left; }
+:where(.carbon) :is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):hover { background: var(--c-fillh); }
+:where(.carbon) :is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):active { background: var(--c-fillp); }
+:where(.carbon) :is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+/* (A slow browser: an inline notification, its edge the color of a notice.) */
+.arcadia:where(.carbon) > m-page-slow > [m-slow-label] { padding: 14px 16px; border: 0; border-left: 3px solid var(--c-line); border-radius: 0; background: var(--c-inverse); box-shadow: var(--c-lift); color: var(--c-inverse-fg); font: 400 14px/18px var(--k-font); }
+.arcadia:where(.carbon) m-pane > m-pane-unopened { gap: 16px; background: var(--c-bg); color: var(--c-text); font: 400 14px/20px var(--k-font); }
+.arcadia:where(.carbon) m-pane-unopened > m-pane-label { font: 400 20px/28px var(--k-font); opacity: 1; }
+.arcadia:where(.carbon) m-pane-unopened > m-pane-detail { margin-top: -8px; color: var(--c-text2); font-size: 14px; line-height: 20px; opacity: 1; }
+@layer margin-page-cards {
+  .ui-button { min-height: 48px; padding: 0 64px 0 16px; line-height: 48px; }
+  .ui-note { color: var(--c-text); font-size: 14px; }
+  :host [m-startup-action]:first-child { background: var(--c-fill); color: #ffffff; }
+  :host [m-startup-action]:first-child:hover { background: var(--c-fillh); }
+  :host [m-startup-action]:first-child:active { background: var(--c-fillp); }
+}

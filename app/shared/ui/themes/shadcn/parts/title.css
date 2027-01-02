@@ -1,0 +1,33 @@
+/* The space's switcher, one line: its tile, its name, how much is open (in the room the name leaves: "13 open", 13 or nothing), the two
+   chevrons of a list to choose from. Lifted over the New Tab
+   button and the favorites from the space's own part, so it slides with its space. */
+.shadcn .margin-sidebar .space-title {
+  position: absolute; z-index: 3; left: 0; right: 0; top: calc(-1 * (var(--fav-h) + var(--head) + var(--switch) + 6px)); box-sizing: border-box; height: var(--switch);
+  display: grid; grid-template: 100% / 24px minmax(0, max-content) minmax(0, 1fr) 16px; align-items: center; gap: 0 8px; padding: 0 8px 0 5px; border-radius: 8px; color: var(--fg);
+}
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .space-title { left: 0; right: 34px; margin-top: -8px; }
+.shadcn .margin-sidebar .space-title:hover { background: var(--hover); }
+.shadcn .margin-sidebar .space-title:has(> .title-more:active) { background: var(--press); }
+.shadcn .margin-sidebar .space-title > * { pointer-events: none; }
+.shadcn .margin-sidebar .space-title > :is(.title, .title-more) { pointer-events: auto; }
+.shadcn .margin-sidebar .space-title :is(.emoji, .shadcn-abbr) { grid-area: 1 / 1; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 16px; line-height: 1; }
+.shadcn .margin-sidebar .space-title .shadcn-abbr { font-size: 12px; font-weight: 600; }
+.shadcn .margin-sidebar .space-title .emoji { text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.shadcn .margin-sidebar .space-title:not(.iconless) .shadcn-abbr, .shadcn .margin-sidebar .space-title.iconless .emoji { display: none; }
+.shadcn .margin-sidebar .space-title .title { grid-area: 1 / 2; position: relative; z-index: 1; justify-self: start; max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .margin-sidebar .space-title .title.m-renaming { justify-self: stretch; }
+.shadcn .margin-sidebar .space-title:has(> .m-renaming) { grid-template-columns: 24px minmax(0, 1fr) 0 16px; }
+.shadcn .margin-sidebar .space-title .shadcn-open { grid-area: 1 / 3; height: 18px; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 18px; text-align: end; }
+.shadcn .margin-sidebar .shadcn-open::before { content: ""; display: inline-block; }
+.shadcn .margin-sidebar .space-title .title-more { position: absolute; inset: 0; display: grid; place-items: center end; padding: 0 8px; border-radius: 8px; color: var(--muted); }
+.shadcn .margin-sidebar .space-title:hover .title-more { color: var(--fg); }
+.shadcn .margin-sidebar .space-title .title-more:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
+.shadcn .shadcn-updown { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+/* (Under 128 px across, the arrows go and the name has their room. Worked out from their own boxes: a container would be laid out
+   twice with every tab that opens.) */
+.shadcn .margin-sidebar .space-title .title { max-width: calc(100% + clamp(0px, (51.5px - 100%) * 999, 30px)); }
+.shadcn .margin-sidebar .space-title .shadcn-updown { width: clamp(0px, (100% - 112.5px) * 999, 16px); }
+.arcadia.shadcn[m-starting] .space-title :is(.emoji, .shadcn-abbr) { background: var(--press); color: transparent; }
+.arcadia.shadcn[m-starting] .space-title .title { width: 76px; height: 10px; align-self: center; border-radius: 4px; background: var(--press); }
+.arcadia.shadcn[m-starting] .space-title :is(.shadcn-open, .title-more) { visibility: hidden; }

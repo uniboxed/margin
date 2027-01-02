@@ -76,25 +76,3 @@ export function shouldAutoPeek({
   if (siteDomain(target.hostname) === siteDomain(current.hostname)) return false;
   return true;
 }
-
-export type Rect = { x: number, y: number, width: number, height: number };
-
-/**
- * Computes the centered floating modal card rect for preview / Quick Tab within a Space.
- * Reserves a 44px top header strip inside the card for Margin's preview chrome bar
- * (URL pill, Back/Forward, Copy URL, Space picker, Expand into Space, Close).
- */
-export function peekCardRect(container: Rect): { card: Rect, content: Rect, headerHeight: number } {
-  const headerHeight = 44;
-  const padX = Math.max(48, Math.round(container.width * 0.08));
-  const padY = Math.max(36, Math.round(container.height * 0.07));
-  const width = Math.max(420, Math.min(1280, container.width - padX * 2));
-  const height = Math.max(320, Math.min(920, container.height - padY * 2));
-  const x = Math.round(container.x + (container.width - width) / 2);
-  const y = Math.round(container.y + (container.height - height) / 2);
-  return {
-    card: { x, y, width, height },
-    content: { x, y: y + headerHeight, width, height: Math.max(200, height - headerHeight) },
-    headerHeight,
-  };
-}

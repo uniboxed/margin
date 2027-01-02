@@ -3,14 +3,16 @@
 // Node drives it with page.evaluate through `window.T`.
 import { sanitizeCss } from '../../app/shared/ui/sanitize.ts';
 import { buildTemplate, View } from '../../app/shared/ui/render.ts';
-import { loadTheme, sanitizeTheme, BUILTIN_THEMES } from '../../app/shared/ui/theme-loader.ts';
+import { loadTheme, sanitizeTheme } from '../../app/shared/ui/theme-loader.ts';
 import { createRuntime } from '../../app/shared/ui/runtime.ts';
 import { swipeTimes, wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts';
 import { createMockHost } from './mock-host.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
-import { cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
+import { artAt, artOf, artSvg, drawArt, type ArtOf } from '../../app/shared/ui/ground-art.ts';
+import { isSideGround } from '../../app/shared/ui/empty.ts';
+import { chromeRects, cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, type ActionContext } from '../../app/shared/ui/actions.ts';
-import { MockState } from './view-model.ts';
+import { MockState, pngIcon } from './view-model.ts';
 import { auditDom } from './audit.ts';
 import { HTML_PAYLOADS, CSS_PAYLOADS, CSS_TARGET, EVIL_VM, wrap } from './payloads.ts';
 import type { LoadedTheme, ThemePackage } from '../../app/shared/ui/theme-loader.ts';
@@ -18,6 +20,7 @@ import type { Layout } from '../../app/shared/ui/render.ts';
 import type { CleanNode } from '../../app/shared/ui/sanitize.ts';
 import type { UiState, ViewModel } from '../../app/shared/ui/view-model.ts';
 import type { MockTab } from './view-model.ts';
+import { MAC_DRAWN, PAGE_BROWSERS } from '../support/app-platform.ts';
 
 // A theme package as Node hands it over (tests/theme/package.ts themeForPage): its files in base64.
 type PagePackage = Omit<ThemePackage, 'files'> & { files: Record<string, string> };
@@ -60,7 +63,6 @@ const unpack = (pkg: PagePackage): ThemePackage => ({ ...pkg, files: Object.from
 // stylesheet, then only the files theme.json names, by plain paths in the package.
 const PACKAGE_PATH = /^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
 async function readBuiltin(id: string, readFile: (path: string) => Promise<string | Uint8Array>): Promise<ThemePackage> {
-  if (!BUILTIN_THEMES.includes(id)) throw new Error(`no built-in theme ${JSON.stringify(id)}`);
   const asText = async (path: string) => { const v = await readFile(path); return typeof v === 'string' ? v : new TextDecoder().decode(v); };
   const [manifest, html, css] = await Promise.all(['theme.json', 'theme.html', 'theme.css'].map(asText));
   let raw: any = null;
@@ -84,20 +86,20 @@ function host(width: number, height: number) {
 const state: { theme: ThemeResult | null, views: Handle[], log: Layout[], actions: [string, unknown][], refused: { name: string, arg: unknown, reason: string }[] } = { theme: null, views: [], log: [], actions: [], refused: [] };
 
 const T = {
-  async loadNeo(pkg: PagePackage) {
+  async loadExample(pkg: PagePackage) {
     const theme = await loadTheme(unpack(pkg));
     state.theme = theme;
     return {
       ok: theme.ok,
       removed: theme.report.removed,
       errors: theme.report.errors,
-      fonts: ['Archivo Black', 'Space Grotesk'].map((f) => document.fonts.check(`16px "${f}"`)),
+      fonts: ['Press Start 2P', 'Pixelify Sans'].map((f) => document.fonts.check(`16px "${f}"`)),
     };
   },
 
-  // Renders Neubrutalism with the mock view model, in a shadow root (or the
+  // Renders the theme kit's example with the mock view model, in a shadow root (or the
   // document), and keeps the view for the steps below.
-  mountNeo({ width = 1440, height = 900, container = 'shadow', closed = false } = {}) {
+  mountExample({ width = 1440, height = 900, container = 'shadow', closed = false } = {}) {
     const mock = new MockState();
     let target: Target;
     let el: HTMLElement | null = null;
@@ -114,7 +116,7 @@ const T = {
       run: (name, arg) => state.actions.push([name, arg]),
       log: (entry) => state.refused.push(entry),
     });
-    // (loadNeo first, with a package that loads)
+    // (loadExample first, with a package that loads)
     const view = new View(target, (state.theme as LoadedTheme).template, {
       sheets: [(state.theme as LoadedTheme).sheet],
       onAction: (name, arg) => dispatch(name, arg),
@@ -286,7 +288,7 @@ const T = {
   // the clock is coarse (WebKit's is 1 ms), a sample is `batch` views given
   // the same update back to back, and the time divided by `batch`.
   async bench({ runs = 50, warm = 5, batch = 1 } = {}) {
-    const theme = state.theme as LoadedTheme; // (loadNeo first, with a package that loads)
+    const theme = state.theme as LoadedTheme; // (loadExample first, with a package that loads)
     const out: Record<string, { js: number[], layout: number[] }> = {};
     const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
     const record = (label: string, js: number, layout: number) => { (out[label] ??= { js: [], layout: [] }); out[label].js.push(js / batch); out[label].layout.push(layout / batch); };
@@ -359,7 +361,7 @@ function startEmpty(pageState: 'empty' | 'loading' | 'shown', name: string | nul
   (T as typeof T & { unmountRuntime(): void }).unmountRuntime();
   const mock = new MockState();
   const hosted = pageState !== 'empty';
-  const host = Object.assign(createMockHost({ state: null as any, windowId: 1, platform: { browser: 'safari', os: 'mac' }, mode: 'fullscreen' }),
+  const host = Object.assign(createMockHost({ state: null as any, windowId: 1, platform: { browser: 'safari', os: 'mac', browsers: PAGE_BROWSERS, features: MAC_DRAWN }, mode: 'fullscreen' }),
     { appWindow: true, launcher: !hosted, pageHosted: hosted, sidebarDocked: hosted, inNewTab: false, pageState, pageOpening: pageState === 'loading' ? name : null });
   document.documentElement.style.cssText = 'margin:0;height:100%';
   document.body.style.cssText = 'margin:0;height:100%';
@@ -375,23 +377,44 @@ function arrive() {
 
 // (Named, the same object as T, for its type: Harness below.)
 const withRuntime = Object.assign(T, {
-  // Neubrutalism (or another built-in theme, with its font families) as a
+  // The theme kit's example (or a built-in theme, with its font families) as a
   // built-in theme: its files read from the package handed over as the
   // extension reads them for Margin.app (readBuiltin), then loaded.
-  async loadBuiltin(pkg: PagePackage, id = 'neubrutalism', families = ['Archivo Black', 'Space Grotesk']) {
+  // `settings`: what's saved for it, as it's there when Margin.app's page loads a theme.
+  async loadBuiltin(pkg: PagePackage, id = 'my-theme', families = ['Press Start 2P', 'Pixelify Sans'], settings: Record<string, unknown> | null = null) {
     const p = unpack(pkg);
     const text: Record<string, string> = { 'theme.json': p.manifest, 'theme.html': p.html, 'theme.css': p.css };
     const read: string[] = [];
-    const theme = await loadTheme(await readBuiltin(id, async (path) => { read.push(path); return text[path] ?? p.files[path]; }));
+    const theme = await loadTheme({ ...await readBuiltin(id, async (path) => { read.push(path); return text[path] ?? p.files[path]; }), ...(id === 'blank' && { files: p.files }) }, { settings });
     rt.theme = theme;
     return { ok: theme.ok, id: theme.ok ? theme.id : undefined, read, fontErrors: theme.ok ? theme.fontErrors : undefined, fonts: families.map((f) => document.fonts.check(`16px "${f}"`)) };
   },
 
+  // Themes the host reads for a page of the theme store (`wearTheme`, as app/shared/host/overlay.ts does), from their
+  // packages here; the first time later (after `ms`), as Margin.app's page reads one, then at once.
+  canWear(packages: Record<string, PagePackage>, ms = 60) {
+    const kept = new Map<string, LoadedTheme>(), asked: (string | null)[] = [];
+    (w as any).__worn = asked;
+    (rt.host as { wearTheme?: (id: string | null) => LoadedTheme | null | Promise<LoadedTheme | null> }).wearTheme = (id) => {
+      asked.push(id);
+      if (!id) return null;
+      if (id === (rt.theme as LoadedTheme).id) return rt.theme as LoadedTheme;
+      if (kept.has(id)) return kept.get(id)!;
+      if (!packages[id]) return null;
+      const p = unpack(packages[id]), text: Record<string, string> = { 'theme.json': p.manifest, 'theme.html': p.html, 'theme.css': p.css };
+      return new Promise((done) => setTimeout(async () => {
+        const theme = await loadTheme(await readBuiltin(id, async (path) => text[path] ?? p.files[path]));
+        if (theme.ok) { theme.setSettings(rt.host.getState()?.settings?.themes?.[id] ?? null); kept.set(id, theme); }
+        done(theme.ok ? theme : null);
+      }, ms));
+    };
+  },
+
   // `replies`: what the host answers a request of each type with (values);
   // `settings`: the stored settings changed first.
-  mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, materials = null, pictures = false, keepPhases = false, prepare = null, themeComing = false }: {
+  mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, windowHover = false, materials = null, pictures = false, keepPhases = false, prepare = null, themeComing = false }: {
     width?: number, height?: number, container?: 'shadow' | 'document', closed?: boolean,
-    platform?: { browser: string, os: string, app?: boolean, marginFullscreen?: boolean, features?: Record<string, unknown> }, replies?: Record<string, unknown>,
+    platform?: { browser: string, os: string, app?: boolean, marginFullscreen?: boolean, features?: Record<string, unknown>, browsers?: typeof PAGE_BROWSERS }, replies?: Record<string, unknown>,
     settings?: Record<string, unknown> | null, mode?: 'fullscreen' | 'windowed' | 'inpage', inNewTab?: boolean,
     focusLauncherAtMount?: boolean, warnings?: unknown,
     staysOnScreen?: boolean,
@@ -401,6 +424,8 @@ const withRuntime = Object.assign(T, {
     // launcher, the theme's root marked as the app's page marks it (app/shared/host/overlay.ts followOutside), the
     // page card `shown` (ui/host-app.ts pageState: `rtPageState` changes it).
     hosted?: boolean,
+    // The test drives hover through runtime.hostHover, like the Mac overlay.
+    windowHover?: boolean,
     // A host with the system's materials (Margin.app's, for Edit Theme Color's glass): it answers each ask after this
     // many ms (no glass here: Playwright's browsers don't know the property); the asks, in order: `rtMaterials`.
     materials?: number | null,
@@ -422,10 +447,15 @@ const withRuntime = Object.assign(T, {
     (T as typeof T & { unmountRuntime(): void }).unmountRuntime(); // (added with these steps)
     if (!keepPhases) Object.assign(wheelPhases(document), { known: false, fingers: false, momentum: false });
     const mock = new MockState();
+    // (Drawn as on the Mac: what its app says it can do for the page, unless the test says otherwise.)
+    if (platform.os === 'mac') {
+      const app = appWindow || hosted;
+      platform = { ...platform, browsers: PAGE_BROWSERS, features: { ...(app ? MAC_DRAWN : { liveResize: true }), ...platform.features } };
+    }
     if (settings) mock.state = { ...mock.state, settings: { ...mock.state.settings, ...settings } };
     prepare?.(mock);
     const answers = { createSpace: () => ({ spaceId: 'studio' }), ...Object.fromEntries(Object.entries(replies).map(([k, v]) => [k, () => v])) };
-    const host = Object.assign(createMockHost({ state: mock.state, windowId: 1, platform, mode, inNewTab, focusLauncherAtMount, replies: answers }), { staysOnScreen }, hosted ? { appWindow: true, pageHosted: true, pageOutside: false, sidebarDocked: true, launcher: false, inNewTab: false, pageState: 'shown' as const, pageOpening: null }
+    const host = Object.assign(createMockHost({ state: mock.state, windowId: 1, platform, mode, inNewTab, focusLauncherAtMount, replies: answers }), { staysOnScreen, windowHover }, hosted ? { appWindow: true, pageHosted: true, pageOutside: false, sidebarDocked: true, launcher: false, inNewTab: false, pageState: 'shown' as const, pageOpening: null }
       : appWindow ? { appWindow: true, launcher: true, inNewTab: false, pageState: 'empty' as const, pageOpening: null } : {});
     // (Each word of a width change to the host, with the page's left inset it had last been told by then.)
     const perform = host.perform;
@@ -503,6 +533,24 @@ const withRuntime = Object.assign(T, {
     rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, ...patch } };
     rt.host.setState(rt.mock.state);
   },
+  /** Part of the state as the app tells it anew (the library's `undo`, favorites, splits…). */
+  rtPatch(patch: Record<string, unknown>) { rt.mock.state = { ...rt.mock.state, ...patch } as typeof rt.mock.state; rt.host.setState(rt.mock.state); },
+  /** A menu opened at a point, as a right-click there would. */
+  rtOpenMenu(target: { kind: 'add' | 'space', id?: string }, at: { x: number, y: number }) { rt.runtime!.setUi({ menu: { ...target, ...at } }); },
+  /** Whether what's drawn at a point is inside `selector`. */
+  rtClosestAt(x: number, y: number, selector: string) { return !!(rt.target as Document | ShadowRoot).elementFromPoint(x, y)?.closest(selector); },
+  /** The toast shown (the theme's own, or Margin's): its words, its button's label, and whether a press at its button's middle
+   *  reaches it; null: none. */
+  rtToast() {
+    const el = [...rt.target.querySelectorAll<HTMLElement>('m-toast')].find((t) => t.childNodes.length && getComputedStyle(t).display !== 'none');
+    const button = el?.querySelector('button') ?? null;
+    const r = button?.getBoundingClientRect();
+    const at = r ? (rt.target as Document | ShadowRoot).elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+    const text = (el?.textContent ?? '').trim();
+    return el && text ? { text: button ? text.slice(0, -button.textContent!.length).trim() : text, button: button?.textContent ?? null, reached: !!button && at === button, own: el.hasAttribute('m-default') } : null;
+  },
+  rtToolbarTint(tabId: number, url: string, color: string | null) { rt.host.toolbarTints.receive({ tabId, url, color }); },
+  rtPageHistory(tabId: number, url: string, back: boolean, forward: boolean) { rt.host.pageHistory.receive({ tabId, url, back, forward }); },
   rtSent() { return rt.host.sent.map((s): [string, any] => [s.type, s.payload]); }, // (a request's type and payload, as the host has it)
   rtPalettePicks() { return rt.host.picks.map((p): [string, string] => [p[0], p[1]]); }, // (the palette's picks told to the host)
   /** Margin's history in the state (the core's answer for `query`, ui/host-app.ts `history`): its pages, `fresh` none. */
@@ -526,6 +574,7 @@ const withRuntime = Object.assign(T, {
   rtClosest(selector: string, ancestor: string) { return [...rt.target.querySelectorAll(selector)].some((el) => el.closest(ancestor)); },
   rtSetScroll(selector: string, px: number) { const el = rt.target.querySelector(selector)!; el.scrollTop = px; return el.scrollTop; },
   rtSetUi(patch: Partial<UiState>) { rt.runtime!.setUi(patch); return true; },
+  rtShowToast(text: string) { rt.runtime!.showToast(text); },
   rtWarnings() { return rt.warnings!.slice(); },
   rtPerformedFull() { return rt.host.performed.map((p) => [p.name, p.arg ?? null]); },
   rtAttr(selector: string, name: string, nth = 0) { return rt.target.querySelectorAll(selector)[nth]?.getAttribute(name) ?? null; },
@@ -567,8 +616,19 @@ const withRuntime = Object.assign(T, {
   // A space's background (M2.9): what Margin's layer has drawn, the page's corners as Margin.app is told them (with
   // its ground), the variables as the theme's root computes them.
   rtBackground() { return rt.runtime!.backgroundDrawn(); },
+  // How far the space sliding in has come as it's drawn ('' for none), and the ground round the page card as one color: mixed by
+  // the theme (`--m-space-blend`, its card's spread), or two layers of Margin's, the theme's own clear (`m-space-blend-drawn`).
+  rtSlide() {
+    const root = rt.runtime!.view.rootElement() as HTMLElement;
+    const spread = /(rgba?|color|oklab|oklch|lab|lch)\([^)]*\)|transparent/.exec(getComputedStyle(rt.runtime!.view.pageEl as Element).boxShadow)?.[0] ?? '';
+    if (!root.hasAttribute('m-space-blend-drawn')) return { p: root.style.getPropertyValue('--m-space-blend'), ground: spread };
+    return { p: String(rt.runtime!.backgroundDrawn().sets.find((s) => s.sliding)?.setOpacity ?? ''), ground: rt.runtime!.backgroundAt(2, 2) ?? spread };
+  },
   // Margin.app's holes (its `groundHoles` push): the layer cut there in place of the page card; null: the page card again.
-  rtGroundHoles(list: { left: number, top: number, width: number, height: number, radii: number[] }[] | null) { rt.runtime!.groundHoles(list); },
+  // `filled`: its windows follow a drag, what they leave of their places drawn by the app itself.
+  rtGroundHoles(list: { left: number, top: number, width: number, height: number, radii: number[] }[] | null, filled = false) { rt.runtime!.groundHoles(list, filled); },
+  // The ground above the window as Margin.app is told it (ui/top-ground.ts), `last` the key of what it was told before.
+  rtTopGround(above: number, below: number, last: string | null) { return rt.runtime!.topGround(above, below, last); },
   rtCornerFillGround() { return cornerFill(rt.target.querySelector('m-page'), { ground: rt.runtime!.backgroundAt }); },
   rtBackgroundAt(x: number, y: number) { return rt.runtime!.backgroundAt(x, y); },
   // The colour its loader draws in the page area, as Margin.app is told it (the layout's `under`; null: none opaque).
@@ -580,7 +640,23 @@ const withRuntime = Object.assign(T, {
   rtMaterials() { return [...rt.materials]; },
   rtPanel() { return { open: rt.runtime!.panelOpen, rect: rt.runtime!.panelRect() }; },
   // A built-in theme's ground as Margin draws it for a space of another theme sliding in (ui/theme-grounds.ts).
-  themeGround(id: string, color: string | null, appearance: 'light' | 'dark') { return themeGround(id, color, appearance); },
+  themeGround(id: string, color: string | null, appearance: 'light' | 'dark', chosen?: Parameters<typeof themeGround>[3]) { return themeGround(id, color, appearance, chosen); },
+  // The silk under Liquid Glass (ui/ground-art.ts) on a canvas three ways: its SVG as it lies in the window, the canvas the strip
+  // above the window is made with (`above` points of it), and the colour it's said to have at each point.
+  async artDrawn(of: ArtOf, appearance: 'light' | 'dark', w: number, h: number, above: number, points: [number, number][]) {
+    const art = artOf(of, appearance), right = !!of.right;
+    const canvas = (height: number) => { const c = document.createElement('canvas'); c.width = w; c.height = height; return c.getContext('2d', { willReadFrequently: true })!; };
+    const svg = new Image();
+    // (An SVG in a picture has a size of its own, no box to fill: the page's is laid out at the window's.)
+    svg.src = `data:image/svg+xml,${encodeURIComponent(artSvg(art, right).replace('width="100%" height="100%"', `width="${w}" height="${h}"`))}`;
+    await svg.decode();
+    const inPage = canvas(h), strip = canvas(h + above);
+    inPage.drawImage(svg, 0, 0, w, h);
+    strip.translate(0, above);
+    drawArt(strip, art, w, h, above, right);
+    const read = (g: CanvasRenderingContext2D, x: number, y: number) => [...g.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3);
+    return points.map(([x, y]) => { const c = artAt(art, x, y, w, h, right); return { page: y >= 0 ? read(inPage, x, y) : null, strip: read(strip, x, y + above), said: [c.r, c.g, c.b].map((v) => v * 255) }; });
+  },
   // Theme variables as the theme's root resolves them, each as a colour (a probe in the root, its colour the variable).
   rtColorsOf(names: string[]) {
     const root = rt.runtime!.view.rootElement();
@@ -601,16 +677,19 @@ const withRuntime = Object.assign(T, {
   // `empty`: nothing hosted (the launcher); `loading`: an item opening (`name`; `bundleId`: the app whose icon the
   // loader shows, looked up in the state's `apps`: rtApps); `shown`: a hosted window shows through.
   // (`held`: the keys an app reads as it starts still held, Margin.app's `keysHeld`: the loader says to let go of them.)
-  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false) {
-    const named = state === 'loading' || state === 'elsewhere' || state === 'minimized' || state === 'outside';
+  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' | 'failed', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false, why: string | null = null) {
+    const named = state !== 'empty' && state !== 'shown';
     // (`elsewhere`: not hosting, its item in another Margin window: its card, the sidebar still docked, no launcher.
     // `minimized`: its item's app has only minimized windows: its card, with Show it here when `restorable`.
-    // `outside`: its item's app is open outside Margin: its card, with Open in Margin.)
-    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held, pageRestorable: state === 'minimized' && restorable });
+    // `outside`: its item's app is open outside Margin: its card, with Open in Margin. `failed`: it couldn't be shown, `why`.)
+    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held, pageRestorable: state === 'minimized' && restorable, pageWhy: why });
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();
     const loader = root?.querySelector('m-page-loader');
-    return { attr: root?.getAttribute('m-page-state') ?? null, starting: root?.hasAttribute('m-starting') ?? null, loader: loader ? { own: !loader.hasAttribute('m-default'), text: loader.textContent ?? '' } : null };
+    // (The words it says: a part of it only for the eye, a window's title bar drawn over them, isn't said.)
+    const said = loader?.cloneNode(true) as Element | undefined;
+    said?.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove());
+    return { attr: root?.getAttribute('m-page-state') ?? null, starting: root?.hasAttribute('m-starting') ?? null, loader: loader ? { own: !loader.hasAttribute('m-default'), text: said?.textContent ?? '' } : null };
   },
   // Margin's start screen (ui/runtime.ts followStartup): the page `loading` as Margin starts (host.pageStarting), held
   // up with `stuck` (host.pageStuck; null: not), drawn again. Answers `<m-startup>`'s box, what's on top at a few points
@@ -856,15 +935,23 @@ const withRuntime = Object.assign(T, {
   rtFrames(n: number) { return new Promise<void>((done) => { const f = (k: number) => (k ? requestAnimationFrame(() => f(k - 1)) : done()); f(n); }); },
   rtUi() { const { palette, sidebar, editing, menu, editor, switchingTo } = rt.runtime!.ui; return { palette, sidebar, editing, menu, editor, switchingTo }; },
   // --- The behaviors (tests/theme/behaviors.test.ts) ---
-  rtPointer(x: number, y: number) { rt.runtime!.pointer({ x, y }); },
-  rtPointerLeft(x: number, y: number) { rt.runtime!.pointerLeft({ x, y }); },
-  rtVmFull() { const vm = rt.runtime!.vm!; return { sidebar: vm.window.sidebar, space: vm.space.id, query: vm.palette.query, rows: vm.palette.rows.map((r) => r.title), rowIds: vm.palette.rows.map((r) => r.id), selected: vm.palette.selected, menu: vm.menu?.items.map((i) => i.label) ?? null, editing: vm.editing, editor: vm.editor && { name: vm.editor.name, color: vm.editor.color, deleteLabel: vm.editor.deleteLabel }, settings: vm.settings, folders: vm.space.folders.map((f) => [f.id, f.name, f.open]), spaceName: vm.space.name }; },
+  rtPointer(x: number, y: number, held = false) { rt.runtime!.pointer({ x, y, held }); },
+  rtPointerLeft(x: number, y: number, gone = false) { rt.runtime!.pointerLeft({ x, y, gone }); },
+  /** A press on the page, as the host says it. */
+  rtPressedAway() { rt.runtime!.sidebar.pressedAway(); },
+  rtVmFull() { const vm = rt.runtime!.vm!; return { sidebar: vm.window.sidebar, library: !!vm.library?.open, space: vm.space.id, query: vm.palette.query, rows: vm.palette.rows.map((r) => r.title), rowIds: vm.palette.rows.map((r) => r.id), selected: vm.palette.selected, menu: vm.menu?.items.map((i) => i.label) ?? null, editing: vm.editing, editor: vm.editor && { name: vm.editor.name, color: vm.editor.color, deleteLabel: vm.editor.deleteLabel }, settings: vm.settings, folders: vm.space.folders.map((f) => [f.id, f.name, f.open]), spaceName: vm.space.name }; },
+  /** The show/hide key. */
+  rtSidebarKey() { rt.runtime!.sidebar.toggle(); },
   // What has the focus in the UI.
+  /** Gives one the keys, as Tab or a screen reader would. */
+  rtFocusOn(selector: string) { rt.target.querySelector<HTMLElement>(selector)!.focus(); },
   rtFocus() {
     const el = rt.target.activeElement as (HTMLElement & { value?: string }) | null;
     if (!el) return null;
     return { tag: el.localName, cls: el.className && typeof el.className === 'string' ? el.className : '', input: el.getAttribute('m-input'), editable: el.isContentEditable, value: el.value ?? null, text: el.textContent.trim().slice(0, 60) };
   },
+  // The window's keys gone from what has the focus, or back: it stays the field there is.
+  rtKeys(on: boolean) { rt.target.activeElement!.dispatchEvent(new FocusEvent(on ? 'focus' : 'blur')); },
   rtRect(selector: string, nth = 0) {
     const el = rt.target.querySelectorAll(selector)[nth];
     if (!el) return null;
@@ -902,6 +989,8 @@ const withRuntime = Object.assign(T, {
   rtStyle(selector: string, prop: string) { const el = rt.target.querySelector<HTMLElement>(selector); return el ? el.style.getPropertyValue(prop) : null; },
   rtSentClear() { rt.host.sent.length = 0; rt.host.layouts.length = 0; },
   rtLayoutsAll() { return rt.host.layouts.map((l) => l.insets.left); },
+  rtLayoutNow() { return rt.runtime!.measure(); },
+  rtMoveGround(g: Layout | null, start = false) { rt.runtime!.moveGround(g, start); },
   // Each place reported, its left and right insets.
   rtPlaces() { return rt.host.layouts.map((l) => [l.insets.left, l.insets.right]); },
   // The host told a change of the sidebar's width began (true) or is over (false), each with the last left inset reported by then.
@@ -923,10 +1012,14 @@ const withRuntime = Object.assign(T, {
     document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase: 'ended', moves } }));
   },
   // Wheel events of these deltas over `selector`, `gap` ms apart.
-  async rtTrackpadRun(selector: string, deltas: number[], gap = 16) {
+  async rtTrackpadRun(selector: string, deltas: number[], gap = 16, clock: 'page' | 'trackpad' = 'page') {
     const el = rt.target.querySelector(selector)!;
-    for (const dx of deltas) {
-      el.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: 0, deltaMode: 0, bubbles: true, cancelable: true, composed: true }));
+    // A flick's speed comes from the samples, as in rtFlickLift. A busy page can deliver them late.
+    const first = performance.now();
+    for (const [index, dx] of deltas.entries()) {
+      const event = new WheelEvent('wheel', { deltaX: dx, deltaY: 0, deltaMode: 0, bubbles: true, cancelable: true, composed: true });
+      if (clock === 'trackpad') Object.defineProperty(event, 'timeStamp', { value: first + index * gap });
+      el.dispatchEvent(event);
       await new Promise((r) => setTimeout(r, gap));
     }
   },
@@ -1030,6 +1123,7 @@ const withRuntime = Object.assign(T, {
   // The page card's state as the theme's root has it now (`m-page-state`).
   rtPageStateNow() { return rt.runtime!.view.rootElement()?.getAttribute('m-page-state') ?? null; },
   rtComputed(selector: string, prop: string) { const el = rt.target.querySelector(selector); return el ? getComputedStyle(el).getPropertyValue(prop) : null; },
+  rtComputedNth(selector: string, nth: number, prop: string) { const el = rt.target.querySelectorAll(selector)[nth]; return el ? getComputedStyle(el).getPropertyValue(prop) : null; },
   // Whether an element is drawn: in the layout, not hidden, not transparent.
   // Drawn, whatever its opacity this instant: for what blinks or fades, which rtVisible would call hidden in the moment
   // it's faded out.
@@ -1074,8 +1168,8 @@ const withRuntime = Object.assign(T, {
     rt.host.setState(rt.mock.state);
     return rt.runtime!.vm!.split ? { id: rt.runtime!.vm!.split.id, panes: rt.runtime!.vm!.split.panes.map((p) => p.id) } : null;
   },
-  // The sidebar's first split row and its first tab row as drawn (Arc's split row, 2026-11-29): each one's box and
-  // look, the line between the split's panes (its second pane's ::before), the pane in front's look.
+  // The sidebar's first split row and its first tab row as drawn (the split's row, 2026-11-29): each one's box and
+  // look, the line between the split's panes (its second pane's ::before), each pane's part.
   rtSplitRow() {
     const look = (el: Element | null) => {
       if (!el) return null;
@@ -1095,7 +1189,7 @@ const withRuntime = Object.assign(T, {
       line: line && second ? { content: line.content, width: line.width, height: second.getBoundingClientRect().height - (parseFloat(line.top) || 0) - (parseFloat(line.bottom) || 0), background: line.backgroundColor } : null,
       iconLeft: firstIcon && row ? firstIcon.left - row.getBoundingClientRect().left : null,
       tabIconLeft: tabIcon && tab ? tabIcon.left - tab.getBoundingClientRect().left : null,
-      paneFront: look(row?.querySelector('.split-pane-btn.active') ?? null),
+      parts: [...(row?.querySelectorAll('.split-pane-btn') ?? [])].map((el) => look(el)!),
     };
   },
   // A split's tree as drawn (docs/FLEX-SPLIT.md step 3): its groups (each node below the root), dividers and panes, each
@@ -1111,6 +1205,57 @@ const withRuntime = Object.assign(T, {
       layout: (rt.host.layouts.at(-1) as { split?: string, panes?: { id: string, rect: number[] }[] } | undefined)?.panes ?? null,
     };
   },
+  // A split's panes' own toolbars (behaviors/toolbar.ts): each bar's box, whether it's a pane's not focused (`face`), where
+  // it lies (`room`: over a top pane or a stacked pane's band), its tools and whether it takes the pointer; each pane's
+  // box, whether it has a bar and its strip cover's visibility; the bands under a bar; the root's toolbar attributes.
+  // Each pane with a bar (behaviors/toolbar.ts): its card round bar and page (`m-pane-card`: its top, shadow and corner),
+  // its bar's top, what's drawn on its own box, and whether it's drawn above its bar.
+  rtPaneCards() {
+    const page = rt.target.querySelector('m-page') as HTMLElement | null;
+    if (!page) return [];
+    const near = (a: DOMRect, b: DOMRect) => Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5;
+    return [...page.querySelectorAll('m-pane[m-tools]')].map((p) => {
+      const r = p.getBoundingClientRect();
+      const card = [...page.querySelectorAll(':scope > m-pane-card')].find((c) => { const a = c.getBoundingClientRect(); return near(a, r) && Math.abs(a.bottom - r.bottom) < 1.5; });
+      // (Its own: in its column, the one ending nearest its top, past it by a strip at most.)
+      const bar = [...page.querySelectorAll(':scope > m-page-toolbar[m-in-pane]')].filter((t) => { const a = t.getBoundingClientRect(); return near(a, r) && a.top <= r.top + 0.5; })
+        .sort((x, y) => Math.abs(x.getBoundingClientRect().bottom - r.top) - Math.abs(y.getBoundingClientRect().bottom - r.top))[0];
+      const cs = getComputedStyle(p);
+      return {
+        id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), own: cs.boxShadow, radius: cs.borderTopLeftRadius,
+        card: card ? { top: card.getBoundingClientRect().top, shadow: getComputedStyle(card).boxShadow, radius: getComputedStyle(card).borderTopLeftRadius } : null,
+        bar: bar ? bar.getBoundingClientRect().top : null,
+        above: Number(cs.zIndex) > Number(bar ? getComputedStyle(bar).zIndex : 0),
+      };
+    });
+  },
+  rtPaneCardCount() {
+    const page = rt.target.querySelector('m-page') as HTMLElement | null;
+    return { cards: page?.querySelectorAll(':scope > m-pane-card').length ?? 0, off: page?.querySelectorAll('m-pane[m-tools-card]').length ?? 0 };
+  },
+  rtPaneToolbars() {
+    const page = rt.target.querySelector('m-page') as HTMLElement | null;
+    const root = rt.runtime!.view.rootElement();
+    const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+    return {
+      page: page ? box(page) : null,
+      pageToolbar: root?.getAttribute('m-page-toolbar') ?? null,
+      // (The sidebar's address and its site controls: the toolbar off, the focused pane's.)
+      sidebar: { address: root?.querySelector('.address, .m-toolbar-address')?.textContent?.trim() ?? null, siteTools: !!root?.querySelector('m-site-tools [data-tool=controls]') },
+      front: rt.runtime!.vm?.tab ? String(rt.runtime!.vm.tab.id) : null,
+      bars: [...(page?.querySelectorAll(':scope > m-page-toolbar') ?? [])].map((b) => ({
+        face: b.hasAttribute('m-face'), room: b.getAttribute('m-in-pane'), hidden: getComputedStyle(b).visibility === 'hidden',
+        pointer: getComputedStyle(b).pointerEvents, z: getComputedStyle(b).zIndex, tools: [...b.querySelectorAll('[data-tool]')].map((t) => t.getAttribute('data-tool')),
+        address: b.querySelector('.m-tool-url')?.textContent ?? null, label: b.getAttribute('aria-label'), ...box(b),
+      })),
+      panes: [...(page?.querySelectorAll('m-pane') ?? [])].map((p) => ({
+        id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), tools: p.hasAttribute('m-tools'),
+        host: rt.runtime!.vm?.split?.panes.find((v) => String(v.id) === p.getAttribute('m-pane-id'))?.host ?? null,
+        strip: (() => { const c = p.querySelector(':scope > m-chrome > m-chrome-bar'); return c ? getComputedStyle(c).visibility : null; })(), ...box(p),
+      })),
+      bands: [...(page?.querySelectorAll('m-divider[m-band]') ?? [])].map((d) => ({ under: d.hasAttribute('m-tools-over'), ...box(d) })),
+    };
+  },
   // A split's key as Margin.app's runs it (docs/FLEX-SPLIT.md step 4): the pane beside the focused one toward `dir`
   // focused, or the focused one moved there; whether it did, and what the host was asked.
   rtSplitKey(verb: 'focus' | 'move', dir: 'left' | 'right' | 'top' | 'bottom') {
@@ -1119,6 +1264,12 @@ const withRuntime = Object.assign(T, {
     return { did, sent: rt.host.sent.map((s): [string, any] => [s.type, s.payload]) };
   },
   rtNoSplit() { rt.mock.state = { ...rt.mock.state, splits: [] } as typeof rt.mock.state; rt.host.setState(rt.mock.state); },
+  rtPanePaint() {
+    const d = rt.target.querySelector('m-page m-divider[m-dragging]') ?? rt.target.querySelector('m-page m-divider')!;
+    const p = rt.target.querySelector('m-page m-pane')!;
+    const grip = getComputedStyle(d, '::after');
+    return { shift: grip.translate, hidden: grip.visibility === 'hidden', drawn: grip.opacity !== '0', right: getComputedStyle(p, '::after').right };
+  },
   rtPanes() {
     const page = rt.target.querySelector('m-page');
     const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
@@ -1127,9 +1278,10 @@ const withRuntime = Object.assign(T, {
       split: page?.getAttribute('m-split-id') ?? null,
       panes: [...(page?.querySelectorAll(':scope > m-pane') ?? [])].map((p) => {
         const st = getComputedStyle(p), mask = getComputedStyle(p, '::before'), inner = getComputedStyle(p, '::after');
-        // (`ring`: its own shadows outside it; `inner`: one drawn inside it, over its window's edge, Arc's.)
+        // (`ring`: its own shadows outside it; `inner`: one drawn inside it, over its window's edge, Arcadia's;
+        // `lines`: how many a frame round it is drawn in, MS-DOS's.)
         return { id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), ...box(p), ring: st.boxShadow, z: st.zIndex,
-          inner: inner.content && inner.content !== 'none' ? inner.boxShadow : 'none',
+          inner: inner.content && inner.content !== 'none' ? inner.boxShadow : 'none', lines: inner.backgroundImage.split('linear-gradient').length - 1,
           radii: [st.borderTopLeftRadius, st.borderTopRightRadius, st.borderBottomRightRadius, st.borderBottomLeftRadius].map((v) => parseFloat(v) || 0),
           mask: { clip: mask.clipPath, shadow: mask.boxShadow, radius: parseFloat(mask.borderTopLeftRadius) || 0 } };
       }),
@@ -1165,6 +1317,10 @@ const withRuntime = Object.assign(T, {
     rt.host.setState(rt.mock.state);
   },
   rtPaneMin(items: Record<string, readonly [number, number]>) { Object.assign(rt.host, { paneMinimums: items }); rt.host.setState(rt.mock.state); },
+  // The pane whose window has its browser's toolbar in it, and the least that window takes (Margin.app's `paneOpens`).
+  rtPaneOpens(its: { item: string, need: readonly [number, number] } | null) { Object.assign(rt.host, { paneOpens: its }); rt.host.setState(rt.mock.state); },
+  // A split's panes as tiles in Margin's Space (the hello's `paneTiles`): a cut one's rest across past its pane's end.
+  rtPaneTiles(on: boolean) { Object.assign(rt.host, { paneTiles: on }); rt.host.setState(rt.mock.state); },
   // A split's panes' floors as Margin.app says them (`paneMin`'s `[w,h,1]`: a window-mode window's own size, docs/PEEK-SPLIT.md §4c).
   rtPaneFloors(items: Record<string, readonly [number, number]>) { Object.assign(rt.host, { paneFloors: items }); rt.host.setState(rt.mock.state); },
   // Every app's windows' known minimum as Margin.app says them (`appMin`: `web` for the web pages Safari hosts), whether
@@ -1172,6 +1328,16 @@ const withRuntime = Object.assign(T, {
   rtAppMin(apps: Record<string, readonly [number, number]>) { Object.assign(rt.host, { appMinimums: apps }); rt.host.setState(rt.mock.state); },
   // The band above a stacked pane's window as Margin.app says it (`hostBand`: Windows' Chrome and Edge), 0: Safari's own.
   rtPaneBand(band: number) { Object.assign(rt.host, { paneBand: band }); rt.host.setState(rt.mock.state); },
+  // Safari's windows without their toolbar as Margin.app says it (`hostBare`, SafariBare.swift): no band above a
+  // stacked Safari pane.
+  rtSafariBare(on: boolean) { Object.assign(rt.host, { safariBare: on }); rt.host.setState(rt.mock.state); },
+  // A value set on the theme's root with no render (a space's slide sets its blend so, frame by frame): null, taken off.
+  rtRootStyle(name: string, value: string | null) {
+    const root = rt.runtime!.view.rootElement() as HTMLElement | null;
+    if (value === null) root?.style.removeProperty(name); else root?.style.setProperty(name, value);
+  },
+  // The host of the tab in front (the focused pane's), as the toolbar reads it for a developer site.
+  rtFrontHost() { const url = rt.runtime!.vm?.tab?.url; try { return url ? new URL(url).hostname : null; } catch { return null; } },
   // Stacked ⇄ side by side (the UI's `split.toggleAxis`) with the page area as Margin.app last measured it: what was sent,
   // and the toast shown.
   rtSplitAxis(splitId: string, width: number, height = 800) {
@@ -1207,17 +1373,14 @@ const withRuntime = Object.assign(T, {
   // A split's panes kept whose window didn't open (Margin.app's `paneUnopened`): their items. What each pane draws then:
   // whether it says so, its words, its Try Again (its middle, inside the pane), its colours and whether it takes the
   // pointer.
-  rtPanesUnopened(items: string[]) { Object.assign(rt.host, { panesUnopened: items }); rt.host.setState(rt.mock.state); },
-  // Margin's covers over Safari's own chrome (Margin.app's `hostChrome`, behaviors/chrome.ts), by item, and the host's
-  // `chromeAction` recorded as a request; what each `<m-chrome>` draws: its box, its parts, their words and colours,
-  // its buttons' middles.
-  rtHostChrome(map: Record<string, any>) {
-    const h = rt.host as any;
-    Object.assign(h, { hostChrome: map, chromeAction: (item: string, action: string, title?: string) => { h.sent.push({ type: 'chromeAction', payload: title == null ? { item, action } : { item, action, title } }); },
-      chromeDrawn: (item: string) => { h.sent.push({ type: 'chromeDrawn', payload: { item } }); } });
+  rtPanesUnopened(items: string[], whys: Record<string, string> = {}) { Object.assign(rt.host, { panesUnopened: items, paneWhys: whys }); rt.host.setState(rt.mock.state); },
+  // Margin's bar over a hosted window's own top band (host-app.ts `withStrip`, behaviors/chrome.ts), by item; what each
+  // `<m-chrome>` draws: its box, its bar, its words and colours.
+  rtHostChrome(map: Record<string, { bar: number }>) {
+    Object.assign(rt.host as any, { hostChrome: map });
     rt.host.setState(rt.mock.state);
   },
-  // Each cover part's background and text colour as sRGB [r, g, b, a] (0-255, alpha 0-1, through a canvas: themes may
+  // The bar's background and text colour as sRGB [r, g, b, a] (0-255, alpha 0-1, through a canvas: themes may
   // use color-mix or oklch), for contrast checks.
   rtChromeColors() {
     const rgba = (c: string): number[] => {
@@ -1236,33 +1399,10 @@ const withRuntime = Object.assign(T, {
       const st = getComputedStyle(e);
       return { bg: rgba(st.backgroundColor), fg: rgba(st.color), font: st.fontFamily };
     };
-    return { bar: of('m-chrome-bar'), find: of('m-chrome-find'), field: of('m-chrome-field'), card: of('m-chrome-card'),
-      button: of('m-chrome-button:not([m-default])'), def: of('m-chrome-button[m-default]'), message: of('m-chrome-message'),
-      backdrop: of('m-chrome-backdrop') };
-  },
-  // Margin's backdrop over a sheet (`<m-chrome m-backdrop>` on the page area): the page area's box, the backdrop's box,
-  // whether it takes the pointer itself, its clip (the hole), and the shields around the hole that do.
-  rtDividers() {
-    return [...rt.target.querySelectorAll('m-page m-divider')].map((d) => {
-      const st = getComputedStyle(d);
-      const r = d.getBoundingClientRect();
-      return { visibility: st.visibility, pointer: st.pointerEvents, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-    });
-  },
-  rtChromeBackdrop() {
-    const page = rt.target.querySelector('m-page')!;
-    const pb = page.getBoundingClientRect();
-    const box = (r: DOMRect) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
-    return [...page.querySelectorAll(':scope > m-chrome[m-backdrop]')].map((c) => {
-      const back = c.querySelector(':scope > m-chrome-backdrop');
-      const st = back ? getComputedStyle(back) : null;
-      return { item: c.getAttribute('m-item'), page: box(pb), backdrop: back ? box(back.getBoundingClientRect()) : null, pointer: st?.pointerEvents ?? null,
-        clip: st?.clipPath ?? null, hole: !!back?.hasAttribute('m-hole'), visible: st?.visibility === 'visible',
-        shields: [...c.querySelectorAll(':scope > m-chrome-shield')].map((x) => ({ ...box(x.getBoundingClientRect()), pointer: getComputedStyle(x).pointerEvents, side: x.getAttribute('m-side') })) };
-    });
+    return { bar: of('m-chrome-bar') };
   },
   rtChromeCovers() {
-    return [...rt.target.querySelectorAll('m-page m-chrome:not([m-backdrop])')].map((c) => {
+    return [...rt.target.querySelectorAll('m-page m-chrome')].map((c) => {
       const box = c.parentElement!;
       const bb = box.getBoundingClientRect();
       const part = (sel: string) => {
@@ -1273,15 +1413,8 @@ const withRuntime = Object.assign(T, {
           pointer: st.pointerEvents, background: st.backgroundColor, color: st.color, text: e.textContent,
           inside: b.left >= bb.left - 0.5 && b.right <= bb.right + 0.5 && b.top >= bb.top - 0.5 && b.bottom <= bb.bottom + 0.5 };
       };
-      const buttons = [...c.querySelectorAll('m-chrome-button')].map((b) => {
-        const r = b.getBoundingClientRect();
-        return { title: b.getAttribute('m-title'), find: b.getAttribute('m-find'), text: b.textContent, def: b.hasAttribute('m-default'), role: b.getAttribute('role'), x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      });
       return { item: c.getAttribute('m-item'), inPane: box.localName === 'm-pane', box: { left: bb.left, top: bb.top, width: bb.width, height: bb.height },
-        bar: part('m-chrome-bar'), find: part('m-chrome-find'), field: part('m-chrome-field'), dialog: part('m-chrome-dialog'), card: part('m-chrome-card'),
-        from: c.querySelector('m-chrome-from')?.textContent ?? null, message: c.querySelector('m-chrome-message')?.textContent ?? null,
-        title: c.querySelector('m-chrome-title')?.textContent ?? null, matches: c.querySelector('m-chrome-matches')?.textContent ?? null,
-        kind: c.querySelector('m-chrome-dialog')?.getAttribute('m-kind') ?? null, buttons };
+        bar: part('m-chrome-bar'), title: c.querySelector('m-chrome-title')?.textContent ?? null };
     });
   },
   rtPaneWords() {
@@ -1309,7 +1442,7 @@ const withRuntime = Object.assign(T, {
       const b = (l ?? p).getBoundingClientRect(), pb = p.getBoundingClientRect();
       const spin = l?.querySelector('m-pane-spinner');
       return { id: p.getAttribute('m-pane-id'), loading: p.hasAttribute('m-loading'), text: l?.textContent ?? null, inside: !!l && b.left >= pb.left - 0.5 && b.right <= pb.right + 0.5 && b.top >= pb.top - 0.5 && b.bottom <= pb.bottom + 0.5,
-        visible: !!l && b.width > 0 && b.height > 0 && getComputedStyle(l).visibility !== 'hidden' && getComputedStyle(l).display !== 'none', spinning: !!spin && getComputedStyle(spin).animationName !== 'none', color: l ? getComputedStyle(l).color : null, background: l ? getComputedStyle(l).backgroundColor : null,
+        visible: !!l && b.width > 0 && b.height > 0 && getComputedStyle(l).visibility !== 'hidden' && getComputedStyle(l).display !== 'none', spinning: !!spin && ['', '::before', '::after'].some((part) => getComputedStyle(spin, part).animationName !== 'none'), color: l ? getComputedStyle(l).color : null, background: l ? getComputedStyle(l).backgroundColor : null,
         // (Its app's icon, shown; its box, its middle; the loader's corners against its pane's.)
         icon: (() => { const i = l?.querySelector('img[m-pane-icon]'); if (!i || !i.getAttribute('src')) return null; const ib = i.getBoundingClientRect(); return getComputedStyle(i).display !== 'none' && ib.width > 0 ? { width: ib.width, height: ib.height } : null; })(),
         box: { left: b.left, top: b.top, width: b.width, height: b.height, x: b.left + b.width / 2, y: b.top + b.height / 2 },
@@ -1397,16 +1530,39 @@ const withRuntime = Object.assign(T, {
   },
   rtText(selector: string) { return [...rt.target.querySelectorAll(selector)].map((e) => e.textContent!.trim()); },
   rtTodayIds(n = 3) { return rt.runtime!.vm!.space.today.slice(0, n).map((t) => t.id); },
-  // The sidebar's tab list as drawn, top to bottom: each tab row by its id (the row a click activates), each split row
-  // as `split:<id>` (its swap control's), by where each is on the screen.
-  // Whether the first split row's swap control is drawn inside the row's box.
-  rtSwapInRow() {
-    const row = rt.target.querySelector('[data-split-id]');
-    const swap = row?.querySelector('.split-swap');
-    if (!row || !swap) return null;
-    const r = row.getBoundingClientRect(), b = swap.getBoundingClientRect();
-    return b.top >= r.top - 1 && b.bottom <= r.bottom + 1 && b.left >= r.left - 1 && b.right <= r.right + 1;
+  // The first split row as drawn (scrolled to the middle of its list first): its box and marks, and each of its controls (its parts, `split.focus`, and what's in
+  // them or beside them: a ×, a swap) with its box, whether it's shown and whether it's inside the row.
+  rtSplitParts() {
+    const row = [...rt.target.querySelectorAll('[data-split-id]')].find((el) => !el.classList.contains('m-drag-ghost'));
+    if (!row) return null;
+    row.scrollIntoView({ block: 'center' });
+    const r = row.getBoundingClientRect();
+    const controls = [...row.querySelectorAll('a, button')].map((el) => {
+      const a = rt.runtime!.view.actionOf(el), b = el.getBoundingClientRect(), s = getComputedStyle(el), title = el.querySelector('.title')?.getBoundingClientRect();
+      return {
+        action: a?.name ?? null, arg: a?.arg as number | string, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, width: b.width, title: title ? title.left : null,
+        shown: b.width > 0 && s.visibility === 'visible' && Number(s.opacity) > 0,
+        inside: b.top >= r.top - 1 && b.bottom <= r.bottom + 1 && b.left >= r.left - 1 && b.right <= r.right + 1,
+      };
+    });
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, height: r.height, classes: [...row.classList], parts: controls.filter((c) => c.action === 'split.focus'), controls: controls.filter((c) => c.action !== 'split.focus') };
   },
+  // Another space than the one shown: its id, and where its button is (in the bottom bar, or its name beside the title,
+  // which the sidebar's edge may cut off: a place on it that shows, the middle first).
+  rtOtherChip() {
+    const spaceId = rt.runtime!.vm!.spaces.find((s) => !s.active)!.id;
+    const all = [...rt.target.querySelectorAll('[m-drop], a, button')].filter((e) => { const a = rt.runtime!.view.actionOf(e); return a?.name === 'space.switch' && a.arg === spaceId; });
+    for (const el of all) {
+      const b = el.getBoundingClientRect();
+      for (const along of [1 / 2, 1 / 4, 1 / 8, 1 / 16]) {
+        const x = b.left + b.width * along, y = b.top + b.height / 2;
+        if (el.contains(rt.target.elementFromPoint(x, y))) return { id: spaceId, x, y };
+      }
+    }
+    return null;
+  },
+  // The sidebar's tab list as drawn, top to bottom: each tab row by its id (the row a click activates), each split row
+  // as `split:<id>`, by where each is on the screen.
   rtListOrder() {
     const view = rt.runtime!.view;
     const rows: { key: string, top: number }[] = [];
@@ -1415,7 +1571,8 @@ const withRuntime = Object.assign(T, {
       const a = view.actionOf(el);
       const top = el.getBoundingClientRect().top;
       if (a?.name === 'tab.activate') rows.push({ key: String(a.arg), top });
-      else if (a?.name === 'split.swap') rows.push({ key: `split:${a.arg}`, top: (el.closest('[data-split-id]') ?? el).getBoundingClientRect().top });
+      const split = el.getAttribute('data-split-id');
+      if (split) rows.push({ key: `split:${split}`, top });
     }
     return rows.sort((x, y) => x.top - y.top).map((r) => r.key);
   },
@@ -1424,7 +1581,25 @@ const withRuntime = Object.assign(T, {
   // An empty point of the sidebar, by the rule; what's at a point as the dev hook's old selector saw it (an independent
   // look: inside a control or one of Margin's slots); the palette closed; the centre of every element a selector finds,
   // and the gaps between the first ones side by side (a bar's).
+  /** Where Margin.app moves its window by a drag, as its page tells it: [x, y, width, height] each. */
+  rtDrags() { return chromeRects(rt.runtime!.view.rootElement()).drags; },
   rtEmptySpot() { return rt.runtime!.emptySpot(); },
+  // The spaces' column looked at every `step` points: whether a right-click there is the space's by the rule (ui/empty.ts
+  // `isSideGround`), and whether something pressed or a row of a list is there, by an independent look.
+  rtSidePoints(step: number) {
+    const view = rt.runtime!.view, side = rt.target.querySelector('[m-swipe="spaces"]')!, r = side.getBoundingClientRect(), rows = view.rowNodes();
+    const press = 'a, button, input, textarea, select, label, [contenteditable]:not([contenteditable="false"]), [m-input], [m-drag], [m-resize], [m-rename], [m-peek], [role="button"], [tabindex]:not([tabindex^="-"]), m-window-controls, m-page, m-palette, m-menu, m-editor, m-notice, m-prompt, m-toast, m-preview, m-settings, m-launcher';
+    const out: { x: number, y: number, at: string, ground: boolean, pressed: boolean }[] = [];
+    for (let y = Math.max(0, r.top) + 3; y < Math.min(innerHeight, r.bottom); y += step) for (let x = Math.max(0, r.left) + 3; x < r.right; x += step) {
+      const el = rt.target.elementFromPoint(x, y);
+      if (!el || !side.contains(el)) continue;
+      let row = false;
+      for (let n: Element | null = el; n && n !== side; n = n.parentElement) row ||= rows.has(n);
+      const hit = el.closest(press);
+      out.push({ x, y, at: `${el.localName}.${el.getAttribute('class') ?? ''}`, ground: isSideGround(view, el), pressed: row || (!!hit && side.contains(hit) && hit !== side) || !!view.actionAt(el) });
+    }
+    return out;
+  },
   rtBusyAt(x: number, y: number) {
     const el = rt.target.elementFromPoint(x, y);
     const busy = 'a, button, input, textarea, select, [contenteditable], [m-input], [m-drag], [m-resize], [m-drag-region], [m-rename], m-drag-region, m-window-controls, m-page, m-palette, m-menu, m-editor, m-notice, m-prompt, [draggable="true"], [role="button"], [tabindex]';
@@ -1439,6 +1614,31 @@ const withRuntime = Object.assign(T, {
   },
   // As Margin's own behaviors run it (the overlay's keys): its answer, awaited when it's a request's.
   rtBehavior(name: string, arg?: unknown) { return rt.runtime!.dispatch(name, arg, 'behavior'); },
+  // A drop on the page sent, its mark kept until the page shows it (behaviors/split.ts keepDrop); a press's switch
+  // waiting (behaviors/press.ts, Margin's window with a page hosted); the drag's copies still drawn.
+  rtDropKept() { return { kept: rt.runtime!.dropping.kept, ghosts: rt.target.querySelectorAll('.m-drag-ghost').length }; },
+  rtPressWaiting() { return rt.runtime!.dropping.pressWaiting; },
+  // The page area as Margin.app last measured it (what a drop's room is checked against: split.ts refusesDrop).
+  rtHostLayout(width: number, height = 800) { Object.assign(rt.host, { layout: { container: { width, height }, insets: { left: 0, top: 0, right: 0, bottom: 0 } } }); },
+  // A press on a row (as the mouse makes it, in this task: no time passes) and, `up`, its release and click; what was
+  // sent while it was down, and after. `hold`: ms held still before the release.
+  async rtPressRow(id: number | string, { up = true, hold = 0 } = {}) {
+    const el = rowEl(id);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, bubbles: true, composed: true, cancelable: true };
+    const sent = () => rt.host.sent.filter((s) => s.type === 'activateTab').map((s) => (s.payload as { tabId?: unknown })?.tabId);
+    rt.host.sent.length = 0;
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }));
+    const down = sent();
+    const waiting = rt.runtime!.dropping.pressWaiting;
+    if (hold) await new Promise((r) => setTimeout(r, hold));
+    const held = sent();
+    if (!up) return { down, waiting, held, after: held };
+    el.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
+    el.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    return { down, waiting, held, after: sent() };
+  },
   // --- Rows by what they are (every theme: their classes differ), for the pending intents and the rows' motion ----
   // A tab's or a pin's row: the element whose click activates or opens it (tab.activate, pin.open) with this id.
   rtRow(id: number | string) { return rowEl(id); },
@@ -1657,6 +1857,34 @@ const withRuntime = Object.assign(T, {
     m.build();
     rt.host.setState(m.state);
     return { apps: [today[1], today[3]], site: today[2], pin: pin.id };
+  },
+  // Two sites' rows: one's icon replaced by `icon` (a damaged one), another's by a good one. Which rows they are.
+  rtDamagedIcon(icon: string) {
+    const [a, b] = rt.runtime!.vm!.space.today.map((t) => t.id as number).slice(1, 3);
+    this.rtSiteIcon(a, icon);
+    this.rtSiteIcon(b, pngIcon([20, 120, 200]));
+    return { damaged: a, good: b };
+  },
+  rtMendIcon({ damaged }: { damaged: number }) { this.rtSiteIcon(damaged, pngIcon([200, 60, 20])); },
+  // A site's icon as it arrives, for the site open in a tab (which goes to a site of its own first).
+  rtSiteIcon(id: number, data: string) {
+    const m = rt.mock, origin = `https://icon-${id}.test`;
+    const tab = m.state.tabs[id];
+    m.state = { ...m.state, tabs: { ...m.state.tabs, [id]: { ...tab, url: `${origin}/` } }, favicons: { ...m.state.favicons, [origin]: { data, href: `${origin}/icon.png`, at: 1 } } } as typeof m.state;
+    m.build();
+    rt.host.setState(m.state);
+  },
+  // What a row shows for its site: its icon's drawn width, or its letter.
+  rtRowIcon(id: number | string) {
+    const el = rowEl(id);
+    if (!el) return null;
+    const shown = (e: Element | null) => (e?.getClientRects().length ? e : null);
+    const img = shown(el.querySelector('img')) as HTMLImageElement | null;
+    return { width: img && img.naturalWidth, letter: shown(el.querySelector('.letter'))?.textContent?.trim() ?? null };
+  },
+  // Images shown that hold no picture.
+  rtEmptyIcons() {
+    return [...rt.target.querySelectorAll('img')].filter((i) => i.getClientRects().length && i.complete && !i.naturalWidth).length;
   },
   // A row's icon, its title's left edge and the row's height.
   rtRowParts(id: number | string) {

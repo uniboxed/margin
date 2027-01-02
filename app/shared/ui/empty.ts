@@ -1,5 +1,5 @@
 // What's an empty part of the theme (docs/SIDEBAR-PRESS.md "The double-click's rule"): where a double-click opens the
-// command palette, as Arc's sidebar does (ui/behaviors/empty.ts). Shared by every theme and every host: nothing here
+// command palette (ui/behaviors/empty.ts). Shared by every theme and every host: nothing here
 // is a theme's own choice but `m-empty="never"`, which only ever makes less of a theme empty.
 //
 // A point is empty when the element under it, and every element up to the theme's root:
@@ -19,7 +19,7 @@
 import type { View } from './render.ts';
 
 // Margin's slots and parts: never empty, whatever's in them.
-const SLOTS = new Set(['m-page', 'm-page-loader', 'm-palette', 'm-menu', 'm-editor', 'm-notice', 'm-prompt', 'm-toast', 'm-preview', 'm-quick-bar',
+const SLOTS = new Set(['m-page', 'm-page-loader', 'm-palette', 'm-menu', 'm-folder-card', 'm-editor', 'm-notice', 'm-prompt', 'm-toast', 'm-preview', 'm-quick-bar',
   'm-preview-page', 'm-launcher', 'm-settings', 'm-window-controls', 'm-drag-region', 'm-pane', 'm-divider']);
 // Margin's handles (behaviours that are something to press), kept on the element as the theme wrote them.
 const HANDLES = ['m-drag', 'm-resize', 'm-rename', 'm-input', 'm-peek'];
@@ -94,6 +94,22 @@ export function isEmpty(view: View, target: EventTarget | null): boolean {
     }
   }
   return surface;
+}
+
+/**
+ * Whether `target` is the sidebar's own ground, where a right-click is the space's (ui/behaviors/menus.ts): anywhere in the
+ * spaces' column with nothing under it that's pressed, wider than `isEmpty` above: the gaps of a bar, a heading, a
+ * widget's background and the strip a window is moved by are the space's too. Not a row, a control or one of Margin's
+ * other slots, and not the Library (a column of its own, drawn after the spaces').
+ */
+export function isSideGround(view: View, target: EventTarget | null): boolean {
+  if (!(target instanceof Element) || !view.owns(target)) return false;
+  const side = view.marked('m-swipe', 'spaces')[0], rows = view.rowNodes();
+  if (!side?.contains(target)) return false;
+  for (let el: Element | null = target; el && el !== side; el = el.parentElement) {
+    if ((SLOTS.has(el.localName) && el.localName !== 'm-drag-region') || rows.has(el) || isControl(view, el)) return false;
+  }
+  return true;
 }
 
 /**

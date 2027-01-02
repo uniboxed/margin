@@ -1,22 +1,17 @@
-// Margin's own window (docs/MARGIN-APP.md, phase 2): a regular app window,
-// windowed or full screen (its own Space). It's always full screen
-// (`locksFullScreen`: AppKit's toggle refused once it's in). Since 2026-11-17
-// ("Margin's UI never makes the hosted app inactive") it's only the base: it
-// owns Margin's full-screen Space (Spaces, Mission Control and the hosting rest
-// on it), is kept in front of what it hosts (its level, or its order), draws
-// nothing (its background clear) and, in full screen, ignores the mouse. Margin's
-// UI is drawn in its child, MarginPanel below: a non-activating panel laid
-// exactly over it, so a press in Margin's UI never makes Margin the active app
-// and the hosted app keeps its active look (as Spotlight's panel does).
+// Margin's own window: two windows, one exactly over the other (docs/WINDOWED-HOSTING.md "The windows, from the front").
+// Where Margin hosts (macOS 27 and later, `onDesktop`) neither is ever in full screen: they lie over the display's whole
+// full-screen area, on a Desktop of Margin's own. Before 27 nothing is hosted, and the base has a full-screen Space of its
+// own (`locksFullScreen`: AppKit's toggle refused once it's in).
 //
-// - MarginWindow: the NSWindow. `pageRect` is the page area in the window
-//   server's coordinates (top left, points), published with `onPageRectChange`
-//   by its controller (MarginWindowController.swift) from the UI's own layout
-//   report (`<m-page>`, ui/render.ts measure()) and the window's frame.
+// - MarginWindow: the base, at the ordinary level, opaque: the page's ground, under the apps shown. On the Desktop it never has
+//   the keys. `pageRect` is the page area in the window server's coordinates (top left, points), published with
+//   `onPageRectChange` by its controller (MarginWindowController.swift) from the UI's own layout report (`<m-page>`,
+//   ui/render.ts measure()) and the window's frame.
 // - MarginPanel: what's drawn and what takes the mouse and, when a field of Margin's wants them, the keys: the web
-//   view, the ground with the hole (WindowGroundView), the catch fill (PassThrough.swift). A press in a theme's
-//   drag region (`<m-drag-region>`) moves the window, a double press zooms it; the window's buttons go where the
-//   theme draws `<m-window-controls>` (the panel lets the pointer through to them while windowed).
+//   view, the ground with the hole (WindowGroundView), the catch fill (PassThrough.swift). A non-activating panel, so a press
+//   in Margin's UI never makes Margin the active app and the hosted app keeps its active look (as Spotlight's panel does).
+//   A press in a theme's drag region (`<m-drag-region>`) moves the window, a double press zooms it; the window's buttons are
+//   the theme's own (`<m-window-controls>`), macOS's out of sight under them.
 // - MarginWindowGeometry: the arithmetic, on its own (tests/margin-window-tests.swift).
 // - MarginMenu: Margin's menu bar in this mode (its menu items, no global hot keys).
 //
@@ -44,12 +39,31 @@ final class MarginWindow: NSWindow {
     var locksFullScreen = false
     private(set) var refusedToggles = 0
 
-    init(frame topLeft: CGRect, harness: Bool) {
+    // An ordinary window on a Desktop, the page's ground under the apps shown (never full screen).
+    private(set) var onDesktop = false
+    // (Neither: AppKit raises the main window over the app shown each time Margin is made active.)
+    override var canBecomeKey: Bool { !onDesktop && super.canBecomeKey }
+    override var canBecomeMain: Bool { !onDesktop && super.canBecomeMain }
+    // (Picked in the Window menu: the one in use, not this window alone over the apps shown.)
+    var picked: () -> Void = {}
+    override func makeKeyAndOrderFront(_ sender: Any?) { onDesktop ? picked() : super.makeKeyAndOrderFront(sender) }
+    // (A press on it, beside a small app, with another app in front: macOS raises it, over Margin's panel too, which is at its
+    // level then. The sidebar was gone for up to eight frames, 2026-12-23.)
+    var pressed: () -> Void = {}
+    override func sendEvent(_ event: NSEvent) {
+        super.sendEvent(event)
+        if onDesktop, event.type == .leftMouseDown || event.type == .rightMouseDown { pressed() }
+    }
+
+    init(frame topLeft: CGRect, harness: Bool, singleSpace: Bool = false, onDesktop: Bool = false) {
         self.harness = harness
-        super.init(contentRect: ScreenGeometry.appKitRect(topLeft), styleMask: Self.style, backing: .buffered, defer: false)
+        super.init(contentRect: ScreenGeometry.appKitRect(topLeft), styleMask: onDesktop ? [.borderless] : Self.style, backing: .buffered, defer: false)
         titlebarAppearsTransparent = true
         titleVisibility = .hidden
         title = "Margin"
+        // The session restores its own window and selected item. AppKit must
+        // not reserve another full-screen slot for the previous base window.
+        isRestorable = false
         // (Clear: it draws nothing; its panel draws Margin's UI, filled everywhere but the hole. Not opaque to AppKit.)
         isOpaque = false
         backgroundColor = .clear
@@ -59,12 +73,44 @@ final class MarginWindow: NSWindow {
         tabbingMode = .disallowed // ⌘T is Margin's (a new tab in its UI), never AppKit's window tabs
         collectionBehavior = [.fullScreenPrimary, .managed]
         minSize = Self.minimum
+        if !harness, singleSpace {
+            collectionBehavior.insert(.fullScreenAllowsTiling)
+            minFullScreenContentSize = NSSize(width: 1, height: 32)
+        }
         animationBehavior = harness ? .none : .documentWindow
+        if onDesktop {
+            self.onDesktop = true
+            // (Stage Manager leaves it where it is; macOS's own ⌘` never turns to it, over the app shown.)
+            // (Transient: Mission Control leaves it out. It had it as a window of its own beside Margin's panel, a dark ghost of
+            // it 30 pt down, 2026-12-24. What's seen through the panel's holes there: PaneFill.)
+            collectionBehavior = [.canJoinAllApplications, .fullScreenNone, .ignoresCycle, .transient]
+            isOpaque = true
+            backgroundColor = .windowBackgroundColor
+            isMovable = false
+            animationBehavior = .none
+        }
         // (Made, AppKit put it on the main display: back off every display before anything orders it in.)
         if harness { setFrame(ScreenGeometry.appKitRect(topLeft), display: false) }
     }
 
     var onADisplay: Bool { NSScreen.screens.contains { $0.frame.intersects(frame) } }
+
+    // macOS's own three buttons, out of sight: the theme draws the window's. AppKit can draw the title bar separately
+    // during its full-screen slide, even with the base at alpha zero. It can also replace the buttons. Restore only the
+    // ones we actually hid.
+    private var hiddenButtons: [NSButton] = []
+    func hideButtons() {
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let button = standardWindowButton(type), !button.isHidden else { continue }
+            if !hiddenButtons.contains(where: { $0 === button }) { hiddenButtons.append(button) }
+            button.isHidden = true
+        }
+    }
+
+    func restoreButtons() {
+        for button in hiddenButtons { button.isHidden = false }
+        hiddenButtons.removeAll()
+    }
 
     override func toggleFullScreen(_ sender: Any?) {
         if locksFullScreen, styleMask.contains(.fullScreen) {
@@ -91,7 +137,7 @@ final class MarginWindow: NSWindow {
 
     // A test's window stays where it was put (AppKit keeps a titled window's title bar on a display).
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        harness ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        harness || onDesktop ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {
@@ -112,6 +158,7 @@ final class MarginPanel: NSPanel {
     var harness = false
     var allowKey = false
     weak var base: MarginWindow?
+    var movesItself = false // an ordinary window on the Desktop (`MarginWindows.asWindow`), the base after it
     // Where a press moves the window (the theme's <m-drag-region>s), top left in the content.
     var dragRegions: [CGRect] = []
     // Presses that moved or zoomed the window (the tests read it), and every press Margin's UI got (a press over the
@@ -143,6 +190,9 @@ final class MarginPanel: NSPanel {
 
     override var canBecomeKey: Bool { allowKey }
     override var canBecomeMain: Bool { false }
+    var lostKey: (() -> Void)?, gotKey: (() -> Void)?
+    override func resignKey() { super.resignKey(); lostKey?() }
+    override func becomeKey() { super.becomeKey(); gotKey?() }
 
     var onADisplay: Bool { NSScreen.screens.contains { $0.frame.intersects(frame) } }
 
@@ -153,7 +203,7 @@ final class MarginPanel: NSPanel {
     }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        harness ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        harness || base?.onDesktop == true ? frameRect : super.constrainFrameRect(frameRect, to: screen) // (AppKit keeps it under the menu bar)
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {
@@ -171,7 +221,9 @@ final class MarginPanel: NSPanel {
             if MarginWindowGeometry.inDragRegion(topLeft, dragRegions) {
                 drags += 1
                 // (The window moved is the base; the panel, its child, moves with it. A test's window never moves.)
-                if !harness, let base { if event.clickCount == 2 { base.zoom(nil) } else { base.performDrag(with: event) } }
+                // (Not on the Desktop, where it stays over its display: AppKit's drag doesn't ask whether the window can be moved.)
+                if !harness, movesItself { performDrag(with: event) }
+                if !harness, let base, !base.onDesktop { if event.clickCount == 2 { base.zoom(nil) } else { base.performDrag(with: event) } }
                 return
             }
         }
@@ -200,16 +252,6 @@ enum MarginWindowGeometry {
         return margin_page_rect(layout.insets, layout.width, layout.height, content.raw, &out) ? CGRect(out) : nil
     }
 
-    // The window's three buttons (close, minimize, zoom) inside the theme's <m-window-controls> box (top left,
-    // in the content): their own size and spacing, the group centred in the box, from its left when it's narrower.
-    static func buttonOrigins(controls: CGRect, button: CGSize, step: CGFloat, count: Int = 3) -> [CGPoint] {
-        guard count > 0, controls.width > 0, controls.height > 0 else { return [] }
-        let group = step * CGFloat(count - 1) + button.width
-        let x = controls.minX + max(0, (controls.width - group) / 2)
-        let y = controls.midY - button.height / 2
-        return (0..<count).map { CGPoint(x: (x + step * CGFloat($0)).rounded(), y: y.rounded()) }
-    }
-
     static func inDragRegion(_ p: CGPoint, _ regions: [CGRect]) -> Bool { regions.contains { $0.contains(p) } }
 
     // A display's full-screen layout area (top left): its frame below the camera housing, where a full-screen
@@ -221,50 +263,284 @@ enum MarginWindowGeometry {
     }
 }
 
+// What the app has that it didn't always (the core's list: ffi/src/features.rs), where the Swift has to know too: the
+// menu bar's items and what ⌃⌘I opens. Its page asks its own hello.
+enum AppFeature: String, CaseIterable {
+    case ask, themeChanges, updates, importing, firstStart
+    static let here = Set(allCases.filter { KeysCore.bytes($0.rawValue) { margin_has_feature($0, $1) } })
+}
+
 // ---- Margin's menu bar ----
 
 enum MarginMenuAction: String, CaseIterable {
-    case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", toggleSidebar = "toggle-sidebar"
+    case settings = "settings"
+    case ask = "ask", editTheme = "edit-theme", themeChanges = "theme-changes" // each only where the app has it (`AppFeature`)
+    case newTab = "new-tab", newWindow = "new-window", newPrivateWindow = "new-private-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", toggleToolbar = "toggle-toolbar", fullPage = "full-page"
+    case about = "about", checkUpdates = "check-updates", setUp = "set-up", importBrowser = "import-browser"
+    case reopenTab = "reopen-tab", pinTab = "pin-tab", nextTab = "next-tab", previousTab = "previous-tab"
+    case editAddress = "edit-address", copyAddress = "copy-address", back = "back", forward = "forward", reload = "reload"
+    case addSplit = "add-split", nextSpace = "next-space", previousSpace = "previous-space", shortcuts = "shortcuts"
+    case quickTab = "quick-tab"
+    case paneLeft = "pane-left", paneRight = "pane-right", paneUp = "pane-up", paneDown = "pane-down"
+    case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
+
+    // What makes sense with no window: one is opened, and it's done there.
+    static let opensWindow: Set<MarginMenuAction> = [.settings, .checkUpdates, .setUp, .importBrowser, .shortcuts, .newTab, .newPrivateWindow, .quickTab, .reopenTab]
+    // What a private window does itself, and what's done in a normal one from there: it has none of it.
+    static let inPrivate: Set<MarginMenuAction> = [.newTab, .newWindow, .newPrivateWindow, .closeTab, .closeWindow, .minimize, .toggleSidebar, .toggleToolbar, .fullPage, .about, .nextTab, .previousTab, .editAddress, .copyAddress, .back, .forward, .reload]
+    static let leavesPrivate: Set<MarginMenuAction> = [.settings, .checkUpdates, .setUp, .importBrowser, .shortcuts, .quickTab]
+}
+
+// What the menus go by as they open: what the window in front shows, and the spaces.
+struct MarginMenuFacts {
+    var isPrivate = false // a private window's: no pins, no splits, no spaces, nothing closed to open again
+    var item = false, web = false, pinned = false // a tab is shown; a web page's; it's a pin
+    var closes = false // there's something Close Tab closes: the tab shown, one on its way or with a card in its place, a preview
+    var split = false // the tab shown is a split
+    var closed: () -> Bool = { false } // a closed tab is there to open again
+    var spaces: [String] = [], space: Int?
+    var update = false // a new version waits: Check for Updates… is Restart to Update
+    var toolbar: Bool? // the toolbar is shown in the theme drawn (nil: none to show or hide)
+
+    // Whether an item has anything to act on; gray without.
+    func can(_ action: MarginMenuAction) -> Bool {
+        if isPrivate, !MarginMenuAction.inPrivate.contains(action), !MarginMenuAction.leavesPrivate.contains(action) { return false }
+        switch action {
+        case .back, .forward, .reload, .copyAddress: return web
+        case .pinTab, .addSplit: return item
+        case .closeTab: return closes
+        case .toggleToolbar: return toolbar != nil
+        case .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return split
+        case .reopenTab: return closed()
+        default: return true
+        }
+    }
 }
 
 // What each of Margin's own items does: a word to the window's page, a request of its source, or a window.
 enum MarginWindowEffect: Equatable {
     case page(String) // JSON pushed into the page (marginApp.receive)
     case source(String) // asked of the window's source (MarginWindowSource.perform), for the window
+    case settings // Margin's Settings, in the window
     case newWindow
+    case newPrivateWindow // a private window of Margin's own (⇧⌘N)
+    case closeWindow // the window closed as its close button closes it (MarginWindowController `closeByPerson`)
+    case about
+    case minimize // put away as its minimize button does (MarginWindowController `minimize`)
 }
 
 extension MarginMenuAction {
     var effect: MarginWindowEffect {
         switch self {
+        case .settings: return .settings
+        case .ask, .editTheme, .themeChanges: return Self.command(command?.rawValue ?? "")
         case .newTab: return .page(#"{"type":"command","name":"palette"}"#) // the palette, as ⌘T opens it
         case .toggleSidebar: return .page(#"{"type":"command","name":"toggle-sidebar"}"#)
+        case .toggleToolbar: return Self.command("toggle-toolbar")
+        case .fullPage: return Self.command("full-page")
         case .closeTab: return .source("closeTab")
         case .newWindow: return .newWindow
+        case .newPrivateWindow: return .newPrivateWindow
+        case .closeWindow: return .closeWindow
+        case .about: return .about
+        case .minimize: return .minimize
+        case .back: return .source("goBack")
+        case .forward: return .source("goForward")
+        case .reload: return .source("reload")
+        case .shortcuts: return Self.command("keyboard-shortcuts")
+        case .setUp: return Self.command("set-up")
+        case .checkUpdates: return Self.command("check-updates")
+        case .importBrowser: return Self.command("import-browser")
+        case .reopenTab, .pinTab, .nextTab, .previousTab, .editAddress, .copyAddress, .addSplit, .nextSpace, .previousSpace, .quickTab,
+             .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return Self.command(command?.rawValue ?? "")
+        }
+    }
+    // (As the page is told the same key.)
+    static func command(_ name: String) -> MarginWindowEffect { .page(#"{"type":"command","name":"\#(name)"}"#) }
+    // ...its key held down on the menu's item: a repeat, as a held hot key's (margin-core shortcuts.rs `command_push`).
+    static func held(_ command: String) -> String { command.dropLast() + #","repeat":true}"# }
+
+    // The command whose key it is: Settings › Shortcuts can change it, or take it away. None: a key of its own (⌘W), or no key.
+    var command: AppCommand? {
+        switch self {
+        case .newTab: return .palette
+        case .newWindow: return .newWindow
+        case .newPrivateWindow: return .newPrivateWindow
+        case .toggleSidebar: return .toggleSidebar
+        case .toggleToolbar: return .toggleToolbar
+        case .ask: return .askIntelligence
+        case .editTheme: return .editTheme
+        case .themeChanges: return .themeChanges
+        case .reopenTab: return .reopenArchived
+        case .pinTab: return .togglePin
+        case .nextTab: return .nextTab
+        case .previousTab: return .prevTab
+        case .nextSpace: return .nextSpace
+        case .previousSpace: return .prevSpace
+        case .editAddress: return .focusAddress
+        case .copyAddress: return .copyUrl
+        case .addSplit: return .addSplit
+        case .quickTab: return .littleArc
+        case .paneLeft: return .focusPaneLeft
+        case .paneRight: return .focusPaneRight
+        case .paneUp: return .focusPaneUp
+        case .paneDown: return .focusPaneDown
+        case .movePaneLeft: return .movePaneLeft
+        case .movePaneRight: return .movePaneRight
+        case .movePaneUp: return .movePaneUp
+        case .movePaneDown: return .movePaneDown
+        case .closeTab, .closeWindow, .minimize, .fullPage, .about, .settings, .checkUpdates, .setUp, .importBrowser, .back, .forward, .reload, .shortcuts: return nil
         }
     }
 }
 
 // The menu items' target: each of Margin's own items says its action (`representedObject`).
-final class MarginMenuTarget: NSObject, NSMenuItemValidation {
+final class MarginMenuTarget: NSObject, NSMenuItemValidation, NSMenuDelegate {
     var handle: (MarginMenuAction) -> Void = { _ in }
     var enabled: (MarginMenuAction) -> Bool = { _ in true }
+    var facts: () -> MarginMenuFacts = { MarginMenuFacts() }
+    var goes: (_ space: Int) -> Void = { _ in } // to the nth space
+    var edits: (_ key: MarginMenu.EditKey) -> EditGoes = { _ in .own } // whose Edit's items are now
+
+    // The Spaces menu has them by name, the one shown ticked, as they are when it opens. (Their keys, ⌃1 to 9, are held by
+    // Margin itself: nothing is made for a key.)
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let now = facts()
+        menu.items.filter { $0.action == #selector(goToSpace(_:)) || $0.tag == MarginMenu.spacesLine }.forEach(menu.removeItem)
+        guard !now.spaces.isEmpty else { return }
+        let line = NSMenuItem.separator()
+        line.tag = MarginMenu.spacesLine
+        menu.addItem(line)
+        for (i, name) in now.spaces.enumerated() {
+            let item = NSMenuItem(title: name, action: #selector(goToSpace(_:)), keyEquivalent: "")
+            (item.target, item.tag, item.state) = (self, i + 1, i == now.space ? .on : .off)
+            if let n = AppCommand(rawValue: "space-\(i + 1)") { MarginMenu.shows(n, on: item, of: keys) }
+            menu.addItem(item)
+        }
+    }
+    func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
+    @objc func goToSpace(_ sender: NSMenuItem) { goes(sender.tag) }
+    var keys: [Combo: AppCommand] = ShortcutSet.bindings
+    var settingsKey = true // ⌘, is Margin's now
+
+    // Edit's items. A field of Margin's has them, or its own window with the keys (a sheet, the ask panel). Else the page or app
+    // shown, which has no menu bar of its own: it gets the item's key, as if pressed. (With no target AppKit looked in Margin's
+    // windows alone, and with a page in front none of them has the keys: every item was gray.)
+    enum EditGoes {
+        case own // AppKit's way: the window with the keys
+        case field(NSResponder)
+        case page(() -> Void) // its key sent there
+    }
+    @objc func undo(_ sender: Any?) { edit(#selector(MarginMenuTarget.undo(_:)), sender) }
+    @objc func redo(_ sender: Any?) { edit(#selector(MarginMenuTarget.redo(_:)), sender) }
+    @objc func cut(_ sender: Any?) { edit(#selector(NSText.cut(_:)), sender) }
+    @objc func copy(_ sender: Any?) { edit(#selector(NSText.copy(_:)), sender) }
+    @objc func paste(_ sender: Any?) { edit(#selector(NSText.paste(_:)), sender) }
+    @objc func selectAll(_ sender: Any?) { edit(#selector(NSText.selectAll(_:)), sender) }
+    private func edit(_ action: Selector, _ sender: Any?) {
+        guard let key = MarginMenu.edits.first(where: { $0.action == action }) else { return }
+        switch edits(key) {
+        case .own: NSApp.sendAction(action, to: nil, from: sender)
+        case .field(let field): field.tryToPerform(action, with: sender) // (up its window's own chain: its window's undo)
+        case .page(let send): send()
+        }
+    }
+    private func canEdit(_ key: MarginMenu.EditKey, _ item: NSMenuItem) -> Bool {
+        guard case .own = edits(key) else { return true }
+        // (Asked as AppKit asks it: of who would do it, by an item that isn't Margin's to answer for.)
+        guard let to = NSApp.target(forAction: key.action, to: nil, from: item) as? NSObject, to !== self else { return false }
+        let asked = NSMenuItem(title: item.title, action: key.action, keyEquivalent: "")
+        if let to = to as? NSMenuItemValidation { return to.validateMenuItem(asked) }
+        return (to as? NSUserInterfaceValidations)?.validateUserInterfaceItem(asked) ?? true
+    }
 
     @objc func run(_ sender: NSMenuItem) {
         guard let action = (sender.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { return }
         handle(action)
     }
 
+    // Hide Margin and Hide Others by Margin's own way (on the Desktop: MarginWindows `hide`).
+    private var hide: () -> Void = {}, hideOthers: () -> Void = {}
+    func hides(_ menu: NSMenu, _ hide: @escaping () -> Void, others: @escaping () -> Void) {
+        (self.hide, hideOthers) = (hide, others)
+        for item in menu.items.first?.submenu?.items ?? [] {
+            if item.action == #selector(NSApplication.hide(_:)) { (item.target, item.action) = (self, #selector(hideMargin)) }
+            if item.action == #selector(NSApplication.hideOtherApplications(_:)) { (item.target, item.action) = (self, #selector(hideTheOthers)) }
+        }
+    }
+    @objc private func hideMargin() { hide() }
+    @objc private func hideTheOthers() { hideOthers() }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if let key = MarginMenu.edits.first(where: { $0.action == item.action }) { return canEdit(key, item) }
         guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { return true }
+        if action == .pinTab { item.title = facts().pinned ? "Unpin Tab" : "Pin Tab" }
+        if action == .checkUpdates { item.title = facts().update ? "Restart to Update" : "Check for Updates…" }
+        if action == .toggleToolbar { item.title = facts().toolbar == true ? "Hide Toolbar" : "Show Toolbar" }
         return enabled(action)
     }
 }
 
 enum MarginMenu {
-    // The whole menu bar: Margin's app menu, File, Edit (a field of the UI needs its keys), View, Window.
-    // `fullScreenItem`: View › Enter Full Screen (⌃⌘F); none while Margin is always full screen.
-    static func build(target: MarginMenuTarget, appName: String = "Margin", fullScreenItem: Bool = true) -> NSMenu {
+    static let spacesLine = -1
+
+    // Edit's items, each with its key.
+    struct EditKey { let title: String, action: Selector, key: String, shift: Bool }
+    static let edits = [
+        EditKey(title: "Undo", action: #selector(MarginMenuTarget.undo(_:)), key: "z", shift: false),
+        EditKey(title: "Redo", action: #selector(MarginMenuTarget.redo(_:)), key: "z", shift: true),
+        EditKey(title: "Cut", action: #selector(NSText.cut(_:)), key: "x", shift: false),
+        EditKey(title: "Copy", action: #selector(NSText.copy(_:)), key: "c", shift: false),
+        EditKey(title: "Paste", action: #selector(NSText.paste(_:)), key: "v", shift: false),
+        EditKey(title: "Select All", action: #selector(NSText.selectAll(_:)), key: "a", shift: false),
+    ]
+
+    // Every browser's own keys, over a page too. (One that a command was given before they were the menu's is that command's.)
+    static let pageKeys: [MarginMenuAction: String] = [.back: "[", .forward: "]", .reload: "r"]
+
+    // The keys Margin's items show: the ones it holds now (`bindings`: Settings › Shortcuts' own, over the defaults; over a page or
+    // an app only what's held there). A command with none left shows none. `settings`: ⌘, is Margin's (over a page it's the browser's).
+    static func setKeys(_ bindings: [Combo: AppCommand], settings: Bool = true, in bar: NSMenu, target: MarginMenuTarget) {
+        (target.keys, target.settingsKey) = (bindings, settings)
+        let given = Set(bindings.keys.compactMap { equivalent($0) }.filter { $0.mods == .command }.map(\.key))
+        for item in items(of: bar) {
+            guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { continue }
+            if action == .settings { item.keyEquivalent = settings ? "," : "" }
+            if let key = pageKeys[action] { item.keyEquivalent = given.contains(key) ? "" : key }
+            if let command = action.command { shows(command, on: item, of: bindings) }
+        }
+    }
+    // Every item, those in a menu's own menus too.
+    static func items(of menu: NSMenu) -> [NSMenuItem] {
+        var all: [NSMenuItem] = []
+        for item in menu.items { all.append(item); if let own = item.submenu { all += items(of: own) } }
+        return all
+    }
+    static func shows(_ command: AppCommand, on item: NSMenuItem, of bindings: [Combo: AppCommand]) {
+        // (⌘T opens the command bar whatever other key it has.)
+        let its = bindings.filter { $0.value == command }.keys.sorted { ($0.description != "⌘KeyT" ? 1 : 0, $0.description) < ($1.description != "⌘KeyT" ? 1 : 0, $1.description) }
+        let key = its.lazy.compactMap { equivalent($0) }.first
+        (item.keyEquivalent, item.keyEquivalentModifierMask) = (key?.key ?? "", key?.mods ?? [])
+    }
+    // A combination as a menu writes it. (The key's name is the core's, `shortcuts.rs` KEYS.)
+    static func equivalent(_ combo: Combo) -> (key: String, mods: NSEvent.ModifierFlags)? {
+        var mods: NSEvent.ModifierFlags = [], name = Substring(combo.description)
+        let signs: [Character: NSEvent.ModifierFlags] = ["⌃": .control, "⌥": .option, "⇧": .shift, "⌘": .command]
+        while let first = name.first, let mod = signs[first] { mods.insert(mod); name = name.dropFirst() }
+        func function(_ code: Int) -> String { Unicode.Scalar(UInt32(code)).map { String(Character($0)) } ?? "" }
+        if name.hasPrefix("Key") || name.hasPrefix("Digit"), let last = name.last { return (last.lowercased(), mods) }
+        if name.hasPrefix("F"), let n = Int(name.dropFirst()) { return (function(NSF1FunctionKey + n - 1), mods) }
+        let others = ["ArrowUp": function(NSUpArrowFunctionKey), "ArrowDown": function(NSDownArrowFunctionKey), "ArrowLeft": function(NSLeftArrowFunctionKey), "ArrowRight": function(NSRightArrowFunctionKey),
+                      "Space": " ", "Enter": "\r", "Backquote": "`", "Minus": "-", "Equal": "=", "BracketLeft": "[", "BracketRight": "]", "Backslash": "\\", "Semicolon": ";", "Quote": "'", "Comma": ",", "Period": ".", "Slash": "/"]
+        return others[String(name)].map { ($0, mods) }
+    }
+
+    // The whole menu bar: Margin's app menu, File, Edit (a field of the UI needs its keys), View, Tabs, Spaces, Window, Help
+    // (whose search finds any of them). What has a command of Margin's shows its key (`setKeys`).
+    // `fullScreenItem`: View › Enter Full Screen (⌃⌘F), and Window's Zoom; none while Margin is always full screen,
+    // or on its own Desktop: its window there is nothing they could act on. Full Page then, under the same key.
+    // Ask, the theme's two and Margin's own updates only where the app has them.
+    static func build(target: MarginMenuTarget, appName: String = "Margin", fullScreenItem: Bool = true, features: Set<AppFeature> = AppFeature.here) -> NSMenu {
         let bar = NSMenu(title: "Main Menu")
         func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
             let m = NSMenu(title: title)
@@ -279,14 +555,23 @@ enum MarginMenu {
             i.keyEquivalentModifierMask = mods
             return i
         }
-        func own(_ title: String, _ action: MarginMenuAction, _ key: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+        func own(_ title: String, _ action: MarginMenuAction, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
             let i = item(title, #selector(MarginMenuTarget.run(_:)), key, mods)
             i.target = target
             i.representedObject = action.rawValue
             return i
         }
+        let services = item("Services", nil)
+        services.submenu = NSMenu(title: "Services")
+        services.submenu?.identifier = NSUserInterfaceItemIdentifier("margin.services-menu")
         _ = menu(appName, [
-            item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            own("About \(appName)", .about),
+        ] + (features.contains(.updates) ? [own("Check for Updates…", .checkUpdates)] : []) + [
+            .separator(),
+            own("Settings…", .settings, ","),
+        ] + (features.contains(.firstStart) ? [own("Set Up \(appName)…", .setUp)] : []) + [
+            .separator(),
+            services,
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -295,44 +580,72 @@ enum MarginMenu {
             item("Quit \(appName)", #selector(NSApplication.terminate(_:)), "q"),
         ])
         _ = menu("File", [
-            own("New Tab", .newTab, "t"),
-            own("New Window", .newWindow, "n"),
+            own("New Tab", .newTab),
+            own("New Window", .newWindow),
+            own("New Private Window", .newPrivateWindow),
+            own("New Quick Tab", .quickTab),
+            own("Reopen Closed Tab", .reopenTab),
+        ] + (features.contains(.importing) ? [.separator(), own("Import from Another Browser…", .importBrowser)] : []) + [
             .separator(),
             own("Close Tab", .closeTab, "w"),
-            item("Close Window", #selector(NSWindow.performClose(_:)), "w", [.command, .shift]),
+            // (Margin's own: AppKit's performClose found no window to send it to in full screen, the item never enabled.)
+            own("Close Window", .closeWindow, "w", [.command, .shift]),
         ])
-        _ = menu("Edit", [
-            item("Undo", Selector(("undo:")), "z"),
-            item("Redo", Selector(("redo:")), "z", [.command, .shift]),
-            .separator(),
-            item("Cut", #selector(NSText.cut(_:)), "x"),
-            item("Copy", #selector(NSText.copy(_:)), "c"),
-            item("Paste", #selector(NSText.paste(_:)), "v"),
-            item("Select All", #selector(NSText.selectAll(_:)), "a"),
-        ])
+        var editing = edits.map { e in
+            let i = item(e.title, e.action, e.key, e.shift ? [.command, .shift] : .command)
+            i.target = target
+            return i
+        }
+        editing.insert(.separator(), at: 2)
+        _ = menu("Edit", editing)
+        // (A split's panes, each way in a menu of its own.)
+        func ways(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+            let top = item(title, nil)
+            top.submenu = NSMenu(title: title)
+            for item in items { top.submenu?.addItem(item) }
+            return top
+        }
         // (AppKit titles it Enter or Exit Full Screen as the key window is.)
-        _ = menu("View", [own("Toggle Sidebar", .toggleSidebar, "s", [.command, .control])]
-                 + (fullScreenItem ? [.separator(), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])] : []))
-        let window = menu("Window", [
-            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("Zoom", #selector(NSWindow.performZoom(_:))),
+        _ = menu("View", [own("Toggle Sidebar", .toggleSidebar), own("Show Toolbar", .toggleToolbar),
+                          own("Add Split View", .addSplit),
+                          ways("Go to Pane", [own("Left", .paneLeft), own("Right", .paneRight), own("Above", .paneUp), own("Below", .paneDown)]),
+                          ways("Move Pane", [own("Left", .movePaneLeft), own("Right", .movePaneRight), own("Up", .movePaneUp), own("Down", .movePaneDown)]),
+                          .separator(),
+                          own("Back", .back), own("Forward", .forward), own("Reload Page", .reload),
+                          .separator()]
+                 + (features.contains(.ask) ? [own("Ask", .ask)] : [])
+                 + (features.contains(.themeChanges) ? [own("Edit Theme", .editTheme), own("Theme Changes", .themeChanges)] : [])
+                 + [.separator(), fullScreenItem ? item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+                    : own("Full Page", .fullPage, "f", [.command, .control])])
+        _ = menu("Tabs", [
+            own("Next Tab", .nextTab), own("Previous Tab", .previousTab),
             .separator(),
-            item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))),
+            own("Pin Tab", .pinTab),
+            .separator(),
+            own("Edit Address", .editAddress), own("Copy Address", .copyAddress),
         ])
+        let spaces = menu("Spaces", [own("Next Space", .nextSpace), own("Previous Space", .previousSpace)])
+        spaces.delegate = target
+        let window = menu("Window", [
+            // (Margin's own: AppKit's never enabled with Margin over the display, whose window can't go into the Dock.)
+            own("Minimize", .minimize, "m"),
+        ] + (fullScreenItem ? [
+            item("Zoom", #selector(NSWindow.performZoom(_:))),
+        ] : []) + [.separator(), item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))])
         window.identifier = NSUserInterfaceItemIdentifier("margin.window-menu")
+        let help = menu("Help", [own("Keyboard Shortcuts", .shortcuts)])
+        help.identifier = NSUserInterfaceItemIdentifier("margin.help-menu")
+        setKeys(target.keys, in: bar, target: target)
         return bar
     }
 
     // Margin's own item for an action (the tests, and the windows' check of what's enabled).
     static func item(_ action: MarginMenuAction, in bar: NSMenu) -> NSMenuItem? {
-        for top in bar.items {
-            if let found = top.submenu?.items.first(where: { $0.representedObject as? String == action.rawValue }) { return found }
-        }
-        return nil
+        items(of: bar).first { $0.representedObject as? String == action.rawValue }
     }
 }
 
-// What a hosted app's see-through parts show (Tirth, 2026-11-19: Notes', Weather's and WhatsApp's glass sidebars showed
+// What a hosted app's see-through parts show (2026-11-19: Notes', Weather's and WhatsApp's glass sidebars showed
 // the yellow wallpaper macOS draws behind every window of a full-screen Space, its WindowManager's backdrop; "plain grey,
 // like macOS"): a window of Margin's own behind them, opaque in the system's window background colour (light or dark as
 // the Mac is), at the display's frame, below every normal window and above that backdrop. Margin's window's child, as
@@ -360,13 +673,46 @@ final class MarginBackdrop: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    // The whole display, not only Margin's window (its full-screen area starts below the menu bar's band, 33 pt on Tirth's
-    // display): a hosted app's toolbar reaches up into that band (Safari's at -11), under the see-through menu bar, and
-    // its glass showed the wallpaper there (2026-11-19, the second look). A window with no display (a test's): its frame.
+    // The whole display, not only Margin's window (its full-screen area starts below the menu bar's band, 33 pt on a
+    // 14-inch MacBook Pro): a hosted app's toolbar reaches up into that band (Safari's at -11), under the see-through
+    // menu bar, and its glass showed the wallpaper there (2026-11-19, the second look). A window with no display (a
+    // test's): its frame.
     static func frame(window: NSRect, screen: NSRect?) -> NSRect { screen ?? window }
 
-    // Its layer as the window server has it now; nil: unread (not ordered in).
-    var serverLayer: Int? { windowNumber > 0 ? MarginWindowController.serverLayer(windowNumber) : nil }
+    // Its layer as the window server has it, told its level once more if the first read isn't below the apps.
+    func serverLayer(read: (Int) -> Int?) -> Int? {
+        Self.layer(number: windowNumber, read: read) {
+            // A child can inherit its parent's server layer while AppKit still
+            // caches the requested level. Force a change entirely below normal.
+            if self.level == Self.level { self.level = NSWindow.Level(rawValue: Self.level.rawValue + 1) }
+            self.level = Self.level
+        }
+    }
+
+    // `read` the window server's layer for `number`: negative is below every normal window; at or above 0, one
+    // `reassert` of its level and read again (a second read with nothing keeps the first). nil: not on the window
+    // server (no number yet, or not in its list), never taken as below the apps.
+    static func layer(number: Int, read: (Int) -> Int?, reassert: () -> Void) -> Int? {
+        guard number > 0, let first = read(number) else { return nil }
+        guard first >= 0 else { return first }
+        reassert()
+        return read(number) ?? first
+    }
+
+    // What a read (`layer`) means for it. It's see-through (alpha 0, and it never takes the mouse) until a read says
+    // below the apps, so an unverified backdrop never covers one. At or above them: taken out until a later sync reads
+    // it below (a read during a Space change or right after its parent's level changed can still say its parent's
+    // layer, 2026-12-16), and out for good only when that's the read `offAfter` times in a row.
+    enum Verdict: Equatable { case below, unread, out, off }
+    static let offAfter = 3
+    static func verdict(layer: Int?, misses: Int) -> Verdict {
+        guard let layer else { return .unread }
+        if layer < 0 { return .below }
+        return misses + 1 >= offAfter ? .off : .out
+    }
+
+    // Its alpha: its window's once a read said below the apps, see-through until then.
+    static func alpha(below: Bool, window: CGFloat) -> CGFloat { below ? window : 0 }
 }
 
 // The window's ground, with the page area cut out of it (MarginWindowController: Margin's window is in front of what it
@@ -382,6 +728,10 @@ final class WindowGroundView: NSView {
     private(set) var radii: [CGFloat] = []
     private(set) var draws = 0 // how many times it was drawn (the tests read it)
     private let shape = CAShapeLayer()
+    // The app's own colours over the fill (AppColorFill.swift), where the fill is: nil until asked for, or not to be had.
+    private var tones: (fill: AppColorFill, holder: CALayer, mask: CAShapeLayer, under: CAShapeLayer)?
+    private var sides: AppColorFill?
+    private(set) var toned: CGRect? // the window it carries on, from the top left; nil: the fill's plain colour
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -427,9 +777,76 @@ final class WindowGroundView: NSView {
         draw()
     }
 
+    // The page around `window` in its own background colour (nil: the plain fill). `sizing`: its app is sizing it now.
+    // `above`: only the strip above it, a page's title bar, in the colour of the page's top edge (and beside it, where it
+    // doesn't reach the sides, in the page's own).
+    // `but`: what lies over that window (a preview's card): none of its colours are read there.
+    private var sizing = false, above = false, but: CGRect?
+    func tone(_ window: CGRect?, sizing: Bool = false, above: Bool = false, but: CGRect? = nil) {
+        guard window != toned || sizing != self.sizing || above != self.above || but != self.but || (window != nil && tones == nil) else { return }
+        toned = window
+        self.but = but
+        self.sizing = sizing
+        self.above = above
+        defer { if !isHidden { draw() } }
+        guard window != nil, AppColorFill.available else { tones?.holder.isHidden = true; return }
+        if tones == nil, let fill = AppColorFill() {
+            let holder = CALayer(), mask = CAShapeLayer(), under = CAShapeLayer()
+            holder.masksToBounds = true
+            for l in [mask, under] { l.fillRule = .evenOdd }
+            for l in [holder, mask, under] { l.actions = ["path": NSNull(), "fillColor": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()] }
+            holder.mask = mask
+            holder.addSublayer(under)
+            holder.addSublayer(fill.layer)
+            layer?.addSublayer(holder)
+            tones = (fill, holder, mask, under)
+        }
+    }
+    private func drawTones(_ plain: CGColor?) {
+        guard let tones else { return }
+        guard let window = toned, !isHidden else { tones.holder.isHidden = true; return }
+        tones.holder.isHidden = false
+        tones.holder.frame = bounds
+        tones.mask.frame = bounds
+        tones.mask.path = shape.path
+        // (The plain colour under them, within the same mask: were they ever not drawn, the page is that, never see-through.
+        // Not where the window is: the colours are read there.)
+        tones.under.frame = bounds
+        tones.under.path = shape.path
+        tones.under.fillColor = plain
+        // (The layer's y from the bottom.)
+        func up(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height) }
+        let over = but.map(up), up = up(window)
+        tones.fill.show(frame: bounds, window: up, sizing: sizing, above: above, but: over)
+        let short = above && (up.minX > 0.25 || up.maxX < bounds.width - 0.25 || up.minY > 0.25)
+        if short, sides == nil, let more = AppColorFill() { sides = more; tones.holder.addSublayer(more.layer) }
+        sides?.layer.isHidden = !short
+        if short { sides?.show(frame: bounds, window: up, beside: true) }
+    }
+
+    // Nothing of it drawn there (from the top left): a preview's card lies over it.
+    private(set) var cutOut: CGRect?
+    func cut(_ r: CGRect?, radius: CGFloat = 0) {
+        guard r != cutOut || (r != nil && layer?.mask?.frame != bounds) else { return }
+        cutOut = r
+        guard let r else { layer?.mask = nil; return }
+        let mask = layer?.mask as? CAShapeLayer ?? CAShapeLayer(), path = CGMutablePath()
+        mask.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        mask.fillRule = .evenOdd
+        mask.frame = bounds
+        path.addRect(bounds)
+        let open = CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height).intersection(bounds)
+        if radius > 0, min(open.width, open.height) > 2 * radius { path.addRoundedRect(in: open, cornerWidth: radius, cornerHeight: radius) } else if !open.isEmpty { path.addRect(open) }
+        mask.path = path
+        layer?.mask = mask
+    }
+
     func clear() {
+        cut(nil)
         guard !isHidden else { return }
         isHidden = true
+        toned = nil
+        tones?.holder.isHidden = true
         color = nil
         hole = nil
         radii = []
@@ -479,13 +896,16 @@ final class WindowGroundView: NSView {
         // (Resolved for the window's appearance: a dynamic colour's cgColor is the current appearance's.)
         var resolved = color?.cgColor
         (window?.effectiveAppearance ?? effectiveAppearance).performAsCurrentDrawingAppearance { resolved = color?.cgColor }
-        shape.fillColor = resolved
+        // (With the app's own colours it's drawn under them, in their mask: two masks would show as a line round the hole's
+        // softened corners.)
+        shape.fillColor = toned != nil && AppColorFill.available ? .clear : resolved
         draws += 1
+        drawTones(resolved)
     }
 
     // Whether a point of the content (top left) is the ground's (the tests read it).
     func fills(_ p: CGPoint) -> Bool {
-        guard !isHidden, bounds.contains(p) else { return false }
+        guard !isHidden, bounds.contains(p), cutOut?.contains(p) != true else { return false }
         guard let hole else { return true }
         if extras.contains(where: { Self.outline($0.rect, radii: $0.radii).contains(p) }) { return false }
         return !Self.outline(hole, radii: radii).contains(p)
@@ -524,4 +944,13 @@ enum FrontMechanism: String {
     case level, order
     static let key = "MarginFront" // (UserDefaults: `level` or `order`; unset: level, order if the server doesn't hold it)
     static let raised = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue + 1)
+}
+
+extension NSWindow {
+    /// A file panel of Margin's about to open, or its About window: above its window, which is raised over the app it hosts
+    /// (`FrontMechanism.raised`; at the normal level the panel opened behind it, unseen, 2026-12-27), on the Space shown.
+    func overMargin() {
+        level = .modalPanel
+        collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+    }
 }

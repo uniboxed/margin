@@ -1,0 +1,36 @@
+/* The homepage from the window on: its words, the dial of themes, the notes by hand, and the end. What's between them: parts.css. */
+@import "./parts.css";
+.said{position:absolute;left:0;right:0;width:fit-content;max-width:calc(100% - 88px);margin:auto;text-align:center;opacity:0;text-shadow:0 0 18px var(--g),0 0 5px var(--g);--shade:color-mix(in srgb,var(--g) 78%,transparent)}.said h2{font-size:clamp(40px,3vw,60px)}.said p{font-size:clamp(18px,1.35vw,24px);line-height:1.4;margin-top:8px;text-wrap:balance}.said.low h2{font-size:clamp(34px,2.5vw,52px)}.said.low p{margin-top:3px}.said>*{opacity:0;transition:opacity .4s}.said.there>*{opacity:1}.tap{display:none}@media (hover:none) and (pointer:coarse){.click{display:none}.tap{display:inline}}
+.said:not(.there):before{display:none}.said:before{content:"";position:absolute;z-index:-1;inset:-60px -110px;background:radial-gradient(closest-side,var(--shade) 40%,transparent);opacity:.9}
+
+/* The dial (scripts/dial.js). Behind it a half-round shade, so the names stand out from any sky. */
+.dial{position:absolute;opacity:0;pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;font-size:20px;line-height:1.2;text-shadow:0 0 12px var(--g),0 0 4px var(--g);outline:0}.dial.held{cursor:grabbing}
+.dial:before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-6px;top:50%;width:32em;aspect-ratio:1;translate:0 -50%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--g) 80%,transparent) 70%,color-mix(in srgb,var(--g) 52%,transparent) 88%,transparent)}
+.dial>div{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.6em;padding:.45em .6em .45em 0;white-space:nowrap;cursor:pointer;transform-origin:0 50%;color:color-mix(in srgb,var(--ui) 86%,var(--g));transition:color .15s}.dial>div:hover,.dial>.on{color:var(--ui)}.dial i{width:.65em;height:max(2px,.1em);border-radius:1px;background:currentColor;transform-origin:100% 50%}.dial span{transform-origin:0 50%}.dial>.on{font-weight:700}.dial>.on i{height:3px}
+.dial:focus-visible{outline:0}.dial:focus-visible>.on span{outline:3px solid #6fb0ff;outline-offset:5px;border-radius:5px}
+.dial.flat{touch-action:pan-y}.dial.flat:before{left:50%;top:-14px;translate:-50% 0;width:max(130%,760px);background:radial-gradient(closest-side,color-mix(in srgb,var(--g) 80%,transparent) 76%,color-mix(in srgb,var(--g) 50%,transparent) 90%,transparent)}
+.dial.flat>div{flex-direction:column;gap:5px;padding:0 0 12px;transform-origin:50% 0}.dial.flat i{width:2px;height:11px;transform-origin:50% 100%}.dial.flat>.on i{width:3px}.dial.flat span{transform-origin:50% 0}
+
+/* The notes by hand, and their arrows (scripts/hints.js). */
+.hints{position:absolute;inset:0;z-index:5;pointer-events:none;font:400 21px/1.24 Mynerve,"Alegreya Sans",cursive;text-shadow:0 0 12px var(--g),0 0 5px var(--g),0 0 2px var(--g)}
+.hints p{position:absolute;left:0;top:0;width:max-content;max-width:6.4em;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}.hints p.on{opacity:1;visibility:visible;transition:opacity .4s}
+.hints .lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.hints path{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.hints .under{stroke:var(--g);stroke-width:6;stroke-opacity:.42}
+.lines g{opacity:0;transition:opacity .35s}.lines g.on{opacity:1}.lines path{stroke-dasharray:1 1.1;stroke-dashoffset:1.05}.lines .on path{stroke-dashoffset:0;transition:stroke-dashoffset .5s .25s cubic-bezier(.5,.1,.3,1)}.lines .on path:nth-child(even){transition:stroke-dashoffset .22s .74s ease-out}
+/* Done: a tick beside it, and it goes. */
+.hints span:after{content:"";display:inline-block;width:0;height:20px;vertical-align:-3px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.500 12.500c2.300 1.600 4 3.700 5.300 6.300C11.900 12 16.300 6.500 22.500 3'/%3E%3C/svg%3E") 0 50%/26px 22px no-repeat;transition:width .35s cubic-bezier(.3,.6,.3,1),margin .2s}.hints .did span:after{width:26px;margin-left:7px}
+.pad{display:block;margin-bottom:6px;overflow:visible}.pad ellipse{fill:#ffffff38;stroke:#fff;stroke-width:2}.pad path{stroke-width:2}.tips{animation:tips 2.6s 1.2s cubic-bezier(.5,0,.25,1) infinite}.tips.led{animation:none;transition:translate .1s}@keyframes tips{0%{translate:15px;opacity:0}14%{translate:15px;opacity:1}62%{translate:-15px;opacity:1}78%,to{translate:-15px;opacity:0}}
+@media (hover:none) and (pointer:coarse){.pad{display:none}}
+@media (max-width:1060px),(orientation:portrait){.hints p{max-width:calc(100% - 120px)}.pad{display:none}}
+
+/* The end: its words stand inside the eclipse. --moon: how large that is, from its middle to its edge (scripts/home.js reads it). The canvas begins above it, where the picture
+   comes up out of the sky behind, and goes on a little under the footer, which covers it. :before is a plain eclipse, there from the start, for somebody who's faster than the real one. */
+@property --moon{syntax:"<length>";inherits:true;initial-value:0px}
+body>footer{max-width:none}
+.close{margin-top:34vh}.close>i{display:block}
+.end>canvas{position:absolute;z-index:-1;left:0;top:-34vh;width:100%;height:calc(134vh + 150px);opacity:0;transition:opacity .5s;pointer-events:auto}.end>canvas.on{opacity:1}
+.end:before{content:"";position:absolute;z-index:-2;inset:-34vh 0 -150px;background:radial-gradient(circle at 50% 84vh,#07080b calc(var(--moon)*.985),#fff var(--moon),#ffffff73 calc(var(--moon)*1.05),#ffffff2e calc(var(--moon)*1.3),transparent calc(var(--moon)*2)),linear-gradient(transparent,var(--g) 32vh)}
+.end{--moon:min(31vh,30vw);position:sticky;top:0;isolation:isolate;height:100vh;display:grid;align-content:center;justify-items:center;text-align:center;gap:calc(var(--moon)*.045)}.end h2{font-size:min(84px,var(--moon)*.2);max-width:6.2em}.end p{font-size:min(28px,var(--moon)*.082)}.end .go{margin-top:calc(var(--moon)*.05);font-size:min(21px,var(--moon)*.085);padding:.62em 1.24em;border-radius:.66em}.end small{font-size:min(19px,var(--moon)*.066);text-wrap:balance}
+@media (orientation:portrait){.end{--moon:min(25vh,42vw)}}
+@media (max-width:760px) and (orientation:portrait){.end h2{font-size:min(46px,var(--moon)*.27)}.end p{font-size:min(20px,var(--moon)*.115)}.end .go{font-size:min(20px,var(--moon)*.12)}.end small{max-width:12em;font-size:min(17px,var(--moon)*.1)}}
+@media (max-width:760px){.said{max-width:calc(100% - 40px)}.said h2{font-size:33px}.said p{font-size:17px;line-height:1.35;margin-top:5px}.dial{font-size:19px}.hints{font-size:20px}}
+@media (prefers-reduced-motion:reduce){.live.on,.said>*,.hints *,.hints span:after{transition:none!important}.tips{animation:none}}

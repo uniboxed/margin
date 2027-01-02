@@ -1,0 +1,108 @@
+{
+  "window": {
+    "prefers-reduced-motion": "nothing in the window's own frame moves: tabs and stubs change in one frame",
+    ".library-wide": "the Library's window over the whole desktop is drawn in library.css"
+  },
+  "sidebar": {
+    "[m-scrolling]": "the arrows at the list's ends are there as long as there's more, scrolled or not",
+    ":hover": "the bar's edge has its grip always, as the Deskbar had",
+    "[m-sidebar-fixed]": "the Library is a window over the Deskbar: nothing behind it moves or shrinks",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "top": {
+    "[m-library-swipe]": "the window's buttons are a stub on the desktop's corner, the same with the Library over it",
+    "[data-sidebar]": "the tray is the same docked and out over the page"
+  },
+  "favorites": {
+    "[data-sidebar]": "the same tray docked and out over the page",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "title": {
+    "prefers-reduced-motion": "nothing in it moves",
+    ".m-renaming": "a name being typed is marked in rows.css, the space's and a row's alike",
+    "[data-sidebar]": "the Deskbar's head is the same docked and out over the page",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "rows": {
+    "[m-scrolling]": "the arrows at the list's ends are there as long as there's more, scrolled or not"
+  },
+  "player": {
+    "prefers-reduced-motion": "nothing in it moves",
+    ".paused": "its display says it in a word, and the key has the other sign"
+  },
+  "update": {
+    "prefers-reduced-motion": "nothing in it moves"
+  },
+  "bottom": {
+    "[m-crowded]": "the desktops get narrower by themselves, then the board scrolls",
+    "[m-list-more]": "the Deskbar ends above the board, with an edge and an arrow of its own",
+    "prefers-reduced-motion": "nothing in it moves",
+    "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"
+  },
+  "library": {
+    "shows {{library.items[].address}}": "the address is in the row's hint: Tracker's list has a name and when",
+    "[aria-checked]": "the colors on a space's card are the space's editor, drawn in space-editor.css",
+    "[m-changed]": "its icons stand still, as Tracker's do",
+    "[m-grounded]": "a space's card is a small desktop in its color with its Deskbar on it, and the words are the bar's",
+    ".open": "a folder's rows follow it, open or not; its triangle is not drawn on so small a desktop"
+  },
+  "palette": {
+    "shows {{palette.darkInk}}": "what's chosen is gray with its name reversed, the same on every space's color",
+    "shows {{palette.rows[].goes}}": "the second column says where a row goes in words",
+    "[aria-disabled]": "its class .disabled says the same",
+    ".folder": "a folder's mark in a row is its icon alone, with no box round it"
+  },
+  "menu": {
+    "shows {{menu.arc}}": "one size and make of menu everywhere",
+    ".danger": "BeOS's menus had no red: what takes something away stands last, past a line",
+    "[m-closing]": "a menu goes in one frame",
+    "prefers-reduced-motion": "nothing in it moves"
+  },
+  "folder-card": {
+    "[m-left]": "it's a window with its tab at the left on either side",
+    "[m-closing]": "it goes in one frame",
+    "prefers-reduced-motion": "nothing in it moves"
+  },
+  "space-editor": {
+    "shows {{editor.labels.addIcon}}": "the icon's box is empty until there's one, and its hint says what it is"
+  },
+  "notice": {
+    ":hover": "every button's states are in look.css, one rule for all of them; a button had none for the pointer",
+    ":focus-visible": "every button's states are in look.css, one rule for all of them",
+    ".primary": "the one Return presses has a ring round it (.def in look.css)",
+    ":active": "every button's states are in look.css, one rule for all of them",
+    ".danger": "an alert's buttons are alike; its words say what will happen"
+  },
+  "prompt": {
+    ":hover": "every button's states are in look.css, one rule for all of them; a button had none for the pointer",
+    ".primary": "the one Return presses has a ring round it (.def in look.css)",
+    ":focus-visible": "every button's states are in look.css, one rule for all of them",
+    ":active": "every button's states are in look.css, one rule for all of them",
+    "prefers-reduced-motion": "nothing in it moves"
+  },
+  "launcher": {
+    ".open": "its folders are folder windows' icons: they open a menu, not a list under them"
+  },
+  "settings-form": {
+    ":disabled": "a row that can't be changed is gray as a whole (.setting.disabled), a button by its own rule in look.css"
+  },
+  "toast": {
+    ":hover": "every button's states are in look.css, one rule for all of them; a button had none for the pointer",
+    ":active": "every button's states are in look.css, one rule for all of them",
+    ":focus-visible": "every button's states are in look.css, one rule for all of them"
+  },
+  "preview": {
+    "shows {{preview.bare}}": "the preview is a window with its own strip whether the window under it has one or not"
+  },
+  "page-toolbar": {
+    "[m-background]": "the strip is the window's own gray; a space's background is the desktop round it"
+  },
+  "site-panel": {
+    "[m-pointed]": "the panel hangs from its button with no arrow",
+    ":active": "its buttons are Margin's own panels' (look.css, margin-panels)",
+    "prefers-reduced-motion": "nothing in it moves"
+  },
+  "split": {
+    "prefers-reduced-motion": "nothing in it moves"
+  }
+}

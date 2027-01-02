@@ -1,0 +1,35 @@
+/* Easels, Link Routing and Boosts in the Library: the same table as its other sections, the sign of each thing in its first
+   column, the same fields, letters and blue button. */
+@layer margin-library-panels {
+  :host { gap: 0; padding: 0; background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
+  form { gap: 8px; padding: 12px 0; border-bottom: 2px solid var(--line); }
+  form select { margin-left: 12px; }
+  form button { margin-right: 12px; }
+  form :is(select, button) { height: 34px; }
+  .ui-button { flex: 1; border-radius: 0; font: 700 14px/20px var(--k-font); }
+  .ui-list { gap: 0; padding: 0; overscroll-behavior: contain; }
+  .item { position: relative; gap: 12px; min-height: 54px; margin: 0; padding: 0 12px 0 0; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); }
+  .item:hover { background: var(--k-hover); }
+  .item:active { background: var(--yellow); color: #0c0c0e; }
+  .item:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .item i { flex: none; align-self: stretch; box-sizing: border-box; display: grid; place-items: center; width: 52px; height: auto; min-height: 52px; border: solid var(--line); border-width: 0 2px 0 0; border-radius: 0; background: var(--gray); color: var(--k-fg); box-shadow: none; }
+  .item i svg { width: 18px; height: 18px; }
+  strong, .ui-row > span { font: 700 14px/19px var(--k-font); }
+  small, .ui-note { margin-top: 0; color: var(--k-muted); font: 500 12px/16px var(--k-font); opacity: 1; }
+  .item:active small { color: inherit; }
+  section { gap: 8px; min-height: 54px; padding: 4px 14px; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: var(--paper); }
+  label { min-height: 24px; border-radius: 0; color: var(--k-fg); font: 500 12px/16px var(--k-font); opacity: 1; }
+  label:focus-within { outline-color: var(--focus); }
+  .ui-tool { min-width: 30px; min-height: 30px; padding: 0 6px; font: 600 14px/20px var(--k-font); }
+  .ui-tool:hover { background: var(--k-press); }
+  .ui-switch { box-sizing: border-box; width: 54px; height: 26px; padding: 0; margin: 0 4px; border: 2px solid var(--line); border-radius: 0; background: linear-gradient(var(--line), var(--line)) 24px 0 / 2px 100% no-repeat, var(--paper); box-shadow: none; }
+  .ui-switch::after { width: 24px; height: 22px; margin: 0; border-radius: 0; background: light-dark(#9a9ea8, #6b6e78); box-shadow: none; }
+  .ui-switch.ui-on { background: linear-gradient(var(--line), var(--line)) 24px 0 / 2px 100% no-repeat, var(--paper); }
+  .ui-switch.ui-on::after { margin-left: auto; background: var(--red); }
+  .ui-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+  .ui-foot { gap: 8px; padding: 12px; border-top: 2px solid var(--line); background: none; }
+  .empty { display: grid; justify-items: start; place-content: start stretch; gap: 0; padding: 0 18px; text-align: left; }
+  .empty svg { box-sizing: border-box; width: calc(100% + 36px); height: 96px; margin: 0 -18px 20px; padding: 26px calc(100% - 26px) 26px 18px; border-bottom: 6px solid var(--line); background: var(--yellow); color: #0c0c0e; opacity: 1; }
+  .empty strong { font: 400 22px/24px var(--display); letter-spacing: 0; }
+  .empty small { max-width: 300px; margin-top: 8px; font: 500 14px/20px var(--k-font); }
+}

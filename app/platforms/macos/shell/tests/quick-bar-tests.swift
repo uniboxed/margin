@@ -50,6 +50,41 @@ func quickBarTests() {
     if case .hide = step(false, nil, strip) {} else { check("quick bar: without the calls, a box not its size hides it (a spring can't be followed)", false, "\(step(false, nil, strip))") }
     check("quick bar: without the calls, a new size that holds: laid out again (a resize over)", step(false, nil, wider, stable: true) == .rebase(wider))
     check("quick bar: without the calls, at rest: placed", step(false, nil, base) == .transform(rest, springing: false))
+    check("quick bar: without the calls, its window moved: laid out there", step(false, nil, moved) == .rebase(moved))
+    // (A second drag started from where the window was first, and the window jumped there: the real Mac, 2026-12-28.)
+    check("quick bar: its window moved: the next drag, and the bar laid out again, start from there", M.placed(base, step(true, M.placement(moved.origin), moved), drawn: moved) == moved)
+    check("quick bar: in the strip, mid-spring, hidden or resized: its place as it was",
+          M.placed(base, step(true, spring, strip), drawn: strip) == base && M.placed(base, step(true, rest, moved, onScreen: false), drawn: moved) == base
+          && M.placed(base, step(true, rest, nil), drawn: nil) == base && M.placed(base, step(true, M.placement(wider.origin), wider), drawn: wider) == base)
+
+    // ---- how often it looks ----
+    var pace = QuickBarPace()
+    check("quick bar: still and seen, looked at 30 times a second; hidden, 4", pace.speed(at: 10, visible: true) == .still && pace.speed(at: 10, visible: false) == .hidden)
+    pace.stir(at: 10)
+    check("quick bar: as its window moves or may be about to, every millisecond, and for half a second after, hidden or not",
+          pace.speed(at: 10, visible: false) == .fast && pace.speed(at: 10.49, visible: true) == .fast && pace.speed(at: 10.5, visible: true) == .still && pace.speed(at: 10.5, visible: false) == .hidden)
+    pace.stir(at: 10.4)
+    check("quick bar: …moved again meanwhile: half a second from then", pace.speed(at: 10.8, visible: true) == .fast && pace.speed(at: 10.95, visible: true) == .still)
+    func wakes(_ s: QuickBarPace.Speed, _ follows: Bool) -> DispatchTimeInterval { s.every(canFollow: follows).interval }
+    check("quick bar: without the calls to follow it, only its box to read: never faster than that",
+          wakes(.fast, true) == .milliseconds(1) && wakes(.fast, false) == .milliseconds(33) && wakes(.still, true) == .milliseconds(33) && wakes(.hidden, true) == .milliseconds(250))
+
+    // ---- its window moved, a button of it pressed ----
+    do {
+        let hand = QuickBarHand(), gate = DispatchSemaphore(value: 0), began = DispatchSemaphore(value: 0), over = DispatchSemaphore(value: 0), lock = NSLock()
+        var did: [String] = []
+        let say = { (s: String) in lock.lock(); did.append(s); lock.unlock() }
+        hand.move { began.signal(); gate.wait(); say("1") } // (its browser doesn't answer)
+        began.wait()
+        for n in 2...9 { hand.move { say("\(n)") } }
+        hand.press { say("minimized"); over.signal() }
+        gate.signal()
+        over.wait()
+        check("quick bar: dragged while its browser hangs: Margin never waits, then the newest place alone, its button after it", did == ["1", "9", "minimized"], "\(did)")
+        hand.move { say("10"); over.signal() }
+        over.wait()
+        check("quick bar: …and moved again after", did.last == "10", "\(did)")
+    }
 
     // ---- the bars ----
     let bars = QuickBars(pages: OverlayPages(root: OverlayPages.appRoot, sharesProcess: false), harness: true)
@@ -71,9 +106,35 @@ func quickBarTests() {
     bars.push(#"{"type":"quickBar","quickId":"quick-1","bar":null}"#)
     check("quick bar: gone before its window: nothing kept", bars.bars.isEmpty && bars.windows.isEmpty)
     // (Its window closed with no word from the browser (its copy gone, no Margin window to tell it to): the bar dropped as
-    // its window is read gone, its number out of the host's quick set (Tirth's Mac, 2026-12-05 17:20).)
+    // its window is read gone, its number out of the host's quick set (2026-12-05).)
     let placed = bars.place("quick-2", window: 4242, pid: getpid(), frame: asked)
     check("quick bar: over its window: that number the quick set, told", bars.windows == [4242] && windows.last == [4242], "\(windows)")
+    // (Its menu typed in: its panel may be key then, and only then, whatever a press on it asks.)
+    let panel = placed.panel!
+    check("quick bar: never key by itself", !panel.canBecomeKey && !bars.typing)
+    placed.pageSaid("keys", ["on": true])
+    check("quick bar: key while its menu is typed in", panel.canBecomeKey && bars.typing && !panel.canBecomeMain)
+    placed.pageSaid("keys", ["on": false])
+    check("quick bar: its menu closed: never key again", !panel.canBecomeKey && !bars.typing)
+    // Its page loaded again by itself (its process ended): told what it showed, which nothing else said before its title changed.
+    let shows = #"{"type":"quickBar","quickId":"quick-2","bar":{"quickId":"quick-2","host":"news.example"}}"#
+    let shown = { placed.told.filter { shows.hasPrefix($0) }.count }
+    placed.push(shows)
+    placed.pageSaid("ready", [:])
+    let first = shown()
+    placed.pageSaid("ready", [:])
+    check("quick bar: its page there: told what it shows, once; loaded again: told that again", first == 1 && shown() == 2, "\(placed.told)")
+    // ...also when the last thing it was told was something else: how its rows light up.
+    placed.say(#"{"type":"quickBarHighlights","instant":true}"#)
+    let before = shown()
+    placed.pageSaid("ready", [:])
+    check("quick bar: ...with its highlights told since: the bar again all the same", shown() == before + 1, "\(placed.told)")
+    // A display plugged in while its window is open.
+    let displaysNow = QuickBarController.displaysNow, was = placed.displays, more = was + [CGRect(x: 5000, y: 0, width: 1920, height: 1080)]
+    QuickBarController.displaysNow = { more }
+    NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+    check("quick bar: a display plugged in: it goes by those there now", was == displaysNow() && placed.displays == more, "\(placed.displays)")
+    QuickBarController.displaysNow = displaysNow
     placed.windowGone()
     check("quick bar: its window closed: the bar dropped, its number out of the quick set, told", bars.bars.isEmpty && bars.windows.isEmpty && windows.last == [], "\(windows)")
     placed.windowGone()

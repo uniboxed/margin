@@ -1,0 +1,34 @@
+/* The address: an arrow and where it goes, on a plate a little lighter than the sign. */
+.crowd .margin-sidebar .address-bar { position: relative; flex: 0 1 460px; min-width: 0; height: 32px; margin: 0 0 0 8px; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar { margin: 4px 0 0; }
+.crowd .margin-sidebar .address { display: flex; align-items: center; gap: 9px; width: 100%; height: 100%; padding: 0 10px; border: 0; border-radius: var(--k-r-field); background: var(--t-sign-2); color: #ffffff; font: 600 15px/20px var(--k-font); text-align: left; }
+.crowd .margin-sidebar .address-bar:hover .address { background: #363c45; }
+.crowd .margin-sidebar .address:active { background: #454c57; }
+.crowd .margin-sidebar .address-bar.typing .address { background: #ffffff; color: #14171b; }
+.crowd .margin-sidebar .address .to { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: miter; }
+.crowd .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.crowd .margin-sidebar .address .hint { color: #c4c9d0; font-weight: 500; }
+.crowd .margin-sidebar .address-tools { position: absolute; top: 3px; right: 3px; display: flex; gap: 1px; }
+.crowd .margin-sidebar .address-tool { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: #ffffff; }
+.crowd .margin-sidebar .address-tools > .address-tool { opacity: 0; }
+.crowd .margin-sidebar .address-bar:hover .address-tools > .address-tool, .crowd .margin-sidebar .address-tools > .address-tool:is(:focus-visible, [m-copied]) { opacity: 1; }
+.crowd .margin-sidebar .address-tool svg { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
+.crowd .margin-sidebar .address-tool:hover { background: rgb(255 255 255 / 18%); }
+.crowd .margin-sidebar .address-tool:active { background: rgb(255 255 255 / 30%); }
+.crowd .margin-sidebar :is(.address, .address-tool):focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
+.crowd .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: 64px; }
+/* The site's controls and pinned extensions (Margin's): plates of the same size, always there; Copy URL comes before them. */
+.arcadia.crowd .address-bar m-site-tools { right: 3px; gap: 1px; color: #ffffff; }
+.arcadia.crowd .address-bar m-site-tools button { width: 26px; height: 26px; border-radius: var(--k-r); color: #ffffff; }
+.arcadia.crowd .address-bar m-site-tools svg { width: 16px; height: 16px; opacity: 1; }
+.arcadia.crowd .address-bar m-site-tools button:enabled:hover { background: rgb(255 255 255 / 18%); }
+.arcadia.crowd .address-bar m-site-tools button:enabled:is([aria-expanded="true"], [aria-busy="true"]) { background: #ffffff; color: #14171b; }
+.arcadia.crowd .address-bar m-site-tools button:enabled:active { background: rgb(255 255 255 / 30%); color: #ffffff; }
+.arcadia.crowd .address-bar m-site-tools button:focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
+.arcadia:where(.crowd)[m-site-tools] .address-bar { --tools-width: 27px; }
+.arcadia:where(.crowd)[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 54px; }
+.arcadia:where(.crowd)[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 81px; }
+.arcadia.crowd[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 8px); }
+.arcadia.crowd[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 36px); }
+.arcadia.crowd[m-site-tools] .margin-sidebar .address-bar .address-tools { right: calc(var(--tools-width) + 3px); }
+.arcadia.crowd[m-site-tools] .margin-sidebar .address-bar .address-tool.site { display: none; }

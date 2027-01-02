@@ -1,0 +1,6 @@
+/* The bar while a theme is tried: a floating card with its name, the way back at the left of the way on. */
+@layer margin-try-bar {
+  .ui-window { gap: 8px; padding: 8px 8px 8px 16px; border: 0; border-radius: 12px; background: var(--k-surface); box-shadow: var(--float); color: var(--k-surface-fg); font: 14px/20px var(--k-font); }
+  .ui-title { padding-right: 12px; font-size: 14px; font-weight: 500; line-height: 20px; letter-spacing: 0; }
+  .ui-button { height: 32px; padding: 0 12px; }
+}

@@ -1,0 +1,12 @@
+/* The files coming in, over the sidebar's foot: each a pill, a row of dots lighting along it. */
+@layer margin-downloads {
+  ul { gap: 6px; padding: 8px 0; }
+  .ui-card { border-radius: 22px; background: var(--card); color: var(--k-fg); box-shadow: var(--line); }
+  .ui-card:hover { background: var(--k-field-hover); }
+  .ui-title { font: 550 14px/18px var(--k-font); }
+  .ui-note { color: var(--k-muted); font-size: 12px; line-height: 16px; }
+  /* the dots are the bar's own cut-out, so its light, stretched as far as the file is, keeps them round */
+  .bar { height: 4px; border-radius: 0; background: light-dark(#c4c4ca, #48484f); mask: radial-gradient(circle, #000 1.5px, transparent 1.9px) 0 0 / 6px 4px; width: round(down, 100%, 6px); }
+  .bar i { border-radius: 0; background: var(--lit); }
+  .ui-tool { width: 26px; height: 28px; border-radius: 14px; }
+}

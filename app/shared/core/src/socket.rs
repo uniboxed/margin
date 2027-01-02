@@ -23,8 +23,8 @@
 //!
 //! Kept from the Swift, exactly: the checks' order and words (`not the link's path`, `not a WebSocket`,
 //! `wrong token`, `not from Margin's extension`; a request that isn't one: 400 `not a request`), the Origins
-//! allowed (`safari-web-extension://` and `chrome-extension://`, any extension id: the token is what proves the
-//! copy is Margin's), a socket's 5 s to say hello counted from its acceptance, a protocol error closed 1002 with the
+//! allowed (`safari-web-extension://`, `chrome-extension://` and `moz-extension://`, any extension id: the token is what
+//! proves the copy is Margin's), a socket's 5 s to say hello counted from its acceptance, a protocol error closed 1002 with the
 //! failure's name, a copy's close frame answered with 1000 `closed by the extension (…)`, a TCP end without one
 //! `closed by the extension (1006, no close frame)`, a ping answered with a pong, `token changed` 30 s after the last
 //! link went (a hello meanwhile keeps them), up to 8 `wantLink`s held before the listener has its port, each
@@ -41,6 +41,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::browsers::{self, Engine};
 use crate::json::Object;
 use crate::link::{Action, ConnId, Level, Link, LinkError, Timing};
 use crate::protocol::{AppMessage, VERSION};
@@ -53,8 +54,9 @@ pub const KEEP: Secs = 30.0;
 /// The `wantLink`s held while the listener has no port (the latest).
 const ASKED: usize = 8;
 
-/// The Origins a copy may open the socket from: a Safari extension's; Chrome's and Edge's (through their relay).
-pub const ALLOWED_ORIGINS: [&str; 2] = ["safari-web-extension://", "chrome-extension://"];
+/// The Origins a copy may open the socket from: a Safari extension's; Chrome's and Edge's, and Firefox's
+/// (through their relay; Firefox gives each profile's copy an id of its own there).
+pub const ALLOWED_ORIGINS: [&str; 3] = [Engine::WebKit.origin(), Engine::Chromium.origin(), Engine::Gecko.origin()];
 
 /// Where a dispatch goes: Safari's extension (`browser` "safari": `SFSafariApplication.dispatchMessage`), or one
 /// browser process's relays (`pid` 0: every relay).
@@ -67,20 +69,16 @@ pub struct Via {
 impl Via {
     /// Safari's extension (the Mac's `SafariDispatch`).
     pub fn safari() -> Self {
-        Self { pid: 0, browser: "safari".into() }
+        Self { pid: 0, browser: browsers::DEFAULT.into() }
     }
 
     pub fn is_safari(&self) -> bool {
-        self.browser == "safari"
+        !browsers::by_connector(&self.browser)
     }
 
     /// `RelayDispatch.name`, and Safari's.
     pub fn name(&self) -> &'static str {
-        match self.browser.as_str() {
-            "safari" => "Safari",
-            "edge" => "Edge",
-            _ => "Chrome",
-        }
+        browsers::name(&self.browser)
     }
 }
 
@@ -890,6 +888,12 @@ mod tests {
         s.on_accept(9, 0.0);
         let safari = request(TOKEN, Some("safari-web-extension://ABC"), "");
         assert!(writes(&s.on_bytes(9, &safari, 0.0), 9).starts_with(b"HTTP/1.1 101"), "Safari's origin; an empty path");
+        s.on_accept(10, 0.0);
+        let firefox = request(TOKEN, Some("moz-extension://0d5a4c1e-2f5e-4d8e-9a51-6f2f6a1c7b3e"), "/");
+        assert!(
+            writes(&s.on_bytes(10, &firefox, 0.0), 10).starts_with(b"HTTP/1.1 101"),
+            "Firefox's, another in each profile"
+        );
     }
 
     #[test]

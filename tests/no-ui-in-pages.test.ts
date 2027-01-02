@@ -85,7 +85,6 @@ globalThis.chrome = fakeBrowser({
 });
 
 fake.tabs.set(1, { id: 1, windowId: 1, url: 'https://a.test/', title: 'A', index: 0, active: true, status: 'complete' });
-fake.local.settings = { fullscreenOnly: false }; // Chrome's profile (this file's): Margin in every window
 fake.session.alive = true;
 fake.session.since = 1;
 fake.session.startWorkAt = Date.now();

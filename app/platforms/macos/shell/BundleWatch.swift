@@ -24,7 +24,7 @@ import CoreServices
 import Foundation
 
 // A file as it is now: the same path can hold another file after an update.
-struct FileIdentity: Equatable {
+nonisolated struct FileIdentity: Equatable {
     var id: NSObject?
     var modified: Date?
 
@@ -104,22 +104,32 @@ final class BundleWatch {
     }
 }
 
-// Margin.app the one copy the system knows by its id: the strays (BundleWatch.strays) unregistered and this one
-// registered again, off the main thread, at launch and when Safari keeps refusing its hand-offs; at most once a
-// minute, and never under the app's tests (MARGIN_APP_TESTS).
+// Check the registration off the main thread. Forcing a healthy registration at launch can remove
+// the extension just as Safari is discovering it. A real dispatch failure can still force a repair.
 final class Registration {
     private var lastHeal = -Double.infinity
     private let queue = DispatchQueue(label: "com.unibox.margin.registration", qos: .utility)
     nonisolated static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
-    func heal(_ why: String, now: Double = Diagnostics.now()) {
+    nonisolated static func needsRepair(_ registered: [URL], me: URL, strays: [URL], force: Bool) -> Bool {
+        force || !strays.isEmpty || !registered.contains { $0.standardizedFileURL.path == me.standardizedFileURL.path }
+    }
+
+    // `images`: Margin was opened by the person, so its disk image has done its work: closed first. Left open, the copy in it is
+    // a second registered Margin.app, and Safari can take its extension from there.
+    func heal(_ why: String, force: Bool = true, images: Bool = false, now: Double = Diagnostics.now()) {
         guard ProcessInfo.processInfo.environment["MARGIN_APP_TESTS"] == nil, now - lastHeal >= 60,
               let id = Bundle.main.bundleIdentifier else { return }
-        lastHeal = now
+        if force { lastHeal = now }
         let me = Bundle.main.bundleURL
         queue.async {
             let registered = (LSCopyApplicationURLsForBundleIdentifier(id as CFString, nil)?.takeRetainedValue() as? [URL]) ?? []
+            for volume in images ? UpdatePlace.images(registered, me: me) : [] {
+                let gone = UpdatePlace.eject(volume)
+                DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.note("Margin's disk image is \(gone ? "closed: it's been moved out of it" : "still open: macOS wouldn't close it")") } }
+            }
             let strays = BundleWatch.strays(registered, me: me)
+            guard Self.needsRepair(registered, me: me, strays: strays, force: force) else { return }
             for url in strays {
                 let task = Process()
                 task.executableURL = URL(fileURLWithPath: Self.lsregister)

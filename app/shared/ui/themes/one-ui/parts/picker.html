@@ -1,0 +1,50 @@
+  <!-- Edit Theme Color: the tablet's palette sheet. Light and dark as two small screens' names, the colors as rounded cells, the
+       presets in a row, a card of sliders, and what to do as words side by side. Every word is Margin's. -->
+  <m-picker class="picker-slot"></m-picker>
+  <template m-part="background-picker">
+    <div class="u-picker" role="dialog" m-attr:aria-label="{{picker.title}}">
+      <i class="u-grip" aria-hidden="true"></i>
+      <h2>{{picker.title}}</h2>
+      <div class="up-toggles" role="radiogroup">
+        <m-for each="picker.appearances" as="a" key="id"><button role="radio" m-class:on="{{a.selected}}" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" title="{{a.label}}" m-attr:aria-label="{{a.label}}">{{a.short}}</button></m-for>
+      </div>
+      <m-picker-field class="up-field" m-variant="cells"></m-picker-field>
+      <div class="up-presets">
+        <button class="up-round" m-action="picker.run" m-arg="{{picker.prev.id}}" m-attr:aria-label="{{picker.prev.label}}" m-attr:title="{{picker.prev.label}}"><!-- icon: chevron-left --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+        <m-for each="picker.presets" as="p" key="id"><button class="up-swatch" m-class:on="{{p.selected}}" m-action="picker.run" m-arg="{{p.id}}" m-style:--swatch="{{p.color}}" m-attr:aria-pressed="{{p.selected}}" m-attr:aria-label="{{p.label}}"></button></m-for>
+        <button class="up-round" m-action="picker.run" m-arg="{{picker.next.id}}" m-attr:aria-label="{{picker.next.label}}" m-attr:title="{{picker.next.label}}"><!-- icon: chevron-right --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+      </div>
+      <div class="up-list">
+        <div class="up-row">
+          <span class="up-name">{{picker.colors.countLabel}}</span>
+          <m-if test="picker.colors.hasRule"><button class="up-btn" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:aria-label="{{picker.colors.rule.label}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
+          <button class="up-round filled" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:aria-label="{{picker.colors.remove.label}}" m-attr:title="{{picker.colors.remove.label}}" m-attr:disabled="{{picker.colors.remove.disabled}}"><!-- icon: minus --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+          <button class="up-round filled" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:aria-label="{{picker.colors.add.label}}" m-attr:title="{{picker.colors.add.label}}" m-attr:disabled="{{picker.colors.add.disabled}}"><!-- icon: plus --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+        </div>
+        <div class="up-row">
+          <span class="up-name">{{picker.intensity.label}}</span>
+          <m-picker-slider m-value="intensity" m-variant="bar"></m-picker-slider>
+        </div>
+        <div class="up-row">
+          <span class="up-name">{{picker.texture.label}}</span>
+          <button class="up-round" m-action="picker.run" m-arg="{{picker.texture.prev.id}}" m-attr:aria-label="{{picker.texture.prev.label}}" m-attr:title="{{picker.texture.prev.label}}"><!-- icon: chevron-left --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+          <span class="up-value">{{picker.texture.name}}</span>
+          <button class="up-round" m-action="picker.run" m-arg="{{picker.texture.next.id}}" m-attr:aria-label="{{picker.texture.next.label}}" m-attr:title="{{picker.texture.next.label}}"><!-- icon: chevron-right --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+          <m-picker-slider m-value="amount" m-variant="bar"></m-picker-slider>
+        </div>
+        <m-if test="picker.picture">
+          <div class="up-row" m-class:dropping="{{picker.picture.dropping}}">
+            <button class="up-btn wide" m-action="picker.run" m-arg="{{picker.picture.choose.id}}">{{picker.picture.choose.label}}</button>
+            <m-if test="picker.picture.has"><button class="up-round" m-action="picker.run" m-arg="{{picker.picture.remove.id}}" m-attr:aria-label="{{picker.picture.remove.label}}" m-attr:title="{{picker.picture.remove.label}}"><!-- icon: trash --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button></m-if>
+          </div>
+          <m-if test="picker.picture.has"><div class="up-row"><div class="up-toggles" role="radiogroup"><m-for each="picker.picture.fits" as="f" key="id"><button role="radio" m-class:on="{{f.selected}}" m-action="picker.run" m-arg="{{f.id}}" m-attr:aria-checked="{{f.selected}}">{{f.label}}</button></m-for></div></div></m-if>
+          <m-if test="picker.picture.hasNote"><p class="up-row up-note" role="status">{{picker.picture.note}}</p></m-if>
+        </m-if>
+        <button class="up-row up-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
+      </div>
+      <footer>
+        <button class="up-btn" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
+        <button class="up-btn suggested" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
+      </footer>
+    </div>
+  </template>

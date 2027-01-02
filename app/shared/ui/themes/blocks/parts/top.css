@@ -1,0 +1,59 @@
+/* The window's planes: red as high as the strip, yellow over blue beside it. Behind another window they're gray, still there. */
+.arcadia.blocks .window-controls { flex: none; display: grid; grid-template-columns: 34px 46px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; justify-items: stretch; align-content: stretch; gap: var(--l1); width: 82px; min-width: 82px; height: auto; margin: 0; padding: 0; background: var(--line); }
+.blocks .bk-min, .blocks .bk-full, .blocks .bk-close { position: relative; display: grid; place-items: center; width: auto; min-width: 0; height: auto; margin: 0; padding: 0; border-radius: 0; background: var(--gray); color: var(--k-fg); }
+.blocks .bk-close, .blocks .bk-min, .blocks .bk-full { align-self: stretch; justify-self: stretch; }
+.blocks .bk-close { grid-area: 1 / 2 / 3 / 3; }
+.blocks .bk-min { grid-area: 1 / 1; }
+.blocks .bk-full { grid-area: 2 / 1; }
+.blocks .window-controls:is([data-front], :hover) .bk-close { background: var(--red); color: #ffffff; }
+.blocks .window-controls:is([data-front], :hover) .bk-min { background: var(--yellow); color: #0c0c0e; }
+.blocks .window-controls:is([data-front], :hover) .bk-full { background: var(--blue); color: #ffffff; }
+.blocks .window-controls button::before, .blocks .window-controls button::after { content: none; }
+.blocks .window-controls svg { width: 12px; height: 12px; fill: currentColor; stroke: none; opacity: 0; }
+.blocks .window-controls .bk-close svg { width: 16px; height: 16px; }
+.blocks .window-controls:is(:hover, :has(:focus-visible)) svg { opacity: 1; }
+.blocks .window-controls button:hover { box-shadow: inset 0 0 0 3px var(--line); }
+.blocks .window-controls button:active { background: var(--line); color: #ffffff; }
+.blocks .window-controls button:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+.blocks .window-controls[data-full] .grow, .blocks .window-controls:not([data-full]) .shrink { display: none; }
+
+/* A tool: a cell with its sign. */
+.blocks .margin-sidebar .top { flex: none; display: flex; align-items: stretch; gap: var(--l1); height: 44px; margin: 0; padding: 0; background: var(--line); border-bottom: var(--l1) solid var(--line); overflow: visible; }
+.blocks .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: 0 1 46px; display: grid; place-items: center; min-width: 24px; height: auto; margin: 0; padding: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); }
+.blocks .margin-sidebar .top :is(.keep-open, .nav)::before { content: none; }
+.blocks .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--k-press); }
+.blocks .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--yellow); color: #0c0c0e; }
+.blocks .margin-sidebar .top :is(.keep-open, .nav):focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.arcadia.blocks .margin-sidebar .top svg.k-i { opacity: 1; }
+.arcadia.blocks[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
+.blocks .margin-sidebar .top .nav:not(.loading) .nav-stop, .blocks .margin-sidebar .top .nav.loading .nav-reload { display: none; }
+.blocks .margin-sidebar .top .nav.loading { background: var(--yellow); color: #0c0c0e; }
+/* Nowhere to go back or on to: a cell of plain gray, its sign faint (the cell whole, or the black grid behind shows through). */
+.blocks .margin-sidebar .top .nav[m-nowhere] { opacity: 1; background: var(--gray); color: color-mix(in srgb, var(--k-fg) 38%, var(--gray)); }
+.blocks .margin-sidebar .top .spacer { flex: 1 1 0; min-width: 0; align-self: stretch; height: auto; background: var(--gray); }
+.blocks.creating .margin-sidebar .top .nav { visibility: inherit; }
+
+/* On the page's strip: tools, the address, a gray field to move the window by, the planes at the far end. */
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .nav { order: 1; }
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { order: 3; flex: 1 1 92px; min-width: 24px; }
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { order: 9; }
+/* (Each cell brings the line round it, none is painted under them: the empty field is open to a space's own colors or picture,
+   a second plane of them that a long list never covers.) */
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid :is(.keep-open, .nav, .address-bar, .spacer, .window-controls) { box-shadow: 0 0 0 var(--l1) var(--line); }
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { background: color-mix(in srgb, var(--gray) calc(var(--k-ground, 1) * 100%), transparent); }
+.arcadia.blocks[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
+/* (Little room over the page: whole cells or none. Reload goes first, then the way forward, then the way back; the address stays.) */
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid { container-type: inline-size; }
+@container (max-width: 420px) {
+  .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .nav:has(.nav-reload) { display: none; }
+  .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { flex: 1 1 24px; }
+}
+@container (max-width: 370px) { .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .nav:has(.nav-forward) { display: none; } }
+@container (max-width: 300px) { .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .nav:has(.nav-back) { display: none; } }
+/* (A narrow sidebar out over the page: the planes a little slimmer, so the arrows keep their room.) */
+.arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top .window-controls { grid-template-columns: 26px 34px; width: 62px; min-width: 62px; }
+/* (And with too little left beside them for a cell of its own, the tools take that: a strip of one read as a button cut off.) */
+.arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top :is(.keep-open, .nav) { flex-grow: 1; }
+.arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top .spacer { --room: calc((100% - 290px) * 999); flex-grow: 999; max-width: max(0px, var(--room)); margin-left: clamp(-1 * var(--l1), var(--room), 0px); }
+/* (Where the browser keeps its own buttons there are none here, and no plane for them.) */
+.arcadia.blocks .margin-sidebar .window-controls:empty { display: none; }

@@ -1,7 +1,12 @@
 # One shared core: Margin's logic moved into Rust (plan)
 
-Tirth, 2026-11-22: "we have to move a lot of the code into rust … to make it a core shared logic", done properly, no
-mistakes, no higher CPU or memory, no lower performance. This plan covers steps 1-3; the Windows and Chrome/Edge
+**Since 2026-12-23 the Mac hosts ordinary windows on a Desktop of its own (`docs/WINDOWED-HOSTING.md`).** Steps 1, 3 and 4 hold
+as built: the shared services, the session, the library. Of step 2 (hosting decisions) the Mac's `HostEngine.swift`, written
+anew, asks the core only which window to host and for its waits; the rest (order, cut panes, the live-resize pump, strays,
+panes active) is there for Windows.
+
+The aim (2026-11-22): the shared logic in one Rust core, with no higher CPU or memory and no lower performance. This
+plan covers steps 1-3; the Windows and Chrome/Edge
 hosted design runs beside it (docs/HOSTED-WINDOWS-CHROMIUM.md, its own branch) and consumes what these steps put in the
 core. It continues docs/ARCHITECTURE-PLAN.md ("the core decides what, each OS adapter decides how").
 
@@ -20,7 +25,7 @@ extension API) and stay. The rest is decision logic that belongs in margin-core:
 
 The sidebar's edit rules (`app/shared/library/library.ts` over `extension/state/model.ts`) are already one copy, in
 TypeScript, run by the extension and by the Mac app (JavaScriptCore). They stay there until Windows and Chrome/Edge
-are hosted and the extension no longer owns spaces; then they move into margin-core (Tirth, 2026-11-22: no
+are hosted and the extension no longer owns spaces; then they move into margin-core (2026-11-22: no
 WebAssembly).
 
 **Since 2026-12-02** (the TS copy's retirement, steps f1 and f2: DECISIONS.md): library.ts (LT below), the vectors'
@@ -50,7 +55,7 @@ tests or "both copies", it's history.
   Budgets: idle < 0.5% CPU, < 150 MB, a switch < 16 ms of Margin's work.
 - **Each step leaves Margin installable.** One branch per step off feat/arc-suite (refactor/core-shared, then
   refactor/core-hosting, refactor/core-session), `npm run test:quick` per commit, `npm run gate` and the screen suite
-  (Chameleon parts; `--real-apps` when Tirth is away and says so) before each merge.
+  (Chameleon parts; `--real-apps` only when the Mac is free for it) before each merge.
 - **The Windows thread** owns app/platforms/windows/**, the chromium extension side and docs/HOSTED-WINDOWS-CHROMIUM.md;
   these steps own app/platforms/macos/**, app/platforms/macos/ffi/** and margin-core's data/, protocol, link, socket,
   websocket, relay, shortcuts, shell/, host/. Its "Needs from the core" list is input to steps 2-3.
@@ -73,7 +78,7 @@ against the core.
 - Rust gains Swift's 24 newer commands (copy-url, focus-address, toggle-pin, reopen-archived, Quick Tab, add-split,
   space-1…9, item-1…9) with `browserOnly`, `spaceNumber`, `itemNumber`; the guards (`hostedActive`, `guardsQuit` with
   7952b652's meaning, `guardsAppKeys`, the seven `AppKey`s, the quit combos), `held` (a hosted app that isn't a browser
-  loses the sidebar key and the browser-only keys; numbered keys past the window's row counts aren't held), and a Mac
+  loses the browser-only keys; numbered keys past the window's row counts aren't held), and a Mac
   key-code table (Carbon kVK, checked against Carbon's constants by the app's tests). The newer commands have **no
   Windows default** yet and are never bound on Windows, whatever a copy sends: the Windows shell's old design keeps its
   seven keys exactly; the Windows hosted design decides the rest.
@@ -226,7 +231,7 @@ against the core.
 The Mac shell's link routing (which hosted windows are `drawn`, the pushes for the preview card, the mini player and
 the loading bar, `copyTabs`) is the session's: step 3.
 
-## Between steps 1 and 2: the UI and its themes out of the extension (Tirth, 2026-11-22)
+## Between steps 1 and 2: the UI and its themes out of the extension (2026-11-22)
 
 **Done (the UI move):** the folders are at `app/shared/ui/` and `app/shared/ui/themes/`, and the built output is the same
 byte for byte except the themes' README (DECISIONS.md, "The UI and its themes move to app/shared/ui").
@@ -236,7 +241,7 @@ the Mac, on Windows next); the extension's content scripts and new-tab page use 
 `app/shared/ui/` (themes at `app/shared/ui/themes/`; its own commit, no behaviour change: the build, the theme tests, pack-theme, the CI plan and the docs'
 paths). The extension's two leftovers (the background's theme settings and package import, the model's theme settings:
 its old ownership of spaces) import from there until step 4 removes them. The Windows branch touches neither folder.
-In the same pass, its own commit: `app/shared/ffi` moves to `app/platforms/macos/ffi` (Tirth, 2026-11-22: only the Mac's
+In the same pass, its own commit: `app/shared/ffi` moves to `app/platforms/macos/ffi` (2026-11-22: only the Mac's
 Swift needs the C bridge; Windows uses the core directly): the workspace, build-core.sh, safari.sh, the app tests' and
 the WebKit host's run scripts, the module map, the docs.
 
@@ -511,7 +516,7 @@ screen by itself), T/host-tests.swift:2737-2757 and 4373 (off screen), T/multi-h
 repair), T/host-tests.swift:3027 (window mode → full screen once); T/loop-guard-tests.swift unchanged. Ported: each
 budget's behaviour (budget.rs tests). Screen: `behaviours-*`, `cut-panes`.
 
-**Tirth's answers (2026-11-22):** the retry-once ladder stays per host and per run (it doesn't join routes.rs: no
+**Decided (2026-11-22):** the retry-once ladder stays per host and per run (it doesn't join routes.rs: no
 change of behaviour). The four budgets DO count toward guard.rs's 12-a-second hold from now on: each budget's action
 is one of the guard's actions, so a loop between Margin and an app through any of them is held as the core's other
 actions are. That's the one change of behaviour in step 2: new tests pin it (a budget's actions past 12 a second
@@ -541,7 +546,7 @@ JSON written by Swift atomically, as `saveRoutes`), `knownMinimum`, `knownAppMin
 
 **Pinned by:** T/split-real-use-tests.swift:268-290 (the file and its version, the next launch, another version),
 T/live-resize-tests.swift's minimum checks, T/multi-host-session-tests.swift:90-110; screen `live-resize-min`,
-S/MinSize.swift, `real-apps-min` (Tirth's OK). Ported: version gating, the load filter, remember-only-when-new,
+S/MinSize.swift, `real-apps-min` (asked for first). Ported: version gating, the load filter, remember-only-when-new,
 rounding up, an unread minimum kept.
 
 **Risks.** `knownMinimum` reads the running version at the time it's asked (T/split-real-use-tests.swift:284-286 flips
@@ -622,7 +627,7 @@ sequence: their fields are the Mac's (Space ids, tiles, anchors, Safari copies' 
 **Pinned by:** T/host-tests.swift:1888-1891, 2408-2445, 2539, 2737-2757, 3348-3433, 3629, 3674, 4373;
 T/host-behaviour-tests.swift; T/screen-engine-tests.swift:131-189; T/host-reconciler-tests.swift. Ported: the poll's
 counting and its order, each verdict's tree, the close predicates, the exits. Screen: `behaviours-*`, `core`,
-`live-resize-crash`, S/Restore.swift, `real-apps` (Tirth's OK).
+`live-resize-crash`, S/Restore.swift, `real-apps` (asked for first).
 
 **Risks.** `strayed` reads again after the poll's read (HE:5398-5406): the verdict takes the fresh read. `closeNow`
 reads `inMargin` after its first steps (HE:5712): `before_quit` is asked there. `appQuit` comes from NSWorkspace at any
@@ -655,7 +660,7 @@ pure `margin_pass_page_gets` on the tap's own copy of the slot.)
 (45-110: stay Swift); T/pane-click-tests.swift's decide part (105-128: ported), its timing tests (stay Swift). Screen:
 `pane-clicks`, `panes-active`, `panes-active-crash`.
 
-**Tirth's answer (2026-11-22): left in Swift.** Both are macOS-only (records through SLPS; WebKit's first-mouse
+**Decided (2026-11-22): left in Swift.** Both are macOS-only (records through SLPS; WebKit's first-mouse
 refusal): on Windows a first click goes through and there's no record to send. They're one copy already, so they stay
 the Mac adapter's policy. Part 8 isn't done.
 
@@ -694,13 +699,13 @@ the Mac adapter's policy. Part 8 isn't done.
 | 7 | 4: the budgets and the full-screen ladder. **Done 2026-11-23** (step2/parts-4-7, two commits: host/model/budget.rs, behaviour identical; then each budget's action counted toward the guard's 12-a-second hold, the one change of step 2; a stray's returns already counted by its "put back"; screen suite not run on that branch) | ~45 | 1a | |
 | 8 | 7: strays, off screen, exits, close, recovery's predicates. **Done 2026-11-23** (step2/parts-4-7, two commits: the poll's counts, strays and off screen in host/model/watch.rs; the close's tree, the exits and the recovery's launch rule in host/close.rs and exits.rs. Left in Swift: `noteOffScreen`, `noteOffPage`, the left-full-screen sign (lazy read chains), the recovery's `ours`/`safariMade` (lazy reads), the marker and `recoverNow`'s sequence; idle-cost not measured: no screen suite on that branch) | ~170 | 4 | idle-cost |
 | 9 | 6: the live pump. **Done 2026-11-23** (step2/part-6, two commits: host/model/live.rs with the typed calls, then the engine switched and its copies deleted, `liveFollowers`' duplicate folded in; every write, read and sleep, the pump's task and the drag's numbers with their line stay Swift, the line word for word; live-resize and idle-cost not measured: no screen suite on that branch) | ~45 | 3, 5 | live-resize, idle-cost |
-| ~~10~~ | 8: panes active, pane clicks: left in Swift (Tirth, 2026-11-22) | 0 | | |
+| ~~10~~ | 8: panes active, pane clicks: left in Swift (2026-11-22) | 0 | | |
 
 About 1,000 Swift lines deleted (not ~1,500: most of the "mixed" lines are macOS mechanism that stays: the waits,
 Accessibility, the private calls, the logs), ~2,300 Rust lines in (half of them tests). Budgets as step 1: idle < 0.5%
 CPU, < 150 MB, a switch < 16 ms of Margin's work; a drag's p95 no worse than the baseline.
 
-**Tirth's answers (2026-11-22):** the full-screen ladder stays per host and per run; the four budgets count toward
+**Decided (2026-11-22):** the full-screen ladder stays per host and per run; the four budgets count toward
 guard.rs's 12-a-second hold (part 4's one change of behaviour, pinned by new tests); part 8 left as the Mac's policy.
 So about 830 Swift lines deleted.
 
@@ -718,7 +723,7 @@ allocated on the hot paths: ffi tests/no_alloc.rs):
   under", with CGRect's own edge rules.
 - **Window order** (model/order.rs): the one plan made before the first raise, as the Swift did.
 - **Margin's own corrections** (model/budget.rs, guard.rs): the four budgets and the full-screen ladder; each budgeted
-  action counted toward the loop guard's 12-a-second hold (the step's one change of behaviour, Tirth's), and the
+  action counted toward the loop guard's 12-a-second hold (the step's one change of behaviour), and the
   tiles' sizing waiting for the hold's end instead of asking again and again.
 - **The poll and the close** (model/watch.rs, close.rs, exits.rs): a window's reads counted, a gone window's tree,
   strays, off screen, the close's tree at each point, the apps asked to quit, the recovery's launch rule.
@@ -736,7 +741,7 @@ What stayed Swift, and why:
   the left-full-screen sign, the recovery's `ours` and `safariMade`, `overPaneItLiesUnder` without the poll's list.
 - **The Mac's own:** the marker and `recoverNow`'s sequence (Space, tile and Safari ids), `appKey` and the version
   reads, `fitted`'s two-line composition, the ladder after a failed confirm, the raises and their waits.
-- **Part 8** (panes active, pane clicks): the Mac adapter's policy (Tirth, 2026-11-22).
+- **Part 8** (panes active, pane clicks): the Mac adapter's policy (2026-11-22).
 
 Checked part by part: the deleted Swift against the core on generated vectors before each Swift rule went (238,000
 to 17 million checks a part), each harness proven by deliberate breaks; the app's checks unchanged (2040). Two
@@ -870,7 +875,7 @@ Margin's window as the adapter's contract, Safari's own window mechanics, NSPast
   `done`), the field is the core's and the facade's computed property reads it again only when its revision changed
   and writes the difference (`state` input: `put`, `del`); each part moves its fields in the same way. Swift's
   `enqueue` puts its bodies in the core's queue (a `Run` command at their turn): one queue for both while flows move.
-  *As built (commit 5's follow-up, step3/typed-ports, Tirth's no-CPU-increase rule):* the ports a show asks are one
+  *As built (commit 5's follow-up, step3/typed-ports, for the rule of no more CPU):* the ports a show asks are one
   typed callback (`MarginSessionCall`: a port's number, a window, a flag, three texts as bytes; texts and lists given
   back through `margin_port_out_text`/`_int`), the JSON `port` kept for the rare ones; `_input`, `_answer` and `_tick`
   write readiness and the deadline into a `MarginSessionStatus` and answer JSON only when there's more (commands, a
@@ -1014,7 +1019,7 @@ keeps its window; `paneAddress`/`paneItem` HS:773-778, 786-790, read by `request
 `showTab` HS:867-874, tabs first for windows there HS:876, `prepare` HS:878, the split's rects HS:880-888, room
 HS:894-900, `panesLaying` HS:908-912, `revealHeld` HS:916-918, the engine HS:919, the tabs after HS:921-926, the
 pages' focus and toolbars HS:927-934, main not shown HS:935-943, the failed panes out HS:946-955, the layout kept
-HS:956-966); `paneLeast` HS:971 (220×220, Arc's), `noRoomReason`/`isNoRoom` HS:975-976, `noRoom` HS:982-996,
+HS:956-966); `paneLeast` HS:971 (220×220), `noRoomReason`/`isNoRoom` HS:975-976, `noRoom` HS:982-996,
 `leaveSplit` HS:1004-1020, `forgetInLayouts` HS:1023-1032, `prepare` HS:1036-1075 (one window hosts: the other's
 item parked and pictured first, HS:1037-1051; full screen, its layout, hosting, the page area, HS:1053-1074).
 
@@ -1197,7 +1202,7 @@ took the focus (HS:1825).
 **Risks.** `holdStartup` runs outside the queue (HS:1635) while `resumeShow` queues (HS:1655): the executor keeps
 that split. Its `wait(.infinity)` (HS:1559) looks every 50 ms for as long as the start screen is held up (20 wakes a
 second while it's up): kept as is (open question 5). ~230 Swift lines deleted.
-*Tirth's answer 5 (commit 8's second commit):* held up, it re-checks only when what it reads changes (the start
+*answer 5 (commit 8's second commit):* held up, it re-checks only when what it reads changes (the start
 screen's state, a window's item asked for: each changed by an input or a flow's step), nothing wakes while it's up and
 idle; the first `startupWait` (15 s, before it's held up) keeps its looks.
 
@@ -1496,14 +1501,14 @@ until step 4 (open question 6).
 | # | Commit | Swift deleted | Rust in (with tests) | Measured after |
 | --- | --- | --- | --- | --- |
 | 0 | Baseline (`idle-cost`, `idle-profile`, `live-resize`, `page-frames`, a switch's time) and tests added against the Swift: the four pin/favourite paths, `noRoom`'s edges, `lastItem`'s tie, `webAddress`, `searchUrl`, UP's caps, HostID's logged form, holes with zero-size and touching rects, pass-through with holes. **Tests done 2026-11-23** (c0b09ce4); the baseline is the screen suite's | 0 | 0 | the baseline |
-| 1 | The pure rules into the core, Swift switched, its copies deleted: `noRoom`/`paneLeast`/`isNoRoom`, `defaultCardRect`, `webAddress`, `searchUrl`, `resolve`, `loaderApp`, `dragLine`, `lastItem`, UP's sanitiser, `PageLayout`'s parse. **Done 2026-11-23** (3ed9208a; searchUrl: Tirth's question 8 was the behaviour already, its own entry) | ~180 | ~600 | |
+| 1 | The pure rules into the core, Swift switched, its copies deleted: `noRoom`/`paneLeast`/`isNoRoom`, `defaultCardRect`, `webAddress`, `searchUrl`, `resolve`, `loaderApp`, `dragLine`, `lastItem`, UP's sanitiser, `PageLayout`'s parse. **Done 2026-11-23** (3ed9208a; searchUrl: question 8 was the behaviour already, its own entry) | ~180 | ~600 | |
 | 2 | passthrough.rs with several holes; the pointer typed; PT's rules deleted. **Done 2026-11-23** (step3/passthrough: one commit; MWC's pointer decisions, the one-host rule and the tap's read are the core's; PointerWant's message reading, the hole lists' choice (part 11) and the mechanism stay Swift; `pane-clicks` not measured: no screen suite on that branch) | ~95 (+~220 of facade and the page object's wrapper) | ~1,000 (half tests) | `pane-clicks` |
 | 3 | The Page (part 11, and the page area's placement of part 7): MWC's decisions deleted, its mechanism over the Page. **Done 2026-11-23** (step3/page, one commit: core/page/, ffi page.rs's `MarginPage` the core's `Page`, PageCore.swift; the layout report as its JSON text, the hello's `layoutText`; each decision a typed call at the Swift's point, no out-callback; the grace a deadline on the window's own timer; `page-frames` and `idle-cost` not measured: no screen suite on that branch) | ~480 (~530 in: PageCore.swift's wrapper and MWC's glue) | ~3,400 (a fifth tests and measures) | `page-frames`, `idle-cost` |
 | 4 | The session's skeleton: executor, ports, commands, the facade, the re-entrance test adapter; `navigate` (HS:2378-2385) the first flow moved, as the proof; `SafariWaker` split out in Swift (no behaviour moved). **Done 2026-11-23** (step3/skeleton, three commits: SafariWaker.swift, a move only; navigate's checks against the Swift; core/session/ with exec.rs, state.rs, host_id.rs, navigate.rs, ffi session.rs and the facade, `shown`, `open`, `safariWindows` and `done` the core's, Swift's `enqueue` in the core's queue. Inputs run nothing in their call, the one finding; nothing per frame) | ~10 | ~700 | |
-| 5 | Parts 1 and 2: the library's requests, `show`, `close`, `host`, the choices, the engine's window asks. **Done 2026-11-23** (step3/requests, two commits: the move, then Tirth's change 3; session/requests.rs, hosting.rs, items.rs, `ItemTarget(json:)` into target.rs, `DefaultBrowser` into choice.rs; 14 more fields the core's; the Swift of later parts through one `swift` port and a `Swift` command, interim; the notes through a `log` port; the comparison on generated sequences with overtaking, failures and re-entrance; a switch measured) | ~455 (+~335 of facade) | ~2,300 (a third tests) | a switch |
+| 5 | Parts 1 and 2: the library's requests, `show`, `close`, `host`, the choices, the engine's window asks. **Done 2026-11-23** (step3/requests, two commits: the move, then change 3; session/requests.rs, hosting.rs, items.rs, `ItemTarget(json:)` into target.rs, `DefaultBrowser` into choice.rs; 14 more fields the core's; the Swift of later parts through one `swift` port and a `Swift` command, interim; the notes through a `log` port; the comparison on generated sequences with overtaking, failures and re-entrance; a switch measured) | ~455 (+~335 of facade) | ~2,300 (a third tests) | a switch |
 | 6 | Parts 3 and 7: layouts, splits, the page area moving, the drag's typed path. **Done 2026-11-23** (step3/layouts, one commit, over commits 7 and 9: session/layouts.rs, page_area.rs, page/report.rs; commit 7's `layouts` and commit 9's `panesLaying`/`revealHeld` written by the core's flow, the card's layouts through it and commit 7's interim `applyLayout` command gone; the drag's frame typed end to end; the comparison on generated sequences with splits, refusals, no room, minimums, drags mid-show, the retry and the re-entrant page rect against each base; `live-resize` not measured: no screen suite on this branch) | ~490 (+~230 of facade and ports) | ~3,700 (a third tests) | `live-resize` |
 | 7 | Part 4: the card and Quick Tab. **Done 2026-11-23** (step3/card, one commit: card.rs's flows and `web_host`, `Card`, `cards`, `littleArcs` and part 3's `layouts` the core's fields, HostedPeek.swift the facade; the interim card entries of the `swift` port gone; a peek open measured) | ~350 (+~200: the facade, the ports, the fields' rows) | ~1,580 (a quarter tests) | a peek open |
-| 8 | Parts 5 and 6: elsewhere, the start, `resumeLast`, `settleHosting`, the launcher, the preparation. **Done 2026-11-23** (step3/start, two commits: the move, then Tirth's change 5; session/elsewhere.rs and start.rs's flows, the interim `swift` calls commits 5, 6 and 9 left for these parts gone (`uiSettings` and `paneCuts` not theirs, left); the poll's sweep not part 6's; the facade's timer fixed; `idle-cost` not measured: no screen suite on this branch, the start screen's idle wakes measured in the harness) | ~265 (385 out, 122 in) | ~1,600 (a third tests) | `idle-cost` |
+| 8 | Parts 5 and 6: elsewhere, the start, `resumeLast`, `settleHosting`, the launcher, the preparation. **Done 2026-11-23** (step3/start, two commits: the move, then change 5; session/elsewhere.rs and start.rs's flows, the interim `swift` calls commits 5, 6 and 9 left for these parts gone (`uiSettings` and `paneCuts` not theirs, left); the poll's sweep not part 6's; the facade's timer fixed; `idle-cost` not measured: no screen suite on this branch, the start screen's idle wakes measured in the harness) | ~265 (385 out, 122 in) | ~1,600 (a third tests) | `idle-cost` |
 | 9 | Parts 8, 9, 10: the loading bar, the pushes and the mini player, `drawn`, the hello and the ops' routing, the UI's requests, `live_plan`. **Done 2026-11-23** (step3/routing, one commit: session/loading.rs, route.rs, ui.rs's requests and rows, page/said.rs, hello.rs; the push as its text from the link, `drawn`'s diff kept by the link object, the page's ops as their text; a push and a draw measured) | ~380 (~450 in: the typed facade, PageCore's said and hello) | ~2,600 (a third tests and measures) | a push, a draw |
 | 10 | Part 13 and the leftovers: `settingsAndIcons`, the facade trimmed to what T/ reads. **Done 2026-11-23** (step3/finish, one commit: `settingsAndIcons` and `drawnSettings` the draw's and the UI requests' (no State built), `state` only the no-rules fallback's; `uiSettings` a `settings` port of its own, `Command::Swift` gone; the facades' fields, wrappers and JSON ports nothing reads deleted; a draw measured) | ~80 (140 out, 59 in) | ~0 (26 in, 24 out) | a draw |
 
@@ -1519,15 +1524,15 @@ p95 no worse than commit 0's.
 - `ExtWindow`, `ShellHostedLinks`' transport (SG:16-49), `NoHostEngine`/`LateHostEngine` (SG:52-124: the engine
   resolved late is a Mac start-up fact), `wire` (SG:129-164): the adapter.
 - The keys: `updateHostedKeys`, `runHosted`, `runAppKey` (SG:278-384; their rules are 1.1's), `PanesActive` and
-  `PaneClickTap` (Tirth, 2026-11-22: the Mac's policy).
+  `PaneClickTap` (2026-11-22: the Mac's policy).
 - MWC's mechanism (the panel, its level and order, the ground's layer, the catch view, the keys, full screen, the
   window server's reads, the bar watch MWC:1440-1512, `FullScreenRetry` MWC:2364-2405: a pure struct, but of macOS's
   full-screen transitions only), `ThemeSettingsKeeper`/`SettingsKeeper` (UserDefaults, SH:17-63), NSPasteboard.
 - The library's rules (step 4) and the snapshot's shaping until then.
 
-#### Open questions for Tirth (each with the default this design takes: no change of behaviour)
+#### Open questions (each with the default this design takes: no change of behaviour)
 
-**Tirth's answers (2026-11-23):** 1 async, the same shape as the Swift; 2 yes, a library edit asked of the TS rules in
+**Decided (2026-11-23):** 1 async, the same shape as the Swift; 2 yes, a library edit asked of the TS rules in
 the same turn until step 4; 3 **changed**: a reset (pin or favourite) still navigates back to its address when overtaken,
 but isn't shown (no flash before the item clicked after it); 4 the Swift's picture rule, no 8 MiB cap; 5 **changed**:
 the start screen re-checks only on events (an app, a window, a copy's link), no 50 ms looks; 6 the fallback kept until
@@ -1550,7 +1555,7 @@ The three changes come after the pure moves, each its own commit with tests pinn
 7. **Chrome and Edge** stay "isn't hosted yet" in the core's session though it's browser-keyed. *Default: yes, until
    §11 step 7.*
 8. **`searchUrl`'s Unicode letters** left unencoded (`CharacterSet.alphanumerics`). *Default: ported exactly.* (Wrong
-   premise, found in commit 0: Foundation already encoded every non-ASCII character; Tirth's answer is the behaviour.)
+   premise, found in commit 0: Foundation already encoded every non-ASCII character; the answer is the behaviour.)
 9. **The session's log lines built in Rust** (their words unchanged), as step 2 kept them Swift's. *Default: Rust,
    since every line is a decision's.*
 
@@ -1572,9 +1577,8 @@ core (app/shared/core/src/session/ and page/, typed calls in app/platforms/macos
   player, `drawn`, the page's hello and ops, the UI's requests and rows.
 - **The draw's snapshot** (commit 10): the library's draw takes the profile's settings and site icons
   (`settingsAndIcons`), no State rebuilt per draw; the UI requests' settings a `settings` port of their own.
-- Tirth's three changes, each its own commit after the moves: a reset overtaken navigates back but isn't shown; the
-  start screen held up re-checks only on events (0 wakes a second, was 20); `searchUrl`'s encoding was already his
-  answer.
+- The three changes, each its own commit after the moves: a reset overtaken navigates back but isn't shown; the
+  start screen held up re-checks only on events (0 wakes a second, was 20); `searchUrl`'s encoding was already so.
 
 What stayed Swift, and why:
 
@@ -1586,7 +1590,7 @@ What stayed Swift, and why:
   restored windows), `paneCuts` (built from the engine's visible list, the one call left on the `swift` port), the
   engine's events' edits (`hostEvent`), MWC's mechanism, the keys, PanesActive and PaneClickTap, NSPasteboard,
   UserDefaults (the keepers).
-- **Until step 4:** `DataSetWindowSource.state` as the no-rules fallback (Tirth: it goes at step 4's switch), `live`'s
+- **Until step 4:** `DataSetWindowSource.state` as the no-rules fallback (it goes at step 4's switch), `live`'s
   shaping of the core's rows into the library's kept tabs, the library's rules (TS).
 - margin-ffi's JSON forms of the typed ports stay as its contract (its own tests run them); the app always gives the
   typed call, so the Swift answers only the rare ports as JSON.
@@ -1608,7 +1612,7 @@ Open, for later:
 - Still to do before the merge: the gate and the screen suite (`idle-cost`, `idle-profile`, `live-resize`,
   `page-frames`, `pane-clicks`, a switch, a peek open), never run on these branches.
 
-## Step 4: the sidebar's rules into the core (Tirth, 2026-11-22)
+## Step 4: the sidebar's rules into the core (2026-11-22)
 
 Right after step 3, before the Windows hosted session plugs in, so Windows never runs a stopgap (no QuickJS, no hidden
 web view): the library's edit rules (app/shared/library/library.ts over extension/state/model.ts: about 40 actions,
@@ -1635,14 +1639,14 @@ they move are left out here and named by function).
 | The extension (Safari, Chrome, Edge copies) | **not LT**: M directly on its own state (background/store.ts `mutate`, background/handlers.ts), with PR, AT, FI, DS | unchanged (the old design's owner of spaces until feat/hosted-windows-chromium retires it) |
 | app/shared/ui (Margin's window's page) | not LT: it draws LT's snapshot as stored values (host-app.ts:430 `fromStorage`), and predicts two rules of its own (ui/intents.ts `nextFront`, LT's `frontOf`; ui/behaviors/split.ts `refusesAdd` with FI) | unchanged; it draws the core's snapshot, the same shape |
 | The Chromium build (`dist/chromium`) | nothing of LT (`buildApp` writes only `dist/app`) | unchanged |
-| Windows (margin.exe) | nothing (no JS engine; §9 decision 2: Tirth, 2026-11-22, the rules into margin-core) | margin-core's `library` directly, no FFI |
-| The tests | 10 TS files import LT (tests/library, arc-data, arc-qol, favorites, sticky-pins, nested-folders, split-model, split-view, media-player, air-traffic: ~70 tests, ~2,000 lines); 11 Swift files load `dist/app/library.js` (`MARGIN_LIBRARY_JS`, T/library-tests.swift:29, hosted-tests.swift:700, …) | the TS tests stay (LT stays as the vectors' reference); the Swift tests run the core |
+| Windows (margin.exe) | nothing (no JS engine; §9 decision 2: 2026-11-22, the rules into margin-core) | margin-core's `library` directly, no FFI |
+| The tests | 10 TS files import LT (tests/library, library-data, row-extras, favorites, sticky-pins, nested-folders, split-model, split-view, media-player, air-traffic: ~70 tests, ~2,000 lines); 11 Swift files load `dist/app/library.js` (`MARGIN_LIBRARY_JS`, T/library-tests.swift:29, hosted-tests.swift:700, …) | the TS tests stay (LT stays as the vectors' reference); the Swift tests run the core |
 
 So the "TS copy that stays" is M (the extension's own rules for spaces, pins, folders, favorites, splits, link rules):
 LT has no runtime user once the Mac switches. LT stays, built into nothing, as the adapter that runs M against the
 shared vectors (below), so a change to M that changes the library's behaviour fails a test until the Rust follows. Two
-live copies of those rules (M in the browsers, Rust in the apps) is what Tirth's step 4 text allows "while Chrome's and
-Edge's copies still own spaces"; the vectors are what keeps them one rule.
+live copies of those rules (M in the browsers, Rust in the apps) is allowed at step 4 while Chrome's and Edge's copies
+still own spaces; the vectors are what keeps them one rule.
 
 Size: LT 954 lines, of which the actions are 57 (LT:283-807; the plan said about 40), and the M functions it calls
 (~45 of them, ~750 of M's 1,950 lines), plus PR's four rules, AT (79), FI (19) and DS's `fingerprint` (9).
@@ -1667,17 +1671,17 @@ Size: LT 954 lines, of which the actions are 57 (LT:283-807; the plan said about
 
   | JS | Where | Rust |
   | --- | --- | --- |
-  | `s.slice(0, max)`, `.length` count **UTF-16 units** | `str(v, max)` LT:43 (every title 2000, name 200, icon 100,000, profile 256), `FOLDER_NAME_MAX` M:1250, `CUSTOM_TITLE_MAX` M:1314, AT:22's 200, `nsId`'s 256 LT:868 | `js::slice16(s, max) -> &str`: cut at `max` units, a prefix of the input (no copy). A cut between a surrogate pair drops the pair (Tirth's answer 3: 1,999 units) |
+  | `s.slice(0, max)`, `.length` count **UTF-16 units** | `str(v, max)` LT:43 (every title 2000, name 200, icon 100,000, profile 256), `FOLDER_NAME_MAX` M:1250, `CUSTOM_TITLE_MAX` M:1314, AT:22's 200, `nsId`'s 256 LT:868 | `js::slice16(s, max) -> &str`: cut at `max` units, a prefix of the input (no copy). A cut between a surrogate pair drops the pair (answer 3: 1,999 units) |
   | `trim()`, `/\s/` (WhiteSpace + LineTerminator: U+0009, 000A–000D, 0020, 00A0, 1680, 2000–200A, 2028, 2029, 202F, 205F, 3000, **FEFF**) | M:1116, 1139, 1251, 1315, 1503, 1546; AT:21-22; M:1476 | `js::trim`, `js::is_space`: that list exactly. Rust's `str::trim` differs: it trims U+0085 and not U+FEFF |
   | `.sort()` with no comparator: UTF-16 unit order | LT:168-169 (`diff`'s ids), LT:498 (`clearToday`'s items) | `js::cmp16(a, b) = a.encode_utf16().cmp(b.encode_utf16())`; Rust's `str` order is code points, which differs past U+FFFF vs U+E000–U+FFFF |
-  | `a.localeCompare(b)` (ICU collation, the default locale) | tie-breaks: spaces' and link rules' equal `order` (LT:89, 96, 885), the archive's equal `closedAt` (LT:119), `openMarginPage` (LT:394), FI:15, M:1482 (`keptOfFavorite`) | `js::LocaleCompare`, handed in by the platform (Tirth's answer after commit 1: the system's sorter; ICU4X's `js::Collation` removed in commit 5): margin-ffi collation.rs, libicucore's `ucol_strcoll` set as JSC sets its collator, for the person's first preferred language (`en-US` here; a tailored one reorders ASCII: Danish `aa` after `z`); the Windows shell's collation.rs, icu.dll's. Measured (commit 5): js.json's cases, every vector and 18 preferred languages through the FFI the same as JSC; commit 1's ICU4X differed on 2,133 Han pairs and 31 Unicode 17 characters. Every id Margin makes is ASCII (`sp-`, `t-`, `a-`, `p-`, `fav-`, `atc-`, `spv-`, `f-` + `[a-z0-9]`, `t-` + hex, `<browser>:<profile>:<id>`), where it's still not byte order (`a` < `A` < `b`, `_` < `-` < `:` < digits < letters) |
+  | `a.localeCompare(b)` (ICU collation, the default locale) | tie-breaks: spaces' and link rules' equal `order` (LT:89, 96, 885), the archive's equal `closedAt` (LT:119), `openMarginPage` (LT:394), FI:15, M:1482 (`keptOfFavorite`) | `js::LocaleCompare`, handed in by the platform (decided after commit 1: the system's sorter; ICU4X's `js::Collation` removed in commit 5): margin-ffi collation.rs, libicucore's `ucol_strcoll` set as JSC sets its collator, for the person's first preferred language (`en-US` here; a tailored one reorders ASCII: Danish `aa` after `z`); the Windows shell's collation.rs, icu.dll's. Measured (commit 5): js.json's cases, every vector and 18 preferred languages through the FFI the same as JSC; commit 1's ICU4X differed on 2,133 Han pairs and 31 Unicode 17 characters. Every id Margin makes is ASCII (`sp-`, `t-`, `a-`, `p-`, `fav-`, `atc-`, `spv-`, `f-` + `[a-z0-9]`, `t-` + hex, `<browser>:<profile>:<id>`), where it's still not byte order (`a` < `A` < `b`, `_` < `-` < `:` < digits < letters) |
   | Sort stability, comparators `x - y \|\| …` | every `.sort` | `sort_by` (stable) over `partial_cmp` of finite numbers (always finite: `finite()` first): a total order, so Rust's sort never panics on it (it may, since 1.81, on one that isn't) |
   | Numbers are doubles | `order` midpoints M:530, `TIGHT` 1e-6 M:398, ratios M:1636, `Math.max(-1, …)` M:396 | f64 throughout, the same operations in the same order (no `mul_add`, folds from `0.0` written out as LT:106 and M:1635 do, never `Iterator::sum`, whose empty sum is `-0.0`); `js::round` = JS's `Math.round` (ties toward +∞; Rust's `round` is away from zero: the same for the positive ratios, written as JS's anyway); `js::max` for `Math.max`'s `+0` over `-0` |
   | `JSON.parse` of a number, `String(n)`, `JSON.stringify(n)` | every payload number; `win(p)` LT:192 (`String(p.windowId)`) | every number read as f64 (`9007199254740993` is `…992` in JS); `js::number_string` is ECMAScript's Number::toString (shortest digits, exponent past 1e21 and under 1e-6: `1e+21`); a number written into a value goes through `protocol::number` (integral below 2^53: an integer, `5` not `5.0`), so the text is JS's for every number the library makes |
   | Truthiness, `??`, `typeof`, `Number.isFinite`, `Number.isInteger` | `!!p.front` LT:366, `g.pinned ?` LT:111, `p?.title ?? ''` LT:574, `finite` LT:44 | `js::truthy(&Value)` (false: missing, null, false, 0, -0, NaN, ""), `js::nullish`, `json::num` (a JSON number only: `"5"` isn't finite, as `Number.isFinite`) |
   | `String(x)` on a payload value, `obj[key]` with a non-string key | `M.renamePin(…, p?.title ?? '')` → `String(name)` M:1315 (`123` → `"123"`, `[1,2]` → `"1,2"`, `{}` → `"[object Object]"`); `s.keptTabs[p?.tabId]` LT:372 (a number `5` looks up `"5"`, `["t-a"]` looks up `"t-a"`) | `js::to_string(&Value)` and `js::property_key(&Value)`: ECMAScript's ToString / ToPropertyKey for JSON values. Not reproduced: the prototype's members as ids (`"constructor"`, `"toString"` find a function in JS): open question 4 |
   | A TypeError thrown inside an action | `name?.trim()` M:1116 on a non-string name (`createSpace {name: 5}`), any `.trim`/`.replace` on a payload value that isn't a string: caught at LT:825, `{ ok: false, error: "failed: <the engine's message>" }` | each throw site found by commit 0's survey (random payload types per action against LT), returned at the same point with JSC's words (open question 5) |
-  | `new URL(…)` (WHATWG) | `normalizeUrl` M:594-603 (pins, favorites, archive dedupe, `keptForUrl`, `openFavorite`), AT:39-46 (`hostname`, `pathname`) | **None in Margin.app today** (found by commit 1): a bare `JSContext` has no `URL` (WebCore's), so `new URL` throws a ReferenceError that both sites catch: `normalizeUrl` gives the address as it is (`url ?? ''`) and `patternMatchesUrl` is false, so a link rule never routes in the app and `https://a.com` and `https://a.com/` are two addresses there (the browsers' copies parse). `js::normalize_url`/`rules_url` parse as the browsers' copies do since the URL commit (`RULES_PARSE_URLS` true, Tirth's answer 11; step4/urls): `normalize_url_whatwg`/`url_parts` (the `url` crate: `protocol + "//" + host + path ("/" → "") + search`, as M:597); `js::without_urls` answers as JSC did, for the T/ shadow only, until commit 6 |
+  | `new URL(…)` (WHATWG) | `normalizeUrl` M:594-603 (pins, favorites, archive dedupe, `keptForUrl`, `openFavorite`), AT:39-46 (`hostname`, `pathname`) | **None in Margin.app today** (found by commit 1): a bare `JSContext` has no `URL` (WebCore's), so `new URL` throws a ReferenceError that both sites catch: `normalizeUrl` gives the address as it is (`url ?? ''`) and `patternMatchesUrl` is false, so a link rule never routes in the app and `https://a.com` and `https://a.com/` are two addresses there (the browsers' copies parse). `js::normalize_url`/`rules_url` parse as the browsers' copies do since the URL commit (`RULES_PARSE_URLS` true, answer 11; step4/urls): `normalize_url_whatwg`/`url_parts` (the `url` crate: `protocol + "//" + host + path ("/" → "") + search`, as M:597); `js::without_urls` answers as JSC did, for the T/ shadow only, until commit 6 |
   | `toLowerCase` | AT:24 (a pattern's host), before an ASCII-only check (AT:16) | `str::to_lowercase` (full mapping, final sigma; only the Kelvin sign can change the ASCII outcome, to `k`, the same in both; a dotted I lowers to `i` and U+0307, still refused) |
   | JS object key order (integer-like keys first, ascending; then insertion) | `Object.values(s.keptTabs)` (LT:546, 562, 617: "the first that…"), `Object.entries(values.windows)` | `IndexMap` in the set's order (the store's `DataSet` is a `BTreeMap`: ids in byte order). Today's order is **neither**: L:207 hands JSC the values through `JSONSerialization` (Swift dictionaries: per-launch hash order), so the "first of several equal" today changes from launch to launch; Rust's is the ids' order, every time. Never visible for one match (the usual case); for two equal candidates it's a fixed pick where today's was random (noted in the parts) |
   | `fingerprint` (FNV-1a over `JSON.stringify(v)`'s UTF-16 units, DS:105-113) | `nsId`, `nsTabId` LT:866-873 (imported ids: must be the same ids, or an import run again doubles) | `js::fingerprint(&str)`: JSON.stringify's string escaping (`\"`, `\\`, `\b\f\n\r\t`, other controls `\u00xx` lowercase, everything else raw, U+2028/2029 raw), FNV over its UTF-16 units, `wrapping_mul`, `{:08x}` |
@@ -1783,7 +1787,7 @@ library normalised); both documented as such.
 **Must not change:** every check and cut of `stateOf`; that `before` is the stored values read and written again
 (LT:820), so a value stored in an older or odd shape isn't rewritten until an action touches it; the ratios' rounding.
 
-**Pinned by:** tests/library.test.ts (`stateOf`, `targetOf`), split-model.test.ts, arc-data.test.ts; the vectors' every
+**Pinned by:** tests/library.test.ts (`stateOf`, `targetOf`), split-model.test.ts, library-data.test.ts; the vectors' every
 step (each compares the changes).
 
 **Windows:** the same.
@@ -1796,7 +1800,7 @@ keeps `Option<f64>`, not `0`. The `imported` object passes through rebuilt (LT:1
 `snapshot.rs` (the text), `import.rs`'s `import_changes` (LT:932-934), `model/mod.rs` (part 3's shared rules and its
 six files, see part 3). Corrected:
 - `state_of<V: Values>(values: &V, compare: &dyn LocaleCompare)`: over the store's `DataSet` (no JSON built) or values
-  as JSON (the import's, the vectors'), and the sorter handed in (Tirth's answer to question 1 again: the system's;
+  as JSON (the import's, the vectors'), and the sorter handed in (question 1 again: the system's;
   `js::LocaleCompare`: the platform's since commit 5, `CodePointOrder` and the vectors' `AsciiCollation`, ICU's root on
   ASCII from js.json's recorded order, the core's tests' stand-ins).
 - The collections are `Rc<Vec<Rc<T>>>` and the items `Rc<JsObject<Rc<Item>>>`, not `Vec`/`IndexMap`: JS's identity is
@@ -1889,7 +1893,7 @@ added here:
   `NewFavorite::before_id` `p?.beforeId ?? null`, each an `Arg` (`===` only of a string; a falsy `beforeId`, `""` too,
   is the end).
 - `rename_favorite` through an emoji: JS's cut name ends in half of it, which no stored name equals, so the TS renames
-  (`next !== s`) even to the name it has; the Rust does too (the half dropped, Tirth's answer 3). The typed diff then
+  (`next !== s`) even to the name it has; the Rust does too (the half dropped, answer 3). The typed diff then
   finds no change in it where library.ts's recorded vector has the same value written again (generated-11 case 22
   step 4, `cut`): the outcome is otherwise the same; the test names it.
 - `removeArchived` never answers the state itself (the TS's `filter` makes a new list); kept, though nothing reads it.
@@ -1903,12 +1907,12 @@ added here:
 **Must not change:** every number (places, ratios), every refusal (a 5th pane, a 13th favorite, a 5th folder level, a
 101st rule, a cycle), every cascade, and "unchanged is the same state" (it decides `result: null` vs an id).
 
-**Pinned by:** tests/sticky-pins, nested-folders, favorites, split-model, split-view, air-traffic, arc-data, arc-qol,
+**Pinned by:** tests/sticky-pins, nested-folders, favorites, split-model, split-view, air-traffic, library-data, row-extras,
 front-item, model.test.ts's cases that go through LT; the vectors.
 
 **Windows:** the same.
 
-**Risks.** M is shared with the extension, which keeps changing it (`refactor/feature-names`, the Arc suite): a change
+**Risks.** M is shared with the extension, which keeps changing it (`refactor/feature-names`, Track 2): a change
 to M after commit 0's recording fails the TS vector run; the fix is the same change in Rust in the same commit (the
 rule for the rest of the copy's life). `pinOrder`'s "folders first at equal places" relies on the stable sort.
 ~1,400 Rust lines.
@@ -2056,7 +2060,7 @@ by `JSONSerialization`), `profileSource.snapshot()` (SH:99-109, the whole State 
 SH:140-196, to take two keys; step 3 part 13 cuts this to `settingsAndIcons`), `session.live` HS:2269-2298 (open items
 moved from `keptTabs` to `tabs` with their numbers), then MWC `jsonString` (text again) and the spaces' theme read from
 the dictionary (`spaceTheme` MWC:1605-1612, SH:217). That's the library's values serialised three times and parsed
-twice per draw, plus the dictionaries between: about 125 KB on Tirth's Mac today (30 items, 87 archive entries; the
+twice per draw, plus the dictionaries between: about 125 KB on one Mac in daily use (30 items, 87 archive entries; the
 icons are inline `data:` text), so ~2–4 ms a draw now (an estimate: commit 0 measures it), growing with the archive (cap
 200) and the items (cap none in the library; 500 in the extension).
 
@@ -2083,7 +2087,7 @@ kept for the tests (the snapshot as JSON).
 its fields), the order of arrays (spaces by order, archive newest first), `library.imported`, the open rows' fields
 (`liveTab` HS's, step 3 part 10's), the theme chosen per window.
 
-**Pinned by:** tests/library.test.ts and arc-data.test.ts's snapshot cases (through the vectors' `snapshot` steps),
+**Pinned by:** tests/library.test.ts and library-data.test.ts's snapshot cases (through the vectors' `snapshot` steps),
 tests/ui-host-app.test.ts (the shape drawn), T/margin-window-tests.swift:221-261, 285-300 (the source, settings across
 launches), T/hosted-tests.swift 824, 834-840 (rows); a draw's cost measured before and after (off screen: a T/ timing
 over 50, 500 and 2,000 items with 2 KB icons, and the `idle-cost` screen part when the screen suite runs).
@@ -2224,7 +2228,8 @@ always lists enough ids (the test's own, then fixed `zq000001x`…; never the ra
 `Math.random` isn't recorded). `expect.result` is null when there's none; `expect.error` only when not `ok`: a refusal's
 words, or `{ "failed": "<site>" }` for a throw, the site `<action>: <Node's words>`, its JSC words in throws.json.
 Flags on a step: `"url": true` (the answer differs when addresses are parsed: since the URL commit, the browsers'
-answer, library.ts in Node with `URL`; JSC, with none, answers as Node without it), `"cut": true` (LT's answer held half an emoji: dropped, Tirth's answer 3), `"engine": "jsc"` (Node
+answer, library.ts in Node with `URL`; JSC, with none, answers as Node without it), `"cut": true` (LT's answer held half
+an emoji: dropped, answer 3), `"engine": "jsc"` (Node
 differs: JSC's kept; none today). Comparison: JSON values, object key order ignored, numbers as doubles, arrays in
 order.
 
@@ -2282,7 +2287,7 @@ no fallback: a build has one copy or the other.
 - Downgrading after step 4 is safe (same data); key order inside a stored value is Rust's `valuesOf` order (today's is
   Swift's hash order), which no reader depends on.
 
-**Pinned by:** commit 6's gate and screen suite; a one-off check in commit 6 that Tirth's own library (read from a copy
+**Pinned by:** commit 6's gate and screen suite; a one-off check in commit 6 that a real library (read from a copy
 of data/app, off screen) gives the same snapshot through JSC and Rust. **Done** (commit 6: the scratch harness
 step4-switch/compat, over the real store through margin-ffi; DECISIONS.md "Core refactor step 4, commit 6").
 
@@ -2308,8 +2313,8 @@ commit 7 only).
 | 3 | Part 3: M's rules, PR, AT, FI (parallel: spaces + order; kept + archive + favorites; splits + link rules). Piece 1 (spaces + order) **done** (step4/model-spaces); **kept + archive + favorites done** (step4/model-kept); **splits + link rules done** (step4/model-splits) | 0 | ~1,400 | piece 1: a rule 0.2–140 µs, with perform's diff 1–920 µs (2,000 items; JSC's perform 62 ms) |; splits + links: `settle_splits` 0.4 µs with nothing to change; kept + favorites: a rule 0.2–27 µs at 2,000 items (JSC's same rules 10–620 µs) |
 | 4 | Part 4: the 57 actions and `perform`; every perform vector and the generated sequences pass. **Done** (step4/actions) | 0 | ~1,560 + ~340 tests | a perform (Rust alone): 0.007 / 0.034 / 0.13 ms at 50 / 500 / 2,000 items on the kept state, 0.17 / 0.49 / 1.6 ms with the state read (JSC 2.7 / 16.2 / 62) |
 | 5 | Part 5 and part 7's object: `import_values`, `import_once`, `Library` with its callbacks, the FFI; the T/ shadow check runs JSC and Rust on the whole Swift suite. **Done** (step4/object: library/object.rs, `import::sources`, the session as the sink (registered at commit 6), ffi data.rs's object and collation.rs, the system's sorter: ICU4X removed, libicucore on the Mac, icu.dll on Windows compile-checked; the shadow's 9,442 calls the same but the decided cuts and gap) | 0 | ~1,050 + ~900 tests | a perform through the FFI 0.6 / 3.6 / 15.5 ms at 50 / 500 / 2,000 items (JSC 2.6 / 16 / 61); binary +0.59 MB arm64, +0.72 MB x86_64 (the rules now linked; no collation data: ICU4X would have been +1.26 MB more each) |
-| 5a | **Done** (step4/urls): Tirth's answer 11, its own commit: `RULES_PARSE_URLS` true (link rules route, addresses match as the browsers' copies match them), the tests that pinned the no-URL answers pinned to the browsers', the vectors re-recorded (the `url` steps library.ts's in Node with `URL`, every other step JSC's), the shadow's address-only differences named (`js::without_urls`, `margin_library_rules_without_urls`, T/ only, gone at commit 6) | 0 | ~60 + ~150 tests | a match 0.55 µs an address; `routeUrl` at the 99th rule 10 µs; `openPin` 13 / 107 / 420 µs at 50 / 500 / 2,000 items (no URL 2 / 5 / 13); binary +0.23 MB arm64, +0.24 MB x86_64 |
-| 6 | **The switch**: `Library.swift` over the core, LR and JavaScriptCore gone, `library.js` out of the app, `Command::Perform` and the Swift delegate path gone, the no-rules fallback gone, the Swift tests on the core, the stand-in shelf in requests_tests.rs replaced by the real library. **Done** (step4/switch, one commit: the sink registered by `margin_session_new` (`take_requests` for several sessions), a Swift perform followed by the `edited` input, not a tick; `Ports::perform` and the executor's `same_turn` gone too; `buildApp`'s half of commit 8 done; part 7's corrections there; the data check both ways on the vectors and Tirth's copy; `idle-cost` and a switch not measured: no screen suite here) | 330 app Swift out, 184 in (LR 74, L 116 → 127, SH 97 → 11, HS 17 → 25, SG 8 → 3, SL 11 → 7) | ~500 changed (~500 out: the shadow's, the stand-in's) | a perform 0.64 / 3.6 / 15.0 ms at 50 / 500 / 2,000 items (JSC 2.7 / 16.2 / 62.0), a draw's library part 1.1 / 6.8 / 25.7 (2.8 / 13.9 / 52.3) |
+| 5a | **Done** (step4/urls): answer 11, its own commit: `RULES_PARSE_URLS` true (link rules route, addresses match as the browsers' copies match them), the tests that pinned the no-URL answers pinned to the browsers', the vectors re-recorded (the `url` steps library.ts's in Node with `URL`, every other step JSC's), the shadow's address-only differences named (`js::without_urls`, `margin_library_rules_without_urls`, T/ only, gone at commit 6) | 0 | ~60 + ~150 tests | a match 0.55 µs an address; `routeUrl` at the 99th rule 10 µs; `openPin` 13 / 107 / 420 µs at 50 / 500 / 2,000 items (no URL 2 / 5 / 13); binary +0.23 MB arm64, +0.24 MB x86_64 |
+| 6 | **The switch**: `Library.swift` over the core, LR and JavaScriptCore gone, `library.js` out of the app, `Command::Perform` and the Swift delegate path gone, the no-rules fallback gone, the Swift tests on the core, the stand-in shelf in requests_tests.rs replaced by the real library. **Done** (step4/switch, one commit: the sink registered by `margin_session_new` (`take_requests` for several sessions), a Swift perform followed by the `edited` input, not a tick; `Ports::perform` and the executor's `same_turn` gone too; `buildApp`'s half of commit 8 done; part 7's corrections there; the data check both ways on the vectors and a copy of a real library; `idle-cost` and a switch not measured: no screen suite here) | 330 app Swift out, 184 in (LR 74, L 116 → 127, SH 97 → 11, HS 17 → 25, SG 8 → 3, SL 11 → 7) | ~500 changed (~500 out: the shadow's, the stand-in's) | a perform 0.64 / 3.6 / 15.0 ms at 50 / 500 / 2,000 items (JSC 2.7 / 16.2 / 62.0), a draw's library part 1.1 / 6.8 / 25.7 (2.8 / 13.9 / 52.3) |
 | 7 | Part 6 per draw: `state_text` with `live` joined, `space_theme` typed, the settings' text spliced, `live`'s Swift and the snapshot's dictionaries gone. **Done** (step4/finish: `margin_session_state` with no window and the profile's text as its `tail`, part 6's corrections there; the profile's text kept in Swift between its changes; `idle-cost` not measured: no screen suite here) | 122 app Swift out, 87 in | ~250 + ~290 tests | a draw 0.01 / 0.07 / 0.26 ms at 50 / 500 / 2,000 items (commit 6's same draw 1.19 / 6.98 / 29.4, its library part 1.14 / 6.8 / 25.7; JSC's 2.8 / 13.9 / 52.3); footprint as commit 6's (the store writer's backlog: row 7a) |
 | 7a | Found by the switch: the data store's pending writes coalesce (data/store.rs `Job::merge`): a save handed over while the same profile's last job still waits for the writer becomes part of it, each file once with its newest text, `set.json` first with the newest rev and the acked from before, last as the newest save has it; each save's result in order once written; step 1's guarantees kept (DECISIONS.md "The data store's pending writes coalesce"). **Done** (step4/finish, its own commit) | 0 | ~140 + ~160 tests | a burst of 200 edits at 50 / 500 / 2,000 items: the footprint's highest 13.7 / 33.9 / 186 MB (was 53.7 / 357 / 466; 0.01–0.03 MB an edit, was up to 1.26) |
 | 8 | LT built into nothing (`buildApp`), its header saying it's the vectors' reference (**both done in commit 6**: `buildLibraryScript` builds it for the recorder only); DECISIONS.md "the library's rules are margin-core's" (replacing 2026-11-15's "one copy of the rules: the TypeScript model in JavaScriptCore"); this plan's step 4 marked done. **Done** (step4/finish: LT's header says it whole; "Step 4: done" above; `Library.store(_:at:)` out of the app into the tests, HostedSession `request(_:)` kept for the tests' request shapes, with its reason) | 6 app Swift (`store`), the header's lines | 0 | |
@@ -2337,7 +2342,7 @@ per call).
 - `LibraryStore` (core/data/library.rs): the store's timing and merge, step 1's.
 - The default combos' copy in extension/shared/app-keys.ts and anything else outside the library's rules.
 
-#### Open questions for Tirth (each with the default this design takes: no change of behaviour)
+#### Open questions (each with the default this design takes: no change of behaviour)
 
 1. **String order for ties** (`localeCompare`): ICU's collation in the core (the `icu_collator` crate with its compiled
    data, the locale JSC uses on the Mac: exact), or a table for ASCII generated from JSC with code-point order past
@@ -2365,7 +2370,7 @@ per call).
     today a per-launch hash order, after step 4 the ids' order. *Default: the ids' order (a fixed pick; today's was
     random).*
 
-**Tirth's answers (2026-11-23):** 1 ICU's collation, exact (commit 1 measures its size: asked again only if over ~1 MB);
+**Decided (2026-11-23):** 1 ICU's collation, exact (commit 1 measures its size: asked again only if over ~1 MB);
 10 the ids' order, a fixed pick; 3 a title cut through an emoji drops the broken half (1,999 units); 9 the no-rules
 fallback goes. The others take the defaults above (2 the `url` crate; 4 Rust's "no such item"; 5 JSC's words; 6
 Swift's 4 ids kept, the rest from the core's random; 7 library.ts kept as the vectors' reference; 8 not in step 4).
@@ -2381,19 +2386,20 @@ step 3's merge before the switch (commit 6).
    libicucore's `ucol_strcoll` on the Mac (and Windows' icu.dll), given to the core by the platform as a comparator: 0
    bytes, exact on the Mac by construction, an OS call through the FFI per compare (ties only); (c) the ASCII table
    from JSC with code points past it (a few hundred bytes; exact for root and `en` on ASCII, not for a tailored locale).
-   *Default: (a), as in commit 1, until you say.*
+   *Default: (a), as in commit 1.*
 11. **Link rules and address matching in Margin.app** (found by commit 1): the app's rules run in a bare JSContext,
     which has no `URL`, so today a link rule never routes a new tab or `routeUrl`, and pins, favorites, the archive and
     `keptForUrl` match addresses as given (`https://a.com` and `https://a.com/` are two; a `#fragment` counts). Keep
     that (no behaviour change), or parse them as the browsers' copies do (the `url` crate, ready in js.rs: one constant,
     `RULES_PARSE_URLS`, and the vectors' JSC answers re-recorded; +0.22 MB)? *Default: keep today's (the constant false).*
 
-**Tirth's answers to these (2026-11-23):** (11 done: step4/urls, order row 5a.) 1 **(b), the system's sorter**: the platform hands the core a comparator
-(the Mac: libicucore's `ucol_strcoll` with the person's locale, the one JSC calls; Windows: its own icu.dll), ICU4X's
-collation removed from the core's dependencies (0 bytes added); the core's tests use a stand-in comparator and the Mac's
-vectors pin the system one. 11 **fix it, as its own commit**: the rules move first with today's behaviour exactly
-(`RULES_PARSE_URLS` false), then one commit turns URL parsing on with tests (link rules route in the app; `https://a.com`
-and `https://a.com/` match as the browsers' copies match them), the vectors' JSC answers re-recorded for it.
+**Decided on these (2026-11-23):** (11 done: step4/urls, order row 5a.) 1 **(b), the system's sorter**: the platform
+hands the core a comparator (the Mac: libicucore's `ucol_strcoll` with the person's locale, the one JSC calls; Windows:
+its own icu.dll), ICU4X's collation removed from the core's dependencies (0 bytes added); the core's tests use a
+stand-in comparator and the Mac's vectors pin the system one. 11 **fix it, as its own commit**: the rules move first
+with today's behaviour exactly (`RULES_PARSE_URLS` false), then one commit turns URL parsing on with tests (link rules
+route in the app; `https://a.com` and `https://a.com/` match as the browsers' copies match them), the vectors' JSC
+answers re-recorded for it.
 
 ### Step 4: done (2026-11-24)
 
@@ -2411,7 +2417,7 @@ the core (app/shared/core/src/library/, the FFI in app/platforms/macos/ffi/src/d
   and link rules, pinned-rules.ts, air-traffic.ts, front-item.ts, function by function under their TS names.
 - **The 57 actions and `perform`** (commit 4), **the import** (commits 1, 5), **the library object** (commit 5: its
   env, clock and observers the platform's, the session its requests' sink, the import once, the FFI), **addresses
-  parsed as the browsers do** (5a, Tirth's answer 11).
+  parsed as the browsers do** (5a, answer 11).
 - **The switch** (commit 6): Library.swift a facade over the core's object; LibraryRules.swift, the JSContext,
   library.js in the app, `Command::Perform`, the delegate path and the no-rules fallback gone; the session's tests
   over the real library.
@@ -2425,7 +2431,7 @@ What stayed, and why:
 - **library.ts** (built into nothing: `buildLibraryScript` builds library.js for the vectors' recorder only, which
   runs it in JavaScriptCore), **model.ts**, pinned-rules.ts, air-traffic.ts, front-item.ts, data-set.ts: the
   extension's own rules (the Safari, Chrome and Edge copies still own their spaces in the old design) and the
-  vectors' reference (Tirth's answer 7), until feat/hosted-windows-chromium retires the copies' spaces; then LT and
+  vectors' reference (answer 7), until feat/hosted-windows-chromium retires the copies' spaces; then LT and
   M's space-owning half go and the vectors are frozen as Rust's.
 - **The UI's predictions** (ui/intents.ts `nextFront`, ui/behaviors/split.ts `refusesAdd` with front-item.ts): they draw
   a click's result before the library answers, over the snapshot; the vectors pin front-item.ts against the core.
@@ -2462,7 +2468,7 @@ Results, step by step (the measures off screen; JSC: commit 0's JavaScriptCore b
 | 4 | Every perform vector and the generated sequences (8,798 performs); a perform alone 0.007 / 0.034 / 0.13 ms on the kept state | 98: 90 caught (3 by tests added for them), 8 change nothing seen |
 | 5 | The Swift suite's 9,442 calls through JSC and the core the same (but the decided cuts and gap); a perform through the FFI 0.6 / 3.6 / 15.5 ms | 41: 35 caught (4 by checks added), 6 change nothing seen |
 | 5a | The `url` steps the browsers' answers; a match 0.55 µs an address | 26, all caught |
-| 6 | The data both ways (360 cases × 8,798 steps, Tirth's copy of his library, the import of his five Safari sets); a perform 0.64 / 3.6 / 15.0 ms (JSC 2.7 / 16.2 / 62.0) | 26, 21 caught |
+| 6 | The data both ways (360 cases × 8,798 steps, a copy of a real library, the import of five Safari sets); a perform 0.64 / 3.6 / 15.0 ms (JSC 2.7 / 16.2 / 62.0) | 26, 21 caught |
 | 7 | A draw 0.01 / 0.07 / 0.26 ms (commit 6's whole draw 1.19 / 6.98 / 29.4; JSC's library part 2.8 / 13.9 / 52.3) | 21, 19 caught, the 2 missed answered |
 | 7a | A burst of 200 edits at 500 items: the footprint's highest 33.9 MB (was 357) | 9, all caught |
 
@@ -2471,7 +2477,7 @@ Every step's budget held: a perform and a draw far cheaper than commit 0's, the 
 Open, for later:
 
 - **The screen suite and an install**, never run on these branches (`idle-cost`, `idle-profile`, a switch, `live-resize`,
-  `page-frames`, `pane-clicks`, a peek open), nor `npm run gate`: Tirth runs them before the merge.
+  `page-frames`, `pane-clicks`, a peek open), nor `npm run gate`: run before the merge.
 - **What's left of a perform** is the store's apply (the library's set cloned, the changed collection's whole file
   made: ~3.5 ms at 500 items, 15 ms at 2,000) and the perform's JSON over the FFI; a typed perform and a set that isn't
   cloned per edit (the collection's file written from the set as it is) are the next levers, not step 4's (the store is

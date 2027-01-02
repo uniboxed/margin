@@ -1,0 +1,60 @@
+/* The sidebar's own pane, and an empty space's page. */
+.adwaita .margin-sidebar {
+  position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; width: var(--width); height: 100%;
+  padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased;
+}
+.arcadia.adwaita[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+/* Hidden, or out over the page: an overlay pane, square against the window's edge, its shade on the page beside it. */
+.arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-x: 0px; --panel-top: 0px; --panel-bottom: 0px; }
+.arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: 0; left: 0; height: 100%; box-shadow: 0 0 0 1px var(--k-line), 0 0 14px 3px rgb(0 0 6 / 12%);
+  transform: translateX(calc(-100% - 20px)); visibility: hidden; transition: transform 220ms var(--out), visibility 0s linear 220ms;
+}
+.arcadia.adwaita[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: 0; }
+.arcadia.adwaita[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 20px)); }
+.arcadia.adwaita[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--out); }
+.arcadia.adwaita.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .arcadia.adwaita .margin-sidebar { transition: none !important; } }
+/* (Over a framed page it lies on the frame too: the page's own line stops at it.) */
+.arcadia.adwaita[data-sidebar="peek"] .card-edge { clip-path: inset(-2px -2px -2px calc(var(--width) - var(--card-left))); }
+.arcadia.adwaita[data-side="right"][data-sidebar="peek"] .card-edge { clip-path: inset(-2px calc(var(--width) - var(--card-left)) -2px -2px); }
+/* Two spaces blended (a swipe between them): Margin draws the color under it. */
+.arcadia.adwaita[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+.arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none;
+}
+/* What a swipe moves. */
+.adwaita .margin-sidebar .space-pane { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.adwaita .margin-sidebar.m-swiping { overflow: clip; }
+.adwaita .downloads-slot { flex: none; }
+.adwaita .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.adwaita .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.adwaita.creating .margin-sidebar .space-pane { display: none; }
+
+/* The edge by the page, to drag: the pane's line, thicker under the pointer. */
+.adwaita .resizer { position: absolute; z-index: 2; top: 0; right: -6px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }
+.adwaita .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; right: 5px; width: 2px; background: var(--link); opacity: 0; transition: opacity 200ms var(--out); }
+.adwaita .resizer:hover::after, .adwaita .resizer.m-resizing::after { opacity: .6; }
+.arcadia.adwaita:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+.arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.arcadia.adwaita[data-side="right"] .resizer { right: auto; left: -6px; }
+
+/* The Library coming in: a page pushed over this one, which goes back a little. */
+.arcadia.adwaita:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: max(0, calc(1 - var(--lib-p) / .55)); transform: translateX(calc(var(--lib-p) * 27px)); }
+.arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -27px)); }
+.arcadia.adwaita[m-sidebar-fixed]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: none; }
+.arcadia.adwaita.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+
+/* An empty space's page. Only where Margin says nothing's in the page's place, and a moment after: a tab closing shows the next. */
+.arcadia.adwaita .adw-empty { display: grid; place-items: center; box-sizing: border-box; padding: 24px; overflow: hidden; background: var(--bg); color: var(--fg); }
+.arcadia.adwaita:not([m-page-state="empty"]) .adw-empty, .arcadia.adwaita[m-starting] .adw-empty, .adwaita m-launcher:has(> *) ~ .adw-empty { display: none; }
+.adwaita .adw-status { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 420px; text-align: center; animation: adwaita-fade 200ms var(--out) 160ms backwards; }
+.arcadia.adwaita .adw-status-icon { width: 96px; height: 96px; margin-bottom: 18px; color: var(--muted); }
+.adwaita .adw-status strong { font-size: 25px; font-weight: 800; line-height: 32px; }
+.adwaita .adw-status > span { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.adwaita .adw-pill { margin-top: 18px; padding: 10px 32px; border-radius: 9999px; background: var(--fill); color: #ffffff; font-size: 14px; font-weight: 700; line-height: 24px; }
+.adwaita .adw-pill:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+.adwaita .adw-pill:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
+.adwaita .adw-pill:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+@media (max-height: 460px) { .arcadia.adwaita .adw-status-icon { display: none; } }
+@media (prefers-reduced-motion: reduce) { .adwaita .adw-status { animation: none; } }

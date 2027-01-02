@@ -1,0 +1,7 @@
+/* Tickets: a strip of them, torn off one by one. */
+.arcadia.blank .margin-sidebar .favorites { gap: 0; padding: 2px 0 12px; }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile { --f: var(--k-surface); outline: 0; border-radius: 0; box-shadow: none; background: repeating-linear-gradient(#0000 0 3px, color-mix(in srgb, var(--k-surface-fg) 38%, transparent) 3px 6px) 100% 0 / 1.5px 100% no-repeat, radial-gradient(circle 5px at 50% 0, #0000 94%, var(--f)) 0 0 / 100% 51% no-repeat, radial-gradient(circle 5px at 50% 100%, #0000 94%, var(--f)) 0 100% / 100% 50% no-repeat; }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile:nth-of-type(even) { --f: color-mix(in srgb, var(--k-surface) 82%, var(--b-p2)); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile:hover { --f: color-mix(in srgb, var(--k-surface) 88%, var(--k-surface-fg)); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile.open:not(.active) { box-shadow: none; }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile.active { --f: var(--b-lit); box-shadow: none; }

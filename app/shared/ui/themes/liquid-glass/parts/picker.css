@@ -1,0 +1,9 @@
+/* Edit Theme Color: its fields in capsules, the ready colours as round drops. */
+@layer margin-picker {
+  :host { border-radius: 26px; }
+  .ui-bar { min-height: 0; }
+  .ui-foot { border: 0; }
+  @supports (-apple-visual-effect: -apple-system-glass-material) { @media (prefers-contrast: no-preference) {
+    .ui-window { background: var(--tone, var(--own-paper)); box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+  } @media (prefers-reduced-transparency: reduce) { .ui-window { background: var(--own-paper); box-shadow: var(--rim), var(--k-shadow); -apple-visual-effect: none; } } }
+}

@@ -1,0 +1,64 @@
+/* What plays: dark slate in both modes, green on a black well, dithered keys; the one at work is green. A strip 23 px high: the
+   title and the key at work. Under the pointer or the keys it opens down over the viewer: the second line, the other keys and
+   whatever else plays. In a tall window, beside the page, it's the whole CD Player (below). */
+.nextstep .mini-player { position: relative; z-index: 1; flex: 1 0 100%; min-width: 0; height: 23px; color: #ffffff; }
+.nextstep .nx-pbar { position: absolute; inset: 0 0 auto; display: none; height: 22px; border-bottom: 1px solid #000000; background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); font-weight: 700; line-height: 21px; text-align: center; }
+/* (Clipped, not taken away: the keyboard and VoiceOver reach what's folded, and that opens it.) */
+.nextstep .mini-deck { position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; height: 23px; border: 1px solid #000000; background: #3b3b4c; overflow: clip; scrollbar-width: none; }
+.nextstep .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { height: auto; max-height: min(240px, 50vh); overflow: hidden auto; }
+.nextstep .mini-card { position: relative; flex: none; display: grid; grid-template: auto 22px / repeat(3, minmax(0, 1fr)) 25px; align-items: start; gap: 1px; padding: 1px 0 1px 1px; }
+.nextstep .mini-card + .mini-card { border-top: 1px solid #000000; }
+.nextstep .mini-info { position: relative; grid-area: 1 / 1 / 2 / 4; display: flex; flex-direction: column; justify-content: center; width: 100%; min-width: 0; min-height: 19px; padding: 0 5px; border: 0; border-radius: 0; background: var(--n-led-bg); box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #ffffff; color: var(--n-led); font: 13px/18px var(--n-font); text-align: left; outline: none; }
+.nextstep .mini-info:has(.mini-art) { padding-left: 22px; }
+.nextstep .mini-info:is(:hover, :focus-visible) .mini-title { text-decoration: underline; text-underline-offset: 2px; }
+.nextstep .mini-title, .nextstep .mini-sub { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .mini-sub { font-size: 12px; line-height: 16px; color: #00cc33; }
+.nextstep .mini-player:not(:hover, :has(:focus-visible)) .mini-sub { display: none; }
+/* (The cover of what's playing, at the display's left.) */
+.nextstep .mini-art { position: absolute; left: 3px; top: 2px; box-sizing: border-box; width: 15px; height: 15px; border: 0; border-radius: 0; object-fit: cover; }
+.nextstep .mini-controls { display: contents; }
+.nextstep .margin-sidebar .mini-btn { position: relative; display: grid; place-items: center; width: auto; min-width: 0; height: 22px; padding: 0; border: 0; border-radius: 0; background: conic-gradient(#334444 25%, #443355 0 50%, #333344 0 75%, #444455 0) 0 0 / 2px 2px; box-shadow: inset 1px 1px 0 #888896, inset -1px -1px 0 #000000, inset -2px -2px 0 #1a1a26, -1px -1px 0 #111122; color: #dcdce8; outline: none; }
+.nextstep .margin-sidebar .mini-btn svg.k-i { width: 16px; height: 16px; pointer-events: none; }
+.nextstep .margin-sidebar .mini-btn:is(:hover, :focus-visible):enabled { background: #55556a; color: #ffffff; }
+.nextstep .margin-sidebar .mini-btn:focus-visible { box-shadow: inset 0 0 0 2px #ffffff; }
+.nextstep .margin-sidebar .mini-btn:active:enabled { background: #121224; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #888896; }
+.nextstep .margin-sidebar .nx-work { grid-area: 1 / 4; height: 20px; }
+.nextstep .margin-sidebar .nx-work, .nextstep .margin-sidebar .nx-work:is(:hover, :focus-visible):enabled { color: var(--n-led); }
+.nextstep .margin-sidebar .mini-btn:disabled { color: #8c8ca0; }
+.nextstep .mini-btn:not(.muted) .k-off, .nextstep .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.nextstep .margin-sidebar .mini-dismiss { grid-area: 2 / 4; place-self: center; }
+/* What's paused: the light goes out of its words. */
+.nextstep .mini-card.paused :is(.mini-info, .mini-sub) { color: #a4a4bc; }
+.nextstep .mini-card.paused .mini-art { opacity: 0.6; }
+
+/* The CD Player: its name on a bar, the well, four keys of one width under it. */
+@media (min-height: 641px) {
+  @container nx-head (min-width: 230px) {
+    .arcadia.nextstep .margin-sidebar .mini-player { flex: 1; height: 141px; border: solid #000000; border-width: 0 1px 1px; background: #3b3b4c; }
+    .arcadia.nextstep .margin-sidebar .nx-pbar { display: block; }
+    .arcadia.nextstep .margin-sidebar .mini-deck { inset: 22px 0 0; height: auto; max-height: none; border: 0; overflow: hidden auto; }
+    .arcadia.nextstep .margin-sidebar .mini-card { display: flex; flex-direction: column; align-items: stretch; gap: 0; height: 118px; padding: 8px 7px 0; border: 0; }
+    .arcadia.nextstep .margin-sidebar .mini-info { height: 56px; padding: 0 7px; }
+    .arcadia.nextstep .margin-sidebar .mini-info:has(.mini-art) { padding-left: 46px; }
+    .arcadia.nextstep .margin-sidebar .mini-art { left: 6px; top: calc(50% - 17px); width: 34px; height: 34px; border: 1px solid #000000; }
+    .arcadia.nextstep .margin-sidebar .mini-sub { display: block; }
+    .arcadia.nextstep .margin-sidebar .mini-controls { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; margin-top: 9px; }
+    .arcadia.nextstep .margin-sidebar .mini-btn { grid-area: auto; height: 28px; }
+    .arcadia.nextstep .margin-sidebar .mini-dismiss { position: absolute; z-index: 1; top: 9px; right: 10px; }
+    /* One alone: its Hide on the bar. */
+    .arcadia.nextstep .margin-sidebar .mini-deck:not(:has(.mini-card + .mini-card)) { overflow: visible; }
+    .arcadia.nextstep .margin-sidebar .mini-card:only-child { position: static; }
+    .arcadia.nextstep .margin-sidebar .mini-card:only-child .mini-dismiss { top: -19px; right: 3px; }
+    /* Several at once: each its well and its keys, the paused ones gray; the third looks out from below. */
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) { height: 54px; padding: 5px 7px 0; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-info { height: 22px; padding: 0 5px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-info:has(.mini-art) { padding-left: 23px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-art { left: 3px; top: 3px; width: 16px; height: 16px; border: 0; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-sub { display: none; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-controls { margin-top: 2px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-btn { height: 22px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child):is(:hover, :has(:focus-visible)) .mini-info { padding-right: 24px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child, :hover, :has(:focus-visible)) .mini-dismiss { opacity: 0; }
+  }
+}
+.arcadia.nextstep.creating .margin-sidebar .mini-player { display: none; }

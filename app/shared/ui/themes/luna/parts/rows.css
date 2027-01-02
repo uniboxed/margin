@@ -1,0 +1,136 @@
+/* The lists: panels of links on pale blue. The pins are the space's panel, today's tabs their own; the row in front is
+   filled blue, a name is underlined under the pointer. */
+.luna .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.luna .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* Leave room to scroll past the last tab without making the list overlap the player in a low window. */
+.luna .margin-sidebar .tabs-section::after { content: ""; display: block; height: 121px; }
+.luna .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: var(--k-gap); box-sizing: border-box; padding: 5px 0; border: 1px solid var(--x-body-edge); border-top: 0; background: var(--x-body); color: var(--x-link); }
+.luna .margin-sidebar .pins { position: relative; }
+.luna .margin-sidebar .pins:not(.has), .luna .margin-sidebar .pins:not(.expanded) { display: none; }
+.luna .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 25px; margin-top: 11px; padding: 0 4px 1px 11px; border-radius: 4px 4px 0 0; background: linear-gradient(90deg, var(--x-head-1) 15%, var(--x-head-2)); color: var(--x-head-fg); font: 700 13px/18px var(--k-font); }
+.luna .today-word { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .margin-sidebar .today-split .rule { display: none; }
+.luna .margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 4px; height: 21px; padding: 0 7px; border-radius: 3px; color: inherit; font: 12px/18px var(--k-font); }
+.luna .margin-sidebar:hover .clear, .arcadia.luna.m-dragging .margin-sidebar .clear, .luna .margin-sidebar .clear:focus-visible { display: flex; }
+.arcadia.luna.m-dragging .margin-sidebar .clear { pointer-events: none; }
+.luna .margin-sidebar .clear:hover { background: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 16%)); text-decoration: underline; }
+.luna .margin-sidebar .clear svg { width: 13px; height: 13px; }
+
+.luna .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: var(--k-row); padding: 0 10px; border-radius: 0; outline: none; background: var(--row, none); font-size: var(--k-size); font-weight: 400; line-height: 19px; }
+.luna .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible, .luna .split-pane-btn:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
+.luna .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder, .split-pane-btn):hover .title { text-decoration: underline; text-underline-offset: 2px; }
+.luna .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { --row: var(--k-active); color: var(--k-active-fg); }
+.luna .margin-sidebar :is(.tab, .pin, .new-tab-row).m-pressed:not(.active) { --row: light-dark(rgb(49 106 197 / 26%), rgb(120 160 240 / 32%)); }
+.luna .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--k-behind); }
+.luna .margin-sidebar :is(.tab, .pin).away { opacity: .6; }
+.luna .margin-sidebar :is(.tab, .pin)[m-selected] { --row: color-mix(in srgb, var(--k-active) 34%, var(--x-body)); outline: 1px dotted currentColor; outline-offset: -2px; }
+.luna .margin-sidebar :is(.tab, .pin)[m-selected]:is(.active, :hover) { --row: color-mix(in srgb, var(--k-active) 82%, var(--x-body)); color: #fff; }
+.luna .margin-sidebar :is(.tab, .pin) > .avatar:not(.app), .luna .split-pane-btn .avatar:not(.app) { flex: none; width: 16px; height: 16px; border-radius: 3px; }
+.luna .margin-sidebar :is(.tab, .pin) > .avatar.app, .luna .split-pane-btn .avatar.app { flex: none; width: 20px; height: 20px; margin: -2px; }
+.luna .margin-sidebar :is(.tab, .pin).asleep .avatar, .luna .split-pane-btn.asleep .avatar { opacity: .5; }
+.luna .margin-sidebar :is(.tab, .pin).busy .avatar.letter { width: 14px; height: 14px; margin: 1px; border-radius: 2px; background: color-mix(in srgb, var(--space-shown) 45%, transparent); color: transparent; }
+.luna .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.luna .margin-sidebar .new-tab-row .plus-icon { width: 15px; height: 15px; }
+.luna .margin-sidebar .new-tab-row:not(.active) { display: none; }
+.luna .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: 0; padding-left: calc(10px + min(var(--depth, 0) * 16px, 40%)); }
+.luna .margin-sidebar .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 9px; }
+.luna .margin-sidebar .folder > .folder-toggle > .title { font-weight: 700; }
+.luna .tab.child-tab { --indent: calc(var(--tab-depth, 1) * 14px); padding-left: calc(10px + var(--indent)); }
+
+/* Close, on the row under the pointer: a small ✕, on red once it's pointed at itself (a pin's − on blue). */
+.luna .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; visibility: hidden; }
+.luna .margin-sidebar .icon::before { content: ""; position: absolute; inset: 3px; box-sizing: border-box; border: 1px solid #fff; border-radius: 3px; background: var(--x-red); opacity: 0; }
+.luna .margin-sidebar .pin > .icon::before, .luna .margin-sidebar .icon.apart::before { background: var(--x-blue); }
+.luna .margin-sidebar .icon svg { position: relative; width: 14px; height: 14px; }
+.luna .margin-sidebar .icon:is(:hover, :focus-visible) { color: #fff; }
+.luna .margin-sidebar .icon:is(:hover, :focus-visible)::before { opacity: 1; }
+.luna .margin-sidebar .icon:active::before { filter: brightness(.8); }
+.luna .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
+.luna .margin-sidebar :is(.tab, .pin, .split-pane-btn):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.luna .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 31px; }
+.luna .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 3px; color: inherit; }
+.luna .margin-sidebar .row-sound svg { width: 16px; height: 16px; opacity: 1; }
+.luna .row-sound:not(.muted) .k-off, .luna .row-sound.muted .k-i:not(.k-off) { display: none; }
+.luna .margin-sidebar .row-sound:hover { background: light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 20%)); }
+.luna .margin-sidebar .active .row-sound:hover { background: rgb(255 255 255 / 25%); }
+.luna .margin-sidebar .row-sound:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
+
+/* A name typed in place, in its own letters: marked in the blue of what's chosen, on a row that's blue itself in white. */
+.luna .margin-sidebar .m-renaming { --mark: var(--k-active); --mark-fg: #fff; }
+.luna .margin-sidebar :is(.active, .folder.m-drop-into) .m-renaming, .luna .margin-sidebar .active.m-renaming { --mark: #fff; --mark-fg: #0b1526; }
+.luna .margin-sidebar .m-renaming ~ :is(.icon, .row-sound) { visibility: hidden !important; }
+.luna .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -21px; }
+.luna .margin-sidebar .split-pane-btn > .title.m-renaming { flex: 1; margin-right: 0; }
+
+/* A pin away from its address. */
+.luna .margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
+.luna .margin-sidebar .pin .pin-home { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: 34px; padding: 0; border: 0; border-radius: 0; background: none; }
+.luna .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: light-dark(rgb(49 106 197 / 24%), rgb(120 160 240 / 28%)); }
+.luna .margin-sidebar .pin-slash { flex: none; width: 1px; height: 15px; margin: 0 -1px; background: currentColor; opacity: .45; transform: rotate(12deg); }
+.luna .margin-sidebar .pin-hint { position: absolute; left: 44px; right: 8px; top: calc(50% + 1px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; line-height: 12px; visibility: hidden; pointer-events: none; }
+.luna .margin-sidebar .pin-hint .apart, .arcadia.luna[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.arcadia.luna[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.luna .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.luna .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .icon) { visibility: hidden; }
+.luna .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { translate: 0 -6px; line-height: 13px; }
+.luna .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)):has(> .icon) { padding-right: 10px; }
+
+/* A split: one row, its panes beside each other, a line between them. */
+.luna .split-row { position: relative; flex: none; display: flex; align-items: stretch; height: var(--k-row); padding: 0; border-radius: 0; background: var(--row, none); font-size: var(--k-size); line-height: 19px; }
+.luna .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 0 6px 0 10px; border-radius: 0; container-type: inline-size; outline: none; }
+.luna .split-pane-btn + .split-pane-btn { box-shadow: inset 1px 0 0 light-dark(#9fb3e4, #55669c); }
+.luna .split-row.active .split-pane-btn + .split-pane-btn { box-shadow: inset 1px 0 0 rgb(255 255 255 / 45%); }
+.luna .split-pane-btn:hover { background: var(--k-hover); }
+.luna .split-row.active .split-pane-btn:hover { background: rgb(0 15 70 / 24%); }
+.luna .split-pane-btn .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .split-pane-btn > .apart, .arcadia.luna[m-option] .split-pane-btn > .close { display: none; }
+.arcadia.luna[m-option] .split-pane-btn > .apart { display: grid; }
+.luna .margin-sidebar .split-pane-btn > .icon { right: 1px; }
+.luna .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+@container (max-width: 56px) {
+  .luna .split-pane-btn > .title { display: none; }
+  .luna .split-pane-btn > .avatar { margin-inline: auto; }
+  .luna .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .luna .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+
+/* Dragged: the row's own copy, half clear, as an icon was; what it goes into filled. */
+.luna .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: color-mix(in srgb, var(--k-active) 78%, transparent); color: #fff; opacity: .85; box-shadow: 2px 3px 6px rgb(0 0 0 / 35%); transition: none; will-change: transform; }
+.luna .m-drag-ghost .icon { visibility: hidden; }
+.arcadia.luna.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost) { background: none; }
+.arcadia.luna.m-dragging .margin-sidebar :is(.split-row:not(.active, .m-drag-ghost), .split-row:not(.active) .split-pane-btn) { background: none; }
+.arcadia.luna.m-dragging .margin-sidebar .icon { visibility: hidden; }
+.arcadia.luna.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 10px; }
+.arcadia.luna.m-dragging .margin-sidebar .title { text-decoration: none; }
+/* (Where it would go: a toolbar's insertion mark, a dark line with a bar at each end.) */
+.luna .margin-sidebar .m-drop-before::before, .luna .margin-sidebar .m-drop-after::after, .luna .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 4px; right: 4px; height: 8px; background: linear-gradient(var(--x-link), var(--x-link)) 0 50% / 2px 8px no-repeat, linear-gradient(var(--x-link), var(--x-link)) 100% 50% / 2px 8px no-repeat, linear-gradient(var(--x-link), var(--x-link)) 50% 50% / 100% 2px no-repeat; pointer-events: none; }
+.luna .margin-sidebar .m-drop-before::before { top: -4px; }
+.luna .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
+.luna .margin-sidebar .m-drop-after::after { bottom: -4px; }
+.luna .margin-sidebar .pins.m-drop-end::after { bottom: 0; }
+.luna .margin-sidebar .folder.m-drop-into { background: var(--k-active); color: #fff; }
+.luna .margin-sidebar .tabs.m-drop-into { box-shadow: 0 0 0 2px var(--k-active); }
+.luna .margin-sidebar .drop-hint { display: none; }
+.arcadia.luna.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: 38px; padding: 0; border: 1px dashed var(--x-body-edge); }
+.arcadia.luna.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: inherit; font-size: 12px; line-height: 35px; text-align: center; }
+
+/* Back to the tab in front, and the thin mark of how far the list is. */
+.luna .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 14px); display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 24px; border: 1px solid light-dark(#fff, #8ba0e0); border-radius: 3px; background: var(--x-blue); box-shadow: 1px 2px 4px rgb(0 0 0 / 40%); color: #fff; }
+.luna .scroll-jump.up { top: 5px; }
+.luna .scroll-jump.down { bottom: 6px; }
+.luna .scroll-jump svg { width: 15px; height: 15px; }
+.luna .margin-sidebar .scroll-jump:hover { filter: brightness(1.12); }
+.luna .scroll-jump[hidden], .luna.m-dragging .scroll-jump, .luna .m-swipe-ghost .scroll-jump { display: none; }
+.luna .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(3px - var(--pad)); width: 6px; pointer-events: none; }
+.luna .margin-sidebar .tab-scroller::before { content: ""; box-sizing: border-box; position: absolute; left: 0; width: 6px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border: 1px solid light-dark(#fff, #8597cf); border-radius: 2px; background: light-dark(#b8cbf8, #5a6fae); opacity: 0; transition: opacity 160ms linear; }
+.luna .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 60ms; }
+.luna .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+
+/* Margin starting, nothing in the list yet. */
+.arcadia.luna[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 8px 40px 60px 10px; background: var(--k-hover); box-shadow: 0 28px 0 var(--k-hover), 0 56px 0 var(--k-hover); }
+
+@media (prefers-contrast: more) {
+  .luna .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active, .luna .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 1.5px solid currentColor; outline-offset: -2px; }
+}
+@media (prefers-reduced-motion: no-preference) { .luna .margin-sidebar .pin[m-changed]:not(.open) { animation: luna-in 160ms linear; } }
+@media (prefers-reduced-motion: reduce) { .luna .margin-sidebar .tab-scroller::before { transition: none; } }

@@ -1,4 +1,4 @@
-//! Keys held as an app starts (Tirth, 2026-11-29: Music opened in safe mode when Margin started it as ⌘⌥↑ was still
+//! Keys held as an app starts (2026-11-29: Music opened in safe mode when Margin started it as ⌘⌥↑ was still
 //! held). Apps read the keyboard's modifier keys once as they start and act on them: Music turns on safe mode with ⌥
 //! and ⌘ (read from the window server, `CGSInputModifierKeyState`, the same for every app: nothing can show one app other
 //! keys), Music and Photos ask which library to open with ⌥, many apps don't reopen their windows with ⇧. Margin's own

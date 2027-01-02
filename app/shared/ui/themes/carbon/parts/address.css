@@ -1,0 +1,31 @@
+:where(.carbon) .margin-sidebar .address-bar { position: relative; order: 4; box-sizing: border-box; flex: 0 1 720px; min-width: 0; height: auto; margin: 0; border: solid var(--c-rule); border-width: 0 1px; }
+:where(.carbon) .margin-sidebar .address { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 0 16px; border-radius: 0; background: #262626; color: #f4f4f4; font: 400 14px/18px var(--k-font); text-align: left; transition: background-color 110ms var(--c-std); }
+:where(.carbon) .margin-sidebar .address-bar:hover .address { background: #333333; }
+:where(.carbon) .margin-sidebar .address:active { background: #393939; }
+:where(.carbon) .margin-sidebar .address .addr-search.k-i { flex: none; width: 16px; height: 16px; color: #c6c6c6; opacity: 1; }
+:where(.carbon) .margin-sidebar .address .host { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+:where(.carbon) .margin-sidebar .address .hint { color: #c6c6c6; }
+:where(.carbon) .margin-sidebar .address-bar.typing .address { background: #393939; box-shadow: inset 0 -2px 0 #ffffff; }
+/* Its tools: cells as high as the header, 40 wide. */
+:where(.carbon) .margin-sidebar .address-tools { position: absolute; top: 0; bottom: 0; right: 0; display: flex; visibility: hidden; }
+:where(.carbon) .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
+:where(.carbon) .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: 88px; }
+:where(.carbon) .margin-sidebar .address-tool, .arcadia:where(.carbon) .address-bar m-site-tools button { position: relative; display: grid; place-items: center; width: 40px; height: auto; padding: 0; border-radius: 0; background: none; color: #f4f4f4; opacity: 1; transition: background-color 110ms var(--c-std); }
+:where(.carbon) .margin-sidebar .address-tool svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
+:where(.carbon) .margin-sidebar .address-tool .copy-check, :where(.carbon) .margin-sidebar .address-tool .k-copied { opacity: 0; }
+:where(.carbon) .margin-sidebar .address-tool:not(.inert):hover, .arcadia:where(.carbon) .address-bar m-site-tools button:enabled:hover { background: #474747; }
+:where(.carbon) .margin-sidebar .address-tool:active, .arcadia:where(.carbon) .address-bar m-site-tools button:enabled:is(:active, [aria-expanded="true"], [aria-busy="true"]) { background: #525252; }
+.arcadia:where(.carbon) .address-bar m-site-tools { top: 0; bottom: 0; right: 0; height: auto; gap: 0; transform: none; }
+.arcadia:where(.carbon) .address-bar m-site-tools svg { width: 16px; height: 16px; opacity: 1; }
+.arcadia:where(.carbon) .address-bar m-site-tools button:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+.arcadia:where(.carbon)[m-site-tools] .address-bar { --tools-width: 40px; }
+.arcadia:where(.carbon)[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 80px; }
+.arcadia:where(.carbon)[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 120px; }
+.arcadia:where(.carbon)[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 8px); }
+.arcadia:where(.carbon)[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 48px); }
+.arcadia:where(.carbon)[m-site-tools] .address-bar .address-tools { right: var(--tools-width); }
+.arcadia:where(.carbon)[m-site-tools] .address-bar .address-tool.site { display: none; }
+/* Out over the page, or no page here: a row of the sidebar. */
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .address-bar { order: 5; flex: none; width: 100%; height: 41px; border: 0; border-top: 1px solid var(--c-rule); }
+@media (prefers-reduced-motion: reduce) { :where(.carbon) .margin-sidebar :is(.address, .address-tool) { transition: none; } :where(.carbon) .margin-sidebar .address-tool svg { animation: none; } }
+.arcadia:where(.carbon).creating .margin-sidebar .address-bar { visibility: hidden; }

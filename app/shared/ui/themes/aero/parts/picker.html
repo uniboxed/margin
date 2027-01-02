@@ -1,0 +1,59 @@
+  <!-- Edit Theme Color, as Window Color: squares of glass to choose from, the intensity, the mixer under them. Every word is
+       Margin's. -->
+  <m-picker class="picker-slot"></m-picker>
+  <template m-part="background-picker">
+    <div class="picker w-window" role="dialog" m-attr:aria-label="{{picker.title}}" m-class:dropping="{{picker.picture.dropping}}">
+      <div class="w-caption" aria-hidden="true"><!-- icon: palette --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>{{picker.title}}</span></div>
+      <div class="picker-sheet w-sheet">
+        <div class="picker-body">
+          <span class="picker-legend" aria-hidden="true">{{picker.presetsLabel}}</span>
+          <div class="picker-presets">
+            <button class="picker-step" m-action="picker.run" m-arg="{{picker.prev.id}}" m-attr:aria-label="{{picker.prev.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M6.6 1.6 3 5l3.6 3.4Z"></path></svg></button>
+            <div class="picker-swatches" role="radiogroup" m-attr:aria-label="{{picker.presetsLabel}}">
+              <m-for each="picker.presets" as="p" key="id"><button class="picker-swatch" role="radio" m-action="picker.run" m-arg="{{p.id}}" m-style:--swatch="{{p.color}}" m-attr:aria-checked="{{p.selected}}" m-attr:aria-label="{{p.label}}"></button></m-for>
+            </div>
+            <button class="picker-step" m-action="picker.run" m-arg="{{picker.next.id}}" m-attr:aria-label="{{picker.next.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3.4 1.6 7 5 3.4 8.4Z"></path></svg></button>
+          </div>
+          <div class="picker-line"><span class="picker-label">{{picker.intensity.label}}</span><m-picker-slider class="picker-slider" m-value="intensity" m-variant="bar"></m-picker-slider><span class="picker-value" aria-hidden="true">{{picker.intensity.text}}</span></div>
+          <span class="picker-legend" aria-hidden="true">{{picker.fieldLabel}}</span>
+          <m-picker-field class="picker-field" m-variant="wheel"></m-picker-field>
+          <div class="picker-line">
+            <button class="picker-step" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:aria-label="{{picker.colors.remove.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 4.2h7v1.6h-7Z"></path></svg></button>
+            <button class="picker-step" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:aria-label="{{picker.colors.add.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M4.2 1.5h1.6v2.7h2.7v1.6H5.8v2.7H4.2V5.8H1.5V4.2h2.7Z"></path></svg></button>
+            <button class="w-button picker-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
+            <m-if test="picker.colors.hasRule"><button class="w-button picker-rule" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
+          </div>
+          <span class="picker-legend" aria-hidden="true">{{picker.texture.label}}</span>
+          <div class="picker-line">
+            <button class="picker-step" m-action="picker.run" m-arg="{{picker.texture.prev.id}}" m-attr:aria-label="{{picker.texture.prev.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M6.6 1.6 3 5l3.6 3.4Z"></path></svg></button>
+            <span class="picker-name" aria-live="polite">{{picker.texture.name}}</span>
+            <button class="picker-step" m-action="picker.run" m-arg="{{picker.texture.next.id}}" m-attr:aria-label="{{picker.texture.next.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3.4 1.6 7 5 3.4 8.4Z"></path></svg></button>
+            <m-picker-slider class="picker-slider" m-value="amount" m-variant="bar"></m-picker-slider><span class="picker-value" aria-hidden="true">{{picker.texture.amountText}}</span>
+          </div>
+          <m-if test="picker.picture">
+            <div class="picker-picture" role="group" m-attr:aria-label="{{picker.picture.label}}">
+              <span class="picker-legend" aria-hidden="true">{{picker.picture.label}}</span>
+              <div class="picker-line">
+                <button class="w-button" m-action="picker.run" m-arg="{{picker.picture.choose.id}}">{{picker.picture.choose.label}}</button>
+                <m-if test="picker.picture.has"><button class="w-button" m-action="picker.run" m-arg="{{picker.picture.remove.id}}">{{picker.picture.remove.label}}</button></m-if>
+              </div>
+              <m-if test="picker.picture.has">
+                <div class="picker-options" role="radiogroup" m-attr:aria-label="{{picker.picture.fitLabel}}">
+                  <m-for each="picker.picture.fits" as="f" key="id"><button class="picker-option" role="radio" m-action="picker.run" m-arg="{{f.id}}" m-attr:aria-checked="{{f.selected}}">{{f.label}}</button></m-for>
+                </div>
+              </m-if>
+              <m-if test="picker.picture.hasNote"><span class="picker-note" role="status">{{picker.picture.note}}</span></m-if>
+            </div>
+          </m-if>
+          <span class="picker-legend" aria-hidden="true">{{picker.appearanceLabel}}</span>
+          <div class="picker-options" role="radiogroup" m-attr:aria-label="{{picker.appearanceLabel}}">
+            <m-for each="picker.appearances" as="a" key="id"><button class="picker-option" role="radio" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:aria-label="{{a.label}}" m-attr:aria-description="{{picker.appearanceNote}}" m-attr:title="{{a.label}}">{{a.short}}</button></m-for>
+          </div>
+        </div>
+        <div class="picker-foot">
+          <button class="w-button" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
+          <button class="w-button primary" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
+        </div>
+      </div>
+    </div>
+  </template>

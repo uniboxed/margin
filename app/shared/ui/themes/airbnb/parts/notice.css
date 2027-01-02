@@ -1,0 +1,17 @@
+/* A notice at the page's corner: a white card that floats, its words, a round close, an underlined choice and a black button. */
+.airbnb .notice { position: absolute; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 8px; box-sizing: border-box; width: min(360px, 100vw - 24px); padding: 16px 12px 16px 20px; border-radius: 16px; background: var(--a-raised); box-shadow: var(--a-lift-2); color: var(--a-ink); font: 500 14px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.airbnb[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+.arcadia.airbnb[m-sidebar-fixed] .notice { top: calc(var(--k-strip) + 4px); }
+.airbnb .notice .text { align-self: center; text-wrap: pretty; }
+.airbnb .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-right: 8px; }
+.airbnb .notice-actions button { box-sizing: border-box; min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--a-ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.airbnb .notice-actions button:hover { background: var(--k-hover); }
+.airbnb .notice button:is(.primary, .danger) { padding: 0 16px; background: var(--a-black); color: var(--a-on-black); text-decoration: none; }
+.airbnb .notice button.primary:hover { background: var(--a-black-over); }
+.airbnb .notice button.danger { background: var(--a-error); color: var(--a-on-error); }
+.airbnb .notice button.danger:hover { background: color-mix(in srgb, var(--a-ink) 14%, var(--a-error)); }
+.airbnb .notice button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+.airbnb .notice .notice-close { align-self: start; display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0; padding: 0; border-radius: 50%; color: var(--a-ink); }
+.airbnb .notice .notice-close:hover { background: var(--a-fill); }
+.arcadia.airbnb .notice .notice-close svg.k-i { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: no-preference) { .airbnb .notice { animation: airbnb-drop 320ms var(--a-in); } .airbnb .notice button { transition: transform 160ms var(--a-move); } .airbnb .notice button:active { transform: scale(.96); } }

@@ -1,0 +1,21 @@
+[package]
+name = "margin-gecko"
+description = "Firefox's side of Margin's app on every OS: its native-messaging host file"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "margin_gecko"
+path = "src/lib.rs"
+
+[dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

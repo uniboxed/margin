@@ -1,0 +1,33 @@
+<!-- Settings as System Settings: the kinds of settings at the left on the page's own white, the one chosen beside them, both their
+     titles in the header. (Their pictures are drawn once, here: the set's own are lines.) -->
+<main class="settings-page">
+  <nav class="settings-nav" aria-label="{{settingsTab.title}}">
+    <h1 class="settings-title">{{settingsTab.title}}</h1>
+    <m-if test="settingsTab.canSearch">
+      <label class="settings-search"><!-- icon: search --><svg class="line-icon"></svg><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+    </m-if>
+    <ul class="settings-categories">
+      <m-for each="settingsTab.categories" as="c">
+        <li>
+          <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
+            <span class="category-icon" aria-hidden="true">
+              <m-if test="c.isAppearance"><svg viewBox="0 0 32 32"><rect x="2" y="4" width="28" height="24" rx="3" fill="#2980b9"/><path d="M3.5 10H16v16.5H5.5a2 2 0 0 1-2-2z" fill="#fcfcfc"/><path d="M16 10h12.5v14.5a2 2 0 0 1-2 2H16z" fill="#2a2e32"/><path d="M16 14a4.25 4.25 0 0 0 0 8.5z" fill="#f67400"/><path d="M16 14a4.25 4.25 0 0 1 0 8.5z" fill="#fdbc4b"/></svg></m-if>
+              <m-if test="c.isTabs"><svg viewBox="0 0 32 32"><rect x="2" y="8" width="28" height="21" rx="3" fill="#2980b9"/><path d="M2 8a3 3 0 0 1 3-3h9v7H2z" fill="#3daee9"/><path d="M16 5h8a3 3 0 0 1 3 3v2H16z" fill="#7fcdf2"/><rect x="5" y="13" width="22" height="13" rx="1" fill="#fcfcfc"/></svg></m-if>
+              <m-if test="c.isBrowsing"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#3daee9"/><path d="M4 9c5-1 8 2 7 6s4 4 2 9-3 5-3 5A14 14 0 0 1 4 9zM19 2.5c0 4 3 4 5 5s1 5 5 6a14 14 0 0 0-10-11zM20 19c4-1 6 1 9 1a14 14 0 0 1-9 9c-1-4-3-9 0-10z" fill="#27ae60"/></svg></m-if>
+              <m-if test="c.isApps"><svg viewBox="0 0 32 32"><rect x="3" y="3" width="12" height="12" rx="2" fill="#f67400"/><rect x="17" y="3" width="12" height="12" rx="2" fill="#27ae60"/><rect x="3" y="17" width="12" height="12" rx="2" fill="#3daee9"/><rect x="17" y="17" width="12" height="12" rx="2" fill="#9b59b6"/></svg></m-if>
+              <m-if test="c.isBrowser"><svg viewBox="0 0 32 32"><rect x="2" y="4" width="28" height="24" rx="3" fill="#4d5a63"/><path d="M3.5 10h25v14.5a2 2 0 0 1-2 2h-21a2 2 0 0 1-2-2z" fill="#fcfcfc"/><circle cx="16" cy="19" r="6" fill="none" stroke="#e9643a" stroke-width="3"/></svg></m-if>
+              <m-if test="c.isBrief"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" d="M2 4Q2 3 3 3H17Q18 3 18 4V14H9L5 18V14H2Z M5 7H15M5 10H11"></path></svg></m-if>
+              <m-if test="c.isKeyboard"><svg viewBox="0 0 32 32"><rect x="1" y="7" width="30" height="19" rx="3" fill="#4d5a63"/><path d="M5 11h4v3H5zM11 11h4v3h-4zM17 11h4v3h-4zM23 11h4v3h-4zM5 16h4v3H5zM11 16h4v3h-4zM17 16h4v3h-4zM23 16h4v3h-4zM9 21h14v2H9z" fill="#fcfcfc"/></svg></m-if>
+            </span>
+            <span class="category-label">{{c.label}}<m-if test="c.isBeta"> <span class="beta">Beta</span></m-if></span>
+          </button>
+        </li>
+      </m-for>
+    </ul>
+  </nav>
+  <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
+    <header class="pane-head"><h2 class="pane-title">{{settingsTab.current.label}}<m-if test="settingsTab.current.isBeta"> <span class="beta">Beta</span></m-if></h2></header>
+    <p class="pane-help">{{settingsTab.current.help}}</p>
+    <m-settings class="settings-slot"></m-settings>
+  </section>
+</main>

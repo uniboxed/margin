@@ -3,14 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeDir, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { scaled } from '../support/wait.ts';
+import { bezierOf, switchEasing, themedEasing } from '../../extension/shared/space-swipe.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 declare const spaceAnswers: { resolve: (value?: unknown) => void, reject: (error: Error) => void }[];
 const script = harnessScript();
-const themes = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
+const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 
 for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   for (const [id, dir] of themesInScope(themes)) {
@@ -23,8 +24,8 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await page.route('**/*', (route) => route.abort());
         await page.setContent('<!doctype html><html><body></body></html>');
         await page.addScriptTag({ content: script });
-        // (The switch itself, drawn at once: with motion allowed, Arcadia slides a clicked space in first, as Arc's does,
-        // and lands through this same switch: tests/theme/arcadia.test.ts.)
+        // (The switch itself, drawn at once: with motion allowed, Arcadia slides a clicked space in first, and lands
+        // through this same switch: tests/theme/arcadia.test.ts.)
         await page.emulateMedia({ reducedMotion: 'reduce' });
         assert.equal((await page.evaluate(([pkg, name]) => T.loadBuiltin(pkg, name), [themeForPage(dir), id] as const)).ok, true);
         await page.evaluate(() => T.mountRuntime({ staysOnScreen: true, replies: { setSpace: {} } }));
@@ -92,4 +93,31 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       } finally { await browser.close(); }
     });
   }
+
+  test(`a click's switch between two spaces of one theme: Arcadia at once, from rest where a theme asks for it: ${engineName}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [id, how] of [['arcadia', (_: number) => switchEasing()], ['liquid-glass', themedEasing]] as const) {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        await page.route('**/*', (route) => route.abort());
+        await page.setContent('<!doctype html><html><body></body></html>');
+        await page.addScriptTag({ content: script });
+        assert.equal((await page.evaluate(([pkg, name]) => T.loadBuiltin(pkg, name), [themeForPage(themeDir(id)), id] as const)).ok, true);
+        const settle = await page.evaluate(async () => {
+          T.mountRuntime({ staysOnScreen: true, replies: { setSpace: {} } });
+          T.rtSpaceFronts();
+          T.rtDispatch('space.switch', 'work');
+          const el = __rt.runtime.view.marked('m-swipe', 'spaces')[0] as HTMLElement;
+          const sliding = () => el.classList.contains('m-settling'), atOnce = sliding(), beside = !!__rt.target.querySelector('.m-swipe-ghost');
+          for (const from = performance.now(); !sliding() && performance.now() - from < 2000;) await new Promise(requestAnimationFrame);
+          return { atOnce, beside, timing: el.style.getPropertyValue('--m-swipe-settle'), width: Math.abs(parseFloat(el.style.getPropertyValue('--m-swipe-offset'))) };
+        });
+        // (Arcadia's at once; from rest, once the space that comes in is painted beside this one.)
+        assert.deepEqual([settle.atOnce, settle.beside], [id === 'arcadia', true], id);
+        const { duration, points } = how(settle.width);
+        assert.equal(settle.timing, `${duration}ms ${bezierOf(points)}`, id);
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  });
 }

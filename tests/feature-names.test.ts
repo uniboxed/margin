@@ -1,9 +1,8 @@
-// Margin's own names for the features Arc has too (decided 2026-11-21: never Arc's names in the product). What a person
-// or a theme author sees says "Quick Tab" (Arc's Little Arc), "preview" (the card a link opens in: Arc's Peek) and
-// "Link Rules" (Arc's Air Traffic Control), and never "Arc" as a product's name (Arcadia, the built-in theme, keeps its
-// own). Code comments may name Arc; "peek" stays the sidebar's hover reveal (the `m-peek` attribute,
+// Margin's own names for its features (decided 2026-11-21). What a person or a theme author sees says "Quick Tab",
+// "preview" (the card a link opens in) and "Link Rules", never the names they had first. "peek" stays the sidebar's
+// hover reveal (the `m-peek` attribute,
 // `window.sidebar === 'peek'`). Internal names that are stored or go over the wire keep their first names
-// (DECISIONS.md "Margin's own names for Arc's features").
+// (DECISIONS.md "Margin's own names for three features").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -14,14 +13,16 @@ import { settingsFields, APP_SHORTCUT_FIELDS, SHORTCUT_FIELDS, SHORTCUT_HELP } f
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
+import { BLANK, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const rel = (p: string) => relative(ROOT, p).split('\\').join('/');
 
-// Arc's names as a person would read them: Arc itself (a word of its own, so "Arcadia" and "arc" the shape pass),
-// Little Arc, Air Traffic (Control), and Peek with a capital (the card; the sidebar's reveal is never "Peek" in words).
-const ARC_NAMES = /\bArc\b|\bArc[’']s\b|Little Arc|Air Traffic|\bPeek\b|Auto-Peek/;
-const found = (text: string) => ARC_NAMES.exec(text)?.[0] ?? null;
+// The first names as a person would read them: Air Traffic, and Peek with a capital (the card; the sidebar's reveal is
+// never "Peek" in words).
+const OLD_NAMES = /Air Traffic|\bPeek\b|Auto-Peek/;
+const found = (text: string) => OLD_NAMES.exec(text)?.[0] ?? null;
 
 function files(dir: string, ext: RegExp, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -63,7 +64,7 @@ function strings(src: string, swift = false): string[] {
   return out;
 }
 
-test('feature names: no string in the extension, Margin\'s UI or Margin.app names Arc or its features', () => {
+test('feature names: no string in the extension, Margin\'s UI or Margin.app has a feature\'s first name', () => {
   const sources = [
     ...files(join(ROOT, 'extension'), /\.ts$/),
     ...files(join(ROOT, 'app/shared'), /\.ts$/),
@@ -81,17 +82,17 @@ test('feature names: no string in the extension, Margin\'s UI or Margin.app name
   assert.ok(strings(readFileSync(join(ROOT, 'app/shared/ui/settings-form.ts'), 'utf8')).includes('Link Rules'));
   assert.ok(strings(readFileSync(join(ROOT, 'app/shared/core/src/session/card.rs'), 'utf8'), true).some((s) => s.startsWith('Quick Tab open')));
   assert.ok(strings(readFileSync(join(ROOT, 'app/platforms/macos/shell/MarginWindowController.swift'), 'utf8'), true).length > 50);
-  assert.ok(found('Arc’s look') && found('Little Arc') && found('Open in Peek') && !found('Arcadia') && !found('the sidebar peeks'), 'what counts as Arc\'s names');
+  assert.ok(found('Air Traffic Control') && found('Open in Peek') && !found('the sidebar peeks'), 'what counts as a first name');
   assert.deepEqual(bad, []);
 });
 
 test('feature names: the built-in themes\' templates, styles and descriptions use Margin\'s names (the sidebar\'s m-peek reveal aside)', () => {
   const themes = join(ROOT, 'app/shared/ui/themes');
   const ids = readdirSync(themes).filter((d) => statSync(join(themes, d)).isDirectory());
-  assert.deepEqual(ids.sort(), ['arcadia', 'liquid-glass', 'material', 'neubrutalism', 'pixel']);
-  for (const id of ids) {
-    const html = readFileSync(join(themes, id, 'theme.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
-    const css = readFileSync(join(themes, id, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual(ids.sort(), [...PACKAGE_THEMES, ...BLANK, 'looks'].sort(), 'a folder each, the blank one made themes are drawn on, and what the looks on Arcadia\'s window share');
+  for (const id of [...PACKAGE_THEMES, ...BLANK]) {
+    const html = builtinThemeHtml(id).replace(/<!--[\s\S]*?-->/g, '');
+    const css = builtinThemeSource(id).replace(/\/\*[\s\S]*?\*\//g, '');
     const json = readFileSync(join(themes, id, 'theme.json'), 'utf8');
     assert.equal(found(html), null, `${id}: theme.html`);
     assert.equal(found(css), null, `${id}: theme.css`);
@@ -123,7 +124,7 @@ test('feature names: what Settings, a tab\'s menu and the preview card show, dra
   words.push(...Object.values(APP_SHORTCUT_FIELDS), ...Object.values(SHORTCUT_FIELDS), SHORTCUT_HELP);
   assert.deepEqual(words.filter(found), []);
   assert.ok(words.includes('Link Rules'), 'the rules\' group');
-  assert.ok(words.includes('Open external links from Pinned tabs and Favorites in a preview'));
+  assert.ok(words.includes('Preview links from pinned tabs and favorites'));
   assert.ok(words.includes('Open a Quick Tab'));
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 9 } });
   const menu = menuItems({ kind: 'tab', id: 9 }, { state: s, space: vm.space }).map((i) => i.label).filter(Boolean) as string[];

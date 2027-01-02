@@ -1,0 +1,34 @@
+/* The site's panel: a popup of the sliders in the address: four buttons, the extensions, each setting in two lines, HTTPS at its foot. */
+@layer margin-site-panel {
+  :host { width: min(316px, 100vw - 12px); padding: 6px; border: 0; border-radius: 5px; background: var(--pop); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%), var(--shine); font: 13px/18px var(--k-font); }
+  .ui-heading { display: flex; align-items: center; gap: 7px; flex: none; margin: 0; padding: 8px 6px 6px; color: var(--k-muted); font-size: 13px; font-weight: 700; line-height: 18px; opacity: 1; }
+  .ui-heading::after { content: ""; flex: 1; height: 1px; background: var(--k-line); }
+  section { display: grid; flex: none; gap: 6px; }
+  .site-actions { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px 4px 0; }
+  .site-actions + .site-actions { margin-top: 6px; padding-top: 0; }
+  small { color: var(--k-muted); opacity: 1; }
+  .site-tiles { grid-template-columns: repeat(auto-fill, 34px); gap: 8px; padding: 0 4px 4px; }
+  .site-tiles > div { position: relative; }
+  .site-tiles .ui-button { width: 34px; }
+  .site-tiles .site-manage { grid-column: 1 / -1; width: 100%; }
+  .ui-button { height: 32px; padding: 0; justify-content: center; }
+  .ui-button svg { width: 22px; height: 22px; }
+  .site-tiles button[data-tool="pin"] { position: absolute; right: -6px; bottom: -6px; width: 20px; min-width: 0; height: 20px; min-height: 0; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-blue); box-shadow: 0 0 0 1px var(--pop); }
+  .site-tiles button[data-tool="pin"]:enabled:hover { box-shadow: 0 0 0 1px var(--pop), 0 0 0 2.5px var(--accent); }
+  .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
+  .site-tiles m-ext-icon { width: 18px; height: 18px; }
+  .ui-row { height: 32px; padding: 0 8px; justify-content: flex-start; gap: 10px; font-weight: 400; }
+  .site-setting { height: 44px; padding: 0 8px; border-radius: 5px; line-height: 17px; }
+  .ui-row svg { box-sizing: border-box; width: 22px; height: 22px; padding: 0; border-radius: 0; background: none; color: inherit; }
+  .ui-row small { padding: 0; color: var(--k-muted); font-size: 11px; line-height: 14px; opacity: 1; }
+  /* (On: a check at its end. Blue is never the words'.) */
+  button[aria-pressed="true"]:not([data-tool="pin"]), .ui-row[aria-pressed="true"] small { color: inherit; }
+  [data-tool="extensions"]::after { content: ""; flex: none; width: 6px; height: 6px; margin-left: auto; border: solid currentColor; border-width: 1.1px 1.1px 0 0; transform: rotate(45deg); }
+  .ui-foot { display: flex; align-items: center; justify-content: space-between; height: 46px; margin: 6px -6px -6px; padding: 0 8px 0 12px; border-top: 1px solid var(--head-line); background: var(--pop-head); font-size: 13px; font-weight: 400; }
+  .ui-foot svg { flex: none; width: 18px; height: 18px; }
+  .site-host { display: flex; align-items: center; gap: 8px; }
+  .site-host svg { position: static; translate: none; margin: 0; }
+  .ui-foot button { width: 32px; height: 32px; }
+  /* The extensions' list: the blue edge is a pinned one's; the others get a plain one under the pointer, still there as it's pressed. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=false]:enabled:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-fg) 28%, transparent); }
+}

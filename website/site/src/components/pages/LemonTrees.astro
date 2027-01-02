@@ -1,0 +1,20 @@
+---
+
+const care = ['Full sun, no wind.', 'Water when the top inch is dry.', 'Bring them in before the frost.'];
+// x, y, turn, size
+const leaves = [[250, 74, -152, 1], [318, 54, -28, .92], [404, 74, -140, .96], [470, 62, -34, 1.05], [560, 98, -128, .9], [612, 104, -30, .84], [196, 112, 158, .9], [360, 78, 62, .84], [520, 88, 40, .9]];
+const lemons = [[286, 176, 96, 1.06], [448, 196, 82, 1.16], [596, 200, 98, .94]];
+---
+<div class="note soup"><article><h3>Lemon trees</h3>{care.map(c => <p>{c}</p>)}<p><a class="link" href="https://winter.example/">How to keep one alive all winter</a></p></article>
+  <svg viewBox="0 -36 760 326" aria-hidden="true">
+    <defs>
+      <path id="lemon-leaf" d="M0 0C14-30 52-44 104-20C88 22 36 32 0 0z"/>
+      <path id="lemon-rib" d="M4 0C34-10 66-14 96-18M30-8L44-24M52-13L68-27M36-9L56 9M60-14L78-2"/>
+      <path id="lemon-fruit" d="M-66 0C-60-6-56-14-50-22C-36-42-14-48 6-46C30-44 46-30 54-14C58-8 66-7 70 0C66 7 58 8 54 14C46 30 30 44 6 46C-14 48-36 42-50 22C-56 14-60 6-66 0z"/>
+      <path id="lemon-shade" d="M-50 22C-36 42-14 48 6 46C30 44 46 30 54 14C58 8 66 7 70 0C64-1 58 0 52 5C38 22 18 30-6 30C-24 30-40 26-50 22z"/>
+    </defs>
+    <g fill="none" stroke="#7a5a3a" stroke-linecap="round"><path d="M790 40C700 100 640 108 560 98S420 52 330 58S200 100 168 124" stroke-width="11"/><path d="M296 62C300 84 294 98 290 112M452 70C462 96 456 110 454 120M590 100C600 116 596 128 598 138" stroke-width="6"/></g>
+    {leaves.map(([x, y, a, k], i) => <g transform={`translate(${x} ${y}) rotate(${a}) scale(${k})`}><use href="#lemon-leaf" fill={i % 3 === 1 ? '#5fa35a' : '#3f8a4c'} /><use href="#lemon-rib" fill="none" stroke="#e9f6d8" stroke-opacity=".45" stroke-width="2.2" stroke-linecap="round" /></g>)}
+    {lemons.map(([x, y, a, k]) => <g transform={`translate(${x} ${y}) rotate(${a}) scale(${k})`}><use href="#lemon-fruit" fill="#ffd23f" /><use href="#lemon-shade" fill="#f0b31f" transform="scale(1 -1)" /><path d="M-30-24C-20-34-6-37 8-36" transform="scale(1 -1)" fill="none" stroke="#fff3b8" stroke-width="6" stroke-linecap="round" /></g>)}
+  </svg>
+</div>

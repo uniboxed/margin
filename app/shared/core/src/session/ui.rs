@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use super::unicode::{COMPOSED_EXTEND, GRAPHEME_EXTEND, contains_characters, has};
 use super::{Core, suggest, swift_int};
 use crate::json::{self, Object};
+use crate::library::{actions::undo, changes};
 
 /// Safari's default engine, Google's.
 pub const GOOGLE: &str = "https://www.google.com/search?client=safari&rls=en&q=%s&ie=UTF-8&oe=UTF-8";
@@ -70,8 +71,7 @@ fn fetch_json(f: &suggest::Fetch) -> Value {
 }
 
 /// The requests the UI makes that need nothing here (its scroll, the copy's own waking).
-pub const QUIET: &[&str] =
-    &["sidebarScroll", "setSidebarScroll", "wakeSleeping", "windowState", "cancelNewTab", "noticeAction"];
+pub const QUIET: &[&str] = &["sidebarScroll", "setSidebarScroll", "wakeSleeping", "windowState", "cancelNewTab"];
 
 /// The first `n` characters of a text as Swift's `prefix(_:)` counts them (whole characters: a scalar that extends the
 /// one before it stays with it).
@@ -123,7 +123,7 @@ pub fn trimmed(q: &str) -> &str {
 
 /// One open item as the UI draws it (`live`'s tab): its item, the UI's number, its place among them, whether it's
 /// the one in front, visible beside it (a split's pane, the card), playing, muted.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LiveRow {
     pub item: String,
     pub number: i64,
@@ -144,6 +144,10 @@ impl Core {
     pub(crate) fn ui_request(&self, kind: &str, mut payload: Object) -> Value {
         payload.remove("hint");
         let window = swift_int(payload.get("windowId"));
+        // (A private Margin window's page: its own list, answered whole there: private_window.rs.)
+        if let Some(w) = window.filter(|w| self.is_private_window(*w)) {
+            return self.private_ui(w, kind, &payload);
+        }
         // (An open item's row: the UI's number for it, the item's id here.)
         for key in ["tabId", "nextTo"] {
             if let Some(item) = swift_int(payload.get(key)).and_then(|n| self.item_of_tab(n)) {
@@ -152,18 +156,82 @@ impl Core {
         }
         let ok = || json!({ "route": "answer", "value": { "ok": true, "result": true } });
         let none = || json!({ "route": "none" });
-        let perform = |action: &str, p: Object| json!({ "route": "perform", "action": action, "payload": p });
+        // (An edit the person asked for, marked as theirs with its window: it can be undone, library/actions/undo.rs. What
+        // the session does by itself never is. `words`, `group`: the page's own, for one of its own that spans requests.)
+        let said = payload.remove("undo");
+        let mark = |action: &str| -> Option<Value> {
+            let word = |k: &str| said.as_ref().and_then(|u| json::string(u.get(k))).filter(|w| !w.is_empty());
+            let words = word("words");
+            if words.is_none() && !undo::TAKEN.contains(&action) {
+                return None;
+            }
+            let mut out = json!({ "window": window });
+            for (key, value) in [("words", words), ("group", word("group"))] {
+                if let Some(value) = value {
+                    out[key] = value.into();
+                }
+            }
+            if said.as_ref().is_some_and(|u| u["quiet"] == true) {
+                out["words"] = "".into();
+            }
+            Some(out)
+        };
+        let perform = |action: &str, mut p: Object| {
+            if let Some(mark) = mark(action) {
+                p.insert("undo".into(), mark);
+            }
+            json!({ "route": "perform", "action": action, "payload": p })
+        };
+        // The host, never a saved step, identifies what is in front. Private rows live outside the library.
+        if matches!(kind, "addOn.run" | "addOn.next" | "ask.send")
+            && let Some(w) = window
+        {
+            if self.private_front(w).is_some() {
+                payload.insert("private".into(), true.into());
+            }
+            if kind != "ask.send" {
+                let live = self.live_plan(window, &mut |_| true).map(|(_, rows)| rows).unwrap_or_default();
+                payload.insert("live".into(), json!(live));
+            }
+        }
         match kind {
+            "where.opens" => {
+                let result = payload
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .and_then(|url| self.where_opens(url, window, payload.get("space").and_then(Value::as_str)));
+                return json!({ "route": "answer", "value": { "ok": true, "result": result } });
+            }
             "updateSettings" | "updateThemeSettings" => {
                 return json!({ "route": "settings", "kind": kind, "payload": payload });
             }
+            name if super::bring::NAMES.contains(&name) => {
+                return json!({ "route": "bring", "name": name, "payload": payload, "window": window });
+            }
             // The themes a person imports or links (docs/THEME-STORE.md §1; the shell's ShellThemes.swift: its pickers,
-            // a linked folder followed) and the theme store's (§3, §4: its list, a theme tried, reported or shared): the
-            // shell's, for the window that asked. Never the library's.
+            // a linked folder followed) and the theme store's (§3, §4: its list, a theme tried, reported or shared; one saved
+            // as a file): the shell's, for the window that asked. Never the library's.
             "theme.import" | "theme.link" | "theme.save" | "theme.remove" | "theme.unlink" | "theme.store.open"
-            | "theme.store.try" | "theme.store.report" | "theme.share" => {
+            | "theme.store.try" | "theme.store.report" | "theme.share" | "theme.export" => {
                 return json!({ "route": "theme", "name": kind, "payload": payload, "window": window });
             }
+            // Settings › Brief (docs/BRIEF.md §5): the Brief's AI chosen, a model, port or key asked for in the app's own
+            // prompt (a key never comes from a page), one removed, a tier tested: the shell's, for the window that asked.
+            "brief.activity" | "brief.page" | "brief.open" | "brief.morning" | "brief.calendar" | "brief.digest"
+            | "brief.source" | "brief.preview" | "brief.ai.open" | "brief.ai.set" | "brief.ai.ask"
+            | "brief.ai.forget" | "brief.ai.test" => {
+                return json!({ "route": "brief", "name": kind, "payload": payload, "window": window });
+            }
+            // Ask and the AIs (chat/mod.rs), and a theme's list of changes (library/changes.rs): their own modules say
+            // where each goes, on every OS the same.
+            name if crate::chat::NAMES.contains(&name) => {
+                // A private window's loader and card count too, even before its browser opens.
+                if window.is_some_and(|w| self.private_front(w).is_some()) {
+                    return json!({ "route": "answer", "value": { "ok": false, "code": "refused", "error": "Ask isn’t available in a private window." } });
+                }
+                return crate::chat::asked(name, &payload, window);
+            }
+            name if changes::NAMES.contains(&name) => return changes::asked(name, &payload, window),
             "copyUrl" => {
                 let mut out = ok();
                 if let Some(url) = json::string(payload.get("url")).filter(|u| !u.is_empty()) {
@@ -186,7 +254,7 @@ impl Core {
                 }
                 let url = self.search_address(&query);
                 let mut p = json!({ "windowId": window, "url": url, "title": query });
-                // (The command bar's ⌘⏎ and ⌥⏎, Arc's: the search behind, or in a split: the library's `newTab`.)
+                // (The command bar's ⌘⏎ and ⌥⏎: the search behind, or in a split: the library's `newTab`.)
                 for flag in ["background", "split"] {
                     if json::flag(payload.get(flag)) == Some(true) {
                         p[flag] = true.into();
@@ -194,12 +262,22 @@ impl Core {
                 }
                 return perform("newTab", p.as_object().cloned().unwrap_or_default());
             }
+            // (The page's address edited, ⌘L: to an address, or a search's, in the page's own tab.)
+            "navigateTab" => {
+                let query = payload.remove("query");
+                let query = trimmed(json::string(query.as_ref()).unwrap_or(""));
+                if !query.is_empty() {
+                    payload.insert("url".into(), self.search_address(query).into());
+                    payload.insert("title".into(), query.into());
+                }
+            }
             // What's typed in the palette (each change): the engine's suggestions for it (suggest.rs), known at once
             // in the answer, else asked of the engine by the shell (`fetch`) and pushed to the page when it answers.
             "search.suggest" => {
                 let typed = json::string(payload.get("query")).unwrap_or("");
                 let on = self.ports.settings().get("searchSuggestions").and_then(Value::as_bool) != Some(false);
                 let Some(window) = window else { return none() };
+                self.engine_in_use();
                 let ask = self.suggest.borrow_mut().ask(window, typed, on);
                 let mut result = json!({ "engine": self.engine_json(), "on": on });
                 // Independent of history and online suggestions. Only the local
@@ -228,6 +306,8 @@ impl Core {
             // A row picked in the command bar, and Settings' "Clear what the command bar learned": the library
             // object's (library/learned.rs, beside its files, never in its set), through the edits' path.
             "palettePicked" | "paletteForget" => {}
+            // The person's last change undone (library/actions/undo.rs): the library object's too.
+            "undo" => {}
             // Margin's history (library/history.rs): the command bar's search of it, a row's ✕, Settings' Clear
             // History…: the library object's, through the edits' path. A visit is the session's only (visits.rs,
             // from a copy's push under its rules): never a page's.
@@ -241,10 +321,10 @@ impl Core {
             }
             "history.search" | "history.activity" | "historyDelete" | "historyClear" => {}
             // (A site icon, as a visit, is the session's only: from a copy's push, route.rs `site_icon`.)
-            "historyVisit" | "siteIconSeen" | "copySetImport" => {
+            "historyVisit" | "siteIconSeen" | "copySetImport" | "copyBrowserIs" => {
                 return json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } });
             }
-            "goBack" | "goForward" | "reload" => {
+            "goBack" | "goForward" | "reload" | "stop" => {
                 self.navigate(kind, window);
                 return none();
             }
@@ -266,14 +346,38 @@ impl Core {
                 }
                 return none();
             }
+            // (A browser of the person's asked to quit as they chose, and gone, said by the platform: outside.rs.)
+            "outside.quitting" => {
+                self.outside_stage(
+                    json::string(payload.get("browser")).unwrap_or(""),
+                    json::string(payload.get("why")),
+                );
+                return none();
+            }
+            "outside.gone" => {
+                self.outside_gone(json::string(payload.get("browser")).unwrap_or(""));
+                return none();
+            }
+            // (The card of an item that couldn't be shown: asked for again by its button, or by the platform once what was
+            // in the way, `why`, is put right: failed.rs.)
+            "failed.retry" => {
+                if let Some(w) = self.ports.window(window) {
+                    self.retry_failed(w);
+                }
+                return none();
+            }
+            "failed.over" => {
+                self.failed_over(json::string(payload.get("why")).unwrap_or(""), json::string(payload.get("browser")));
+                return none();
+            }
+            // (A button of a notice a copy said about a page: route.rs `copy_notice`.)
+            "noticeAction" => {
+                self.notice_action(&payload);
+                return none();
+            }
             // (The link-routed notice's Open Here Instead: links.rs.)
             "linkHere" => {
                 self.link_here();
-                return ok();
-            }
-            // (The safari-restart notice's answer, its button's or its going unanswered: restart.rs.)
-            "safariRestart" => {
-                self.safari_restart_answer(json::string(payload.get("action")).unwrap_or(""));
                 return ok();
             }
             "startup.skip" => {
@@ -286,9 +390,10 @@ impl Core {
                 self.call_flow(None, "openLauncher", args);
                 return none();
             }
-            "addFavorite" => {
+            "addFavorite" | "clearToday" => {
                 // (Which favorites it joins: the person's setting, whatever the page sent; the library takes the
-                // scope from it and the window's space (library.ts addFavorite), never a scope a page names.)
+                // scope from it and the window's space (library.ts addFavorite), never a scope a page names. Clear: the
+                // ones the sidebar shows, whose pages it leaves.)
                 let settings = self.ports.settings();
                 let scope = if settings.get("favoritesScope").and_then(Value::as_str) == Some("profile") {
                     "profile"
@@ -315,8 +420,8 @@ impl Core {
                 self.card_grown(window);
                 return ok();
             }
-            "peek.back" | "peek.forward" => {
-                self.card_history(window, kind == "peek.back");
+            "peek.back" | "peek.forward" | "peek.reload" => {
+                self.card_navigate(window, &kind["peek.".len()..]);
                 return ok();
             }
             "peek.littleArc" => {
@@ -330,6 +435,7 @@ impl Core {
                 let url = typed
                     .or_else(|| (!query.is_empty()).then(|| self.search_address(&prefix_characters(&query, 1000))));
                 let Some(url) = url else {
+                    self.little_arc_refused(window);
                     return json!({ "route": "answer", "value": { "ok": false, "error": "no address" } });
                 };
                 self.little_arc_go(window, &url, json::string(payload.get("spaceId")));
@@ -340,20 +446,38 @@ impl Core {
                 let ok = self.pip_press(window, k, &payload);
                 return json!({ "route": "answer", "value": { "ok": ok, "result": ok } });
             }
+            // (A browser's private window, an item of Margin's in memory only: private.rs.)
+            k if k.starts_with("private.") => {
+                return self.private_press(window, k, &payload).unwrap_or_else(
+                    || json!({ "route": "answer", "value": { "ok": false, "error": "no private window" } }),
+                );
+            }
             // (A quick window's bar, Margin's own over its Safari window: quick.rs `quick_press`; one that's gone: nothing.)
             k if k.starts_with("quick.") => {
                 return self.quick_press(k, &payload).unwrap_or_else(
                     || json!({ "route": "answer", "value": { "ok": false, "error": "no such quick window" } }),
                 );
             }
-            "closeTab" if !payload.contains_key("tabId") => {
+            "closeTab" if !payload.contains_key("tabId") && !payload.contains_key("selection") => {
                 // (⌘W: the card in that window (or Quick Tab's field), never the item under it; else the item shown.)
                 if self.close_card_for_key(window) {
                     return ok();
                 }
-                let Some(item) = window.and_then(|w| self.shown_in(w)) else { return none() };
-                // (A split shown is one row of the tab list: ⌘W closes the whole of it, Tirth 2026-12-06.)
-                if window.and_then(|w| self.layout_of(w)).is_some_and(|l| l.split.is_some()) {
+                // (One on its way, or whose card the window draws, already has the highlighted row: never the page before it,
+                // out of sight behind it. With nothing shown yet ⌘W did nothing while a first page loaded, 2026-12-29.)
+                let Some(w) = window else { return none() };
+                let Some(item) = self.front_in(w) else { return none() };
+                if self.private(&item).is_some() {
+                    self.close_private(&item);
+                    return ok();
+                }
+                // (A split shown is one row of the tab list: ⌘W closes the whole of it, 2026-12-06.)
+                let split = if self.shown_in(w).as_ref() == Some(&item) {
+                    self.layout_of(w).is_some_and(|l| l.split.is_some())
+                } else {
+                    self.split_of_item(&item).is_some()
+                };
+                if split {
                     payload.insert("split".into(), true.into());
                 }
                 payload.insert("tabId".into(), item.into());
@@ -366,15 +490,23 @@ impl Core {
         perform(kind, payload)
     }
 
-    /// A search's address: the engine macOS's record names (suggest.rs), else Google's, as Safari's default
-    /// (`search_url`). Never guessed.
+    /// The engine searches go to: the one Settings names (`searchWith`), else the one macOS's record does (suggest.rs).
+    fn engine_in_use(&self) -> Option<&'static suggest::Engine> {
+        let settings = self.ports.settings();
+        let chosen = settings.get("searchWith").and_then(Value::as_str).and_then(suggest::engine_named);
+        let mut suggest = self.suggest.borrow_mut();
+        suggest.choose(chosen);
+        suggest.engine()
+    }
+
+    /// A search's address: that engine's, else Google's, as Safari's default (`search_url`). Never guessed.
     pub(crate) fn search_address(&self, query: &str) -> String {
-        search_url(query, self.suggest.borrow().engine().map(|e| e.search))
+        search_url(query, self.engine_in_use().map(|e| e.search))
     }
 
     /// The palette's engine as the page takes it (`{ id, name }`; null: none known).
-    fn engine_json(&self) -> Value {
-        self.suggest.borrow().engine().map_or(Value::Null, |e| json!({ "id": e.id, "name": e.name }))
+    pub(super) fn engine_json(&self) -> Value {
+        self.engine_in_use().map_or(Value::Null, |e| json!({ "id": e.id, "name": e.name }))
     }
 
     /// macOS's web search record read (`Input::SearchEngine`): the engine it names, logged when it changes.
@@ -407,23 +539,30 @@ impl Core {
     /// Margin's own pages shown, and the one in front (asked for and not shown yet, else the one whose card the window
     /// draws: outside.rs `card_item`, else the one shown), by their ids;
     /// of them each the library keeps as a tab in a space (`kept`, the Mac's snapshot's), numbered then. The window
-    /// they're drawn in, and its rows; None: none listed (the snapshot drawn as it is).
-    pub(crate) fn live_plan(&self, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
-        let carded: Option<i64> = self.outside.borrow().keys().chain(self.minimized.borrow().keys()).min().copied();
-        let (window, front, mut listed) = self.read(|s| {
-            let window = s
-                .hosting_window
-                .or_else(|| s.shown.keys().next().copied())
-                .or_else(|| s.requested.keys().next().copied())
+    /// they're drawn in, and its rows; None: none listed (the snapshot drawn as it is). Each Margin window draws the one
+    /// list as its own (`of`: that window, its own item in front, kept on its card while another hosts too: so its row stays
+    /// highlighted, its split laid out, ready for when it's in front again); without one, the window hosting.
+    pub(crate) fn live_plan(&self, of: Option<i64>, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
+        let carded: Option<i64> = {
+            let (outside, minimized, failed) = (self.outside.borrow(), self.minimized.borrow(), self.failed.borrow());
+            let all = outside.keys().chain(minimized.keys()).chain(failed.keys());
+            all.filter(|w| !self.is_private_window(**w)).min().copied()
+        };
+        // (Never a private one's: its pages are no rows of the library's.)
+        let normal = |w: &i64| !self.is_private_window(*w);
+        let (window, mut listed) = self.read(|s| {
+            let window = of
+                .or(s.hosting_window.filter(normal))
+                .or_else(|| s.shown.keys().copied().find(normal))
+                .or_else(|| s.requested.keys().copied().find(normal))
                 .or(carded)
                 .unwrap_or(1);
             let mut listed: BTreeSet<String> = s.open.keys().cloned().collect();
             listed.extend(s.margin_open.iter().cloned());
-            (window, s.requested.get(&window).cloned(), listed)
+            (window, listed)
         });
-        // (A card is what its window draws: anything shown since takes it off, host.rs `host` and requests.rs `show_in`;
-        // what's shown there before it stays parked under it.)
-        let front = front.or_else(|| self.card_item(window)).or_else(|| self.shown_in(window));
+        // (A card is what its window draws: anything shown since takes it off, host.rs `host` and requests.rs `show_in`.)
+        let front = self.front_in(window);
         listed.extend(front.iter().cloned());
         if listed.is_empty() {
             return None;
@@ -432,7 +571,7 @@ impl Core {
             self.layout_of(window).map(|l| l.items().map(str::to_string).collect()).unwrap_or_default();
         let mut rows = Vec::new();
         for item in listed {
-            if !kept(&item) {
+            if super::private::is_private(&item) || !kept(&item) {
                 continue;
             }
             let number = self.number(&item);

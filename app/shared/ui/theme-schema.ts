@@ -90,6 +90,8 @@ export const THEME_SCHEMA = Object.freeze({
     name: { type: 'string', pattern: text(1, 60) },
     version: { type: 'string', pattern: '^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$' },
     author: { type: 'string', pattern: text(1, 80) },
+    // One short line under its name in the theme store; the description is the rest.
+    tagline: { type: 'string', pattern: text(1, 60) },
     description: { type: 'string', pattern: text(0, 280) },
     licence: { type: 'string', pattern: text(1, 200) },
     // The modes it styles; one it leaves out gets the runtime's defaults.
@@ -159,7 +161,7 @@ const typeOk = (want: string | readonly string[], v: unknown) => ([] as string[]
  * both go through this.
  * */
 /**
- * Margin's one sidebar width (Tirth, 2026-12-09: a space with another theme keeps the sidebar as wide as the space
+ * Margin's one sidebar width (2026-12-09: a space with another theme keeps the sidebar as wide as the space
  * before it): `settings.sharedSidebarWidth`, in px (not `settings.sidebarWidth`: that's the key from before themes,
  * taken into Arcadia's own and dropped by extension/shared/model.ts normalizeState), the width a sidebar was last dragged to (ui/behaviors/resize.ts), in any
  * theme (Settings has no field for it). Laid over a theme's own saved settings (`settings.themes[id]`) for a theme whose
@@ -182,6 +184,28 @@ export function themeOwnSettings(settings: any, manifest: any, id: string): Reco
   if (!Number.isFinite(w)) return saved;
   const value = spec.type === 'length' ? `${w}px` : w;
   return settingValueOk(spec, value) ? { ...(saved ?? {}), [SIDEBAR_WIDTH]: value } : saved;
+}
+
+/** The most of the window a docked sidebar takes. */
+export const SIDEBAR_MOST = 0.45;
+/**
+ * A theme's own settings (`themeOwnSettings`) as they're drawn in a window `room` px wide: a sidebar dragged wide in a
+ * large window takes no more than SIDEBAR_MOST of a small one (never under the theme's least), and is as wide as saved
+ * again in a larger one. The same settings where it fits.
+ */
+export function sidebarWithin(own: Record<string, any> | null, manifest: any, room: number): Record<string, any> | null {
+  const spec = manifest?.settings?.[SIDEBAR_WIDTH];
+  const most = sidebarMost(manifest, room);
+  const wide = parseFloat(String(own?.[SIDEBAR_WIDTH] ?? spec?.default));
+  if (!spec || (spec.type !== 'number' && spec.type !== 'length') || !(wide > most)) return own;
+  return { ...(own ?? {}), [SIDEBAR_WIDTH]: spec.type === 'length' ? `${most}px` : most };
+}
+/** The widest a theme's sidebar is drawn in a window `room` px wide, on the setting's own steps (DOS: whole columns). */
+export function sidebarMost(manifest: any, room: number): number {
+  if (!(room > 0)) return Infinity;
+  const spec = manifest?.settings?.[SIDEBAR_WIDTH];
+  const step = spec?.step > 0 ? spec.step : 1;
+  return Math.max(manifest?.layout?.sidebarMin ?? 0, spec?.min ?? 0, Math.floor((room * SIDEBAR_MOST) / step) * step);
 }
 
 export function settingValueOk(spec: { type: string, choices?: any[], min?: number, max?: number }, value: any) {

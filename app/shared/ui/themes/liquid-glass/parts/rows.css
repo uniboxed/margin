@@ -1,0 +1,150 @@
+/* The list. It fades as it goes out under the glass at its two ends (a mask on the list's own box, never on the window). */
+.liquid-glass .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.liquid-glass .tabs-section { --edge-in: 3px; --head: var(--under); flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px; padding: calc(var(--head) + 10px) 8px calc(var(--under) + 12px); scroll-padding: calc(var(--under) + 6px) 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent calc(var(--head) + var(--edge-in)), #000 calc(var(--head) + 10px), #000 calc(100% - var(--under) - 10px), transparent calc(100% - var(--under) - var(--edge-in)));
+  mask-image: linear-gradient(transparent calc(var(--head) + var(--edge-in)), #000 calc(var(--head) + 10px), #000 calc(100% - var(--under) - 10px), transparent calc(100% - var(--under) - var(--edge-in))); }
+.liquid-glass .tabs-section::-webkit-scrollbar { display: none; }
+/* (Under the space's open editor there's no glass at its top.) */
+.liquid-glass .space-pane:has(> .editor-slot > .editor) .tabs-section { --head: 0px; }
+/* (Under real glass, which bends what's behind it, the rows go further before they're gone.) */
+@supports (-apple-visual-effect: -apple-system-glass-material) { .liquid-glass .tabs-section { --edge-in: -14px; } }
+.liquid-glass .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: -7px; width: 5px; pointer-events: none; }
+.liquid-glass .tab-scroller::before { content: ""; position: absolute; left: 0; right: 0; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border-radius: 3px; background: var(--k-fg); opacity: 0; }
+.liquid-glass .tab-scroller[m-scrolling]::before { opacity: .3; }
+.liquid-glass .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller::before, .liquid-glass .m-swipe-ghost .tab-scroller { opacity: 0; }
+.liquid-glass .pins-section { flex: none; }
+.liquid-glass :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); color: var(--k-fg); }
+.liquid-glass .tabs { flex: 1 0 auto; }
+.liquid-glass .pins:is(:not(.has), :not(.expanded)) { display: none; }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); outline: 0; background: none; color: inherit; font: var(--k-weight) var(--k-size)/18px var(--k-font); }
+.liquid-glass .margin-sidebar .pins :is(.pin.nested, .folder) { padding-left: calc(var(--k-row-pad) + min(var(--depth, 0) * 18px, 40%)); }
+.liquid-glass .margin-sidebar .tab.child-tab { padding-left: calc(var(--k-row-pad) + min(var(--tab-depth, 1) * 18px, 40%)); }
+.liquid-glass .folder-toggle { flex: 1; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: 100%; }
+.arcadia.liquid-glass .margin-sidebar .folder { font-weight: 550; --k-folder: color-mix(in srgb, var(--space-shown) 58%, var(--k-fg)); }
+/* (The gaps between rows are theirs to press.) */
+.arcadia.liquid-glass:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before, .arcadia.liquid-glass:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after { content: ""; position: absolute; left: 0; right: 0; height: calc(var(--k-gap) / 2); }
+.arcadia.liquid-glass:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before { bottom: 100%; }
+.arcadia.liquid-glass:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after { top: 100%; }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: var(--k-icon); height: var(--k-icon); border-radius: 5px; object-fit: contain; }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: calc(var(--k-icon) * 1.25); height: calc(var(--k-icon) * 1.25); margin: calc(var(--k-icon) * -.125); border-radius: 0; }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 14%), transparent), var(--letter-ground); color: #ffffff; font: 650 10.5px/1 var(--k-font); }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover { background: var(--k-hover); }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):active { background: var(--k-press); }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { background: var(--k-behind); }
+/* In front: a flat tone. Chosen with others: the accent through it. */
+.liquid-glass .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --k-muted: var(--k-active-muted); background: var(--k-active); box-shadow: var(--k-active-shadow); font-weight: var(--k-active-weight); }
+.liquid-glass .margin-sidebar :is(.tab, .pin)[m-selected] { background: color-mix(in srgb, var(--accent) 24%, var(--k-active)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 46%, transparent); }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):focus-visible { box-shadow: inset 0 0 0 2px var(--key-ring); }
+.liquid-glass .margin-sidebar :is(.tab, .pin).away { opacity: .6; }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .5; }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted > .avatar { opacity: .6; }
+.liquid-glass .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: calc(var(--k-icon) - 2px); height: calc(var(--k-icon) - 2px); margin: 1px; background: var(--k-press); box-shadow: inset 0 0 0 1px var(--k-line); color: transparent; }
+.liquid-glass .tabs :is(.new-tab-row, .new-tab-row:hover) .plus { flex: none; display: grid; place-items: center; width: var(--k-icon); height: var(--k-icon); color: color-mix(in srgb, var(--space-shown) 58%, var(--k-fg)); }
+.arcadia.liquid-glass .margin-sidebar .new-tab-row .plus svg.k-i { width: 18px; height: 18px; }
+/* Close, on the row under the pointer. */
+.liquid-glass .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 12px; background: none; color: var(--k-muted); visibility: hidden; outline: 0; }
+.liquid-glass .margin-sidebar .icon:hover { background: var(--k-press); color: var(--k-fg); }
+.liquid-glass .margin-sidebar .icon:active { background: color-mix(in srgb, var(--k-fg) 22%, transparent); }
+.liquid-glass .margin-sidebar .icon:focus-visible { box-shadow: inset 0 0 0 2px var(--key-ring); }
+.arcadia.liquid-glass .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; pointer-events: none; }
+.liquid-glass .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
+.liquid-glass .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.liquid-glass .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
+/* Playing: its speaker at the row's end, before the close. */
+.liquid-glass .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -6px 0 auto; padding: 0; border-radius: 12px; background: none; color: var(--k-muted); outline: 0; }
+.liquid-glass .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .row-sound { margin-right: 0; }
+.liquid-glass .row-sound:not(.muted) .k-off, .liquid-glass .row-sound.muted .k-i:not(.k-off) { display: none; }
+.liquid-glass .margin-sidebar .row-sound:hover { background: var(--k-press); color: var(--k-fg); }
+.liquid-glass .margin-sidebar .row-sound:focus-visible { box-shadow: inset 0 0 0 2px var(--key-ring); }
+.arcadia.liquid-glass .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; pointer-events: none; }
+/* A name typed where it stands: as it was, only its letters marked. */
+.liquid-glass .margin-sidebar .m-renaming[contenteditable] ~ .icon { visibility: hidden; }
+/* Between the kept and today's: a hairline, Clear at its end with the pointer in the sidebar. */
+.liquid-glass .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 26px; margin: 0; padding: 0 10px; }
+.liquid-glass .today-split > .rule { flex: 1; height: 1px; background: var(--k-line); }
+.liquid-glass .margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 3px; height: 22px; margin-right: -8px; padding: 0 9px 0 7px; border-radius: 11px; background: none; color: var(--k-muted); font: 550 12px/16px var(--k-font); outline: 0; }
+.liquid-glass .margin-sidebar:hover .clear, .liquid-glass .margin-sidebar .clear:focus-visible, .liquid-glass.m-dragging .margin-sidebar .clear { display: flex; }
+.liquid-glass .margin-sidebar .clear:hover { background: var(--k-hover); color: var(--k-fg); }
+.liquid-glass .margin-sidebar .clear:active { background: var(--k-press); }
+.liquid-glass .margin-sidebar .clear:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass.m-dragging .margin-sidebar .clear { pointer-events: none; }
+.arcadia.liquid-glass .margin-sidebar .clear svg.k-i { width: 12px; height: 12px; }
+/* A split: its panes on one track, the one in front on its tone. */
+.liquid-glass .margin-sidebar .split-row { gap: 2px; padding: 3px; background: var(--k-behind); box-shadow: inset 0 0 0 .5px var(--k-line); }
+.liquid-glass .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; height: calc(var(--k-row) - 6px); padding: 0 7px; border-radius: max(0px, var(--k-r) - 3px); outline: 0; background: none; color: inherit; font-size: 12px; container-type: inline-size; }
+.liquid-glass .margin-sidebar .split-pane-btn:hover { background: var(--k-hover); }
+.liquid-glass .margin-sidebar .split-pane-btn:active { background: var(--k-press); }
+.liquid-glass .margin-sidebar .split-row.active .split-pane-btn.active { background: var(--k-active); box-shadow: var(--k-active-shadow); font-weight: var(--k-active-weight); }
+.liquid-glass .margin-sidebar .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .margin-sidebar .split-pane-btn > .avatar:not(.app) { width: 15px; height: 15px; }
+.liquid-glass .margin-sidebar .split-pane-btn > .icon { top: calc((var(--k-row) - 28px) / 2); right: 1px; width: 22px; height: 22px; }
+.liquid-glass .margin-sidebar .split-pane-btn > .row-sound { width: 22px; height: 22px; margin-right: -4px; }
+.liquid-glass .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.liquid-glass .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+.liquid-glass .margin-sidebar .split-pane-btn > .apart, .arcadia.liquid-glass[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
+.arcadia.liquid-glass[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+.liquid-glass .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 25px; }
+@container (max-width: 56px) {
+  .liquid-glass .margin-sidebar .split-pane-btn > .title { display: none; }
+  .liquid-glass .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .liquid-glass .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  .liquid-glass .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 11px); }
+}
+/* A narrow pane with sound: the speaker stays beside the site icon when Close takes its place. */
+@container (max-width: 68px) {
+  .liquid-glass .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .liquid-glass .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; width: min(42%, 15px); height: auto; aspect-ratio: 1; margin: 0 2px 0 0; }
+  .liquid-glass .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+  .liquid-glass .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .liquid-glass .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 22px); }
+}
+/* A pin away from its address: a slash, and its picture is the way back (with ⌘, the page out as a tab). */
+.liquid-glass .margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
+.liquid-glass .margin-sidebar .pin-home { position: absolute; left: calc(var(--k-row-pad) - 4px + min(var(--depth, 0) * 18px, 40%)); top: calc((var(--k-row) - 25px) / 2); width: 25px; height: 25px; padding: 0; border-radius: 8px; background: none; outline: 0; }
+.liquid-glass .margin-sidebar .pin:not(.nested) .pin-home { left: calc(var(--k-row-pad) - 4px); }
+.liquid-glass .margin-sidebar .pin-home:hover { background: var(--k-press); }
+.liquid-glass .margin-sidebar .pin-home:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .margin-sidebar .pin-slash { flex: none; width: 1.500px; height: 14px; margin: 0 -1px; border-radius: 1px; background: currentColor; opacity: .4; transform: rotate(16deg); }
+.liquid-glass .margin-sidebar .pin-hint { position: absolute; left: calc(var(--k-row-pad) + var(--k-icon) + var(--k-icon-gap) + min(var(--depth, 0) * 18px, 40%)); right: 8px; top: calc(50% - 9px); overflow: hidden; color: var(--k-muted); white-space: nowrap; text-overflow: ellipsis; visibility: hidden; pointer-events: none; }
+.liquid-glass .margin-sidebar .pin:not(.nested) .pin-hint { left: calc(var(--k-row-pad) + var(--k-icon) + var(--k-icon-gap)); }
+.liquid-glass .pin-hint .apart, .arcadia.liquid-glass[m-command] .pin-hint .back { display: none; }
+.arcadia.liquid-glass[m-command] .pin-hint .apart { display: inline; }
+.liquid-glass .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.liquid-glass .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .title, .icon) { visibility: hidden; }
+/* To the tab in front, when the list has left it. */
+.liquid-glass .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 15px); display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 15px; background: var(--k-surface); box-shadow: var(--rim), var(--glass-edge); color: var(--k-fg); outline: 0; }
+.liquid-glass .margin-sidebar .scroll-jump.up { top: calc(var(--under) + 8px); }
+.liquid-glass .margin-sidebar .scroll-jump.down { bottom: calc(var(--under) + 8px); }
+.liquid-glass .margin-sidebar .scroll-jump:hover { background: light-dark(#ffffff, #43434b); }
+.liquid-glass .margin-sidebar .scroll-jump:active { background: light-dark(#e2e2e8, #54545e); }
+.liquid-glass .margin-sidebar .scroll-jump:focus-visible { box-shadow: var(--focus); }
+.liquid-glass .margin-sidebar .scroll-jump[hidden], .liquid-glass.m-dragging .scroll-jump, .liquid-glass .m-swipe-ghost .scroll-jump { display: none; }
+/* Dragged: the row on the lens under the pointer; where it would go, a line of the accent with a ring at its start. */
+.liquid-glass .m-drag-ghost:is(.tab, .pin, .folder, .split-row), .liquid-glass .margin-sidebar .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--k-surface); box-shadow: var(--rim), var(--k-shadow); opacity: .94; will-change: transform; }
+.liquid-glass .m-drag-ghost .icon, .liquid-glass.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { visibility: hidden; }
+.liquid-glass.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost) { background: none; }
+.arcadia.liquid-glass .margin-sidebar .m-drop-before::before, .arcadia.liquid-glass .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { content: ""; position: absolute; z-index: 1; left: 2px; right: 6px; width: auto; height: 8px; border-radius: 0; background: radial-gradient(circle at 4px 4px, transparent 1.6px, var(--accent) 2px 3.6px, transparent 4px) 0 0 / 8px 8px no-repeat, linear-gradient(var(--accent), var(--accent)) 8px 3px / 100% 2px no-repeat; box-shadow: none; pointer-events: none; }
+.arcadia.liquid-glass .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 4px); bottom: auto; }
+.arcadia.liquid-glass .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: calc(var(--k-gap) / -2 - 4px); }
+/* (Between two pictures side by side the line stands.) */
+.arcadia.liquid-glass .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.liquid-glass .margin-sidebar .m-drop-beside.m-drop-after::after { inset: 6px auto 6px -2px; margin: 0; width: 2px; height: auto; border-radius: 1px; background: var(--accent); opacity: 1; }
+.arcadia.liquid-glass .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -2px; }
+.liquid-glass .margin-sidebar .folder.m-drop-into { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .margin-sidebar .drop-hint { display: none; }
+.arcadia.liquid-glass.m-drag-tab .margin-sidebar .pins:not(.has) { display: flex; align-items: center; justify-content: center; height: var(--k-row); border-radius: var(--k-r); background: var(--k-hover); box-shadow: inset 0 0 0 1px var(--k-line); }
+.arcadia.liquid-glass.m-drag-tab .margin-sidebar .pins.m-drop-into:not(.has) { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.liquid-glass.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--k-muted); font: 500 13px/18px var(--k-font); }
+.arcadia.liquid-glass[m-starting] .tabs::after { content: ""; flex: none; height: var(--k-row); border-radius: var(--k-r); background: var(--k-hover); box-shadow: 0 34px 0 var(--k-hover), 0 68px 0 var(--k-hover); }
+@media (prefers-contrast: more) {
+  .liquid-glass .margin-sidebar :is(.tab, .pin, .new-tab-row).active, .liquid-glass .margin-sidebar .split-row.active .split-pane-btn.active { box-shadow: inset 0 0 0 1.500px var(--k-fg); }
+  .liquid-glass .margin-sidebar :is(.tab, .pin)[m-selected] { box-shadow: inset 0 0 0 2px var(--accent); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass .margin-sidebar :is(.tab, .pin, .new-tab-row) { transition: transform 400ms var(--row-press); }
+  .liquid-glass .margin-sidebar :is(.tab, .pin, .new-tab-row).m-pressed { transform: scale(.988); }
+  .liquid-glass .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 160ms ease; }
+  .liquid-glass .margin-sidebar .pin[m-changed]:not(.open) { animation: glass-fade 180ms ease-out; }
+  .liquid-glass .tab-scroller::before { transition: opacity 160ms ease-out; }
+  .arcadia.liquid-glass[m-starting] .tabs::after { animation: arcadia-breathe 1.2s ease-in-out infinite alternate; }
+}

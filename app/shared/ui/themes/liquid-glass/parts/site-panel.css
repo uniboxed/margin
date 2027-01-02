@@ -1,0 +1,62 @@
+@layer margin-site-panel {
+  /* The site's card, as Control Center: tiles with their pictures, a setting's picture on a disc, filled while it's on. The
+     extensions and the copy list are menus. */
+  & { --tip-line: light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 70%)); width: min(236px, 100vw - 12px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 16px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); transform-origin: var(--tip) 0; }
+  & button { height: 30px; border-radius: 10px; font: inherit; }
+  & button[hidden] { display: none; }
+  & button svg { width: 17px; height: 17px; }
+  &:not(.site-card) button:enabled:is(:hover, :focus-visible) { outline: 0; background: var(--blue); color: #ffffff; }
+  &.site-card { width: min(300px, 100vw - 12px); padding: 14px; border-radius: 26px; }
+  &.site-card strong { flex: none; margin: 14px 0 8px; padding: 0 6px; font: 650 12px/16px var(--k-font); opacity: 1; }
+  &.site-card section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  &.site-card .site-actions { grid-auto-flow: column; }
+  &.site-card .site-actions + .site-actions { margin-top: 8px; }
+  &.site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  &.site-card .site-manage { grid-column: 1 / -1; }
+  .site-tiles > div { position: relative; }
+  &.site-card :is(section, footer) button { justify-content: center; padding: 0; border-radius: 16px; background: var(--own-button); color: var(--k-surface-fg); }
+  &.site-card section button { min-width: 0; height: 42px; }
+  &.site-card section .site-manage { height: 32px; font-weight: 550; }
+  &.site-card .site-actions svg { width: 19px; height: 19px; }
+  &.site-card :is(section, footer) button:enabled:hover { background: light-dark(#dedee3, #4c4c55); }
+  &.site-card :is(section, footer) button:is(:enabled:active, [aria-expanded=true]) { background: light-dark(#cfcfd6, #5a5a64); }
+  &.site-card button:disabled { opacity: 1; color: var(--k-surface-muted); }
+  &.site-card button:disabled svg { opacity: .4; }
+  &.site-card .site-pin { font-size: 16px; font-weight: 650; }
+  &.site-card .site-pin m-ext-icon { width: 22px; height: 22px; }
+  &.site-card .site-tiles button[data-tool=pin] { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 10px; background: var(--blue); box-shadow: 0 0 0 2px var(--sheet); color: #ffffff; }
+  &.site-card .site-tiles button[data-tool=pin]::after { content: ""; position: absolute; inset: -3px; }
+  .site-tiles [data-tool=pin] svg { width: 11px; height: 11px; }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=false] { background: light-dark(#d5d5db, #5a5a64); color: var(--k-surface-fg); }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--blue) 88%, #000000); }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=true]:enabled:active { background: color-mix(in srgb, var(--blue) 78%, #000000); }
+  /* A setting: its disc, its name, what it is now under it. */
+  &.site-card button.site-setting, &.site-card button.site-setting:enabled:hover { gap: 11px; height: 46px; padding: 0 6px; background: none; color: var(--k-surface-fg); font: 550 13px/17px var(--k-font); text-align: left; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting small { padding: 0; color: var(--k-surface-muted); font: 450 12px/15px var(--k-font); opacity: 1; }
+  &.site-card .site-setting svg { box-sizing: border-box; flex: none; width: 34px; height: 34px; padding: 8px; border-radius: 17px; background: var(--own-button); opacity: 1; }
+  &.site-card .site-setting[aria-pressed=true] svg { background: var(--blue); color: #ffffff; }
+  &.site-card .site-setting[aria-pressed]::after { content: none; }
+  /* The extensions' list: one that's pinned has its pin on a blue disc, as in the tiles; the others' are plain, a gray one there under the
+     pointer, which is still on it as it's pressed. */
+  &:not(.site-card) button[data-tool=pin], &:not(.site-card) button[data-tool=pin]:enabled:is(:hover, :focus-visible) { background: none; color: var(--k-surface-fg); }
+  &:not(.site-card) button[data-tool=pin]:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  &:not(.site-card) button[data-tool=pin] svg { box-sizing: border-box; width: 22px; height: 22px; padding: 4px; border-radius: 50%; }
+  &:not(.site-card) button[data-tool=pin]:enabled:is(:hover, :focus-visible) svg { background: light-dark(#d5d5db, #5a5a64); }
+  &:not(.site-card) button[data-tool=pin][aria-pressed=true] svg, &:not(.site-card) button[data-tool=pin][aria-pressed=true]:enabled:is(:hover, :focus-visible) svg { background: var(--blue); color: #ffffff; }
+  &.site-card button.site-setting:enabled:hover { background: var(--k-select); }
+  &.site-card button.site-setting:enabled:active { background: var(--k-press); }
+  &.site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 0; border: 0; }
+  &.site-card .site-host { display: flex; align-items: center; gap: 7px; min-width: 0; padding-left: 6px; color: var(--k-surface-muted); font: 500 12px/16px var(--k-font); }
+  .site-host svg { flex: none; width: 15px; height: 15px; }
+  &.site-card footer button { width: 38px; height: 32px; }
+  &.site-card .site-origin { padding: 9px 6px 0; color: var(--k-surface-muted); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+  &.site-card .site-origin[hidden] { display: none; }
+  &.site-card button:focus-visible { outline: 0; box-shadow: var(--focus); }
+  @supports (-apple-visual-effect: -apple-system-glass-material) { @media (prefers-contrast: no-preference) {
+    & { --own-button: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 12%)); background: var(--tone, var(--sheet)); box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+    &.site-card :is(section, footer) button:enabled:hover { background: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 18%)); }
+    &.site-card :is(section, footer) button:is(:enabled:active, [aria-expanded=true]) { background: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 24%)); }
+    &.site-card button.site-setting:enabled:hover { background: var(--k-select); }
+  } @media (prefers-reduced-transparency: reduce) { & { background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); -apple-visual-effect: none; } } }
+}

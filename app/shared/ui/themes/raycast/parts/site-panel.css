@@ -1,0 +1,53 @@
+@layer margin-site-panel {
+  /* The site's card, as the action panel: what it can do on tiles, each setting a row with its extension icon, colored while
+     it's on. The extensions and the copy list are menus. */
+  & { --tip-line: light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 80%)); width: min(264px, 100vw - 12px); padding: 7px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 16px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); transform-origin: var(--tip) 0; }
+  & button { height: 34px; padding-inline: 9px; border-radius: 9px; font: inherit; }
+  & button[hidden] { display: none; }
+  & button svg { width: 16px; height: 16px; }
+  &:not(.site-card) button:enabled:is(:hover, :focus-visible) { outline: 0; background: var(--k-select); }
+  &:not(.site-card) button:enabled:active { background: var(--k-press); }
+  &.site-card { width: min(312px, 100vw - 12px); padding: 9px; border-radius: 18px; }
+  &.site-card strong { flex: none; margin: 10px 0 4px; padding: 0 9px; color: var(--k-surface-muted); font: 500 11.500px/18px var(--k-font); opacity: 1; }
+  &.site-card section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 7px; }
+  &.site-card .site-actions { grid-auto-flow: column; }
+  &.site-card .site-actions + .site-actions { margin-top: 7px; }
+  &.site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  &.site-card .site-manage { grid-column: 1 / -1; }
+  .site-tiles > div { position: relative; }
+  &.site-card :is(section, footer) button { justify-content: center; padding: 0; border-radius: 10px; background: var(--k-select); color: var(--k-surface-fg); }
+  &.site-card section button { min-width: 0; height: 44px; }
+  &.site-card section .site-manage { height: 30px; }
+  &.site-card .site-actions svg { width: 18px; height: 18px; }
+  &.site-card :is(section, footer) button:enabled:hover { background: var(--k-press); }
+  &.site-card :is(section, footer) button:is(:enabled:active, [aria-expanded=true]) { background: color-mix(in srgb, var(--k-surface-fg) 22%, transparent); }
+  &.site-card button:disabled { opacity: 1; color: var(--k-surface-muted); }
+  &.site-card button:disabled svg { opacity: .4; }
+  &.site-card .site-pin { font-size: 15px; font-weight: 600; }
+  &.site-card .site-pin m-ext-icon { width: 22px; height: 22px; }
+  &.site-card .site-tiles button[data-tool=pin] { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 6px; background: var(--k-surface-fg); box-shadow: 0 0 0 2px var(--k-surface); color: var(--k-surface); }
+  &.site-card .site-tiles button[data-tool=pin]::after { content: ""; position: absolute; inset: -3px; }
+  .site-tiles [data-tool=pin] svg { width: 12px; height: 12px; }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=false] { background: light-dark(#d5d5da, #54545b); color: var(--k-surface-fg); }
+  /* (Its own ground a step on: a tile's wash would leave its white mark on pale gray.) */
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--k-surface-fg) 84%, var(--k-surface)); }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=true]:enabled:active { background: color-mix(in srgb, var(--k-surface-fg) 70%, var(--k-surface)); }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=false]:enabled:hover { background: light-dark(#c6c6cc, #63636b); }
+  /* A setting: its extension icon, its name, what it is now in gray. */
+  &.site-card button.site-setting, &.site-card button.site-setting:enabled:hover { gap: 11px; height: 40px; padding: 0 9px; background: none; color: var(--k-surface-fg); font: 500 13px/17px var(--k-font); text-align: left; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting small { padding: 0; color: var(--k-surface-muted); font: 400 11.500px/14px var(--k-font); opacity: 1; }
+  &.site-card .site-setting svg { box-sizing: border-box; flex: none; width: 24px; height: 24px; padding: 4px; border-radius: 6.500px; background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 16%)), #63636c; color: #ffffff; opacity: 1; }
+  &.site-card .site-setting[aria-pressed=true] svg { background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 16%)), #2f74dd; }
+  &.site-card .site-setting[aria-pressed]::after { content: none; }
+  &:not(.site-card) [data-tool=pin][aria-pressed=true] { color: var(--rc-blue); }
+  &.site-card button.site-setting:enabled:hover { background: var(--k-select); }
+  &.site-card button.site-setting:enabled:active { background: var(--k-press); }
+  &.site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 0; border: 0; }
+  &.site-card .site-host { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 9px; color: var(--k-surface-muted); font: 500 12px/16px var(--k-font); }
+  .site-host svg { flex: none; width: 14px; height: 14px; }
+  &.site-card footer button { width: 34px; height: 30px; }
+  &.site-card .site-origin { padding: 9px 9px 0; color: var(--k-surface-muted); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+  &.site-card .site-origin[hidden] { display: none; }
+  &.site-card button:focus-visible { outline: 0; box-shadow: inset var(--focus); }
+}

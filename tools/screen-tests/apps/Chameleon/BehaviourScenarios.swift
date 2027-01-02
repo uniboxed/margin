@@ -32,6 +32,7 @@ enum BehaviourStep: Equatable {
   case host                        // Margin hosts it (a first open), its show waited for
   case switchesRead                // it read its switches (its launch line names them, `ChameleonSwitches.on`)
   case restored(Int)               // primed: it restored exactly that many windows, nothing an earlier run left
+  case expectDocument              // after the startup window closes, a full page with no switch
   case expectDesired               // the desired state (`BehaviourRule.judge`)
   case showPlain                   // a switch to the plain copy (`plainCopy`): this one parked
   case wait(Double, String)        // that long, for that reason
@@ -66,6 +67,7 @@ struct BehaviourScenario {
     if prime { s.append(.prime) }
     s += [.host, .switchesRead]
     if prime, let r = parsed.restore { s.append(.restored(r.count)) }
+    if parsed.strip == .clipped { s.append(.wait(3, "the toolbar is attached and laid out")) }
     s.append(.expectDesired)
     s += then
     switch end {
@@ -88,26 +90,43 @@ let parkAndBack: [BehaviourStep] = [.showPlain, .wait(15, "parked: its windows i
 
 // ---- the scenarios: one per behaviour class (docs/HOSTING-CORE.md's table), Chameleon 3 with that switch ----
 let behaviourScenarios: [BehaviourScenario] = [
+  BehaviourScenario(name: "restore-display", title: "restore a document from display 2 into Margin on display 1",
+                    switches: ["otherDisplay": "YES"], end: .holds(seconds: 4)),
+  BehaviourScenario(name: "switch-fullscreen", title: "a resizable document fills the page through two switches away and back",
+                    switches: ["minSize": "380x300"],
+                    then: [.showPlain, .expectRunning, .showAgain(maxMs: nil), .expectDesired,
+                           .showPlain, .expectRunning, .showAgain(maxMs: nil), .expectDesired]),
   BehaviourScenario(name: "restore-normal", title: "restores 2 normal windows (AppKit's state restoration, primed)", switches: ["restore": "2:normal"], prime: true),
   BehaviourScenario(name: "restore-fullscreen", title: "restores its window in full screen, in a Space the Dock made as it launched (Maps)", switches: ["restore": "1:fullscreen"], prime: true),
   BehaviourScenario(name: "restore-both", title: "restores 3 windows, one in full screen (Safari's 15:19)", switches: ["restore": "3:both"], prime: true),
   BehaviourScenario(name: "restore-code", title: "makes 2 windows and asks both into full screen as it launches", switches: ["restore": "2:fullscreen:code"]),
-  // (Its window closed as the person's ⌘W would close it: its item closes, its window never reopened (Tirth, 2026-11-17).)
+  // (Its window closed as the person's ⌘W would close it: its item closes, its window never reopened (2026-11-17).)
   BehaviourScenario(name: "windowless", title: "closes its own window 8 s after it's shown and runs on with none (Maps); its item closes", switches: ["windowless": "close:8"],
                     then: [.wait(10, "its window closed by itself")], end: .itemClosed(recheck: 10)),
   BehaviourScenario(name: "autoTerminate-attempt", title: "parked, attempts termination after 5 s and runs on (UIKit's, Maps)", switches: ["autoTerminate": "attempt:5"], then: parkAndBack),
-  BehaviourScenario(name: "autoTerminate-system", title: "AppKit's automatic termination on, parked (Margin launches it with -NSDisableAutomaticTermination YES)", switches: ["autoTerminate": "system"], then: parkAndBack),
+  BehaviourScenario(name: "autoTerminate-system", title: "AppKit's automatic termination on, parked", switches: ["autoTerminate": "system"], then: parkAndBack),
   BehaviourScenario(name: "dialogMain", title: "its main window is an AXDialog (the Phone's)", switches: ["dialogMain": "YES"]),
+  BehaviourScenario(name: "createOnActivation", title: "creates its first window only after activation", switches: ["ordersOut": "createOnActivation"]),
   BehaviourScenario(name: "ordersOut-untilActive", title: "never orders its window in until it's activated (the Phone's)", switches: ["ordersOut": "untilActive"]),
   BehaviourScenario(name: "ordersOut-after", title: "orders its shown window out 3 s after it's first on screen", switches: ["ordersOut": "after:3"]),
   // (Each new window adopted as a window in the page area, the design's way for a replacement (fast, no full-screen
   // change): AppKit keeps a window's top below the menu bar's band, so inside the page area, not at it.)
   BehaviourScenario(name: "replacesWindow-every", title: "closes and remakes its main window at the same frame every 4 s (Messages)", switches: ["replacesWindow": "every:4"],
                     outcome: BehaviourOutcome(framed: true, settles: BehaviourSettle(line: "replaced ", seconds: 1.0))),
+  BehaviourScenario(name: "replacesWindow-chooser", title: "a fixed chooser hands off to a resizable document",
+                    switches: ["replacesWindow": "chooser", "fixedSize": "480x632", "noFullScreen": "YES", "windowless": "YES"],
+                    outcome: BehaviourOutcome(framed: true), then: [.wait(8, "the chooser opens a document"), .expectDocument]),
+  BehaviourScenario(name: "replacesWindow-startup", title: "a full-screen startup window hands off to a new main window",
+                    switches: ["replacesWindow": "chooser", "windowless": "YES"],
+                    then: [.wait(8, "the startup window is replaced"), .expectDocument]),
   BehaviourScenario(name: "replacesWindow-twin", title: "keeps a twin window at its main window's frame (Messages)", switches: ["replacesWindow": "twin"]),
   BehaviourScenario(name: "axBusy", title: "Accessibility busy (-25200) for 2.5 s as its window first shows (Mail)", switches: ["axBusy": "2.5"]),
   BehaviourScenario(name: "strip", title: "a full-width toolbar strip of its own while in full screen, left after an exit (Mail)", switches: ["strip": "linger"]),
+  BehaviourScenario(name: "clipped-strip", title: "a toolbar that starts above its tile must align after one layout",
+                    switches: ["strip": "clipped"]),
+  BehaviourScenario(name: "attached-strip", title: "a second toolbar row attached below the full-screen title bar (Music)", switches: ["strip": "attached"]),
   BehaviourScenario(name: "auxiliary-settings", title: "a settings window beside its main one (Mail)", switches: ["auxiliary": "settings"], outcome: BehaviourOutcome(auxiliary: true)),
+  BehaviourScenario(name: "dialogMain-settings", title: "a hosted AXDialog opens a separate settings window", switches: ["dialogMain": "YES", "auxiliary": "settings,at:3"], outcome: BehaviourOutcome(auxiliary: true)),
   BehaviourScenario(name: "auxiliary-sidebar", title: "a window of its own over Margin's sidebar 3 s after launch (Mail)", switches: ["auxiliary": "sidebar,at:3"], outcome: BehaviourOutcome(auxiliary: true)),
   // (Inside the page area, as the real window-mode apps are: AppKit keeps a resizable window to the screen's visible
   // frame, the menu bar's and the Dock's bands out (1154×869 asked 1154×933, 2026-11-17 19:15), and Margin centres it.)
@@ -116,8 +135,9 @@ let behaviourScenarios: [BehaviourScenario] = [
   // (The extra window is the person's, asked of the app: kept beside the main one, never over the sidebar in front.)
   BehaviourScenario(name: "extraWindow", title: "opens another window on demand, like Safari's profile wake", switches: ["extraWindow": "menu"], outcome: BehaviourOutcome(auxiliary: true),
                     then: [.askExtraWindow, .wait(3, "its extra window made")]),
-  // (Started with no Dock icon its window can't go full screen; Margin gives it its Dock icon in place and shows it full
-  // screen (the hosting core's docked.rs, 2026-11-28). Last, and on copy 2: Margin remembers what a Dock icon did per copy and version (noFullScreen teaches it "no" for copy 3), so it never decides another scenario's start.)
+  // Margin remembers the Dock policy by bundle and version. Keep each launch policy on a separate copy.
+  BehaviourScenario(name: "launchFullScreen", title: "decides whether full screen is available when the process starts",
+                    switches: ["implicitFullScreen": "launch"], copy: 4),
   BehaviourScenario(name: "implicitFullScreen", title: "goes full screen only with its Dock icon (Music, Reminders, App Store): given it, shown full screen", switches: ["implicitFullScreen": "YES"], copy: 2),
 ]
 
@@ -134,6 +154,8 @@ struct BehaviourWindow: Equatable {
   var gone = false             // closed by its app, still listed off screen a while: no longer a window of it
   var kept = false             // the person's beside the main one (an auxiliary, an extra window): read only if `auxiliary`
   var preexisting = false      // there before the run (a real app's, the person's): never a leftover
+  var minimized = false        // minimized into the Dock (out of every Space's view; the window server still lists it in
+                               // its Space, off screen): never a leftover (Margin minimizes them on macOS 27)
   // Whether it's a full-screen window's own toolbar window (the app's, not a strip): known to the world (the stand-in),
   // or nil: read from its place against the main window (the suite: at its width, at its top edge, in its Spaces).
   var ownToolbar: Bool? = nil
@@ -172,8 +194,8 @@ enum BehaviourRule {
   }
 
   // The design's desired state for the shown app: exactly one main window at the page area (inside it, framed), on
-  // screen, in Margin's Space only; no other main-kind window of it in a user Space (but the person's, auxiliary); no
-  // strip of it on screen. What each world adds (Margin's panel in front, Mission Control, …) is its own: see below.
+  // screen, in Margin's Space only; no other main-kind window of it in a user Space (but the person's, auxiliary; a
+  // minimized one is in the Dock, in no Space's view); no strip of it on screen. What each world adds (Margin's panel in front, Mission Control, …) is its own: see below.
   // The app's main-kind windows: big enough, not a strip, not gone.
   static func mainKind(_ f: BehaviourFacts) -> [BehaviourWindow] {
     f.windows.filter { $0.frame.width >= mainSide && $0.frame.height >= mainSide && !isStrip($0.frame, width: f.stripWidth) && !$0.gone }
@@ -183,9 +205,11 @@ enum BehaviourRule {
     let kept = o.auxiliary ? f.windows.filter(\.kept) : []
     let keptN = Set(kept.map(\.n))
     let kind = mainKind(f)
-    let mains = kind.filter { w in !keptN.contains(w.n) && w.onScreen && w.spaces == [f.marginSpace] && atPage(w.frame, f.page, framed: o.framed) }
+    // (A window macOS keeps on its Desktop, that Desktop drawn beneath Margin's Space: on screen there, inside the page
+    // (decisions/2026-12-21-windowed-apps-beneath.md).)
+    let mains = kind.filter { w in !keptN.contains(w.n) && w.onScreen && (w.spaces == [f.marginSpace] || (o.framed && w.inUserSpace && w.spaces.count == 1)) && atPage(w.frame, f.page, framed: o.framed) }
     let main = mains.first
-    let leftovers = kind.filter { w in w.n != main?.n && !w.preexisting && !keptN.contains(w.n) && w.inUserSpace }
+    let leftovers = kind.filter { w in w.n != main?.n && !w.preexisting && !keptN.contains(w.n) && w.inUserSpace && !w.minimized }
     let strips = f.windows.filter { w in w.onScreen && w.visible && isStrip(w.frame, width: f.stripWidth) && !(w.ownToolbar ?? toolbarOf(w, main)) }
     return BehaviourJudgement(running: true, mains: mains, leftovers: leftovers, strips: strips, auxiliary: kept)
   }

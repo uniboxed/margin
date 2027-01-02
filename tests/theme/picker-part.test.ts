@@ -49,6 +49,7 @@ const PART = (field = '<m-picker-field class="tp-field" m-variant="wheel"></m-pi
     <div class="tp-amounts"><m-for each="picker.amounts" as="m" key="id"><button class="tp-am" m-action="picker.run" m-arg="{{m.id}}" m-attr:aria-pressed="{{m.selected}}">{{m.label}}</button></m-for></div>
     <m-picker-dial class="tp-dial"></m-picker-dial>
     <span class="tp-text">{{picker.texture.text}}</span>
+    <button class="tp-ground" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
     <button class="tp-all" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
     <button class="tp-done" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
   </div>
@@ -215,12 +216,29 @@ for (const [engineName, engine] of ENGINES) {
         const m = (await saves()).length;
         await press('.tp-all');
         assert.deepEqual((await saves()).slice(m).map((p) => p.spaceId).sort(), ['personal', 'studio', 'work']);
-        assert.deepEqual(await text('.tp-all'), ['Used for all spaces']);
+        assert.deepEqual(await text('.tp-all'), ['Undo for All Spaces']);
         await apply();
         await page.keyboard.press('Escape');
         assert.equal(await isOpen(), false);
         assert.equal((await saves()).filter((p) => p.spaceId === 'personal').at(-1).background, null, 'what it had when it opened (none)');
         assert.equal(await ev(() => document.querySelector('m-picker')?.childElementCount ?? 0), 0, 'the slot empty again');
+        await apply();
+      });
+
+      await t.test('Theme’s Own: the theme\'s ground again, off then, the keys still the picker\'s; ⌘Z takes it back', async () => {
+        const ground = () => ev(() => { const b = document.querySelector<HTMLButtonElement>('.tp-ground')!; return [b.textContent, b.disabled]; });
+        await openFromMenu();
+        assert.deepEqual(await ground(), ['Theme’s Own', true], 'nothing of the space\'s to go back from');
+        await press('.tp-swatch', 3);
+        const there = (await saves()).at(-1);
+        assert.deepEqual(await ground(), ['Theme’s Own', false]);
+        await press('.tp-ground');
+        assert.equal((await saves()).at(-1).background, null);
+        assert.deepEqual(await ground(), ['Theme’s Own', true]);
+        await page.keyboard.press('ControlOrMeta+z');
+        assert.deepEqual((await saves()).at(-1), there);
+        await page.keyboard.press('Escape');
+        assert.deepEqual([await isOpen(), (await saves()).at(-1).background], [false, null]);
         await apply();
       });
 

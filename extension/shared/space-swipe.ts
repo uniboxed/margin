@@ -1,4 +1,4 @@
-// Two-finger swipe between spaces over the sidebar (Arc), the logic only (no
+// Two-finger swipe between spaces over the sidebar, the logic only (no
 // DOM): fed the sidebar's wheel events, it says how far the space has been
 // dragged and when the fingers lift; the theme moves the list with it and
 // decides (`settle`) whether that switches space. As in shared/pull.ts, web
@@ -20,23 +20,20 @@
 //    sidebar recognises as such, Shift+wheel) and pinches never swipe, and
 //    a swipe needs MIN_EVENTS events to switch (a notch or two never does).
 
-// Arc's own feel (reverse-engineered from Arc 1.174.0's sidebar paging, ARCUI.PageSwipeController inside
-// Arc.WindowLayoutController, 2026-11-20; DECISIONS.md "The space swipe as Arc's"), for a theme that asks for it
-// (`--m-swipe-feel: arc`, ui/behaviors/swipe.ts): the sidebar moves half the fingers' scroll distance; their speed is
-// read over the last 100 ms (ARCUI.VelocityTracker); at the lift, moving at 5 px/s or more its direction decides, slower
-// the nearest space; past the first or last space Motion's rubber band (coefficient 0.15 over 255 pt); the settle a
-// critically damped spring (response 0.4 s, damping ratio 1) from the lift's speed when that heads the same way.
-// Dia 1.58.0 (The Browser Company's next browser, the same ARCUI.PageSwipeController, 2026-11-20) differs in two
-// things only, both set by its sidebar and its tab strip (TabSidebar.PagingContainerViewController,
-// TabStrip.TabStripSpacePagingController): the detent haptic on (`performsPageDetentHaptics`: Arc never turns it on), and
-// a settling handler, so the spring's response is 0.25 s and it's played as keyframes sampled at 240 Hz by Core
-// Animation (Arc's sidebar has none: 0.4 s, moved frame by frame). A theme names the one it wants (`--m-swipe-feel`).
+// A page that follows the fingers and settles on a spring (DECISIONS.md "The space swipe follows the fingers"), for a
+// theme that asks for it (`--m-swipe-feel`, ui/behaviors/swipe.ts): the sidebar moves half the fingers' scroll distance;
+// their speed is read over the last 100 ms; at the lift, moving at 5 px/s or more its direction decides, slower the
+// nearest space; past the first or last space a rubber band (coefficient 0.15 over 255 px); the settle a critically
+// damped spring (damping ratio 1) from the lift's speed when that heads the same way.
+// Two feels, the theme's choice: `arc` settles in 0.4 s (the spring's response), moved frame by frame, without a tick;
+// `dia` in 0.25 s, played as keyframes sampled at 240 Hz, with a tick of the trackpad as the page turns. (The two names
+// are what themes have written in them, so they stay.)
 const FEELS: Record<string, { response: number, haptics: boolean }> = {
   arc: { response: 0.4, haptics: false },
   dia: { response: 0.25, haptics: true },
 };
 
-const ARC = {
+const PAGING = {
   SCALE: 0.5,
   VELOCITY_MS: 100,
   COMMIT_SPEED: 5, // px/s of the sidebar
@@ -64,8 +61,8 @@ function createSpaceSwipe(options: Partial<typeof DEFAULTS> = {}) {
   const o = { ...DEFAULTS, ...options };
   // A swipe under way: its axis once it's known, how far each way, its offset and events, whether it's let go,
   // its last delta, and its recent deltas with their times.
-  // `samples`: the offset after each counted event, with its time (the velocity's, ARC.VELOCITY_MS).
-  // `precise`: a trackpad's gesture, its touch told (Margin.app's phases): decided as Arc decides it, below.
+  // `samples`: the offset after each counted event, with its time (the velocity's, PAGING.VELOCITY_MS).
+  // `precise`: a trackpad's gesture, its touch told (Margin.app's phases): decided by its first move, below.
   type Gesture = { axis: 'x' | 'y' | null, dx: number, dy: number, offset: number, events: number, released: boolean, last: number, recent: { d: number, t: number }[], samples: { o: number, t: number }[], precise: boolean };
   let gesture: Gesture | null = null;
   let lastTime = -Infinity;
@@ -92,7 +89,8 @@ function createSpaceSwipe(options: Partial<typeof DEFAULTS> = {}) {
     return true;
   };
   // `time`: when it was let go. `overrun`: by momentum (`decaying`), the offset its run added after its first event, and
-  // `lifted` that first event's time (the fingers lifted about then: Arc's feel takes the run back out).
+  // `lifted` that first event's time (the fingers lifted about then: a page that follows the fingers takes the run back
+  // out).
   const release = (g: Gesture, time: number, run = false) => {
     g.released = true;
     g.last = -(g.recent.at(-1)?.d ?? 0); // the last delta, as deltaX
@@ -112,7 +110,7 @@ function createSpaceSwipe(options: Partial<typeof DEFAULTS> = {}) {
       }
       g.dx += Math.abs(deltaX);
       g.dy += Math.abs(deltaY);
-      // A trackpad's touch told (`precise`): as Arc, its first move decides, sideways when it's at least as sideways as
+      // A trackpad's touch told (`precise`): its first move decides, sideways when it's at least as sideways as
       // it's vertical, and it counts (the page's events come merged while it's busy: a short flick's 5 or 6 arrive as 2
       // or 3, and the first AXIS_PX of them were lost, 2026-11-26). Untold: the first AXIS_PX, clearly sideways.
       if (g.precise ? g.dx === 0 && g.dy === 0 : Math.max(g.dx, g.dy) < o.AXIS_PX) return idle();
@@ -139,7 +137,7 @@ function createSpaceSwipe(options: Partial<typeof DEFAULTS> = {}) {
     // `fresh` (the trackpad's phases known, Margin.app): true, a new gesture whatever the gap (the fingers touched
     // again); false, the same one (they're still down, however long they rested). Unsaid, the gap decides. `decay`:
     // false, never let go by momentum (the phases say when the fingers lift). `precise`: the fingers are down on a
-    // trackpad (its touch told): the gesture is decided as Arc's (its first move, at least as sideways as vertical) and
+    // trackpad (its touch told): the gesture is decided by its first move (at least as sideways as vertical) and
     // its release says so (`precise`: no notch rule, MIN_EVENTS, for it: a short flick's merged events are few).
     wheel({ deltaX = 0, deltaY = 0, deltaMode = 0, ctrlKey = false, shiftKey = false, mouse = false, time, usable = true, fresh: told, decay = true, precise = false }: { deltaX?: number, deltaY?: number, deltaMode?: number, ctrlKey?: boolean, shiftKey?: boolean, mouse?: boolean, time: number, usable?: boolean, fresh?: boolean, decay?: boolean, precise?: boolean }) {
       let fresh = told ?? time - lastTime > o.GAP_MS;
@@ -188,7 +186,7 @@ function createSpaceSwipe(options: Partial<typeof DEFAULTS> = {}) {
     isSwipe() {
       return gesture?.axis === 'x';
     },
-    // Arc's velocity (px/ms, signed like the offset): the first and last of the samples within `window` ms before
+    // The velocity (px/ms, signed like the offset): the first and last of the samples within `window` ms before
     // `time`, the newest at or before it; 0 with fewer than two.
     velocity(time: number, window: number) {
       const run = (gesture?.samples ?? []).filter((x) => x.t <= time && x.t >= time - window);
@@ -222,36 +220,36 @@ function rubberBand(offset: number, max: number) {
   return Math.sign(offset) * max * (1 - 1 / (d / max + 1));
 }
 
-// Arc's: where a released swipe goes (-1, 1 or 0, as `settle`). `offset`: the sidebar's (> 0 toward the previous
-// space); `velocity`: its speed at the lift (px/s, signed alike). At ARC.COMMIT_SPEED or more, its direction: toward a
-// neighbour it's over, that one; away from it, back. Slower, the nearest: past half the width, that neighbour. One
-// space at most, and only toward one there is. `cancelled` (the trackpad cancelled the gesture): back.
-function settleArc({ offset, velocity, width, has, events = Infinity, cancelled = false }: { offset: number, velocity: number, width: number, has: (dir: -1 | 1) => boolean, events?: number, cancelled?: boolean }, o = DEFAULTS) {
+// Following the fingers: where a released swipe goes (-1, 1 or 0, as `settle`). `offset`: the sidebar's (> 0 toward the
+// previous space); `velocity`: its speed at the lift (px/s, signed alike). At PAGING.COMMIT_SPEED or more, its
+// direction: toward a neighbour it's over, that one; away from it, back. Slower, the nearest: past half the width, that
+// neighbour. One space at most, and only toward one there is. `cancelled` (the trackpad cancelled the gesture): back.
+function settleSwipe({ offset, velocity, width, has, events = Infinity, cancelled = false }: { offset: number, velocity: number, width: number, has: (dir: -1 | 1) => boolean, events?: number, cancelled?: boolean }, o = DEFAULTS) {
   if (cancelled || events < o.MIN_EVENTS) return 0;
-  const p = -offset, v = -velocity; // Arc's position and velocity: > 0 toward the next space
+  const p = -offset, v = -velocity; // the page's position and velocity: > 0 toward the next space
   let dir: -1 | 0 | 1;
-  if (Math.abs(v) >= ARC.COMMIT_SPEED) dir = p > 0 ? (v > 0 ? 1 : 0) : p < 0 ? (v > 0 ? 0 : -1) : (v > 0 ? 1 : -1);
+  if (Math.abs(v) >= PAGING.COMMIT_SPEED) dir = p > 0 ? (v > 0 ? 1 : 0) : p < 0 ? (v > 0 ? 0 : -1) : (v > 0 ? 1 : -1);
   else dir = Math.abs(p) >= width / 2 ? (p > 0 ? 1 : -1) : 0;
   return dir && has(dir) ? dir : 0;
 }
 
-// Arc's rubber band (Motion's `rubberband`, coefficient 0.15 over 255 pt): `overflow` px past the last space shown as.
-function rubberBandArc(overflow: number) {
-  const x = Math.abs(overflow) * ARC.RUBBER_COEFFICIENT / ARC.RUBBER_DIMENSION + 1;
-  return Math.sign(overflow) * (1 - 1 / x) * ARC.RUBBER_DIMENSION;
+// The softer rubber band (coefficient 0.15 over 255 px): `overflow` px past the last space shown as.
+function softBand(overflow: number) {
+  const x = Math.abs(overflow) * PAGING.RUBBER_COEFFICIENT / PAGING.RUBBER_DIMENSION + 1;
+  return Math.sign(overflow) * (1 - 1 / x) * PAGING.RUBBER_DIMENSION;
 }
 
-// Its inverse (Arc's, as it takes over a settle at its presentation's position): the overflow `shown` (px past the last
+// Its inverse (for fingers that catch a settle where it's drawn): the overflow `shown` (px past the last
 // space, drawn) stands for. Never past the band's own limit.
-function rubberBandArcInverse(shown: number) {
-  const d = Math.min(Math.abs(shown), ARC.RUBBER_DIMENSION - 1e-6);
-  return Math.sign(shown) * (d * ARC.RUBBER_DIMENSION) / ((ARC.RUBBER_DIMENSION - d) * ARC.RUBBER_COEFFICIENT);
+function softBandInverse(shown: number) {
+  const d = Math.min(Math.abs(shown), PAGING.RUBBER_DIMENSION - 1e-6);
+  return Math.sign(shown) * (d * PAGING.RUBBER_DIMENSION) / ((PAGING.RUBBER_DIMENSION - d) * PAGING.RUBBER_COEFFICIENT);
 }
 
-// Arc's settle: a critically damped spring (damping ratio 1; Motion's SpringFunction: stiffness (2π/response)²) from
+// The settle: a critically damped spring (damping ratio 1, stiffness (2π/response)²) from
 // `from` at `velocity` (px/s) to `to`. `at(t)` (seconds): where it is and how fast; `duration`: when it's at rest
-// (within REST_PX, under REST_SPEED; at most SETTLE_MAX_S), found by stepping 1/240 s as Arc samples it.
-function springArc(from: number, velocity: number, to: number, response = ARC.RESPONSE) {
+// (within REST_PX, under REST_SPEED; at most SETTLE_MAX_S), found by stepping 1/240 s.
+function springTo(from: number, velocity: number, to: number, response = PAGING.RESPONSE) {
   const w = (2 * Math.PI) / response;
   const a = from - to, b = velocity + w * a;
   const at = (t: number) => {
@@ -259,18 +257,18 @@ function springArc(from: number, velocity: number, to: number, response = ARC.RE
     return { x: to + (a + b * t) * e, v: (b - w * (a + b * t)) * e };
   };
   let duration = 0;
-  for (let t = 0; t <= ARC.SETTLE_MAX_S; t += 1 / 240) {
+  for (let t = 0; t <= PAGING.SETTLE_MAX_S; t += 1 / 240) {
     const { x, v } = at(t);
     duration = t;
-    if (Math.abs(x - to) < ARC.REST_PX && Math.abs(v) < ARC.REST_SPEED) break;
+    if (Math.abs(x - to) < PAGING.REST_PX && Math.abs(v) < PAGING.REST_SPEED) break;
   }
   return { at, duration };
 }
 
-// The spring as Dia plays it: its position sampled every 1/240 s to its rest (its `positions` and `keyTimes`), as the
-// progress from `from` to `to` (0 to 1, past 1 where it overshoots), for a CSS `linear()` easing over `duration` (the
-// browser then moves it, as Core Animation does Dia's). Nothing to move: none.
-function springKeyframes(spring: ReturnType<typeof springArc>, from: number, to: number) {
+// The spring as keyframes: its position sampled every 1/240 s to its rest, as the progress from `from` to `to` (0 to 1,
+// past 1 where it overshoots), for a CSS `linear()` easing over `duration` (the browser then moves it by itself).
+// Nothing to move: none.
+function springKeyframes(spring: ReturnType<typeof springTo>, from: number, to: number) {
   if (from === to || spring.duration <= 0) return null;
   const n = Math.round(spring.duration * 240);
   const points: number[] = [];
@@ -280,14 +278,17 @@ function springKeyframes(spring: ReturnType<typeof springArc>, from: number, to:
   return points;
 }
 
-// Arc's switch to a space by a click or a key, no fingers (M2.10, docs/ARC-SIDEBAR.md "Motion": measured in Arc 1.174.2
-// frame by frame, the incoming page's place at 60 Hz): the pages side by side sliding together on an overdamped spring
-// (response 130 ms, damping ratio 1.35) that starts at 72 widths a second, which fits every frame within 2.5 pt (RMS)
-// over a 259 pt sidebar; done to within 0.2% in about 251 ms (the last 0.2% a jump nobody sees).
-const ARC_SWITCH = Object.freeze({ response: 0.13, damping: 1.35, velocity: 72, rest: 0.002, steps: 60 });
+// A switch to a space by a click or a key, no fingers (M2.10, docs/SIDEBAR.md "Motion"): the pages side by side sliding
+// together on an overdamped spring (response 130 ms, damping ratio 1.35) that starts at 72 widths a second; done to
+// within 0.2% in about 251 ms (the last 0.2% a jump nobody sees).
+const SWITCH_SPRING = Object.freeze({ response: 0.13, damping: 1.35, velocity: 72, rest: 0.002, steps: 60 });
 
-/** Arc's switch's easing: the spring's progress (0 to 1) at `steps` even times, and how long it takes (ms). */
-function switchEasing({ response, damping, velocity, rest, steps } = ARC_SWITCH) {
+/** That switch's easing: the spring's progress (0 to 1) at `steps` even times, and how long it takes (ms). */
+function switchEasing(as = SWITCH_SPRING) {
+  return as === SWITCH_SPRING ? switchCurve ??= easingOf(as) : easingOf(as);
+}
+let switchCurve: ReturnType<typeof easingOf> | undefined; // (always the same list, so `bezierOf` works its curve out once)
+function easingOf({ response, damping, velocity, rest, steps }: typeof SWITCH_SPRING) {
   const w = (2 * Math.PI) / response;
   const s = Math.sqrt(damping * damping - 1);
   const r1 = -w * (damping - s), r2 = -w * (damping + s);
@@ -301,4 +302,70 @@ function switchEasing({ response, damping, velocity, rest, steps } = ARC_SWITCH)
   return { duration, points };
 }
 
-export { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, ARC, ARC_SWITCH, FEELS, DEFAULTS };
+/** A curve sampled at even times (0 to 1) as the `cubic-bezier()` nearest to it. WebKit moves a `linear()` of several points itself,
+ *  frame by frame, on the page's own thread: a slide stood still for as long as the page was busy (four frames of a switch to a space
+ *  of another theme, 2026-12-29). A bézier the system plays by itself. 0.3% off the switch above and 0.7% off a
+ *  settle's spring on average, 2.4% at most (in the first frame); 4% where a finger flung it back. */
+function bezierOf(points: readonly number[]): string {
+  const had = beziers.get(points);
+  if (had) return had;
+  const its = nearestBezier(points);
+  beziers.set(points, its);
+  return its;
+}
+/** (Once for each list of points: about 10 ms of the page's where it runs without WebKit's JIT, as Margin's does by default.) */
+const beziers = new WeakMap<readonly number[], string>();
+function nearestBezier(points: readonly number[]): string {
+  const last = points.length - 1, n = 24;
+  const want = Array.from({ length: n }, (_, i) => {
+    const x = ((i + 1) / (n + 1)) * last, k = Math.floor(x);
+    return points[k] + (points[Math.min(last, k + 1)] - points[k]) * (x - k);
+  });
+  // For the two times a curve is best off with the heights least squares give: only those two are searched for.
+  const of = (x1: number, x2: number) => {
+    let aa = 0, ab = 0, bb = 0, ay = 0, by = 0;
+    const rows: [number, number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i + 1) / (n + 1);
+      let lo = 0, hi = 1, u = t;
+      for (let k = 0; k < 14; k++) {
+        const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+        if (Math.abs(x) < 1e-5) break;
+        if (x < 0) lo = u; else hi = u;
+        const next = u - x / (3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2));
+        u = next > lo && next < hi ? next : (lo + hi) / 2;
+      }
+      const a = 3 * (1 - u) * (1 - u) * u, b = 3 * (1 - u) * u * u, y = want[i] - u * u * u;
+      rows.push([a, b, y]);
+      aa += a * a; ab += a * b; bb += b * b; ay += a * y; by += b * y;
+    }
+    const det = aa * bb - ab * ab, y1 = (ay * bb - by * ab) / det, y2 = (by * aa - ay * ab) / det;
+    return { y1, y2, off: rows.reduce((sum, [a, b, y]) => sum + (a * y1 + b * y2 - y) ** 2, 0) };
+  };
+  let x1 = 0.2, x2 = 0.2, best = of(x1, x2);
+  for (let step = 0.16; step > 0.0005; step /= 2) {
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const [dx, dy] of [[step, 0], [-step, 0], [0, step], [0, -step], [step, -step], [-step, step]]) {
+        const a = Math.min(1, Math.max(0, x1 + dx)), b = Math.min(1, Math.max(0, x2 + dy)), its = of(a, b);
+        if (its.off < best.off - 1e-9) { [x1, x2, best, moved] = [a, b, its, true]; }
+      }
+    }
+  }
+  return `cubic-bezier(${[x1, best.y1, x2, best.y2].map((v) => Math.round(v * 1000) / 1000).join(', ')})`;
+}
+
+/** A click's or a key's switch to a space of another theme: the settle's own spring, from rest. (The one above is more
+ *  than half the way there with its first frame: with the whole look another after it, that was seen as a flash,
+ *  2026-12-29.) */
+const THEMED_RESPONSE = 0.28;
+function themedEasing(width: number) {
+  if (themed?.width !== width) {
+    const spring = springTo(0, 0, width, THEMED_RESPONSE);
+    themed = { width, its: { duration: Math.round(spring.duration * 1000), points: springKeyframes(spring, 0, width) ?? [0, 1] } };
+  }
+  return themed.its;
+}
+let themed: { width: number, its: { duration: number, points: number[] } } | null = null; // (the sidebar's width: one at a time)
+
+export { bezierOf, themedEasing, createSpaceSwipe, settle, rubberBand, settleSwipe, softBand, softBandInverse, springTo, springKeyframes, switchEasing, PAGING, SWITCH_SPRING, FEELS, DEFAULTS };

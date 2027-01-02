@@ -1,6 +1,6 @@
 // The hosted parts joined (HostedSession.swift, ShellHostedGlue.swift), part of tests.swift's run: the library
 // (margin-core's, its files in a temporary folder, the session its requests' sink) and the real host engine on the stand-in window
-// manager (host-tests.swift FakeHostWorld), with a stand-in Margin window and stand-in Safari copies. What follows:
+// manager (fake-host-world.swift), with a stand-in Margin window and stand-in Safari copies (`HostedRig`: them all joined). What follows:
 // a library request becomes the engine's open or show and the copy's hostShow; two web items of one profile are a
 // tab switch only; a palette pick is an item added and opened; Safari picked is a web item, Chrome nothing; closing;
 // what the UI draws (open items as the window's tabs, the one shown in front); the page area from Margin's own layout,
@@ -15,6 +15,8 @@ final class FakeHostedWindow: HostedWindow {
     var layoutMode: String? { isFullScreen ? "fullscreen" : "windowed" }
     let id: Int
     let number: Int
+    var openedFrom: Int?
+    var isPrivate = false
     var isFullScreen = true // (always, while hosting is on)
     var hosting = false
     var pushed: [String] = []
@@ -24,6 +26,8 @@ final class FakeHostedWindow: HostedWindow {
     // The theme's layout at the window's whole width: Arcadia's in full screen, its sidebar 260 pt, the page card 8 pt from the other edges.
     var layout = PageLayout(left: 260, top: 8, right: 8, bottom: 8, radius: 6, radii: [6, 6, 6, 6], width: 1512, height: 949, mode: "fullscreen")
     init(id: Int, number: Int) { self.id = id; self.number = number }
+    var fronted = 0 // bringToFront: brought in front by the core
+    func bringToFront() { fronted += 1 }
     func toFullScreen() { fullScreenAsks += 1; if goesFullScreen { isFullScreen = true } }
     func setHosting(_ on: Bool) {
         guard on != hosting else { return }
@@ -39,7 +43,6 @@ final class FakeHostedWindow: HostedWindow {
     func closeHole(of number: Int) { closedHoles.append(number); onSaid?("closeHole") }
     var onSaid: ((String) -> Void)? // (setHosted, closeHole, setVisibleHosts, setShowing and setPanesCover, as each is said)
     var tiles: [Bool] = [] // what the engine said of the hosted window's tile, in order
-    func setHostedTile(_ on: Bool) { tiles.append(on) }
     // Its page's layout pushes (core page/drawn.rs): the last one given, and the last one its page said it drew.
     var layoutSent = 0, layoutDrawnUpTo = 0
     func layoutMark() -> Int? { layoutSent > layoutDrawnUpTo ? layoutSent : nil }
@@ -56,6 +59,10 @@ final class FakeHostedWindow: HostedWindow {
         if label == nil, elsewhere != nil { elsewhereClears.append(hosting) }
         elsewhere = label; elsewhereApp = app; elsewherePicture = picture
     }
+    var outside: String?, outsideApp: String?, outsideWhy: String? // its card's: the item's app is open outside Margin (setOutside)
+    func setOutside(_ label: String?, app: String?, why: String?) { (outside, outsideApp, outsideWhy) = (label, app, why) }
+    var failed: String?, failedWhy: String? // its card's: the item couldn't be shown (setFailed), and why
+    func setFailed(_ label: String?, app: String?, why: String?) { (failed, failedWhy) = (label, why) }
     var onHosting: (() -> Void)? // called as it's told to host (a test closes it then)
     var stuck: String? // what the start screen says is wrong now (HostedSession `holdStartup`)
     var stucks: [String?] = [] // each setStartupStuck, in order
@@ -69,12 +76,8 @@ final class FakeHostedWindow: HostedWindow {
     func hostedMoved() { moves += 1 }
     var followingPage = false // followsPage: the hosted window follows a drag live
     func followsPage(_ on: Bool) { followingPage = on }
-    var minimums: [CGFloat?] = [] // each setPageMinimum (the one shown's own minimum width), in order
-    func setPageMinimum(_ width: CGFloat?) { minimums.append(width) }
     var yields: [Int?] = [] // each yield(to:), in order
     func yield(to number: Int?) { yields.append(number) }
-    var frontReads: [HostEngine.FrontRead] = [] // each frontRead, in order
-    func frontRead(_ read: HostEngine.FrontRead) { frontReads.append(read) }
     var loading: String?
     var loadings: [String?] = [] // each setLoading, in order
     var loadingApps: [String?] = [] // the app each setLoading named for the loader's icon, in order
@@ -126,11 +129,10 @@ final class FakeHostedWindow: HostedWindow {
     func setPaneMinimums(_ minimums: [String: CGSize]) { paneMinimumsSaid.append(minimums) }
     func setPaneFloors(_ floors: [String: CGSize]) { paneFloorsSaid.append(floors) }
     var panesUnopenedSaid: [[String]] = [] // each setPanesUnopened, in order
-    func setPanesUnopened(_ items: [String]) { panesUnopenedSaid.append(items) }
+    var paneWhys: [String: String] = [:]
+    func setPanesUnopened(_ items: [String], whys: [String: String]) { panesUnopenedSaid.append(items); paneWhys = whys }
     var panesCoverSaid: [String] = [] // each setPanesCover (the session's list as JSON; "[]": over), in order
     func setPanesCover(_ json: String) { panesCoverSaid.append(json); onSaid?("setPanesCover") }
-    var chromeSaid: [(item: String, json: String?)] = [] // each setChrome, in order
-    func setChrome(item: String, _ json: String?) { chromeSaid.append((item, json)) }
     var keysSaid: [(keys: [String]?, app: String?)] = [] // each setKeysHeld, in order
     func setKeysHeld(_ keys: [String]?, app: String?) { keysSaid.append((keys, app)) }
     var appMinimums: [String: CGSize] = [:] // setAppMinimums: every app's known minimum, as the page names them
@@ -151,8 +153,10 @@ final class FakeHostedLinks: HostedLinks {
     var onFocusWindow: ((Int) -> Void)? // the copy's id of a window brought in front by Safari (hostFocusWindow)
     var onCloseWindow: ((Int) -> Void)?
     var onHostShow: (() -> Void)? // (as the copy is asked for an item's tab)
+    var onQuickWindow: ((JSONObject) -> JSONObject?)? // (a link's small window asked for, or in front again: its answer, `windowId` and `bounds`)
     var showAnswer: ((JSONObject) async -> String?)? // (a hostShow answered with this error; nil: as usual)
     var refuse: Set<String> = []
+    var silent: Set<String> = [] // read, and not answered for a minute
     // A copy not in charge (Safari running an older copy of Margin beside a newer one): this many newWindow asks answered
     // `stale`, the newer copy's link replacing it as it answers (a new epoch).
     var staleNewWindows = 0
@@ -163,13 +167,15 @@ final class FakeHostedLinks: HostedLinks {
     var windowsOf: [String: [Int]] = [:]
     var onMenuOpen: ((String) -> Void)? // (the window Safari's menu opens, in the stand-in world)
     var notInMenu: Set<String> = [] // profiles Safari's menu has no item for (their names unknown to Margin)
+    var deferMenuAnswer: ((@escaping @MainActor (Bool) -> Void) -> Void)?
     func openProfileWindow(_ profile: String, pressed: @escaping @MainActor (Bool) -> Void) -> Bool {
         menuOpens.append(profile)
         let has = !notInMenu.contains(profile)
-        DispatchQueue.main.async { MainActor.assumeIsolated { pressed(has) } }
+        if let deferMenuAnswer { deferMenuAnswer(pressed) }
+        else { DispatchQueue.main.async { MainActor.assumeIsolated { pressed(has) } } }
         guard has else { return true }
         onMenuOpen?(profile)
-        if wakes.contains(profile) { profiles.append(profile); windowsOf[profile, default: []].append(77) }
+        if wakes.contains(profile) { profiles.append(profile); windowsOf[profile, default: []].append(Self.menuWindow) }
         return true
     }
     func windowIds(of profile: String) -> [Int] { windowsOf[profile] ?? [] }
@@ -177,12 +183,41 @@ final class FakeHostedLinks: HostedLinks {
     var epochs: [String: String] = [:]
     func restoredWindowIds(of profile: String) -> [Int]? { profiles.contains(profile) ? (restored[profile] ?? []) : nil }
     func linkEpoch(of profile: String) -> String? { profiles.contains(profile) ? (epochs[profile] ?? "e1") : nil }
+    // (The other browsers' copies linked now, by browser.)
+    var chromium: [String: [String]] = [:]
+    func browserProfiles(_ browser: String) -> [String] { browser == "safari" ? profiles : (chromium[browser] ?? []).sorted() }
     var picture: String? // the copy's answer to hostPicture
     var pictureDelay = 0.0 // ...this long after it's asked
+    // Its windows in a stand-in world, by its own ids: Safari opens one at each `newWindow`, and at a press of its menu's item for
+    // a profile (`menuWindow`), each a little below and beside the last; and closes, fronts or puts in full screen the one it's
+    // asked to.
+    static let menuWindow = 77
+    private(set) var windows: [Int: Int] = [:]
+    private var profileOf: [Int: String] = [:]
+    private weak var world: FakeHostWorld?
+    func opens(in w: FakeHostWorld) {
+        world = w
+        func made(_ id: Int, _ profile: String) {
+            let bundle = chromium.first { $0.value.contains(profile) }.flatMap { HostTarget.itemBrowser($0.key)?.bundle } ?? FakeHostWorld.safari
+            guard let pid = w.running(bundleId: bundle).first?.pid else { return }
+            let step = 22 * CGFloat(profileOf.count % 8 + 1)
+            (windows[id], profileOf[id]) = (w.newWindow(of: pid, CGRect(x: 100 + step, y: 100 + step, width: 800, height: 600)), profile)
+        }
+        onNewWindow = { [weak self] id, _ in if let its = self?.asked.last?.profile { made(id, its) } }
+        onMenuOpen = { made(Self.menuWindow, $0) }
+        onCloseWindow = { [weak self, weak w] id in if let n = self?.windows.removeValue(forKey: id) { w?.closeWindow(n) } }
+        onFocusWindow = { [weak self, weak w] id in if let w, let n = self?.windows[id], let pid = w.wins[n]?.pid { w.orderIn(n); w.comesFront(pid) } }
+        onSetWindowState = { [weak self, weak w] id, on in if let w, let n = self?.windows[id], let pid = w.wins[n]?.pid { w.applyFullScreen(pid: pid, window: n, on) } }
+    }
+    func copyWindows(of profile: String) -> [(id: Int, bounds: CGRect)]? {
+        guard profiles.contains(profile), let world else { return nil }
+        return windows.filter { profileOf[$0.key] == profile }.sorted { $0.key < $1.key }.compactMap { id, n in world.bounds(window: n).map { (id, $0) } }
+    }
     func request(profile: String, _ type: String, _ payload: JSONObject) async -> (result: JSONObject?, error: String?) {
         asked.append((profile, type, payload))
-        guard profiles.contains(profile) else { return (nil, "not linked") }
+        guard profiles.contains(profile) || chromium.values.contains(where: { $0.contains(profile) }) else { return (nil, "not linked") }
         if refuse.contains(type) { return (nil, "refused") }
+        if silent.contains(type), let world { await world.sleep(60); return (nil, "no answer") }
         switch type {
         case "newWindow":
             if staleNewWindows > 0 {
@@ -192,7 +227,9 @@ final class FakeHostedLinks: HostedLinks {
             }
             onNewWindow?(nextWindow, payload)
             nextWindow += 1
-            return (["windowId": nextWindow - 1, "state": "normal"], nil)
+            var made: JSONObject = ["windowId": nextWindow - 1, "state": "normal"]
+            if let b = windows[nextWindow - 1].flatMap({ world?.bounds(window: $0) }) { made["bounds"] = ["left": b.minX, "top": b.minY, "width": b.width, "height": b.height] }
+            return (made, nil)
         case "setWindowState":
             guard let id = int(payload["windowId"]) else { return (nil, "no window") }
             onSetWindowState?(id, payload["state"] as? String == "fullscreen")
@@ -205,7 +242,7 @@ final class FakeHostedLinks: HostedLinks {
             onFocusWindow?(id)
             return (["windowId": id, "focused": true], nil)
         case "hostPicture":
-            if pictureDelay > 0 { try? await Task.sleep(for: .seconds(pictureDelay)) }
+            if pictureDelay > 0 { if let world { await world.sleep(pictureDelay) } else { try? await Task.sleep(for: .seconds(pictureDelay)) } }
             return (["data": picture ?? NSNull()], nil)
         case "hostShow":
             onHostShow?()
@@ -214,10 +251,13 @@ final class FakeHostedLinks: HostedLinks {
             return (["tabId": nextTab - 1, "created": true], nil)
         case "hostPromotePeek":
             return (["ok": true, "tabId": nextTab - 1, "moved": true], nil)
+        case "hostQuickWindow", "hostFocusQuick":
+            return (onQuickWindow?(payload) ?? [:], nil)
         default:
-            return ([:], nil)
+            return (onOther?(profile, type, payload) ?? [:], nil)
         }
     }
+    var onOther: ((String, String, JSONObject) -> JSONObject?)? // (its answer to anything else asked: a private page's …)
     func types(since: Int = 0) -> [String] { asked.dropFirst(since).map(\.type) }
     // A copy that reads a hostShow but never answers it (docs/LINK-RESILIENCE.md §1): held until the session cancels it,
     // `onHold` told as it's held; what was cancelled, by the ask's command id.
@@ -244,29 +284,25 @@ final class FakeHostedLinks: HostedLinks {
 // An engine that only says which app Margin started (the restored-window sweep's one question).
 final class StubLaunchEngine: HostedEngine {
     var safariPid: pid_t?
+    func safariRun() -> HostSafariRun? { safariPid.map { HostSafariRun(pid: $0, hosting: true, hosted: false) } }
     // (A wake's evidence, as the engine gives it: the windows each press of Safari's menu opens, and whether Safari runs.)
     var windowsPerPress = 0
     var presses = 0
     var runs: Bool?
     var quitting = false
+    var ran = false // Safari ran on from the last Margin
+    func ranOn(_ pid: pid_t) -> Bool { ran }
     var countedQuitting = 0 // (the woken windows counted while Margin quits)
-    func hideWoken(bundleId: String) { presses += 1 }
-    func wokenWindows(bundleId: String) -> Int {
+    func hideWoken(bundleId: String, profile: String) { presses += 1 }
+    func wokenWindows(bundleId: String, profile: String) -> Int {
         if quitting { countedQuitting += 1 }
         return presses * windowsPerPress
     }
     func appRuns(bundleId: String) -> Bool? { runs }
-    // (Safari's own full-screen Spaces, and how many more looks one stays listed once it's emptied: macOS taking it down.)
-    var fullScreen: Set<UInt64>?
-    var listedLooks = 0
-    private(set) var listedReads = 0
-    func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>? { fullScreen }
-    func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>? {
-        listedReads += 1
-        if listedLooks > 0 { listedLooks -= 1; return spaces }
-        return []
-    }
-    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult { .failed(.margin, "stub") }
+    var mayCloseRestored: () -> Bool = { true }
+    func canCloseRestoredSafari(pid: pid_t) async -> Bool { safariPid == pid && mayCloseRestored() }
+    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, takeOutside: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult { .failed(.margin, "stub") }
+    func openBehind(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int) async -> (HostID?, why: String) { (nil, "stub") }
     func show(_ id: HostID) async -> HostResult { .failed(.margin, "stub") }
     func close(_ id: HostID) async {}
     func pageRectChanged(_ placement: HostPlacement) async -> Bool { false }
@@ -274,12 +310,100 @@ final class StubLaunchEngine: HostedEngine {
     var shown: HostID? { nil }
     var hasHosts: Bool { false }
     func isHosted(_ id: HostID) -> Bool { false }
-    func mode(of id: HostID) -> HostMode? { nil }
     var shownWindow: Int? { nil }
     func activateShown(at point: CGPoint?) async {}
-    func fullScreenSpace(ofWindow number: Int) -> UInt64? { nil }
+    func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? { nil }
     func target(ofWindow number: Int) -> HostTarget? { nil }
-    func launchedPid(bundleId: String) -> pid_t? { bundleId == safariIdentifier ? safariPid : nil }
+    func launchedPid(bundleId: String) -> pid_t? { bundleId == safariIdentifier ? safariPid : launchedOthers[bundleId] }
+    // (Chrome or Edge started for its copy, `HostedSession.browserLinked`: each start asked, and what it does.)
+    var launchedOthers: [String: pid_t] = [:]
+    var startsAsked: [String] = []
+    var onStart: ((String) -> Void)?
+    func start(bundleId: String) async -> HostApp? {
+        // (Safari: as before, never started by this stand-in.)
+        guard bundleId != safariIdentifier else { return nil }
+        if let pid = launchedOthers[bundleId] { return HostApp(pid: pid, bundleId: bundleId, launchedAt: 1) } // (it runs)
+        guard runs != true else { return nil } // (the person's own)
+        startsAsked.append(bundleId)
+        let pid = pid_t(300 + startsAsked.count)
+        launchedOthers[bundleId] = pid
+        onStart?(bundleId)
+        return HostApp(pid: pid, bundleId: bundleId, launchedAt: 1)
+    }
+}
+
+// The hosted parts joined as the shell joins them (ShellHostedGlue.swift `wire`, ShellHost.swift), all on the stand-in world's
+// clock: the session over a library, the real engine, what Margin's shell does round it (`FakeMargin`), one Margin window
+// (its id 1, its page area 260,41 1244×933) and the browsers' copies, whose windows are the world's. A suite takes the parts it
+// speaks of by name; each keeps the others.
+final class HostedRig {
+    static let page = CGRect(x: 260, y: 41, width: 1244, height: 933)
+    let w: FakeHostWorld, engine: HostEngine, margin: FakeMargin, links: FakeHostedLinks, session: HostedSession, window: FakeHostedWindow
+    // `names`: the apps' names in the catalog, by bundle id. (Safari opens no window of its own as it starts: every one of its
+    // here is its copy's. `w.windowless.remove(FakeHostWorld.safari)`: it does, as the real one.) `marker`: the record of what
+    // Margin started, a later one's to read.
+    init(_ library: Library, _ w: FakeHostWorld = FakeHostWorld(), links: FakeHostedLinks = FakeHostedLinks(), names: [String: String] = [:], marker: URL? = nil) {
+        w.windowless.insert(FakeHostWorld.safari)
+        let engine = HostEngine(system: w, marker: marker, pid: FakeHostWorld.own, observation: w), margin = FakeMargin(w, engine)
+        let session = HostedSession(library: library, engine: engine, links: links), window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
+        (self.w, self.engine, self.margin, self.links, self.session, self.window) = (w, engine, margin, links, session, window)
+        links.opens(in: w)
+        engine.options.safariBareArguments = { (FakeHostWorld.bareSafari, "a test's") }
+        session.options.quitWait = engine.options.quitWait
+        session.options.readyAhead = true // (as the app has it: a window goes in another's place in one step)
+        (session.sleep, session.now) = ({ await w.sleep($0) }, { 1000 + w.clock })
+        session.window = { id in id == nil || id == 1 ? window : nil }
+        session.appName = { names[$0] }
+        session.marginActive = { w.front == FakeHostWorld.own }
+        session.activateMargin = { w.comesFront(FakeHostWorld.own) }
+        session.safariActive = { w.front.flatMap { w.apps[$0]?.bundle } == FakeHostWorld.safari }
+        engine.requestSafariWindow = { await session.requestSafariWindow($0) }
+        engine.requestRoleWindow = { await session.requestSafariWindow($0, role: $1) }
+        engine.requestBrowserWindow = { await session.requestBrowserWindow($0, item: $1, role: $2, background: $3) }
+        engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
+        engine.browserLinked = { !links.browserProfiles($0).isEmpty }
+        engine.safariCopyWindows = { links.copyWindows(of: $0) }
+        engine.safariCopyLink = { links.linkEpoch(of: $0) }
+        engine.safariLinked = { await session.safariLinked($0, wakeIf: $1) }
+        engine.pagesAhead = { await session.pagesAhead() }
+        engine.openItems = { id in session.open.filter { $0.value.host == id }.map(\.key) }
+        engine.cameBack = { session.cameBack($0) }
+        engine.loading = { session.loading($0) }
+        engine.hostedClosed = { session.hostedClosed($0) }
+        engine.onKeysHeld = { session.keysHeld($0, bundle: $1, $2) }
+        // (What Margin's own window does with these first: `FakeMargin`.)
+        let told = engine.hostedWindow, several = engine.hostedWindows, others = engine.others, least = engine.onAppMinimums
+        let drawn = engine.layoutDrawn, cover = engine.coverDrawn, event = engine.onEvent
+        engine.hostedWindow = { told?($0); session.hosted($0) }
+        engine.hostedWindows = { several?($0); session.hostedWindows($0) }
+        engine.others = { others?($0); session.others($0) }
+        engine.onAppMinimums = { least?(); session.appMinimumsChanged() }
+        engine.layoutDrawn = { session.layoutDrawn() ?? drawn?() }
+        engine.coverDrawn = { await session.coverDrawn(); await cover?() }
+        engine.onEvent = { event?($0); session.hostEvent($0) }
+        engine.goesToo = { margin.hide() }
+        engine.comesBack = { await session.appComesBack($0, late: $1) }
+        engine.itemIn = { host in
+            let open = session.open, layout = session.layout
+            if let its = session.requested.values.first(where: { open[$0]?.host == host }) { return its }
+            for (window, item) in session.shown { if let its = (layout[window]?.items ?? [item]).first(where: { open[$0]?.host == host }) { return its } }
+            return nil
+        }
+        engine.itemOpen = { session.open[$0] != nil }
+        engine.onTurn = { session.pressedHost($0, in: window, fronted: true) }
+        engine.askedFor = { Set(session.requested.values) }
+        session.onChange = { engine.itemsChanged() } // (a suite's own: the one before called too)
+    }
+    // What a person does, run to the end of all it asks for and a moment more.
+    func run(_ body: @escaping () async -> Void = {}) { hostRun { [self] in await body(); await session.idle(); await w.sleep(0.1); await session.idle() } }
+    func pass(_ seconds: Double) { hostRun { [w] in await w.pass(seconds) } }
+    // The windows in view over Margin's base, the front one first; whether one held lies where it should over its part of the
+    // page (or over `pane`); an app's first window.
+    var seen: [Int] { Array(w.order().filter { $0 != FakeHostWorld.marginPanel }.prefix { $0 != FakeHostWorld.marginWindow }) }
+    func rests(_ id: HostID, in pane: CGRect? = nil) -> Bool {
+        engine.hosts[id].map { engine.near(w.bounds(window: $0.window), margin.rest($0, in: pane ?? engine.visible[id]?.rect ?? engine.placement.page)) } ?? false
+    }
+    func windowOf(_ bundle: String) -> Int { w.apps[w.pid(bundle)]?.windows.first ?? 0 }
 }
 
 // What Margin's windows draw over `session` (its state's text, the core's: `stateText`), read back as the page would.
@@ -288,6 +412,30 @@ func drawnState(_ session: HostedSession) -> JSONObject {
 }
 
 func restoredSweepTests(_ library: Library) {
+    for reason in ["dialog", "relinked", "new process", "second window"] {
+        let stub = StubLaunchEngine()
+        stub.safariPid = 4242
+        let links = FakeHostedLinks()
+        links.profiles = ["s-default"]
+        links.restored = ["s-default": [5, 6]]
+        links.windowsOf = links.restored
+        let session = HostedSession(library: library, engine: stub, links: links)
+        session.sleep = { _ in await Task.yield() }
+        var checks = 0
+        stub.mayCloseRestored = { [weak stub] in
+            checks += 1
+            switch reason {
+            case "relinked": links.epochs["s-default"] = "another"; return true
+            case "new process": stub?.safariPid = 4243; return true
+            case "second window": return checks == 1
+            default: return false
+            }
+        }
+        if reason == "dialog" { session.sweepRestoredSafariWindows() }
+        hostRun { _ = await session.safariLinked("s-default") }
+        check("restored window cleanup rechecks each request and stops on \(reason)",
+              checks > 0 && links.asked.filter { $0.type == "closeWindow" }.count == (reason == "second window" ? 1 : 0))
+    }
     let stub = StubLaunchEngine()
     let links = FakeHostedLinks()
     links.profiles = ["s-default", "s-work"]
@@ -322,50 +470,27 @@ func restoredSweepTests(_ library: Library) {
     s.sweepRestoredSafariWindows()
     hostRun { for _ in 0..<5 { await Task.yield() } }
     check("hosted sweep: Safari started again by Margin: its first link's restored windows swept", closes() == ["s-work:12"], "\(closes())")
+    // One that ran on from a Margin that ended without its quit: what's open in it are its pages, never swept.
     links.asked = []
+    (stub.safariPid, stub.ran) = (4444, true)
+    links.epochs["s-work"] = "e4"
+    links.restored["s-work"] = [13]
+    s.sweepRestoredSafariWindows()
+    hostRun { _ = await s.safariLinked("s-work"); for _ in 0..<5 { await Task.yield() } }
+    check("hosted sweep: a Safari that ran on from the last Margin: none of its windows closed", closes().isEmpty, "\(closes())")
+    stub.ran = false
     s.options.closesRestoredSafariWindows = false
     links.epochs["s-default"] = "e3"
     s.sweepRestoredSafariWindows()
     hostRun { for _ in 0..<5 { await Task.yield() } }
     check("hosted sweep: off: nothing closed", closes().isEmpty)
 
-    // A Safari Margin started with a full-screen Space of its own as a profile links (its windows restored in full screen,
-    // left so by a quit with the link down): the profile's restored windows closed, gone from its copy's windows and that
-    // Space gone from the window server's list, before it's said linked, so Margin's own window is asked only then. Left to
-    // the poll's sweep, Safari opened Margin's window in that Space, still there, and it never got one of its own
-    // (2026-11-25 12:50:14-22).
-    do {
-        let stub = StubLaunchEngine()
-        stub.safariPid = 4242
-        stub.fullScreen = [3327]
-        let links = FakeHostedLinks()
-        links.profiles = ["s-default"]
-        links.restored = ["s-default": [96]]
-        links.windowsOf = ["s-default": [96]]
-        var order: [String] = []
-        links.onCloseWindow = { id in
-            order.append("close \(id)")
-            links.windowsOf["s-default"]?.removeAll { $0 == id }
-            stub.listedLooks = 3 // (listed a while longer as macOS takes it down)
-        }
-        let s = HostedSession(library: library, engine: stub, links: links)
-        s.sleep = { _ in await Task.yield() }
-        let linked = hostRun { await s.safariLinked("s-default") }
-        order.append("linked")
-        check("hosted restored: a full-screen Space of Safari's at the link: its restored windows closed and gone, the Space gone, then linked",
-              linked == true && order == ["close 96", "linked"] && stub.listedReads >= 4 && stub.listedLooks == 0, "\(order) reads \(stub.listedReads)")
-        links.asked = []
-        s.sweepRestoredSafariWindows()
-        hostRun { for _ in 0..<5 { await Task.yield() } }
-        check("hosted restored: the poll's sweep after it closes nothing again (once per link)", !links.asked.contains { $0.type == "closeWindow" })
-    }
     do {
         // None such: its restored windows closed and gone all the same before it's said linked (a window Safari was still
         // restoring in full screen, its Space not listed yet at the link, closed by the poll's sweep just after Margin's
         // window was asked, was taken for that window: 2026-12-05 17:17:49, the open failed and Safari was quit).
         let stub = StubLaunchEngine()
         stub.safariPid = 4242
-        stub.fullScreen = []
         let links = FakeHostedLinks()
         links.profiles = ["s-default"]
         links.restored = ["s-default": [96]]
@@ -380,7 +505,7 @@ func restoredSweepTests(_ library: Library) {
         let linked = hostRun { await s.safariLinked("s-default") }
         order.append("linked")
         check("hosted restored: no full-screen Space of Safari's at the link: its restored windows closed and gone all the same before it's said linked",
-              linked == true && order == ["close 96", "linked"] && stub.listedReads == 0, "\(order) \(links.asked.map(\.type))")
+              linked == true && order == ["close 96", "linked"], "\(order) \(links.asked.map(\.type))")
         links.asked = []
         s.sweepRestoredSafariWindows()
         hostRun { for _ in 0..<5 { await Task.yield() } }
@@ -391,7 +516,6 @@ func restoredSweepTests(_ library: Library) {
         // windows, before it's said linked; never closed twice.
         let stub = StubLaunchEngine()
         stub.safariPid = 4242
-        stub.fullScreen = []
         let links = FakeHostedLinks()
         links.profiles = ["s-default"]
         links.restored = ["s-default": [96, 97]]
@@ -415,62 +539,35 @@ func restoredSweepTests(_ library: Library) {
     }
 }
 
-// The default browser made ready out of sight at Margin's launch (HostedSession.prepareBrowser, Tirth 2026-11-16): the
-// real engine on the stand-in window manager playing the real Mac's full-screen pacing (`staged`).
+// The default browser at Margin's launch (HostedSession.prepareBrowser, 2026-11-16) and a Safari of the person's
+// (its restart): the real engine on the stand-in window manager. From macOS 27
+// nothing is made ready out of sight: the preparation says so and starts nothing; the first web item opens the browser.
 func preparedBrowserTests(_ library: Library) {
-    struct Rig { let w: FakeHostWorld; let engine: HostEngine; let links: FakeHostedLinks; let session: HostedSession; let window: FakeHostedWindow; let copy: () -> [Int: Int] }
-    func rig() -> Rig {
-        let w = FakeHostWorld()
-        w.staged = true
-        let engine = HostEngine(system: w, marker: nil, pid: 1)
-        engine.options.privateRetire = 0
-        let links = FakeHostedLinks()
-        let session = HostedSession(library: library, engine: engine, links: links)
-        session.sleep = { _ in await Task.yield() }
-        let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-        session.window = { id in id == nil || id == 1 ? window : nil }
-        engine.requestSafariWindow = { await session.requestSafariWindow($0) }
-        engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
-        engine.safariFullScreen = { await session.safariFullScreen($0, $1, $2) }
-        engine.safariLinked = { await session.safariLinked($0) }
-        engine.onEvent = { session.hostEvent($0) }
-        engine.loading = { session.loading($0) }
-        engine.hostedWindow = { session.hosted($0) }
-        engine.cover = { session.cover($0) }
-        final class Box { var windows: [Int: Int] = [:] }
-        let box = Box()
-        // As the real Mac (2026-11-16): a Safari started with no Dock icon is started hidden; asked for an unfocused
-        // window while hidden it answers the window's id but orders nothing in (no window-server window until it's
-        // unhidden). Asked focused, it comes to the front (unhidden) and macOS switches to the Space its new window
-        // opens in, the Desktop.
-        w.launchesHidden = ["com.apple.Safari"]
-        links.onNewWindow = { id, payload in
-            guard let pid = w.running(bundleId: "com.apple.Safari").first?.pid else { return }
-            let n = w.nextWindow
-            w.nextWindow += 1
-            w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
-            w.apps[pid]?.windows.append(n)
-            box.windows[id] = n
-            w.serverFrom[n] = w.clock + 0.25 // (made in ~250 ms, as the real Mac's log shows for a focused one)
-            let focused = payload["background"] as? Bool != true && payload["focused"] as? Bool != false
-            if focused {
-                if w.hidden.remove(pid) != nil { w.unhiddenAt[pid] = w.clock }
-                w.current = FakeHostWorld.desktop
-                w.currentSince = w.clock
-            } else if w.hidden.contains(pid) {
-                w.madeOnUnhide.insert(n)
-            }
-        }
-        links.onSetWindowState = { id, on in
-            guard let n = box.windows[id], let pid = w.wins[n]?.pid else { return }
-            w.applyFullScreen(pid: pid, window: n, on)
-        }
-        links.onCloseWindow = { id in if let n = box.windows.removeValue(forKey: id) { w.closeWindow(n) } }
-        links.profiles = ["s-default"] // (its copy links as Safari starts)
-        return Rig(w: w, engine: engine, links: links, session: session, window: window, copy: { box.windows })
+    func rig() -> HostedRig {
+        let r = HostedRig(library)
+        r.links.profiles = ["s-default"] // (its copy links as Safari starts)
+        return r
     }
     let safari = HostTarget.safariWindow("s-default").id
-    func prepare(_ r: Rig, _ setting: String? = nil) -> [String] {
+    do {
+        let r = rig()
+        if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Prepared", "emoji": "⚡"]) }
+        r.session.takeLibraryRequests()
+        // Safari asks the person something as it starts (its last windows, a page's permission): in front with it for a minute.
+        r.w.onLaunch = { r.w.asks($0) }
+        var halfway: pid_t?
+        r.w.after(30) { halfway = r.w.front }
+        r.run { _ = library.perform("newTab", ["windowId": 1, "url": "https://prompt.example/"]) }
+        let pid = r.w.pid(FakeHostWorld.safari)
+        check("a Safari that asks something as it starts, never answered: in front with it, no window asked of its copy, its card in the requesting window with why",
+              halfway == pid && r.session.safariWindows.isEmpty && r.engine.hosts.isEmpty && r.w.clock > 60 &&
+              r.window.failed != nil && r.window.failedWhy == "question" && r.window.pushed.allSatisfy { !$0.contains("hostNote") } && !r.links.types().contains { ["newWindow", "hostShow", "closeWindow"].contains($0) },
+              "\(r.w.seen) \(r.links.types()) \(r.session.done.suffix(4)) \(String(describing: r.window.failedWhy)) \(r.window.pushed.suffix(2))")
+        hostRun { await r.engine.quitAll() }
+        check("...left running with its question as Margin quits", r.w.processRuns(pid: pid) && r.w.questions[pid] != nil && r.w.front == pid, "\(r.w.seen)")
+        for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
+    }
+    func prepare(_ r: HostedRig, _ setting: String? = nil) -> [String] {
         var lines: [String] = []
         let echo = Diagnostics.echo
         Diagnostics.echo = { lines.append($0) }
@@ -478,251 +575,123 @@ func preparedBrowserTests(_ library: Library) {
         Diagnostics.echo = echo
         return lines
     }
+    // The person's own Safari, running with their windows.
+    func theirSafari(_ r: HostedRig, _ policy: HostPolicy = .regular) -> pid_t { r.w.start("com.apple.Safari", policy: policy, windows: 2) }
     do {
+        // The person's own Safari, running with their windows (margin-core session/outside.rs, 2026-11-26): nothing made
+        // ready in it, which would host it as it is before they've been told (its first page's card says it's open outside
+        // Margin); never quit by the launch, its windows untouched.
         let r = rig()
-        let lines = prepare(r)
-        let n = r.copy()[90] ?? 0
-        let host = r.engine.hosts[safari]
-        check("prepared: Safari started with no Dock icon at launch, counted as Margin's (its restored windows swept, quit at quit)",
-              r.w.calls.contains("launch com.apple.Safari") && r.engine.launchedPid(bundleId: safariIdentifier) != nil, "\(r.w.calls)")
-        check("prepared: its window asked of the copy as a blank page, focused (a hidden Safari orders no unfocused window in)",
-              r.links.asked.first { $0.type == "newWindow" }.map { $0.payload["url"] as? String == "about:blank" && $0.payload["background"] == nil && $0.payload["focused"] == nil } == true,
-              "\(r.links.asked.first { $0.type == "newWindow" }?.payload ?? [:])")
-        let unhide = r.w.calls.firstIndex { $0.hasPrefix("unhide") } ?? -1, ask = r.w.calls.firstIndex { $0.hasPrefix("copy") || $0.hasPrefix("reserve") } ?? -1
-        check("prepared: the hidden Safari unhidden (never activated) before its window was asked, and the window found",
-              unhide >= 0 && (ask < 0 || unhide < ask) && r.w.hidden.isEmpty && n != 0 && r.engine.hosts[safari]?.window == n, "\(r.w.calls)")
-        check("prepared: macOS's switch to the Desktop as Safari came to the front undone at once", r.w.current == FakeHostWorld.marginSpace && r.w.offMargin == 0
-              && r.w.calls.contains("current \(FakeHostWorld.marginSpace)") && r.w.dropped == 0, "\(r.w.calls)")
-        check("prepared: full screen at the page area by the early path, then parked out of sight (a private Space), nothing shown",
-              host?.phase == .parked && host?.member == true && r.w.wins[n]?.fullScreen == true && r.w.wins[n]?.priv != nil && r.engine.shown == nil
-              && r.w.bounds(window: n) == CGRect(x: 260, y: 41, width: 1244, height: 933), "\(String(describing: host?.phase)) \(String(describing: r.w.wins[n]))")
-        check("prepared: never seen: under one freeze (macOS's switch to its new Space undone within one read), Mission Control Margin's only, Margin's window above it while it was in its Space",
-              r.w.freezes == 1 && r.w.reveals == 1 && r.w.offMargin <= 0.0051 && r.w.listsMarginOnly && r.w.movedBeforeDelivery == 0 && r.w.lateDrops == 0 && r.window.covers == [n, nil] && r.window.hostings.isEmpty,
-              "\(r.window.covers) \(r.w.freezes) \(r.w.offMargin)")
-        check("prepared: its app never activated, no loading bar", !r.w.calls.contains { $0.hasPrefix("activate") } && r.window.loadings.isEmpty && r.window.loadingTabsSaid.isEmpty)
-        check("prepared: said with its time", lines.contains { $0.contains("browser prepared in") && $0.contains("parked out of sight") }, "\(lines.filter { $0.contains("prepared") })")
-
-        // ---- the first web item: a switch-in, then its tab ----
-        let mark = r.links.asked.count, freezes = r.w.freezes
-        if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Prepared", "emoji": "⚡"]) }
-        r.session.takeLibraryRequests()
-        let t0 = r.w.clock
-        hostRun { _ = library.perform("newTab", ["windowId": 1, "url": "https://first.example/"]); await r.session.idle() }
-        check("prepared: the first web item a switch-in (no new window, no full screen), then its tab",
-              r.engine.shown == safari && r.links.types(since: mark) == ["hostShow"] && r.w.inMargin == [n] && r.w.freezes == freezes && r.w.clock - t0 < 0.1,
-              "\(r.links.types(since: mark)) \(r.w.clock - t0) \(r.w.inMargin)")
-
-        // ---- quit: the prepared window closed by its copy, the Safari Margin started quit ----
-        hostRun { await r.engine.quitAll() }
-        check("prepared: quit: its window closed by its copy, Safari (Margin's) quit, nothing left", r.links.types().contains("closeWindow") && r.w.running(bundleId: "com.apple.Safari").isEmpty
-              && r.w.listsMarginOnly && r.w.privates.isEmpty, "\(r.links.types()) \(r.w.apps.keys)")
-        for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
-    }
-    do {
-        // The list the new window is told apart from read after Safari's unhide settled: its restored window, ordered in
-        // only as it's unhidden, is in it and never taken for the new one. Read at once after the unhide, the restored one
-        // looks new (and comes first).
-        for settle in [true, false] {
-            let r = rig()
-            r.w.restoredOnUnhide = ["com.apple.Safari"]
-            r.w.axCurrentOnly = true // (Accessibility lists only the current Space's windows: not Safari's on the Desktop)
-            if !settle { r.engine.options.unhideSettle = 0; r.engine.options.windowWait = 1 }
-            let lines = prepare(r)
-            let n = r.copy()[90] ?? 0
-            if settle {
-                check("prepared: Safari's restored window ordered in as it's unhidden is read before the ask: the new window found, prepared",
-                      r.engine.hosts[safari]?.phase == .parked && r.engine.hosts[safari]?.window == n && lines.contains { $0.contains("browser prepared in") }, "\(lines.filter { $0.contains("prepared") || $0.contains("Safari") })")
-            } else {
-                check("prepared: (the list read at once after the unhide: its restored window, ordered in first, taken for the new one)",
-                      r.engine.hosts[safari].map { $0.window != n } ?? true, "\(String(describing: r.engine.hosts[safari]?.window)) \(n) \(lines.filter { $0.contains("prepared") })")
-            }
-            hostRun { await r.engine.quitAll() }
-        }
-    }
-    do {
-        // The prepared window quit unused: closed by its copy too.
-        let r = rig()
-        _ = prepare(r)
-        hostRun { await r.engine.quitAll() }
-        check("prepared: quit before it's used: its window closed by its copy, Safari quit", r.links.types().contains("closeWindow") && r.w.running(bundleId: "com.apple.Safari").isEmpty && r.w.listsMarginOnly)
-    }
-    do {
-        // The person's own Safari, running with their windows (margin-core session/restart.rs, 2026-11-26): nothing made
-        // ready in it, which would host it as it is before they're asked whether Margin restarts it (asked at the first
-        // show they want); never restarted or quit by the launch, its windows untouched.
-        let r = rig()
-        let pid = r.w.start("com.apple.Safari", policy: .regular, windows: 2)
+        let pid = theirSafari(r)
         let theirs = r.w.apps[pid]?.windows ?? []
         let lines = prepare(r)
-        check("prepared: the person's Safari not made ready (asked about at its first show): never launched or quit, nothing hosted, its windows untouched",
+        check("prepared: the person's Safari not made ready (its first page's card says so): never launched or quit, nothing hosted, its windows untouched",
               !r.w.calls.contains { $0.hasPrefix("launch") || $0.hasPrefix("terminate") } && r.engine.hosts[safari] == nil
               && theirs.allSatisfy { r.w.wins[$0]?.fullScreen == false && r.w.spaces(window: $0) == [FakeHostWorld.desktop] }
-              && lines.contains { $0.contains("browser not prepared: Safari was opened outside Margin (asked about at its first show)") },
+              && lines.contains { $0.contains("browser not prepared: Safari was opened outside Margin (its first page's card says so)") },
               "\(r.w.calls) \(lines.filter { $0.contains("browser") })")
         hostRun { await r.engine.quitAll() }
         check("prepared: quit: the person's Safari left running", r.w.apps[pid] != nil && theirs.allSatisfy { r.w.wins[$0] != nil })
     }
     do {
-        // A Safari started with Margin's hosting arguments (by a Margin before this one): read from its process, never
-        // asked about, shown at once.
-        let r = rig()
-        let pid = r.w.start("com.apple.Safari", policy: .accessory, windows: 2)
-        r.w.argumentsOf[pid] = r.engine.options.safariArguments
-        if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Restart", "emoji": "⚡"]) }
-        r.session.takeLibraryRequests()
-        let pushes = r.window.pushed.count
-        hostRun { _ = library.perform("newTab", ["windowId": 1, "url": "https://asked.example/"]); await r.session.idle() }
-        check("restart: a Safari with Margin's hosting arguments: never asked, shown at once, never quit or started again",
-              !r.window.pushed.dropFirst(pushes).contains { $0.contains("safari-restart") } && r.engine.shown == safari && r.engine.hosts[safari]?.pid == pid
-              && !r.w.calls.contains { $0.hasPrefix("terminate") || $0.hasPrefix("launch") }, "\(r.links.types()) \(r.w.calls)")
-        hostRun { await r.engine.quitAll() }
-        for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
-    }
-    for answer in ["restart", "later"] {
-        // Its first show (margin-core session/restart.rs): asked in Margin's window, the show waiting meanwhile. Restart
-        // Safari: theirs quit, Margin's started with no Dock icon and the hosting arguments, its copy linked again, then
-        // the item shown in it. Not now: shown in theirs, as it is.
-        let r = rig()
-        let pid = r.w.start("com.apple.Safari", policy: .regular, windows: 2)
-        if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Restart", "emoji": "⚡"]) }
-        r.session.takeLibraryRequests()
-        let pushes = r.window.pushed.count
-        hostRun { _ = library.perform("newTab", ["windowId": 1, "url": "https://asked.example/"]); await r.session.idle() }
-        let asked = r.window.pushed.dropFirst(pushes).filter { $0.contains("safari-restart") }
-        check("restart (\(answer)): a web item's first show in the person's Safari: asked in Margin's window, nothing hosted or asked of its copy meanwhile",
-              asked == [#"{"type":"hostNote","kind":"safari-restart"}"#] && r.engine.hosts[safari] == nil && !r.links.types().contains("newWindow") && r.w.apps[pid] != nil,
-              "\(asked) \(r.links.types())")
-        // (The answer wakes the waiting show, which takes the session's turn back at the core's next run: waited for, then
-        // its open, before looking.)
-        hostRun {
-            _ = r.session.uiRequest("safariRestart", ["action": answer])
-            var turns = 0
-            repeat { await Task.yield(); await r.session.idle(); turns += 1 } while r.engine.shown == nil && turns < 200
+        // Its first show in a Safari the person opened, or a Margin before this one (its hosting arguments aren't read): left
+        // alone, the page's card saying so (margin-core session/outside.rs), nothing hosted, asked of its copy, quit or started.
+        // Once it has quit, as the person had Margin ask it: Margin's own started with no Dock icon and the hosting arguments,
+        // then the page.
+        for policy in [HostPolicy.regular, .accessory] {
+            let r = rig()
+            let pid = theirSafari(r, policy)
+            if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Restart", "emoji": "⚡"]) }
+            r.session.takeLibraryRequests()
+            hostRun { _ = library.perform("newTab", ["windowId": 1, "url": "https://asked.example/"]); await r.session.idle() }
+            check("theirs: a web item's first show in the person's Safari: its card, no notice, nothing hosted, asked of its copy, quit or started",
+                  r.window.outside == "Safari" && r.window.outsideWhy == nil && r.window.pushed.allSatisfy { !$0.contains("hostNote") } && r.engine.hosts[safari] == nil && r.w.apps[pid]?.windows.count == 2
+                  && !r.links.types().contains("newWindow") && !r.w.calls.contains { $0.hasPrefix("terminate") || $0.hasPrefix("launch") }, "\(String(describing: r.window.outside)) \(r.links.types()) \(r.w.calls)")
+            _ = r.session.uiRequest("outside.quitting", ["browser": "safari", "why": "quitting"])
+            check("theirs: ...asked to quit: its card says what it waits for", r.window.outsideWhy == "quitting")
+            r.w.quitNow(pid)
+            hostRun {
+                _ = r.session.uiRequest("outside.gone", ["browser": "safari"])
+                var turns = 0
+                repeat { await Task.yield(); await r.session.idle(); turns += 1 } while r.engine.shown == nil && turns < 200
+            }
+            let now = r.w.running(bundleId: "com.apple.Safari").first?.pid ?? 0
+            check("theirs: ...gone: Margin's started with no Dock icon and the hosting arguments, then the page shown in it",
+                  now != 0 && now != pid && r.w.apps[now]?.policy == .accessory && r.w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + r.engine.options.squareArguments + ["-NewWindowBehavior", "1"] + SafariBare.startsPlain
+                  && r.engine.shown == safari && r.engine.hosts[safari]?.pid == now && r.links.types().contains("hostShow") && r.window.outside == nil, "\(r.w.calls) \(r.links.types())")
+            hostRun { await r.engine.quitAll() }
+            for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
         }
-        let now = r.w.running(bundleId: "com.apple.Safari").first?.pid ?? 0
-        if answer == "restart" {
-            check("restart: Restart Safari: the person's quit, Margin's started with no Dock icon and the hosting arguments, then the item shown in it",
-                  r.w.apps[pid] == nil && now != 0 && now != pid && r.w.apps[now]?.policy == .accessory && r.w.lastArguments == r.engine.options.safariArguments
-                  && r.engine.shown == safari && r.engine.hosts[safari]?.pid == now && r.engine.launchedPid(bundleId: safariIdentifier) == now && r.links.types().contains("hostShow"),
-                  "\(r.w.calls) \(r.links.types())")
-        } else {
-            check("restart: Not now: shown in the person's Safari as it is, never quit or started again",
-                  now == pid && r.engine.shown == safari && r.engine.hosts[safari]?.pid == pid && !r.w.calls.contains { $0.hasPrefix("terminate") || $0.hasPrefix("launch") }
-                  && r.links.types().contains("hostShow"), "\(r.w.calls) \(r.links.types())")
-        }
-        hostRun { await r.engine.quitAll() }
-        for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
     }
     do {
         // An unsupported setting: Safari, said.
         let r = rig()
+        let lines = prepare(r, "vivaldi")
+        check("prepared: an unsupported default browser (vivaldi): Safari, said once",
+              lines.filter { $0.contains("isn't supported yet: Safari") }.count == 1, "\(lines.filter { $0.contains("browser") })")
+        check("prepared: the setting's table: Safari, Chrome, Edge, Brave and Firefox, by their bundles",
+              DefaultBrowser.resolve(nil) == ("safari", safariIdentifier) && DefaultBrowser.resolve("Safari").bundleId == safariIdentifier
+              && DefaultBrowser.resolve("chrome") == ("chrome", "com.google.Chrome") && DefaultBrowser.resolve("edge") == ("edge", "com.microsoft.edgemac")
+              && DefaultBrowser.resolve("brave") == ("brave", "com.brave.Browser") && DefaultBrowser.resolve("firefox") == ("firefox", "org.mozilla.firefox"))
+        // An HTML file from the Finder, Margin the default browser: the browser chosen in Margin has it.
+        func opens(_ setting: String?, there: [String]) -> String? { DefaultBrowser.forFiles(setting: setting) { there.contains($0) ? URL(fileURLWithPath: "/\($0)") : nil }?.lastPathComponent }
+        check("files: opened in the browser chosen, Safari with none chosen or once that one is gone",
+              opens("chrome", there: ["com.google.Chrome", safariIdentifier]) == "com.google.Chrome" && opens(nil, there: ["com.google.Chrome", safariIdentifier]) == safariIdentifier
+              && opens("chrome", there: [safariIdentifier]) == safariIdentifier)
+        hostRun { await r.engine.quitAll() }
+    }
+    do {
+        // Chrome or Edge chosen: nothing made ready at Margin's start (its first web item's show starts it), nothing
+        // launched, Safari never asked.
+        let r = rig()
         let lines = prepare(r, "chrome")
-        check("prepared: an unsupported default browser (chrome): Safari prepared, said once", r.engine.hosts[safari]?.phase == .parked
-              && lines.filter { $0.contains("isn't supported yet: Safari") }.count == 1, "\(lines.filter { $0.contains("browser") })")
-        check("prepared: the setting's table: safari only, by its bundle", DefaultBrowser.resolve(nil) == ("safari", safariIdentifier) && DefaultBrowser.resolve("Safari").bundleId == safariIdentifier)
+        check("prepared: Chrome chosen: nothing started or asked at Margin's start, said",
+              r.w.calls.isEmpty && r.links.types().isEmpty && lines.contains { $0.contains("chrome starts at its first web item's show") },
+              "\(r.w.calls) \(lines.filter { $0.contains("browser") })")
         hostRun { await r.engine.quitAll() }
     }
     do {
-        // No early full screen: not prepared (it couldn't be out of sight), nothing started.
+        // From macOS 27 nothing can be made ready out of sight: Safari only started behind Margin's window, hidden with no
+        // Dock icon, no window asked of it, nothing hosted; its first web item takes that launch (`enteringSafari`).
         let r = rig()
-        r.engine.options.earlyFullScreen = false
         let lines = prepare(r)
-        check("prepared: no early full screen: not prepared, nothing started, said", r.w.calls.isEmpty && r.engine.hosts.isEmpty
-              && lines.contains { $0.contains("browser not prepared") && $0.contains("out of sight") }, "\(r.w.calls) \(lines.filter { $0.contains("prepared") })")
-    }
-    do {
-        // Something shown already (the person picked an app first): not prepared, the app left as it is.
-        let r = rig()
-        r.engine.options.earlyFullScreen = true
-        hostRun { _ = await r.engine.open(app: .app("com.apple.TextEdit"), in: r.window.idlePlacement!, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
-        let lines = prepare(r)
-        // (docs/LINK-RESILIENCE.md §2: its window kept for when nothing is shown, never dropped; nothing parked for it.)
-        check("prepared: something shown in Margin's window: its window not made now, kept for later; it stays shown", r.engine.shown == HostTarget.app("com.apple.TextEdit").id && r.engine.hosts[safari] == nil
-              && lines.contains { $0.contains("its window made ready once nothing is") } && !lines.contains { $0.contains("browser not prepared") }, "\(lines.filter { $0.contains("prepared") || $0.contains("made ready") })")
+        let started = r.w.running(bundleId: "com.apple.Safari").first?.pid
+        check("prepared: from macOS 27 Safari only started behind Margin's window, hidden, no window asked",
+              r.w.acts == ["launch com.apple.Safari"] && r.engine.hosts.isEmpty && started.map { r.w.hidden.contains($0) } == true
+              && started.flatMap { r.w.apps[$0]?.policy } == .accessory && r.engine.launchedPid(bundleId: safariIdentifier) == started
+              && !r.links.types().contains("newWindow")
+              && lines.contains { $0.contains("browser started behind Margin's window") }, "\(r.w.calls) \(lines.filter { $0.contains("browser") })")
+        // Run again with Safari running: never a second one, said.
+        let again = prepare(r)
+        check("prepared: Safari running already: not started again, said", r.w.acts == ["launch com.apple.Safari"]
+              && again.contains { $0.contains("browser not started behind Margin's window: Safari runs already") }, "\(again.filter { $0.contains("browser") })")
         hostRun { await r.engine.quitAll() }
     }
-    // ---- the start (since 2026-12-10, no start screen): the extension never links: the item shown last left to its own show ----
-    do {
-        let r = rig()
-        r.links.profiles = []
-        r.links.notInMenu = ["s-default"] // (its copy never links: nothing Safari's menu opens links it)
-        r.session.options.firstCopiesPace = 0
-        r.session.options.startupWait = 600 // (the stand-in's preparation is many waits' turns long: never "taking longer" here)
-        r.window.isFullScreen = true
-        // (A web item shown last: the start waits for its profile, docs/LINK-RESILIENCE.md §2; gone again after.)
-        if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Prepared", "emoji": "⚡"]) }
-        let waits: JSONObject = ["spaceId": library.space(ofWindow: 1) ?? "", "selected": true, "lastUsed": 9e12, "title": "Waits", "url": "https://waits.example/",
-                                 "target": ItemTarget.web(browser: "safari", profile: nil).json]
-        library.store([["collection": "tabs", "id": "t-waits", "value": waits]], at: 9e12)
-        defer { library.store([["collection": "tabs", "id": "t-waits", "deleted": true]], at: 9e12 + 1) }
-        r.session.resumeLast(r.window)
-        let screen = r.session.startupShown, first = r.window.slowShowings
-        _ = prepare(r)
-        func spin(_ done: () -> Bool) -> Bool {
-            let until = Date().addingTimeInterval(5)
-            while !done(), Date() < until { hostRun { await r.session.idle() }; RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-            return done()
-        }
-        let over = spin { r.session.done.contains { $0.contains("browser not prepared") } && r.session.resuming == nil }
-        check("start: the browser's extension never links: no start screen (its item's own loader from the first frame), the preparation given up, said; its item left to its own show",
-              !screen && first == ["Waits"] && over && r.window.stuck == nil && r.window.stucks.isEmpty && !r.session.startupShown,
-              "\(first) \(r.window.stucks) \(r.session.done.suffix(4))")
-        hostRun { await r.engine.quitAll() }
-    }
-    // ---- a profile with no window, woken through Safari's menu for the preparation (2026-11-17 14:05) ----
-    func wakeRig() -> (Rig, () -> Int?) {
+    // ---- a profile with no window, woken through Safari's menu for a web item's first show (2026-11-17 14:05) ----
+    func wakeRig() -> (HostedRig, () -> Int?) {
         let r = rig()
         r.links.profiles = [] // (its copy isn't running: the profile has no window)
         r.links.wakes = ["s-default"]
         r.session.options.firstCopiesPace = 0 // (no copy of Safari's own to wait for here)
         final class Woken { var n: Int? }
-        let woken = Woken()
-        // (The window the menu opens: in the current Space, Margin's, at the normal level, as an accessory Safari's do.)
-        r.links.onMenuOpen = { _ in
-            guard let pid = r.w.running(bundleId: "com.apple.Safari").first?.pid else { return }
-            let n = r.w.nextWindow
-            r.w.nextWindow += 1
-            r.w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [r.w.current])
-            r.w.apps[pid]?.windows.append(n)
-            woken.n = n
-        }
-        let closes = r.links.onCloseWindow
-        r.links.onCloseWindow = { id in if id == 77, let n = woken.n { r.w.closeWindow(n) } else { closes?(id) } }
+        let woken = Woken(), opens = r.links.onMenuOpen
+        r.links.onMenuOpen = { opens?($0); woken.n = r.links.windows[FakeHostedLinks.menuWindow] }
         return (r, { woken.n })
     }
-    do {
-        // Something shown before the wake: the profile isn't woken at all (nothing opened for a preparation that won't be).
-        let (r, _) = wakeRig()
-        hostRun { _ = await r.engine.open(app: .app("com.apple.calculator"), in: r.window.idlePlacement!, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
-        let lines = prepare(r)
-        check("wake: something shown before a profile with no window would be woken: never woken through Safari's menu, nothing opened, not prepared, said",
-              r.links.menuOpens.isEmpty && r.engine.hosts[safari] == nil && lines.contains { $0.contains("browser not prepared") && $0.contains("not woken") },
-              "\(r.links.menuOpens) \(lines.filter { $0.contains("prepared") || $0.contains("woken") })")
-        hostRun { await r.engine.quitAll() }
+    func show(_ r: HostedRig, and seconds: Double = 0) -> [String] {
+        var lines: [String] = []
+        let echo = Diagnostics.echo
+        Diagnostics.echo = { lines.append($0) }
+        if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Wake", "emoji": "⚡"]) }
+        r.session.takeLibraryRequests()
+        hostRun { _ = library.perform("newTab", ["windowId": 1, "url": "https://woken.example/"]); await r.session.idle() }
+        if seconds > 0 { r.pass(seconds) }
+        Diagnostics.echo = echo
+        return lines
     }
-    do {
-        // Woken with nothing shown, then an app shown before the preparation's turn (its preparation given up): the window
-        // the menu opened parked out of sight as it came, and closed by its copy.
-        let (r, wokenWindow) = wakeRig()
-        let calc = HostTarget.app("com.apple.calculator")
-        let place = r.window.idlePlacement!
-        let pick = r.links.onMenuOpen
-        r.links.onMenuOpen = { p in
-            pick?(p)
-            Task { _ = await r.engine.open(app: calc, in: place, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
-        }
-        let lines = prepare(r)
-        hostRun { for _ in 0..<20 { await Task.yield() } }
-        let n = wokenWindow() ?? -1
-        check("wake: the profile woken (nothing shown then), an app shown before the preparation's turn: not prepared, the woken window closed by its copy",
-              r.links.menuOpens == ["s-default"] && r.engine.shown == calc.id && r.engine.hosts[safari] == nil
-              && r.links.asked.contains { $0.type == "closeWindow" && int($0.payload["windowId"]) == 77 } && r.w.wins[n] == nil
-              && lines.contains { $0.contains("the window opened to wake the profile closed (its preparation given up): ok") },
-              "\(r.links.asked.map(\.type)) \(String(describing: r.w.wins[n])) \(lines.filter { $0.contains("wake") || $0.contains("prepared") })")
-        check("wake: the woken window parked out of sight as it came (it opened in Margin's Space, over what's shown), said once",
-              lines.filter { $0.contains("it opened only to wake a profile parked out of sight") }.count == 1, "\(lines.filter { $0.contains("wake") })")
+    func done(_ r: HostedRig) {
         hostRun { await r.engine.quitAll() }
-        check("wake: quit: nothing of it left", r.w.privates.isEmpty && r.w.listsMarginOnly, "\(r.w.privates)")
+        for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
     }
     do {
         // (2026-12-10, the real screen: Safari active, one of its windows shown in full screen: the window its menu opened
@@ -735,37 +704,37 @@ func preparedBrowserTests(_ library: Library) {
         r.session.activateMargin = { order.append("activate"); active = false }
         let opened = r.links.onMenuOpen
         r.links.onMenuOpen = { p in order.append("press"); opened?(p) }
-        let lines = prepare(r)
+        let lines = show(r)
         check("wake: Safari active before Safari's menu is pressed: Margin made the active app first, said; then pressed once",
               order == ["activate", "press"] && lines.contains { $0.contains("Margin made the active app before Safari's menu is pressed") && !$0.contains("still active") },
               "\(order) \(lines.filter { $0.contains("active") })")
-        hostRun { await r.engine.quitAll() }
+        done(r)
         let (k, _) = wakeRig()
         var calls: [String] = []
         k.session.safariActive = { false }
         k.session.activateMargin = { calls.append("activate") }
         let pressed = k.links.onMenuOpen
         k.links.onMenuOpen = { p in calls.append("press"); pressed?(p) }
-        _ = prepare(k)
+        _ = show(k)
         check("wake: Safari not active: its menu pressed as before, Margin's activation not touched", calls == ["press"], "\(calls)")
-        hostRun { await k.engine.quitAll() }
+        done(k)
     }
     do {
-        // Woken, and Margin's own window made for it: the woken window closed as before; never parked once Margin asked
-        // for its own window (that one is Margin's, prepared as before).
+        // Woken, and Margin's own window made for the item: the woken window closed as before; never taken for Margin's. (Half a
+        // second after that one is shown: a Safari still hidden tells Accessibility of none of its windows.)
         let (r, wokenWindow) = wakeRig()
-        let lines = prepare(r)
-        let n = wokenWindow() ?? -1, mine = r.copy()[90] ?? 0
-        check("wake: woken and prepared: the woken window closed by its copy, Margin's own window prepared (never taken for a woken one)",
-              r.engine.hosts[safari]?.phase == .parked && r.engine.hosts[safari]?.window == mine && r.w.wins[n] == nil
-              && lines.contains { $0.contains("the window opened to wake the profile closed: ok") } && lines.contains { $0.contains("browser prepared in") },
-              "\(String(describing: r.engine.hosts[safari]?.window)) \(mine) \(lines.filter { $0.contains("wake") || $0.contains("prepared") })")
-        hostRun { await r.engine.quitAll() }
+        let lines = show(r, and: 1)
+        let n = wokenWindow() ?? -1, mine = r.links.windows[90] ?? 0
+        check("wake: woken and shown: the woken window closed, Margin's own window shown (never taken for a woken one)",
+              r.engine.shown == safari && r.engine.hosts[safari]?.window == mine && mine != 0 && r.w.wins[n] == nil
+              && lines.contains { $0.contains("the window opened to wake the profile closed (tried again): 1") },
+              "\(String(describing: r.engine.hosts[safari]?.window)) \(mine) \(lines.filter { $0.contains("wake") })")
+        done(r)
     }
     do {
         // (2026-11-20 11:17:35, the real Mac: the copy linked through a window Safari restored (96) before the press's
         // window was reported; only 96 was known at the link, so only 96 was closed (already gone: swept as restored),
-        // the press's window was left open, its private Space released, and it fell into Margin's Space over Maps.)
+        // the press's window was left open, and it fell into Margin's Space over Maps.)
         let (r, wokenWindow) = wakeRig()
         r.links.wakes = []
         let opened = r.links.onMenuOpen
@@ -781,32 +750,12 @@ func preparedBrowserTests(_ library: Library) {
             if r.links.windowsOf["s-default"]?.contains(77) == false { r.links.windowsOf["s-default", default: []].append(77) }
             made?(id, payload)
         }
-        let lines = prepare(r)
-        let n = wokenWindow() ?? -1
-        check("wake: the copy linked through a restored window before the press's was reported: the press's window, come since, closed with it (never left open)",
-              r.links.asked.contains { $0.type == "closeWindow" && int($0.payload["windowId"]) == 77 } && r.w.wins[n] == nil && r.engine.hosts[safari]?.phase == .parked
-              && lines.contains { $0.contains("1 more that came after its copy linked") },
-              "\(r.links.asked.filter { $0.type == "closeWindow" }.map(\.payload)) \(String(describing: r.w.wins[n])) \(lines.filter { $0.contains("wake") })")
-        hostRun { await r.engine.quitAll() }
-    }
-    do {
-        // A woken window its copy didn't close: its private Space kept (never let into Margin's Space), released once it's gone.
-        let (r, wokenWindow) = wakeRig()
-        let closes = r.links.onCloseWindow
-        r.links.onCloseWindow = { _ in } // (its copy answers, the window stays: an id that wasn't the press's window's)
-        let lines = prepare(r)
-        let n = wokenWindow() ?? -1
-        let spaces = r.w.spaces(window: n) ?? []
-        check("wake: a woken window not closed: kept in its private Space, out of sight (never in Margin's Space), said",
-              r.w.wins[n] != nil && !spaces.contains(FakeHostWorld.marginSpace) && r.w.wins[n]?.priv.map { r.w.privates.contains($0) } == true && r.engine.wokenParked(bundleId: "com.apple.Safari") == [n]
-              && lines.contains { $0.contains("private Space of the windows opened to wake a profile kept: 1 of them still open") },
-              "\(spaces) parked \(r.engine.wokenParked(bundleId: "com.apple.Safari")) n \(n) \(lines.filter { $0.contains("wake") })")
-        r.links.onCloseWindow = closes
-        r.w.closeWindow(n)
-        r.session.sweepRestoredSafariWindows()
-        check("wake: once it's gone: the private Space released (the poll's look)", r.engine.wokenParked(bundleId: "com.apple.Safari").isEmpty && r.engine.wokenWindows(bundleId: "com.apple.Safari") == 0,
-              "\(r.engine.wokenWindows(bundleId: "com.apple.Safari"))")
-        hostRun { await r.engine.quitAll() }
+        let lines = show(r, and: 1)
+        let n = wokenWindow() ?? -1, asked = r.links.asked.filter { $0.type == "closeWindow" }.compactMap { int($0.payload["windowId"]) }
+        check("wake: the copy linked through a restored window before the press's was reported: the press's window, come since, closed too (never left open), no other asked of the copy",
+              r.w.wins[n] == nil && r.engine.shown == safari && Set(asked).isSubset(of: [96]) && lines.contains { $0.contains("the window opened to wake the profile closed (tried again): 1") },
+              "\(asked) \(String(describing: r.w.wins[n])) \(lines.filter { $0.contains("wake") })")
+        done(r)
     }
 }
 
@@ -830,6 +779,161 @@ func safariWakeTests(_ library: Library) {
             await Task.yield()
         }
         return (s, links, stub, { clock.t - 100 }, { t, f in clock.due.append((100 + t, f)) })
+    }
+    // Chrome's or Edge's copy for the core's `ensureLinked { profile, browser }` (decisions/2026-12-18-mac-chromium-
+    // hosting.md): linked already, at once; not running, started by the engine and its copy waited for; open outside
+    // Margin, never started again (`why: outside`); a copy that never links: given up after `browserLinkWait`, `why: silent`.
+    do {
+        let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+        links.chromium = ["chrome": ["p-c2", "p-c1"]]
+        let any = hostRun { await s.browserLinked("chrome", profile: "") }
+        let named = hostRun { await s.browserLinked("chrome", profile: "p-c2") }
+        check("chromium link: linked already: its first copy for none named, the one named, nothing started",
+              any?["linked"] as? Bool == true && any?["profile"] as? String == "p-c1" && named?["profile"] as? String == "p-c2" && stub.startsAsked.isEmpty)
+        stub.runs = false
+        let start = elapsed()
+        stub.onStart = { _ in at(start + 2) { links.chromium["edge"] = ["p-e1"] } }
+        let started = hostRun { await s.browserLinked("edge", profile: "") }
+        check("chromium link: not running: started with no window by the engine, its copy waited for and taken",
+              started?["linked"] as? Bool == true && started?["profile"] as? String == "p-e1" && stub.startsAsked == ["com.microsoft.edgemac"]
+              && elapsed() - start >= 2 && elapsed() - start < 3, "\(String(describing: started)) \(stub.startsAsked) \(elapsed() - start)")
+        let more = hostRun { await s.browserLinked("edge", profile: "p-e9") }
+        check("chromium link: a profile that never links in the Edge Margin started: not started again, given up after its wait",
+              more?["linked"] as? Bool == false && more?["why"] as? String == "silent" && stub.startsAsked == ["com.microsoft.edgemac"])
+        stub.runs = true
+        let outside = hostRun { await s.browserLinked("chrome", profile: "p-c9") }
+        check("chromium link: open outside Margin with no copy linked for it: never started again, said",
+              outside?["linked"] as? Bool == false && outside?["why"] as? String == "outside" && stub.startsAsked == ["com.microsoft.edgemac"]
+              && s.done.contains { $0.contains("Chrome runs, opened outside Margin") }, "\(s.done.suffix(2))")
+    }
+    // The same profile of a browser from one start to the next, whichever links first.
+    do {
+        var kept: [String: String] = [:]
+        func session(_ first: [String], then: (Double, [String])? = nil) -> (String?, Double) {
+            let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+            s.copiesKept = BrowserCopyKept(read: { kept }, write: { kept = $0 })
+            stub.runs = false
+            let start = elapsed()
+            stub.onStart = { _ in
+                at(start + 1) { links.chromium["chrome"] = first }
+                if let then { at(start + then.0) { links.chromium["chrome"] = then.1 } }
+            }
+            let p = hostRun { await s.browserLinked("chrome", profile: "") }?["profile"] as? String
+            return (p, elapsed() - start)
+        }
+        let first = session(["p-personal"])
+        let late = session(["p-a-work"], then: (3, ["p-a-work", "p-personal"]))
+        check("chromium link: the profile first used is the one from then on: waited for as another links before it",
+              first.0 == "p-personal" && late.0 == "p-personal" && late.1 >= 3 && late.1 < 4.5 && kept == ["chrome": "p-personal"], "\(first) \(late) \(kept)")
+        let gone = session(["p-a-work"]), after = session(["p-a-work"])
+        check("chromium link: ...gone, the other one after a moment, and at once from then on",
+              gone.0 == "p-a-work" && gone.1 >= 5 && gone.1 < 7 && after.0 == "p-a-work" && after.1 < 2 && kept == ["chrome": "p-a-work"], "\(gone) \(after) \(kept)")
+        // Its link down for a moment while another's is up: not the other's.
+        let k = BrowserCopyKept()
+        let picks = [k.pick("edge", linked: ["b"], now: 0, wait: 4), k.pick("edge", linked: ["a", "b"], now: 1, wait: 4), k.pick("edge", linked: ["a"], now: 2, wait: 4), k.pick("edge", linked: ["a", "b"], now: 5, wait: 4), k.pick("edge", linked: ["a"], now: 9, wait: 4), k.pick("edge", linked: [], now: 20, wait: 4)]
+        check("chromium link: ...its link down for a moment: waited for, never another's page meanwhile", picks == ["b", "b", nil, "b", nil, nil], "\(picks)")
+    }
+    // Its own files say Margin isn't in it, or is off (Settings › Browser's): said at once, the browser not started for it. Any
+    // other word of theirs is no evidence: waited for as ever, and asked again at the end.
+    for (state, why, waits) in [("missing", "missing", false), ("off", "off", false), ("unknown", "silent", true), ("on", "silent", true)] {
+        let (s, _, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)
+        stub.runs = false
+        s.browserFiles = { _ in ChromiumSetup.Files(hostFile: "ok", extensionState: state, profilesOn: 0) }
+        let start = elapsed(), got = hostRun { await s.browserLinked("chrome", profile: "") }
+        check("chromium link: its files say \(state): \(why), \(waits ? "after its wait" : "at once, never started")",
+              got?["linked"] as? Bool == false && got?["why"] as? String == why && stub.startsAsked.isEmpty != waits && (elapsed() - start < 1) != waits, "\(String(describing: got)) \(stub.startsAsked) \(elapsed() - start)")
+    }
+    // Its card: the page asked for again as the copy it waited for links (turned on by then), never as another profile's does.
+    do {
+        var over: [JSONObject] = []
+        let fixes = CardFixes(over: { over.append($0) }, safari: { _ in true })
+        fixes.reads("s-p") { _ in }
+        fixes.linked("s-p")
+        check("card: no card up: a copy that links is nothing to it", over.isEmpty)
+        fixes.card(1, "silent", safariIdentifier)
+        fixes.linked("s-default")
+        check("card: another profile's copy links: left as it is", over.isEmpty, "\(over)")
+        fixes.linked("s-p")
+        check("card: its own does: asked for again", over.count == 1 && over[0]["why"] as? String == "silent" && over[0]["browser"] as? String == "safari", "\(over)")
+        fixes.card(1, nil, nil)
+        fixes.linked("s-p")
+        fixes.card(1, "silent", "com.google.Chrome")
+        fixes.linked("s-p")
+        check("card: gone, or another browser's: nothing", over.count == 1, "\(over)")
+        fixes.card(1, "off", safariIdentifier)
+        fixes.linked("s-p")
+        check("card: turned off, and linked: asked for again", over.count == 2 && over[1]["why"] as? String == "off", "\(over)")
+        fixes.card(1, nil, nil)
+    }
+    // Margin's extension turned off in Safari: not waited for any more once macOS says so, never before its link is late; on, or
+    // not known, waited for on, its loader saying it takes a while.
+    for on in [false, true, nil] as [Bool?] {
+        let (s, _, stub, elapsed, _) = rig(linked: [], windowsPerPress: 1)
+        stub.safariPid = 101
+        var asked: [Double] = []
+        var of: [String] = []
+        s.readSafariExtension = { of.append($0); asked.append(elapsed()); $1(on) }
+        let start = elapsed()
+        let ok = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() - start < 20 }) }
+        let took = elapsed() - start
+        check("wake: Margin's extension \(on.map { $0 ? "on" : "off" } ?? "not known") in Safari: \(on == false ? "given up, and why" : "waited for on")",
+              ok == false && s.waker.extensionOff == (on == false) && (on == false ? took < 6 : took >= 20) && asked.first.map { $0 - start >= 5 } == true, "\(took) s, asked at \(asked)")
+        check("wake: ...asked for the profile that's waited for", Set(of) == ["s-default"], "\(of)")
+    }
+    // Safari's menu known to be no help from the try before: over at once, and why all the same. (With the extension off, Try
+    // Again said "didn't answer" fifteen times in a row, each 0.0 s after its press: 2026-12-31.)
+    for on in [false, true, nil] as [Bool?] {
+        let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        links.notInMenu = ["s-p"]
+        _ = hostRun { await s.safariLinked("s-p") }
+        s.readSafariExtension = { $1(on) }
+        let start = elapsed(), presses = links.menuOpens.count, ok = hostRun { await s.safariLinked("s-p") }
+        check("wake: tried again, the extension \(on.map { $0 ? "on" : "off" } ?? "not known"): over at once, and why",
+              ok == false && s.waker.extensionOff == (on == false) && elapsed() - start < 0.5 && links.menuOpens.count == presses, "\(s.waker.extensionOff) \(elapsed() - start) s, \(links.menuOpens)")
+    }
+    do {
+        // (Never told: not waited for.)
+        let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        links.notInMenu = ["s-p"]
+        _ = hostRun { await s.safariLinked("s-p") }
+        s.readSafariExtension = { _, _ in }
+        let start = elapsed(), ok = hostRun { await s.safariLinked("s-p") }
+        check("wake: tried again, macOS saying nothing: over in good time", ok == false && elapsed() - start < 1.5, "\(elapsed() - start) s")
+    }
+    do {
+        let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        var invitations = 0
+        s.inviteSafari = { invitations += 1; links.profiles = ["s-default"] }
+        let ok = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 8 }) }
+        check("wake: a cold start with no extension is invited before any menu press, once macOS was asked whether it's on",
+              ok == true && invitations == 1 && links.menuOpens.isEmpty && elapsed() >= 5 && elapsed() < 6, "\(invitations) \(elapsed()) s")
+        links.profiles = []
+        _ = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 14 }) }
+        check("wake: one invitation per cold run", invitations == 1)
+    }
+    do {
+        // (Asked that way, Safari comes out of it with a Dock icon, and Stage Manager keeps its windows below the line: a copy a
+        // little late had every page's title bar painted over until Margin's next start, 2026-12-31.)
+        let (s, links, stub, _, at) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        var invitations = 0
+        s.inviteSafari = { invitations += 1 }
+        at(3.4) { links.profiles = ["s-default"] }
+        let ok = hostRun { await s.safariLinked("s-default") }
+        check("wake: a cold start whose copy links 3.4 s on: never invited", ok == true && invitations == 0, "\(invitations)")
+    }
+    for scenario in ["outside", "replaced", "another copy", "cancelled"] {
+        let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+        if scenario != "outside" { stub.safariPid = 101 }
+        if scenario == "replaced" { at(1) { stub.safariPid = 202 } }
+        if scenario == "another copy" { at(1) { links.profiles = ["s-work"] } }
+        var invitations = 0
+        s.inviteSafari = { invitations += 1 }
+        _ = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < (scenario == "cancelled" ? 1 : 7) }) }
+        check("wake: no startup invitation for \(scenario)", invitations == 0 && (scenario == "another copy" || links.menuOpens.isEmpty))
     }
     do {
         // Its window opened at the press; its copy links 35 s later (Safari refusing its native messages while another
@@ -897,6 +1001,48 @@ func safariWakeTests(_ library: Library) {
         check("wake: … asked again: not pressed again", !again && links.menuOpens == ["s-nameless"])
         s.profileNamesChanged()
         check("wake: … Safari's names read (the folder allowed): it may be opened again", !s.unopenable.contains("s-nameless"))
+    }
+    do {
+        let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        links.notInMenu = ["s-default"]
+        at(14.8) { links.profiles = ["s-default"] }
+        let ok = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 16 }) }
+        check("wake: the default copy links late despite a missing menu item, with just one press",
+              ok == true && links.menuOpens == ["s-default"] && elapsed() >= 14.8 && elapsed() < 15.3 && s.unopenable.isEmpty)
+        links.profiles = []
+        check("wake: a successful link invalidated the missing item", s.unopenable.isEmpty)
+    }
+    do {
+        let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        s.options.firstCopiesPace = 1
+        links.notInMenu = ["s-test"]
+        let missed = hostRun { await s.safariLinked("s-test") }
+        check("wake: original run remembers its own menu failure", missed == false && s.unopenable.contains("s-test"))
+        stub.safariPid = 202
+        check("wake: a new run can try the intended profile before core fallback", s.unopenable.isEmpty)
+        let start = elapsed()
+        at(start + 0.35) { links.profiles = ["s-test"] }
+        let retry = hostRun { await s.safariLinked("s-test") }
+        check("wake: the new Safari process gets time to connect without another menu press",
+              retry == true && elapsed() - start < 1 && links.menuOpens == ["s-test"])
+    }
+    for reset in ["run", "names", "linked"] {
+        let (s, links, stub, elapsed, _) = rig(windowsPerPress: 0)
+        stub.safariPid = 101
+        var reply: (@MainActor (Bool) -> Void)?
+        links.deferMenuAnswer = { reply = $0 }
+        _ = hostRun { await s.safariLinked("s-test", wakeIf: { elapsed() < 0.3 }) }
+        if reset == "run" { stub.safariPid = 202 }
+        if reset == "names" { s.profileNamesChanged() }
+        if reset == "linked" {
+            links.profiles.append("s-test")
+            _ = hostRun { await s.safariLinked("s-test") }
+            links.profiles = []
+        }
+        reply?(false)
+        check("wake: ignore late menu failure after \(reset)", reply != nil && s.unopenable.isEmpty)
     }
     do {
         // What it was for no longer wanted (another item picked): no longer waited for, at once.
@@ -968,44 +1114,11 @@ func hostedTests() {
     var n = 0
     library.randomIds = { (0..<4).map { _ in n += 1; return "h\(n)x" } }
 
-    let w = FakeHostWorld()
-    let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
-    let links = FakeHostedLinks()
-    let session = HostedSession(library: library, engine: engine, links: links)
-    session.sleep = { _ in await Task.yield() }
-    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-    session.window = { id in id == nil || id == 1 ? window : nil }
-    session.appName = { $0 == "com.apple.TextEdit" ? "TextEdit" : nil }
-    engine.requestSafariWindow = { await session.requestSafariWindow($0) }
-    engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
-    engine.safariFullScreen = { await session.safariFullScreen($0, $1, $2) }
-    engine.safariLinked = { await session.safariLinked($0) }
-    engine.onEvent = { session.hostEvent($0) }
-    engine.loading = { session.loading($0) }
-    engine.hostedWindow = { session.hosted($0) }
-    engine.hostedTile = { session.hostedTile($0) }
+    let r = HostedRig(library, names: ["com.apple.TextEdit": "TextEdit"]), w = r.w, engine = r.engine, links = r.links, session = r.session, window = r.window
     var changes = 0
     session.onChange = { changes += 1 }
-    // A Safari Margin starts links its copy (the default profile's), and the copy's newWindow makes a window, on the
-    // Desktop: Accessibility doesn't see it there while Margin's Space is current; its copy's setWindowState and
-    // closeWindow act on it.
-    var copyWindows: [Int: Int] = [:]
-    links.onNewWindow = { id, _ in
-        guard let pid = w.running(bundleId: "com.apple.Safari").first?.pid else { return }
-        let n = w.nextWindow
-        w.nextWindow += 1
-        w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
-        w.apps[pid]?.windows.append(n)
-        copyWindows[id] = n
-    }
-    links.onSetWindowState = { id, on in
-        guard let n = copyWindows[id], let pid = w.wins[n]?.pid else { return }
-        w.applyFullScreen(pid: pid, window: n, on)
-    }
-    links.onCloseWindow = { id in if let n = copyWindows.removeValue(forKey: id) { w.closeWindow(n) } }
-    let page = CGRect(x: 260, y: 41, width: 1244, height: 933)
-    func run(_ body: @escaping () async -> Void) { hostRun { await body(); await session.idle() } }
+    let page = HostedRig.page
+    func run(_ body: @escaping () async -> Void) { r.run(body) }
 
     let made = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
     let home = (made.result as? JSONObject)?["spaceId"] as? String ?? ""
@@ -1019,8 +1132,9 @@ func hostedTests() {
     check("hosted: Margin's window already full screen (it always is): never asked, hosting above its own layout", window.fullScreenAsks == 0 && window.isFullScreen && window.hostings == [true], "\(window.hostings)")
     check("hosted: the engine opened the app (started with no Dock icon) and shows it", w.calls.contains("launch com.apple.TextEdit") && engine.shown == HostTarget.app("com.apple.TextEdit").id, "\(w.calls)")
     let editWindow = w.running(bundleId: "com.apple.TextEdit").first.flatMap { w.apps[$0.pid]?.windows.first } ?? 0
-    check("hosted: the engine was given the page area from Margin's own layout, and its window is there, a member of Margin's Space", engine.pageRect == page && w.bounds(window: editWindow) == page
-          && w.wins[editWindow]?.member == true && w.listsMarginOnly, "\(engine.pageRect) \(String(describing: w.bounds(window: editWindow)))")
+    check("hosted: the engine was given the page area from Margin's own layout, and its window is there, in Margin's Space (an ordinary window, never full screen)",
+          engine.placement.page == page && r.rests(HostTarget.app("com.apple.TextEdit").id) && w.spaces(window: editWindow) == [FakeHostWorld.marginSpace] && w.wins[editWindow]?.fullScreen == false,
+          "\(engine.placement.page) \(String(describing: w.bounds(window: editWindow)))")
     check("hosted: the loading animation named the app while it opened, then went", window.loadings == ["TextEdit", nil], "\(window.loadings)")
     check("hosted: … with the app's bundle id for its icon (the page looks it up)", window.loadingApps == ["com.apple.TextEdit", nil], "\(window.loadingApps)")
     check("hosted: Margin's window told the app's window (it's in front of it)", window.hosted == editWindow, "\(window.hosteds)")
@@ -1035,16 +1149,10 @@ func hostedTests() {
           drawnWait?.mark == 4 && !waitedBefore && drawnWait?.drawn() == true && session.layoutDrawn() == nil, "\(String(describing: drawnWait?.mark))")
     window.layoutSent = 0
     window.layoutDrawnUpTo = 0
-    // A pick that changes the layout (margin-core session/screen.rs): the core's `holdScreen` holds the engine's freeze,
-    // its `releaseScreen` lets go of it.
-    let frozenBefore = w.frozen
-    let held = int(session.port(["port": "holdScreen", "window": 1])["token"])
-    let heldFrozen = w.frozen
-    if let held { hostRun { await engine.releasePick(held) } }
-    check("hosted: a pick's holdScreen holds the engine's freeze (a token back), let go by its release",
-          !frozenBefore && held != nil && heldFrozen && !w.frozen, "\(String(describing: held))")
-    check("hosted: …and that it isn't in a tile (the tiles off here: its page area can't pass the window's edge, page_slides)",
-          window.tiles.last == false, "\(window.tiles)")
+    // (A pick that changes the layout, margin-core session/screen.rs `holdScreen`.)
+    let heldBy = int(session.port(["port": "holdScreen", "window": 1])["token"]), heldThen = w.frozen
+    hostRun { await engine.releasePick(heldBy ?? 0) }
+    check("hosted: a pick's holdScreen: the screen held, its token back; let go by it", heldBy != nil && heldThen && !w.frozen && w.freezes == 1, "\(String(describing: heldBy)) \(heldThen) \(w.freezes)")
     check("hosted: it's the window's item shown, open", session.shown[1] == editItem && session.open[editItem]?.host == HostTarget.app("com.apple.TextEdit").id && changes > 0)
     let editNumber = session.number(ofItem: editItem)
     check("hosted: the theme's loading bar for the app's item while it opened (the page's `loading`), none once it's shown", window.loadingTabsSaid == [[editNumber], []], "\(window.loadingTabsSaid)")
@@ -1053,7 +1161,8 @@ func hostedTests() {
     let linksBefore = library.items(space: home).count
     run { session.openLink("javascript:alert(1)", windowId: 1) }
     check("hosted: a link from another app that isn't http(s): never opened", library.items(space: home).count == linksBefore)
-    run { session.openLink("https://example.org/from-mail", windowId: 1) }
+    session.openLink("https://example.org/from-mail", windowId: 1)
+    r.pass(0.5) // (its profile's copy isn't linked: waited for as long as its row is the one picked)
     check("hosted: a link from another app: an item of the window's space (no rule)",
           library.items(space: home).contains { $0.value["url"] as? String == "https://example.org/from-mail" }, "\(library.items(space: home).map { $0.value["url"] ?? "" })")
 
@@ -1072,16 +1181,14 @@ func hostedTests() {
     let aItem = library.items(space: home).first { $0.value["url"] as? String == "https://a.example/" }?.id ?? ""
     let safari = HostTarget.safariWindow("s-default").id
     check("hosted: newTab: Safari started with no Dock icon, its window shown", w.calls.contains("launch com.apple.Safari") && engine.shown == safari, "\(w.calls.suffix(5))")
-    check("hosted: the window asked of the default profile's copy, put in full screen by it, then the item's tab in it", links.types(since: mark) == ["newWindow", "setWindowState", "hostShow"] && links.asked.last?.profile == "s-default", "\(links.types(since: mark))")
-    let state = links.asked.first { $0.type == "setWindowState" }?.payload ?? [:]
-    let safariWindow = copyWindows[90] ?? 0
-    check("hosted: setWindowState names the copy's window, full screen, focused, with no notAfter (a slow copy still does it)", int(state["windowId"]) == 90 && state["state"] as? String == "fullscreen" && state["focused"] as? Bool == true
-          && state["notAfter"] == nil, "\(state)")
-    check("hosted: Safari's window never put in full screen through Accessibility", !w.calls.contains("fullScreen true \(safariWindow)") && w.wins[safariWindow]?.fullScreen == true)
+    check("hosted: the window asked of the default profile's copy, then the item's tab in it (no full screen asked of it)", links.types(since: mark) == ["newWindow", "hostShow"] && links.asked.last?.profile == "s-default", "\(links.types(since: mark))")
+    let safariWindow = links.windows[90] ?? 0
+    check("hosted: Safari's window never put in full screen: an ordinary window in Margin's Space", !w.calls.contains("fullScreen true \(safariWindow)")
+          && w.wins[safariWindow]?.fullScreen == false && w.spaces(window: safariWindow) == [FakeHostWorld.marginSpace])
     let show = links.asked.last?.payload ?? [:]
     check("hosted: hostShow names the hosted window, the item and its address", int(show["windowId"]) == 90 && show["itemId"] as? String == aItem && show["url"] as? String == "https://a.example/", "\(show)")
-    check("hosted: the app shown before is parked (still full screen), Safari's window alone in Margin's Space", engine.hosts[HostTarget.app("com.apple.TextEdit").id]?.phase == .parked
-          && w.wins[editWindow]?.fullScreen == true && w.inMargin == [safariWindow] && window.loadings.suffix(2) == ["Safari", nil], "\(w.inMargin) \(window.loadings)")
+    check("hosted: the app shown before is parked (under Margin's base), Safari's window the only one seen in Margin's Space", engine.hosts[HostTarget.app("com.apple.TextEdit").id]?.phase == .parked
+          && r.seen == [safariWindow] && window.loadings.suffix(2) == ["Safari", nil], "\(w.seen) \(window.loadings)")
     check("hosted: a web item's loader: Safari's icon (the browser it opens in)", window.loadingApps.suffix(2) == ["com.apple.Safari", nil], "\(window.loadingApps)")
     let aNumber = session.number(ofItem: aItem)
     check("hosted: Safari's first open: the web item's loading bar meanwhile, none after", window.loadingTabsSaid.suffix(2) == [[aNumber], []] && session.safariTabs[aItem] == 500, "\(window.loadingTabsSaid) \(session.safariTabs)")
@@ -1273,11 +1380,11 @@ func hostedTests() {
     let setStates = links.types().filter { $0 == "setWindowState" }.count
     let loadingsBefore = window.loadings.count
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": editItem]) }
-    check("hosted: the app's item again: shown by the engine at once (no loading), Safari's window parked as it is (its copy not asked)",
-          engine.shown == HostTarget.app("com.apple.TextEdit").id && engine.hosts[safari]?.phase == .parked && w.wins[safariWindow]?.fullScreen == true
+    check("hosted: the app's item again: shown by the engine at once (no loading), Safari's window parked as it is (under Margin's base, its copy not asked)",
+          engine.shown == HostTarget.app("com.apple.TextEdit").id && engine.hosts[safari]?.phase == .parked && r.seen == [editWindow]
           && links.types().filter { $0 == "setWindowState" }.count == setStates && window.loadings.count == loadingsBefore && window.hosted == editWindow, "\(window.loadings)")
 
-    // ---- Settings: its own tab, margin://settings (Tirth, 2026-11-20), drawn by Margin's window ----
+    // ---- Settings: its own tab, margin://settings (2026-11-20), drawn by Margin's window ----
     let textEditHost = HostTarget.app("com.apple.TextEdit").id
     // The UI's open tabs (live): each one's address and whether it's in front.
     func liveTabs() -> [(url: String, active: Bool)] {
@@ -1322,9 +1429,11 @@ func hostedTests() {
     check("hosted: …its row again: the app shown again at once", engine.shown == HostTarget.app("com.apple.TextEdit").id && window.hosted == editWindow)
 
     // ---- Safari and Chrome picked as apps ----
-    let before = library.items().count
+    let beforeChrome = library.items().count
     run { session.openApp("com.google.Chrome", windowId: 1) }
-    check("hosted: Chrome picked: not supported yet, nothing added or launched", library.items().count == before && !w.calls.contains { $0.contains("Chrome") })
+    check("hosted: Chrome picked: a new page in Chrome, in a space of Safari's too (not Chrome hosted as an app)", library.items().count == beforeChrome + 1
+          && library.items().contains { $0.value["url"] as? String == "about:blank" && library.target(ofItem: $0.id) == .web(browser: "chrome", profile: nil) }, "\(library.items().map { library.target(ofItem: $0.id) as Any })")
+    let before = library.items().count
     run { session.openApp("com.apple.Safari", windowId: 1) }
     check("hosted: Safari picked: a new web item in Safari (not Safari hosted as an app)", library.items().count == before + 1
           && library.items().contains { $0.value["url"] as? String == "about:blank" } && engine.shown == safari)
@@ -1334,16 +1443,15 @@ func hostedTests() {
     check("hosted: Margin picked in its own palette: never hosted, a new web item with the surprise instead", library.items().count == beforeOwn + 1
           && library.items().contains { $0.value["url"] as? String == HostedSession.ownAppSurprise } && !engine.isHosted(HostTarget.app("com.unibox.margin").id))
 
-    // ---- the page area moved (another theme): the one shown placed again, with the loading animation ----
+    // ---- the page area moved (another theme): the one shown placed again, its frame set (no loading animation) ----
     window.layout.left = 300
     let moved = window.hostedPlacement
     let loadingsNow = window.loadings.count
     session.pageRectChanged(window)
     session.pageRectChanged(window) // (a burst of layouts: taken once)
     run {}
-    check("hosted: the page area changed: the engine told, Safari's window placed there again, the loading animation meanwhile", moved?.page.minX == 300 && engine.pageRect == moved?.page
-          && w.bounds(window: safariWindow) == moved?.page && Array(window.loadings.dropFirst(loadingsNow)) == ["Safari", nil] && w.listsMarginOnly,
-          "\(String(describing: moved)) \(engine.pageRect) \(window.loadings)")
+    check("hosted: the page area changed: the engine told, Safari's window placed there again at once (no loading animation)", moved?.page.minX == 300 && engine.placement.page == moved?.page
+          && r.rests(safari) && window.loadings.count == loadingsNow, "\(String(describing: moved)) \(engine.placement.page) \(window.loadings)")
 
     // ---- closing ----
     let mark4 = links.asked.count
@@ -1355,16 +1463,17 @@ func hostedTests() {
           && library.items().allSatisfy { $0.id != aItem } && (library.values["archive"] as? JSONObject ?? [:]).count >= 1, "\(closeAsks)")
     run { _ = library.perform("closeTab", ["windowId": 1, "tabId": editItem]) }
     check("hosted: an app item closed: out of the engine's hosts at once (the rest of its close in the background)", !engine.isHosted(HostTarget.app("com.apple.TextEdit").id))
-    hostRun { await engine.closesOver() }
-    check("hosted: an app item closed: the engine closes its app (quit, Margin started it)", !engine.isHosted(HostTarget.app("com.apple.TextEdit").id) && w.running(bundleId: "com.apple.TextEdit").isEmpty && !engine.closingInBackground)
+    r.pass(1)
+    check("hosted: an app item closed: the engine closes its app (quit, Margin started it)", !engine.isHosted(HostTarget.app("com.apple.TextEdit").id) && w.running(bundleId: "com.apple.TextEdit").isEmpty)
     for item in library.items().map(\.id) where session.open[item] != nil { run { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) } }
     let closeMark = links.asked.count
     run { await engine.close(safari) }
     session.hostEvent(.closed(safari))
-    check("hosted: Safari's window closed by its copy before the Safari Margin started is quit", links.types(since: closeMark).contains("closeWindow") && w.wins[safariWindow] == nil && engine.leftSafariWindows.isEmpty, "\(links.types(since: closeMark))")
+    r.pass(1)
+    check("hosted: Safari's window closed by its copy", links.types(since: closeMark).contains("closeWindow") && w.wins[safariWindow] == nil && !engine.hasLeftSafariWindows, "\(links.types(since: closeMark))")
     run {}
-    check("hosted: nothing hosted any more: Margin's window its launcher again", window.hostings.last == false && session.hostingWindow == nil && !engine.hasHosts, "\(window.hostings) \(engine.hosts.keys) \(engine.launched) \(w.calls.suffix(8))")
-    check("hosted: the Safari window Margin started quit with Safari, nothing left in Margin's Space", w.running(bundleId: "com.apple.Safari").isEmpty && w.inMargin.isEmpty && w.listsMarginOnly, "\(w.inMargin)")
+    check("hosted: nothing hosted any more: Margin's window its launcher again", window.hostings.last == false && session.hostingWindow == nil && engine.hosts.isEmpty, "\(window.hostings) \(engine.hosts.keys) \(engine.launched) \(w.calls.suffix(8))")
+    check("hosted: the Safari Margin started runs on for the next page, no window of its left", w.pid(FakeHostWorld.safari) != 0 && w.windows(of: w.pid(FakeHostWorld.safari)).isEmpty && w.seen == "Margin", w.seen)
 
     // ---- macOS took Margin's window out of full screen while hosting: the app parked at once, back with Margin ----
     run { session.openApp("com.apple.TextEdit", windowId: 1) }
@@ -1374,35 +1483,34 @@ func hostedTests() {
     let editItemNow = session.shown[1]
     session.leavingFullScreen(window)
     window.isFullScreen = false
-    w.marginLeavesFullScreen() // (macOS: Margin's window on the Desktop, its Space left with the member in it)
     session.leftFullScreen(window)
     hostRun { await engine.parkShown(why: "the test's") } // (after the session's own ask)
     run {}
     check("hosted: Margin's window out of full screen while hosting: nothing shown in it, the item kept to show again", wasHosting && !window.hosting && session.hostingWindow == nil
           && session.shown[1] == nil && session.resume[1] == editItemNow && editItemNow != nil)
-    check("hosted: … the app parked at once, still full screen, in a private Space; Margin's old Space destroyed", engine.shown == nil && engine.hosts[editId]?.phase == .parked
-          && w.wins[editNow]?.fullScreen == true && w.wins[editNow]?.priv != nil && w.tiles[FakeHostWorld.marginSpace] == nil && w.destroyedWithWindows == 0, "\(w.tiles) \(String(describing: w.wins[editNow]))")
+    check("hosted: … the app parked at once (under Margin's base)", engine.shown == nil && engine.hosts[editId]?.phase == .parked && r.seen.isEmpty, w.seen)
     // Margin's window goes straight back into full screen (MarginWindowController), and the session hosts it again.
     window.isFullScreen = true
-    w.marginEntersFullScreen()
     session.enteredFullScreen(window)
     run {}
     check("hosted: Margin's window back in full screen: the item it showed hosted again, in its Space, at once",
           window.hosting && engine.shown == editId && w.spaces(window: editNow) == [FakeHostWorld.marginSpace] && session.shown[1] == editItemNow && session.resume.isEmpty
-          && window.hosted == editNow && w.listsMarginOnly, "\(session.done.suffix(4))")
+          && window.hosted == editNow && r.seen == [editNow], "\(w.seen) \(session.done.suffix(4))")
     // ---- a profile with no window: woken through Safari's menu, its waking window closed after Margin's is made ----
     do {
-        let woken = FakeHostedLinks()
+        let woken = FakeHostedLinks(), r2 = HostedRig(library, links: woken), s2 = r2.session
         woken.wakes = ["s-quiet"]
-        let s2 = HostedSession(library: library, engine: engine, links: woken)
-        s2.sleep = { _ in await Task.yield() }
         s2.options.firstCopiesPace = 0
         var linked = false
         var made: HostSafariWindow?
-        hostRun { linked = await s2.safariLinked("s-quiet"); made = await s2.requestSafariWindow("s-quiet") }
+        // (Margin's window known, as at a page's open: Safari comes out of hiding under it.)
+        r2.engine.pagesAhead = { ("s-quiet", FakeHostWorld.marginWindow, HostPlacement(page: HostedRig.page, area: FakeHostWorld.display)) }
+        r2.run { linked = await s2.safariLinked("s-quiet"); made = await s2.requestSafariWindow("s-quiet") }
+        let waking = woken.windows[FakeHostedLinks.menuWindow] ?? 0
         check("hosted: a profile with no window is woken once through Safari's menu", woken.menuOpens == ["s-quiet"], "\(woken.menuOpens)")
-        check("hosted: then linked, its window made, the waking window closed", linked && made != nil && woken.asked.map(\.type) == ["newWindow", "closeWindow"]
-              && int(woken.asked.last?.payload["windowId"]) == 77, "\(woken.asked.map(\.type))")
+        r2.pass(1)
+        check("hosted: then linked, its window made, the waking window closed", linked && made?.id == 90 && waking != 0 && r2.w.wins[waking] == nil
+              && r2.w.windows(of: r2.w.pid(FakeHostWorld.safari)).contains(woken.windows[90] ?? -1), "\(String(describing: made)) \(r2.w.seen) \(woken.asked.map(\.type))")
         // (2026-11-17 real-apps: a copy not in charge answered "a newer copy of Margin is running" and the open failed.)
         let stale = FakeHostedLinks()
         stale.profiles = ["s-default"]
@@ -1417,40 +1525,42 @@ func hostedTests() {
     safariWakeTests(library)
     // (The sessions made since over the same library had its requests: this one takes them again.)
     session.takeLibraryRequests()
-    // ---- an app that can't go full screen (window mode): above Margin's own layout, kept below its window ----
+    // ---- an app that can't go full screen (window mode, as every app is here): above Margin's own layout, kept below its window ----
     do {
         let ftId = HostTarget.app("com.apple.FaceTime").id, editId = HostTarget.app("com.apple.TextEdit").id
         run { session.openApp("com.apple.FaceTime", windowId: 1) }
         let ftItem = library.items(space: home).first { $0.value["url"] as? String == "app://com.apple.FaceTime" }?.id ?? ""
         let ftPid = w.running(bundleId: "com.apple.FaceTime").first?.pid ?? 0
         let ftWindow = w.apps[ftPid]?.windows.first ?? 0
-        check("hosted window mode: FaceTime picked: shown in window mode, its window at Margin's own page area", engine.shown == ftId && engine.mode(of: ftId) == .window
-              && w.bounds(window: ftWindow) == window.hostedPlacement?.page && session.shown[1] == ftItem, "\(session.done.suffix(4))")
+        check("hosted window mode: FaceTime picked: shown, its window at Margin's own page area", engine.shown == ftId
+              && r.rests(ftId, in: window.hostedPlacement?.page) && session.shown[1] == ftItem, "\(session.done.suffix(4))")
         check("hosted window mode: Margin's window told FaceTime's window; TextEdit parked", window.hosted == ftWindow && engine.hosts[editId]?.phase == .parked, "\(window.hosteds)")
+        w.personClicks(FakeHostWorld.marginWindow)
+        let pressed = w.front == FakeHostWorld.own
         session.pagePressed(window)
-        hostRun { for _ in 0..<5 { await Task.yield() } }
-        check("hosted window mode: a press in the page area around it: FaceTime given the keyboard (activated, raised)", w.calls.contains("activate \(ftPid) \(ftWindow)"), "\(w.calls.suffix(3))")
+        run {}
+        check("hosted window mode: a press in the page area around it: FaceTime given the keyboard, in front", pressed && w.front == ftPid && w.keys == ftWindow && r.seen == [ftWindow], "\(w.seen) \(w.calls.suffix(4))")
 
-        // to the full-screen app, and back: both instant
+        // to the other app, and back: both instant
         let editNowItem = library.items().first { $0.value["url"] as? String == "app://com.apple.TextEdit" }?.id ?? ""
         run { _ = library.perform("activateTab", ["windowId": 1, "tabId": editNowItem]) }
-        check("hosted window mode → full screen: TextEdit back in Margin's Space, Margin's window told its window", engine.shown == editId && window.hosted == editNow && engine.hosts[ftId]?.phase == .parked, "\(window.hosteds) \(session.done.suffix(4))")
+        check("hosted window mode → TextEdit: TextEdit back in Margin's Space, Margin's window told its window, FaceTime parked", engine.shown == editId && window.hosted == editNow
+              && engine.hosts[ftId]?.phase == .parked && r.seen == [editNow], "\(window.hosteds) \(session.done.suffix(4))")
         run { _ = library.perform("activateTab", ["windowId": 1, "tabId": ftItem]) }
-        check("hosted full screen → window mode: FaceTime shown again, Margin's window told its window", engine.shown == ftId && window.hosted == ftWindow
-              && w.bounds(window: ftWindow) == window.hostedPlacement?.page && w.inMargin == [ftWindow], "\(session.done.suffix(4))")
+        check("hosted TextEdit → window mode: FaceTime shown again, Margin's window told its window", engine.shown == ftId && window.hosted == ftWindow
+              && r.rests(ftId, in: window.hostedPlacement?.page) && r.seen == [ftWindow], "\(session.done.suffix(4))")
 
         // the page area moves (another theme): placed again by Accessibility, not parked
-        let moves = w.calls.filter { $0.hasPrefix("move \(ftWindow) ") }.count
         window.layout.left = 240
         session.pageRectChanged(window)
         run {}
-        check("hosted window mode: the page area moved: FaceTime placed there again, never parked for it", w.bounds(window: ftWindow) == window.hostedPlacement?.page && window.hostedPlacement?.page.minX == 240
-              && w.calls.filter { $0.hasPrefix("move \(ftWindow) ") }.count == moves, "\(String(describing: w.bounds(window: ftWindow)))")
+        check("hosted window mode: the page area moved: FaceTime placed there again, never parked for it", r.rests(ftId, in: window.hostedPlacement?.page) && window.hostedPlacement?.page.minX == 240
+              && engine.hosts[ftId]?.phase == .shown && r.seen == [ftWindow], "\(String(describing: w.bounds(window: ftWindow)))")
 
-        // closed: its frame back, then quit
+        // closed: asked to quit
         run { _ = library.perform("closeTab", ["windowId": 1, "tabId": ftItem]) }
-        check("hosted window mode: FaceTime's item closed: its frame given back before it was quit", w.frameAtQuit["com.apple.FaceTime"] == FakeHostWorld.defaultFrame && w.running(bundleId: "com.apple.FaceTime").isEmpty
-              && w.saved["com.apple.FaceTime"] == FakeHostWorld.defaultFrame, "\(String(describing: w.frameAtQuit))")
+        r.pass(1)
+        check("hosted window mode: FaceTime's item closed: asked to quit, once, and gone", w.calls.filter { $0 == "terminate \(ftPid)" }.count == 1 && !w.processRuns(pid: ftPid), "\(w.calls.suffix(6))")
         window.layout.left = 300
     }
     // ---- a space's Safari profile Margin can't open (its name unknown, no folder grant): the default profile's window,
@@ -1477,7 +1587,6 @@ func hostedTests() {
         run {}
         check("hosted: …read again: nothing more moved", links.asked.count == again, "\(links.asked.dropFirst(again).map(\.type))")
     }
-    run { await engine.quitAll() }
 
     // ---- Margin's window found windowed anyway (it never should be): asked once more; it won't: nothing hosted ----
     window.isFullScreen = false
@@ -1486,18 +1595,165 @@ func hostedTests() {
     let launches = w.calls.filter { $0.hasPrefix("launch") }.count
     let asks = window.fullScreenAsks
     run { session.openApp("com.apple.Notes", windowId: 1) }
-    check("hosted: Margin's window not in full screen (a safety check): asked once, it didn't go: nothing opened", w.calls.filter { $0.hasPrefix("launch") }.count == launches && !engine.hasHosts
-          && window.fullScreenAsks == asks + 1 && session.done.contains { $0.contains("it always is while hosting is on") })
+    check("hosted: Margin's window not in full screen (a safety check): asked once, it didn't go: nothing opened", w.calls.filter { $0.hasPrefix("launch") }.count == launches && engine.hosts[HostTarget.app("com.apple.Notes").id] == nil
+          && window.fullScreenAsks == asks + 1 && session.done.contains { $0.contains("it always is while hosting is on") }, "\(w.calls.suffix(3)) \(session.done.suffix(3))")
     window.goesFullScreen = true
     window.isFullScreen = true
+    run { await engine.quitAll() }
 
     hostedShellTests()
     hostedKeysFromSettingsTests()
     sidebarResizeTests()
-    liveSidebarResizeTests()
     hostedFrontTests()
     hostedResumeTests()
+    hostedResumeBrowserTests()
+    hostedCameBackTests()
     hostedSupersedeTests()
+}
+
+// A Margin that ended without its quit, two Safari pages open in one window, a third in a card: the next one has them as they were.
+func hostedCameBackTests() {
+    let root = tempFolder("hosted-came-back"), marker = root.appendingPathComponent("hosted.json")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = Library.open(dataRoot: root.appendingPathComponent("library"), background: false)
+    _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
+    func launch(_ w: FakeHostWorld = FakeHostWorld(), links: FakeHostedLinks = FakeHostedLinks()) -> HostedRig {
+        links.profiles = ["s-default"]
+        let r = HostedRig(library, w, links: links, marker: marker)
+        r.session.options.preparesBrowser = false
+        return r
+    }
+    let r = launch(), id = HostTarget.safariWindow("s-default").id
+    func add(_ url: String) -> String {
+        let added = library.perform("addItem", ["windowId": 1, "url": url, "front": true, "target": ItemTarget.web(browser: "safari", profile: "s-default").json])
+        return (added.result as? JSONObject)?["tabId"] as? String ?? ""
+    }
+    let form = add("https://form.example/")
+    r.run { await r.session.show(form, url: nil, target: nil, windowId: 1) }
+    let sound = add("https://sound.example/")
+    r.run { await r.session.show(sound, url: nil, target: nil, windowId: 1) }
+    r.run { r.engine.poll() }
+    let safari = r.w.pid(FakeHostWorld.safari), number = r.engine.window(of: id), copy = r.session.safariWindows["s-default"]
+    let record = (HostMarker.read(marker)?.pages ?? []).filter { $0.role == "main" } // (and one made ahead, for a split)
+    check("came back: its pages' window on record, with the items open in it, no address", record.count == 1 && record.first?.items == [form, sound].sorted() && record.first?.copy == copy
+          && !((try? String(contentsOf: marker, encoding: .utf8)) ?? "").contains("example"), "\(record)")
+    let next = launch(r.w, links: r.links), asked = r.links.asked.count
+    r.links.restored["s-default"] = copy.map { [$0] } ?? [] // (as its copy lists it at its first link with this Margin)
+    next.run { await next.engine.recover() }
+    next.session.sweepRestoredSafariWindows()
+    next.run { await next.w.sleep(1) }
+    check("came back: Safari neither quit nor swept: its window Margin's, both pages open", next.w.processRuns(pid: safari) && number != nil && next.engine.window(of: id) == number
+          && next.session.safariWindows["s-default"] == copy && Set(next.session.open.keys) == [form, sound] && next.w.bounds(window: number ?? 0) != nil, "\(next.session.open) \(next.w.acts.suffix(4))")
+    next.run { await next.session.show(form, url: nil, target: nil, windowId: 1) }
+    func since(_ n: Int) -> [String] { r.links.asked.dropFirst(n).map { "\($0.type) \(($0.payload["itemId"] as? String).map { $0 == form ? "form" : "sound" } ?? "")" } }
+    check("came back: a page picked is shown in the window it's in: no window asked for, none closed", next.engine.shown == id && next.session.shown[1] == form && next.w.pid(FakeHostWorld.safari) == safari
+          && since(asked).contains("hostShow form") && !since(asked).contains { $0.hasPrefix("newWindow") || $0.hasPrefix("closeWindow") }, "\(since(asked)) \(next.session.done.suffix(5))")
+    let mark = r.links.asked.count
+    next.run { _ = library.perform("closeTab", ["windowId": 1, "tabId": sound]) }
+    check("came back: ...the other one's row closed: its tab closed too", since(mark).contains("hostClose sound"), "\(since(mark))")
+    next.run { await next.engine.quitAll() }
+    check("came back: ...Margin quits: Safari with it, nothing left on record", !next.w.processRuns(pid: safari) && !FileManager.default.fileExists(atPath: marker.path))
+    r.session.takeLibraryRequests()
+}
+
+// ...a page of a browser with a window per item (Chrome, Edge, Brave, Firefox) shown last, each in the space's own browser:
+// its browser started and waited for behind the loader, then its page (2026-12-28: an empty New Tab until then).
+func hostedResumeBrowserTests() {
+    for b in HostTarget.itemBrowsers {
+        let root = tempFolder("hosted-resume-\(b.id)"), marker = root.appendingPathComponent("hosted.json")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library.open(dataRoot: root.appendingPathComponent("library"), background: false)
+        _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
+        let space = library.spaces().first?.id ?? ""
+        _ = library.perform("setSpaceProfile", ["spaceId": space, "profile": NSNull(), "browser": b.id])
+        _ = library.perform("newTab", ["windowId": 1, "url": "https://last.example/", "title": "Last page"])
+        let page = library.items().first { $0.value["url"] as? String == "https://last.example/" }?.id ?? "", its = "\(b.id)-default"
+        let shown = HostTarget.browserWindow(b.id, its, page).id
+        // (Its copy links 0.4 s after its process is there, and its link goes with it.)
+        func launch(_ w: FakeHostWorld = FakeHostWorld(), links: FakeHostedLinks = FakeHostedLinks(), linksIn seconds: Double? = 0.4) -> HostedRig {
+            w.installed.insert(b.bundle)
+            if !b.startsWithWindow { w.windowless.insert(b.bundle) }
+            w.onLaunch = { pid in if w.apps[pid]?.bundle == b.bundle, let seconds { w.after(seconds) { links.chromium[b.id] = [its] } } }
+            w.onAppQuit = { _ in if w.pid(b.bundle) == 0 { links.chromium = [:] } }
+            let r = HostedRig(library, w, links: links, names: ["com.apple.Notes": "Notes"], marker: marker)
+            r.session.options.preparesBrowser = false
+            r.session.options.browserLinkWait = 5
+            return r
+        }
+        // (A browser is waited for outside the session's turn, so `idle` doesn't wait for it.)
+        func settles(_ r: HostedRig, _ seconds: Double = 2) { r.run { await r.w.sleep(seconds) } }
+        func starts(_ r: HostedRig) -> Int { r.w.calls.filter { $0.hasPrefix("launch ") && $0.hasSuffix(b.bundle) }.count }
+        func says(_ r: HostedRig, _ kind: String) -> Int { r.window.pushed.filter { $0.contains("\"\(kind)\"") }.count }
+        do {
+            let r = launch()
+            r.window.isFullScreen = false
+            r.session.resumeLast(r.window)
+            let atOnce = r.window.hosting && r.window.slowShowings == ["Last page"] && r.session.requested[1] == page && starts(r) == 0
+            r.window.isFullScreen = true
+            settles(r)
+            check("resume, \(b.name): its page last: the loader with its title as the window is made, its browser started once, the page shown, no launcher in between",
+                  atOnce && starts(r) == 1 && r.engine.shown == shown && r.session.shown[1] == page && r.window.showing == nil && r.window.hostings == [true] && r.session.resuming == nil && r.window.pushed.allSatisfy { !$0.contains("hostNote") },
+                  "at once \(atOnce) \(starts(r)) \(String(describing: r.engine.shown)) \(r.window.hostings) \(r.session.done.suffix(5))")
+            // That Margin ends without its quit, its browser left running: the next one shows the page in the window it's in.
+            r.run { r.engine.poll() } // (its regular look: what's open is on record)
+            let left = r.w.pid(b.bundle), number = r.engine.window(of: shown), asked = r.links.asked.count
+            let next = launch(r.w, links: r.links)
+            next.run { await next.engine.recover() }
+            next.session.resumeLast(next.window)
+            settles(next)
+            check("resume, \(b.name): its browser left by a Margin that ended: taken back, the page shown in the window it was in, never loaded again",
+                  next.w.pid(b.bundle) == left && starts(next) == 1 && next.engine.shown == shown && number != nil && next.engine.window(of: shown) == number
+                  && !r.links.asked.dropFirst(asked).contains { $0.type == "newWindow" } && next.window.outside == nil && says(next, "hostNote") == 0,
+                  "\(r.links.asked.dropFirst(asked).map(\.type)) \(next.w.acts.suffix(6)) \(next.session.done.suffix(5))")
+            // That one ends too, seconds after: what it took back may be what ends it. A new browser.
+            next.run { next.engine.poll() }
+            let third = launch(r.w)
+            third.run { await third.engine.recover() }
+            third.session.resumeLast(third.window)
+            settles(third)
+            check("resume, \(b.name): ...and again right after: its browser quit, a new one started, the page shown, nothing said of one open outside",
+                  !third.w.processRuns(pid: left) && starts(third) == 2 && third.engine.shown == shown && third.window.outside == nil && says(third, "hostNote") == 0,
+                  "\(third.w.acts.suffix(6)) \(third.session.done.suffix(5))")
+            third.run { await third.engine.quitAll() }
+        }
+        do {
+            let r = launch(linksIn: nil)
+            r.session.resumeLast(r.window)
+            settles(r, 7)
+            check("resume, \(b.name): Margin's copy doesn't answer: its card after its wait, nothing left pending",
+                  starts(r) == 1 && r.engine.shown == nil && !r.window.hosting && r.window.showing == nil && r.session.requested[1] == nil && r.window.failed == "Last page" && r.window.failedWhy == "silent" && says(r, "hostNote") == 0, "\(String(describing: r.window.failedWhy)) \(r.session.done.suffix(4))")
+            r.run { await r.engine.quitAll() }
+        }
+        do {
+            let r = launch()
+            let theirs = r.w.start(b.bundle)
+            r.session.resumeLast(r.window)
+            settles(r)
+            check("resume, \(b.name): the person's own open outside Margin: left alone, its card, no notice beside it",
+                  starts(r) == 0 && r.w.processRuns(pid: theirs) && r.engine.shown == nil && r.window.outside == b.name && r.window.outsideApp == b.bundle && says(r, "hostNote") == 0, "\(String(describing: r.window.outside)) \(r.window.pushed.suffix(2)) \(r.session.done.suffix(4))")
+            // The person has it quit from there (ShellBrowsers.swift `browserFix`): the page.
+            r.w.quitNow(theirs)
+            _ = r.session.uiRequest("outside.gone", ["browser": b.id])
+            settles(r)
+            check("resume, \(b.name): ...once it has quit: Margin's own started, the page shown, no card left",
+                  starts(r) == 1 && r.engine.shown == shown && r.window.outside == nil && r.session.shown[1] == page, "\(starts(r)) \(String(describing: r.window.outside)) \(r.session.done.suffix(4))")
+            r.run { await r.engine.quitAll() }
+        }
+        // Another item picked while its browser starts: that one, and the page never over it as its copy links late.
+        do {
+            let r = launch(linksIn: 3)
+            r.w.after(1) { r.session.openApp("com.apple.Notes", windowId: 1) }
+            r.session.resumeLast(r.window)
+            var early: HostID?
+            r.w.after(2.5) { early = r.engine.shown }
+            settles(r, 6)
+            let notes = HostTarget.app("com.apple.Notes").id
+            check("resume, \(b.name): an app picked while it starts: shown at once, and still as the browser's copy links", early == notes && r.engine.shown == notes && r.session.shown[1] != page && r.window.failed == nil
+                  && r.window.hosting && r.window.elsewhere == nil,
+                  "\(String(describing: early)) \(String(describing: r.engine.shown)) \(r.session.done.suffix(5))")
+            r.run { await r.engine.quitAll() }
+        }
+    }
 }
 
 // At launch, the item the window showed last (HostedSession.resumeLast): the library, with an item selected in the
@@ -1509,39 +1765,10 @@ func hostedResumeTests() {
     defer { try? FileManager.default.removeItem(at: root) }
     let library = Library.open(dataRoot: root, background: false)
     func launch(fails: Set<String> = [], links: FakeHostedLinks = FakeHostedLinks()) -> (FakeHostWorld, HostEngine, HostedSession, FakeHostedWindow, (@escaping () async -> Void) -> Void) {
-        let w = FakeHostWorld()
-        w.fail = fails
-        let engine = HostEngine(system: w, marker: nil, pid: 1)
-        engine.options.privateRetire = 0
-        let session = HostedSession(library: library, engine: engine, links: links)
-        session.sleep = { _ in await Task.yield() }
-        session.appName = { $0 == "com.apple.Notes" ? "Notes" : nil }
-        session.options.preparesBrowser = false // (the resume alone: the start's browser below, "the start")
-        let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-        session.window = { id in id == nil || id == 1 ? window : nil }
-        // (A Safari Margin starts: its copy's newWindow makes a window on the Desktop, its setWindowState acts on it.)
-        engine.requestSafariWindow = { await session.requestSafariWindow($0) }
-        engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
-        engine.safariFullScreen = { await session.safariFullScreen($0, $1, $2) }
-        engine.safariLinked = { await session.safariLinked($0) }
-        var copyWindows: [Int: Int] = [:]
-        links.onNewWindow = { id, _ in
-            guard let pid = w.running(bundleId: "com.apple.Safari").first?.pid else { return }
-            let n = w.nextWindow
-            w.nextWindow += 1
-            w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
-            w.apps[pid]?.windows.append(n)
-            copyWindows[id] = n
-        }
-        links.onSetWindowState = { id, on in
-            guard let n = copyWindows[id], let pid = w.wins[n]?.pid else { return }
-            w.applyFullScreen(pid: pid, window: n, on)
-        }
-        links.onCloseWindow = { id in if let n = copyWindows.removeValue(forKey: id) { w.closeWindow(n) } }
-        engine.onEvent = { session.hostEvent($0) }
-        engine.loading = { session.loading($0) }
-        engine.hostedWindow = { session.hosted($0) }
-        return (w, engine, session, window, { body in hostRun { await body(); await session.idle() } })
+        let r = HostedRig(library, links: links, names: ["com.apple.Notes": "Notes"])
+        r.w.fail = fails
+        r.session.options.preparesBrowser = false // (the resume alone: the start's browser below, "the start")
+        return (r.w, r.engine, r.session, r.window, r.run)
     }
     _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
 
@@ -1578,7 +1805,7 @@ func hostedResumeTests() {
         run {}
         let notes = w.running(bundleId: "com.apple.Notes").first.flatMap { w.apps[$0.pid]?.windows.first } ?? 0
         check("resume: once Margin's window is in full screen with its page area: the item's app opened and shown at the page area, its item the one shown; the loader cleared; no launcher in between",
-              engine.shown == HostTarget.app("com.apple.Notes").id && w.bounds(window: notes) == window.hostedPlacement?.page && session.shown[1] == item && session.requested[1] == nil
+              engine.shown == HostTarget.app("com.apple.Notes").id && engine.near(w.bounds(window: notes), HostedRig.page.insetBy(dx: -4, dy: -4)) && session.shown[1] == item && session.requested[1] == nil
               && window.showing == nil && window.hosted == notes && window.hostings == [true] && session.resuming == nil, "\(session.done.suffix(4)) \(window.hostings)")
         // A second window later in the run (⌘N): not its business.
         let second = FakeHostedWindow(id: 2, number: 77)
@@ -1663,9 +1890,36 @@ func hostedResumeTests() {
         run { await engine.quitAll() }
     }
 
+    for cancel in [false, true] {
+        let links = FakeHostedLinks()
+        links.profiles = []
+        let (w, engine, session, window, run) = launch(links: links)
+        session.options.preparesBrowser = true
+        window.isFullScreen = false
+        session.resumeLast(window)
+        check("resume: nothing started while the first window is on its way (the windowed engine does so at the show), no browser window requested",
+              w.calls.isEmpty && links.asked.isEmpty && engine.shown == nil, "\(w.calls) \(session.done.suffix(3))")
+        if cancel {
+            session.requested = [:]
+        } else {
+            links.profiles = ["s-default"]
+            window.isFullScreen = true
+        }
+        run { session.preparationOver() }
+        hostRun { for _ in 0..<20 { await Task.yield() } }
+        if cancel {
+            check("resume: a superseded show: Safari never started", w.calls.isEmpty && links.asked.isEmpty)
+        } else {
+            check("resume: the browser ready and the window up: Safari started once, the item shown",
+                  w.calls.filter { $0 == "launch com.apple.Safari" }.count == 1 && engine.shown == HostTarget.safariWindow("s-default").id && !w.hidden.contains(w.pid(FakeHostWorld.safari)),
+                  "\(w.calls.suffix(12)) \(session.done.suffix(5))")
+        }
+        run { await engine.quitAll() }
+    }
+
     // ---- Settings last (its own tab, margin://settings): drawn again from the window's first frame, nothing hosted ----
     do {
-        let (_, engine, session, window, run) = launch()
+        let (_, engine, _, window, run) = launch()
         run { _ = library.perform("openMarginPage", ["windowId": 1, "page": "settings"]) }
         check("resume: (Settings opened: its item selected in the space, its page in Margin's window)", window.marginPage == "settings" && engine.shown == nil)
         run { await engine.quitAll() }
@@ -1674,6 +1928,7 @@ func hostedResumeTests() {
     do {
         let (w, engine, session, window, run) = launch()
         window.isFullScreen = false // (just made)
+        session.options.preparesBrowser = true
         session.resumeLast(window)
         check("resume: Settings last: its page at once as the window is made, the one shown, no hosting, no loader, nothing launched",
               !settingsLast.isEmpty && window.marginPage == "settings" && session.shown[1] == settingsLast && !window.hosting && window.showings.isEmpty
@@ -1696,7 +1951,7 @@ func hostedResumeTests() {
     }
     _ = library.perform("removeItem", ["tabId": settingsLast])
 
-    // ---- the start (Tirth, 2026-11-18; 2026-11-24, docs/LINK-RESILIENCE.md §2): only what the item shown last needs is
+    // ---- the start (2026-11-18; 2026-11-24, docs/LINK-RESILIENCE.md §2): only what the item shown last needs is
     // waited for: an app nothing, a web item its profile's preparation, behind "Getting you started" ----
     let notes = library.items().first { $0.value["url"] as? String == "app://com.apple.Notes" }?.id ?? ""
     if notes.isEmpty { check("start: Notes is an item", false) }
@@ -1713,8 +1968,8 @@ func hostedResumeTests() {
               && session.resuming == nil && window.showing == nil && !session.startupShown, "first \(first) all \(window.slowShowings) shown \(String(describing: engine.shown))")
         run { await engine.quitAll() }
     }
-    // (A web item last: held until the browser is ready, behind its own loader (no start screen since 2026-12-10, Tirth: "we
-    // shouldn't show the full screen loader"); past its limit, its loader says Safari is slow, Margin usable meanwhile.)
+    // (A web item last: held until the browser is ready, behind its own loader (no start screen since 2026-12-10); past
+    // its limit, its loader says Safari is slow, Margin usable meanwhile.)
     let lastPage = library.items().first { $0.value["url"] as? String == "https://last.example/" }?.id ?? ""
     if lastPage.isEmpty { check("start: the web page is an item", false) }
     _ = library.perform("activateTab", ["windowId": 1, "tabId": lastPage])
@@ -1740,7 +1995,7 @@ func hostedResumeTests() {
         check("start: a web item last, its browser not ready within its limit: its own loader says Safari is slow; no start screen, Margin usable; the item NOT shown on its own",
               held && window.stuck == nil && engine.shown == nil && !session.startupShown && window.slowShowings == ["Last page"],
               "\(window.copySlows) \(String(describing: engine.shown)) \(window.slowShowings)")
-        // (Tirth, 2026-11-23: held up, it re-checks only on events: no looks, nothing wakes while it's idle.)
+        // (2026-11-23: held up, it re-checks only on events: no looks, nothing wakes while it's idle.)
         var looks = 0
         let sleep = session.sleep
         session.sleep = { looks += 1; await sleep($0) }
@@ -1780,7 +2035,7 @@ func hostedResumeTests() {
         run { await engine.quitAll() }
     }
     _ = library.perform("activateTab", ["windowId": 1, "tabId": notes]) // (Notes the item shown last again, for the tests after)
-    // ---- an item in another Margin window (Tirth, 2026-11-18): its card there, the item back when that window's in front ----
+    // ---- an item in another Margin window (2026-11-18): its card there, the item back when that window's in front ----
     do {
         let (w, engine, session, window, run) = launch()
         window.isFullScreen = true
@@ -1808,7 +2063,7 @@ func hostedResumeTests() {
         run { await engine.quitAll() }
         _ = library.perform("activateTab", ["windowId": 1, "tabId": notes]) // (Notes the item shown last again, for the tests after)
     }
-    // ---- a Margin window closed (its close button): only that window goes, its items stay open (Tirth, 2026-11-20) ----
+    // ---- a Margin window closed (its close button): only that window goes, its items stay open (2026-11-20) ----
     do {
         let (w, engine, session, window, run) = launch()
         window.isFullScreen = true
@@ -1879,6 +2134,7 @@ func hostedResumeTests() {
         links.profiles = ["s-default"]
         links.picture = "data:image/jpeg;base64,QUJD"
         let (w, engine, session, window, run) = launch(links: links)
+        session.options.readyAhead = false // (where what's left is parked first; else its page stays in view and no picture is asked)
         window.isFullScreen = true
         let second = FakeHostedWindow(id: 2, number: 77)
         second.isFullScreen = true
@@ -1932,40 +2188,9 @@ func hostedFrontTests() {
     let root = tempFolder("hosted-front")
     defer { try? FileManager.default.removeItem(at: root) }
     let library = Library.open(dataRoot: root, background: false)
-    let w = FakeHostWorld()
-    let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
-    let links = FakeHostedLinks()
-    let session = HostedSession(library: library, engine: engine, links: links)
-    session.sleep = { _ in await Task.yield() }
-    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-    session.window = { id in id == nil || id == 1 ? window : nil }
-    engine.requestSafariWindow = { await session.requestSafariWindow($0) }
-    engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
-    engine.safariFullScreen = { await session.safariFullScreen($0, $1, $2) }
-    engine.safariLinked = { await session.safariLinked($0) }
-    engine.onEvent = { session.hostEvent($0) }
-    engine.loading = { session.loading($0) }
-    engine.hostedWindow = { session.hosted($0) }
-    engine.others = { session.others($0) }
+    let r = HostedRig(library), w = r.w, engine = r.engine, links = r.links, session = r.session, window = r.window
     links.profiles = ["s-default"]
-    var copyWindows: [Int: Int] = [:]
-    var ignoredEntries = 0 // asks into full screen its copy answers and Safari doesn't do (mid-change)
-    links.onNewWindow = { id, _ in
-        guard let pid = w.running(bundleId: "com.apple.Safari").first?.pid else { return }
-        let n = w.nextWindow
-        w.nextWindow += 1
-        w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
-        w.apps[pid]?.windows.append(n)
-        copyWindows[id] = n
-    }
-    links.onSetWindowState = { id, on in
-        guard let n = copyWindows[id], let pid = w.wins[n]?.pid else { return }
-        if on, ignoredEntries > 0 { ignoredEntries -= 1; return }
-        w.applyFullScreen(pid: pid, window: n, on)
-    }
-    links.onCloseWindow = { id in if let n = copyWindows.removeValue(forKey: id) { w.closeWindow(n) } }
-    func run(_ body: @escaping () async -> Void = {}) { hostRun { await body(); await session.idle() } }
+    func run(_ body: @escaping () async -> Void = {}) { r.run(body) }
     func page(_ left: CGFloat) -> CGRect { CGRect(x: left, y: 41, width: 1512 - 8 - left, height: 933) }
     _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
 
@@ -1973,8 +2198,8 @@ func hostedFrontTests() {
     run { _ = library.perform("newTab", ["windowId": 1, "url": "https://example.com/", "title": "Example"]) }
     let safari = HostTarget.safariWindow("s-default").id
     let item = library.items().first { $0.value["url"] as? String == "https://example.com/" }?.id ?? ""
-    let mine = copyWindows.values.first ?? 0
-    guard engine.shown == safari, !item.isEmpty, w.bounds(window: mine) == page(260) else { return check("front: a web item shown in its Safari window", false, "\(session.done.suffix(6))") }
+    let mine = links.windows[90] ?? 0
+    guard engine.shown == safari, !item.isEmpty, r.rests(safari, in: page(260)) else { return check("front: a web item shown in its Safari window", false, "\(session.done.suffix(6))") }
     check("front: a web item's first show: Margin's window told it's being shown, with its title, until its tab is in front too; then nothing pending", window.showings == ["Example", nil] && window.hosted == mine
           && window.loading == nil, "\(window.showings)")
     check("front: … the loader's icon Safari's", window.showingApps.suffix(2) == ["com.apple.Safari", nil], "\(window.showingApps)")
@@ -1990,193 +2215,134 @@ func hostedFrontTests() {
     // ---- from an app back to the web item: its tab in front while its window is still parked, then the window in ----
     run { session.openApp("com.apple.TextEdit", windowId: 1) }
     var parkedAtTab: Bool?
-    links.onHostShow = { parkedAtTab = w.wins[mine]?.priv != nil && w.spaces(window: mine) == [] }
+    links.onHostShow = { parkedAtTab = engine.hosts[safari]?.phase == .parked && !r.seen.contains(mine) }
     let showingsMark = window.showings.count
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": item]) }
     links.onHostShow = nil
     check("front: a web item whose Safari window is there already (parked): its tab asked of the copy while the window is still out of sight, then the window comes in (the right page from the first frame); told as being shown meanwhile",
-          parkedAtTab == true && engine.shown == safari && w.inMargin == [mine] && Array(window.showings.dropFirst(showingsMark)) == ["Example", nil] && session.shown[1] == item,
+          parkedAtTab == true && engine.shown == safari && r.seen == [mine] && Array(window.showings.dropFirst(showingsMark)) == ["Example", nil] && session.shown[1] == item,
           "parked at its tab \(String(describing: parkedAtTab)) \(window.showings.dropFirst(showingsMark))")
 
     // ---- a field of Margin's lets go of the keys: the app shown has them again; another window in Margin's Space ----
     let safariPid = w.wins[mine]?.pid ?? 0
-    let activations = w.calls.filter { $0 == "activate \(safariPid) \(mine)" }.count
+    w.personClicks(FakeHostWorld.marginPanel)
+    let typing = w.keys == FakeHostWorld.marginPanel
     session.fieldClosed(window)
     run()
-    _ = hostRun { await Task.yield(); return true }
-    check("front: a field of Margin's (the palette) closed with a host shown: that app activated again", w.calls.filter { $0 == "activate \(safariPid) \(mine)" }.count == activations + 1, "\(w.calls.suffix(3))")
+    check("front: a field of Margin's (the palette) closed with a host shown: that app in front again, with the keys", typing && w.front == safariPid && w.keys == mine, "\(w.seen) \(w.calls.suffix(4))")
     session.others(777)
     session.others(nil)
     check("front: another app's window in Margin's Space: Margin's window told to let it in front, and when it's gone", window.yields == [.some(777), nil], "\(window.yields)")
-    let read = HostEngine.FrontRead(hosted: mine, marginLayer: 1, marginAbove: false)
-    session.front(read)
-    check("front: the poll's read at rest of Margin's window and the one shown: passed to the Margin window hosting", window.frontReads == [read], "\(window.frontReads)")
 
-    // ---- a placing whose entry into full screen isn't done (twice): the item kept, shown again after a pause ----
+    // ---- a placing whose frame isn't set (Accessibility refused it): asked again; never: kept where it was ----
+    var refusals = 0 // the frames of Safari's window still to be refused
+    w.onCall = { c in if c.hasPrefix("frame \(mine) ") { if refusals > 0 { refusals -= 1; w.fail.insert("frame") } else { w.fail.remove("frame") } } }
     var closes = links.types().filter { $0 == "closeWindow" || $0 == "hostClose" }.count
-    var mark = window.showings.count
-    ignoredEntries = 2 // (its ask, and the one asked once more)
+    let mark = window.showings.count
+    refusals = 1
     window.layout.left = 320
     session.pageRectChanged(window)
     run()
-    check("front: a placing that left Safari's window out of full screen (two asks not done): never closed or dropped: shown again once after a pause, at the new page area, its item still the one shown",
-          engine.shown == safari && w.bounds(window: mine) == page(320) && w.wins[mine]?.fullScreen == true && w.inMargin == [mine] && session.shown[1] == item && session.open[item] != nil
+    check("front: a placing whose frame was refused once: asked again (its window read again), at the new page area, its item still the one shown, never closed",
+          engine.shown == safari && r.rests(safari, in: page(320)) && r.seen == [mine] && session.shown[1] == item && session.open[item] != nil
           && links.types().filter { $0 == "closeWindow" || $0 == "hostClose" }.count == closes && window.hosting && window.hosted == mine
-          && session.done.contains { $0.contains("(not fitted)") } && session.done.contains { $0.contains("shown again after its placing failed") }, "\(session.done.suffix(5))")
-    check("front: … the loader's name kept up between the two tries (Margin's window told it's still being shown), cleared once it is", Array(window.showings.dropFirst(mark)) == ["Safari", nil], "\(window.showings.dropFirst(mark))")
+          && session.done.last == "page area changed: 1184×933" && Array(window.showings.dropFirst(mark)) == [], "\(session.done.suffix(3)) \(w.calls.suffix(4))")
 
-    // ---- neither try works: the launcher, the item kept and its window still hosted (out of sight); a click shows it ----
     closes = links.types().filter { $0 == "closeWindow" || $0 == "hostClose" }.count
-    mark = window.showings.count
-    ignoredEntries = 99
-    window.layout.left = 300
+    refusals = 99
+    window.layout.left = 340
     session.pageRectChanged(window)
     run()
-    check("front: a placing that fails, and again after the pause: nothing shown (the launcher), but nothing torn down: the item kept open, its Safari window still hosted and never asked to close",
-          engine.shown == nil && !window.hosting && window.hosted == nil && session.open[item] != nil && library.items().contains { $0.id == item } && engine.isHosted(safari)
-          && w.wins[mine] != nil && links.types().filter { $0 == "closeWindow" || $0 == "hostClose" }.count == closes && window.showing == nil
-          && session.done.contains { $0.contains("hosted still, out of sight") }, "\(session.done.suffix(5))")
-    ignoredEntries = 0
-    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": item]) }
-    check("front: … and its row clicked once Safari can: shown again, in full screen at the page area", engine.shown == safari && w.bounds(window: mine) == page(300) && w.wins[mine]?.fullScreen == true && w.inMargin == [mine]
-          && session.shown[1] == item && window.hosting, "\(session.done.suffix(4))")
+    check("front: a placing whose frame is refused every time: never closed or dropped: still shown at the frame it had, its item the one shown, said so",
+          engine.shown == safari && r.rests(safari, in: page(320)) && r.seen == [mine] && session.shown[1] == item && session.open[item] != nil
+          && engine.isHosted(safari) && links.types().filter { $0 == "closeWindow" || $0 == "hostClose" }.count == closes && window.hosting && window.hosted == mine
+          && session.done.last == "page area changed: 1164×933 (not fitted: shown at the frame it had)", "\(session.done.suffix(3))")
+    refusals = 0
+    window.layout.left = 290
+    session.pageRectChanged(window)
+    run()
+    check("front: … and the page area's next change once Accessibility can: placed there", engine.shown == safari && r.rests(safari, in: page(290)) && session.shown[1] == item && window.hosting,
+          "\(session.done.suffix(3))")
+    w.onCall = nil
 }
 
 // The sidebar's edge dragged while hosting (HostedSession.sidebarResizing): the real engine on the stand-in window
-// manager, a stand-in Margin window whose layout the test moves as the page would while its handle is dragged. The
-// page area's changes are held for the whole drag (Margin's window is in front: the sidebar slides over the hosted
-// window as it is); let go, the one shown is placed once, behind the loader, at the page area the drag ended on, from that placement alone (nothing reserved twice, nothing on Margin's own
-// Space); a parked one keeps what it had until it's next shown, and is placed once then.
-// Live resize (docs/HOSTING-CORE.md "Live resize: tiles in Margin's Space"): the same drag with the stand-in world's
-// tiles on: the one shown follows each page area of the drag (nothing held, no loader), the parked one sized once it's
-// over, nothing out of or into full screen.
-func liveSidebarResizeTests() {
-    let root = tempFolder("hosted-live-resize")
-    defer { try? FileManager.default.removeItem(at: root) }
-    let library = Library.open(dataRoot: root, background: false)
-    let w = FakeHostWorld()
-    w.tilesOn = true
-    w.minSize["com.apple.Notes"] = CGSize(width: 1100, height: 500) // (its tile says so: the page area's floor while it's shown)
-    let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
-    let session = HostedSession(library: library, engine: engine, links: FakeHostedLinks())
-    session.sleep = { _ in await Task.yield() }
-    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-    session.window = { id in id == nil || id == 1 ? window : nil }
-    engine.onEvent = { session.hostEvent($0) }
-    engine.loading = { session.loading($0) }
-    engine.hostedWindow = { session.hosted($0) }
-    engine.onMinimum = { session.minimum($0) } // (as ShellHostedGlue wires it)
-    func run(_ body: @escaping () async -> Void = {}) { hostRun { await body(); await session.idle() } }
-    _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
-    func windowOf(_ bundle: String) -> Int { w.running(bundleId: bundle).first.flatMap { w.apps[$0.pid]?.windows.first } ?? 0 }
-    func count(_ prefix: String, since: Int = 0) -> Int { w.calls.dropFirst(since).filter { $0.hasPrefix(prefix) }.count }
-    func page(_ left: CGFloat) -> CGRect { CGRect(x: left, y: 41, width: 1512 - 8 - left, height: 933) }
-    run { session.openApp("com.apple.TextEdit", windowId: 1) }
-    check("live resize (session): an app with no minimum shown: none told to Margin's window", window.minimums.last == .some(nil) || window.minimums.isEmpty, "\(window.minimums)")
-    run { session.openApp("com.apple.Notes", windowId: 1) }
-    check("live resize (session): an app with its own minimum shown: its width told to Margin's window (its page's drag stops there)", window.minimums.last == .some(1100), "\(window.minimums)")
-    let edit = windowOf("com.apple.TextEdit"), notes = windowOf("com.apple.Notes")
-    guard engine.shown == HostTarget.app("com.apple.Notes").id, w.tileOf(notes) != nil, w.tileOf(edit) != nil, w.bounds(window: notes) == page(260) else {
-        return check("live resize (session): two apps hosted in tiles of Margin's Space", false, "\(session.done.suffix(6)) \(w.calls.suffix(10))")
-    }
-    let mark = w.calls.count, loadings = window.loadings.count
-    session.sidebarResizing(window, true)
-    var followed = true
-    for left in [270.0, 285, 300, 322, 340] {
-        window.layout.left = left
-        session.pageRectChanged(window)
-        run { await w.sleep(0.01) }
-        if w.bounds(window: notes) != page(CGFloat(left)) { followed = false }
-    }
-    check("live resize (session): the one shown follows each page area of the drag (its tile's rect), the hole the page area meanwhile, nothing held",
-          followed && session.following && window.followingPage && session.resizing == 1 && count("fullScreen", since: mark) == 0 && count("tileRect \(w.tileOf(edit) ?? 0)", since: mark) == 0,
-          "\(w.calls.dropFirst(mark))")
-    session.sidebarResizing(window, false)
-    run()
-    for _ in 0..<4 { _ = hostRun { await engine.pageRectChanged(HostPlacement(page: page(340), area: FakeHostWorld.display)) } }
-    check("live resize (session): let go: Margin's page area the drag's last, the parked one sized out of sight after it, no loader, nothing in or out of full screen, the hole the window's again",
-          engine.pageRect == page(340) && w.bounds(window: notes) == page(340) && w.bounds(window: edit) == page(340) && w.spaces(window: edit) == [] && window.loadings.count == loadings
-          && count("fullScreen", since: mark) == 0 && !session.following && !window.followingPage && window.hosted == notes && w.listsMarginOnly, "\(w.calls.dropFirst(mark)) \(window.loadings.dropFirst(loadings))")
-}
-
+// manager, a stand-in Margin window whose layout the test moves as the page would while its handle is dragged. Every
+// app is in window mode here: the one shown follows each page area of the drag by its frame (nothing in or out of full
+// screen, no loader), and is checked once at the page area the drag ended on; a parked one keeps what it had until it's
+// next shown, and is placed once then.
 func sidebarResizeTests() {
     let root = tempFolder("hosted-resize")
     defer { try? FileManager.default.removeItem(at: root) }
     let library = Library.open(dataRoot: root, background: false)
-    let w = FakeHostWorld()
-    let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
-    let session = HostedSession(library: library, engine: engine, links: FakeHostedLinks())
-    session.sleep = { _ in await Task.yield() }
-    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-    session.window = { id in id == nil || id == 1 ? window : nil }
-    engine.onEvent = { session.hostEvent($0) }
-    engine.loading = { session.loading($0) }
-    engine.hostedWindow = { session.hosted($0) }
-    func run(_ body: @escaping () async -> Void = {}) { hostRun { await body(); await session.idle() } }
+    let r = HostedRig(library), w = r.w, engine = r.engine, session = r.session, window = r.window
+    func run(_ body: @escaping () async -> Void = {}) { r.run(body) }
     _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
     func windowOf(_ bundle: String) -> Int { w.running(bundleId: bundle).first.flatMap { w.apps[$0.pid]?.windows.first } ?? 0 }
     func item(_ bundle: String) -> String { library.items().first { $0.value["url"] as? String == "app://" + bundle }?.id ?? "" }
     func count(_ prefix: String, since: Int = 0) -> Int { w.calls.dropFirst(since).filter { $0.hasPrefix(prefix) }.count }
     // The page area for a sidebar edge at `left`, as Margin's layout gives it (Arcadia's: 8 pt from the other edges).
     func page(_ left: CGFloat) -> CGRect { CGRect(x: left, y: 41, width: 1512 - 8 - left, height: 933) }
-    func drag(to lefts: [Double]) { for left in lefts { window.layout.left = left; session.pageRectChanged(window); run() } }
+    // Session idle doesn't wait for the separate live pump. Give each step
+    // one display frame on the stand-in clock, including reversals and app switches.
+    func drag(to lefts: [Double]) {
+        for left in lefts {
+            window.layout.left = left
+            session.pageRectChanged(window)
+            run()
+            run { await w.sleep(0.009) }
+        }
+    }
 
-    // Two full-screen apps: Notes shown, TextEdit parked, both placed for the page area beside a 260 pt sidebar.
+    // Two apps: Notes shown, TextEdit parked, both placed for the page area beside a 260 pt sidebar.
     run { session.openApp("com.apple.TextEdit", windowId: 1) }
     run { session.openApp("com.apple.Notes", windowId: 1) }
     let edit = windowOf("com.apple.TextEdit"), notes = windowOf("com.apple.Notes")
     let editId = HostTarget.app("com.apple.TextEdit").id, notesId = HostTarget.app("com.apple.Notes").id
-    guard engine.shown == notesId, engine.hosts[editId]?.phase == .parked, w.bounds(window: notes) == page(260) else {
-        return check("resize: two full-screen apps hosted, one shown and one parked", false, "\(session.done.suffix(6))")
+    guard engine.shown == notesId, engine.hosts[editId]?.phase == .parked, r.rests(notesId, in: page(260)) else {
+        return check("resize: two apps hosted, one shown and one parked", false, "\(session.done.suffix(6))")
     }
 
-    // ---- a drag: nothing placed while it lasts ----
+    // ---- a drag: the one shown follows it live (window mode), the parked one left as it is ----
     var mark = w.calls.count
-    var reserves = w.reserves.count
     session.sidebarResizing(window, true)
     drag(to: [270, 285, 300, 322, 340])
-    check("resize: while the edge is dragged the page area's changes are held: nothing leaves or enters full screen, nothing is moved or reserved, the engine's page area as it was",
-          count("fullScreen", since: mark) == 0 && count("move", since: mark) == 0 && w.reserves.count == reserves && engine.pageRect == page(260) && w.bounds(window: notes) == page(260)
-          && session.resizing == 1 && !session.done.contains { $0.hasPrefix("page area changed") }, "\(w.calls.dropFirst(mark))")
+    let followed = count("frame \(notes)", since: mark)
+    check("resize: while the edge is dragged the one shown follows it live by Accessibility (its frame set as the page area moves, at most once a change), nothing in or out of full screen, the hole the page area (it fills it)",
+          followed >= 1 && followed <= 5 && r.rests(notesId, in: page(340)) && count("fullScreen", since: mark) == 0 && engine.placement.page == page(340)
+          && session.following && window.followingPage && session.resizing == 1 && !session.done.contains { $0.hasPrefix("page area changed") }, "\(w.calls.dropFirst(mark))")
     check("resize: the hosted window stays the one shown through the drag (nothing lifted or told again: Margin's window is in front of it anyway)",
           window.hosted == notes && window.loading == nil && window.showing == nil, "\(window.hosteds)")
 
-    // ---- let go: placed once, at the page area the drag ended on ----
-    let loadingsAtDrag = window.loadings.count
+    // ---- let go: checked once, at the page area the drag ended on ----
+    let loadingsAtDrag = window.loadings.count, movesAtDrag = window.moves
     session.sidebarResizing(window, false)
     run()
-    check("resize: let go over a full-screen member: placed behind the loader (loading said once, then over), its bounds read again after",
-          Array(window.loadings.dropFirst(loadingsAtDrag)).count == 2 && window.loadings.last == .some(nil) && window.moves >= 1, "\(window.loadings.dropFirst(loadingsAtDrag)) \(window.moves)")
-    let sent = w.reserves.dropFirst(reserves)
-    check("resize: let go: the shown window placed once (one exit from full screen, one entry), at the new page area, still a member of Margin's Space",
-          count("fullScreen false \(notes)", since: mark) == 1 && count("fullScreen true \(notes)", since: mark) == 1 && w.bounds(window: notes) == page(340)
-          && w.spaces(window: notes) == [FakeHostWorld.marginSpace] && w.wins[notes]?.fullScreen == true && engine.shown == notesId && engine.pageRect == page(340)
-          && session.done.filter { $0.hasPrefix("page area changed") }.count == 1, "\(w.calls.dropFirst(mark)) \(String(describing: w.bounds(window: notes)))")
-    check("resize: its reservation is the new page area's alone (260 → 340: never the two added up), on its own Space, none on Margin's; Mission Control Margin's Space only",
-          !sent.isEmpty && sent.allSatisfy { $0.edges == SlotEdges(left: 340, right: 8, top: 8, bottom: 8) && $0.space != FakeHostWorld.marginSpace }
-          && (w.reservation[FakeHostWorld.marginSpace] ?? .zero).isZero && w.listsMarginOnly, "\(sent.map { "\($0.space): \($0.edges.text)" })")
+    check("resize: let go: checked at the page area the drag ended on (already there: nothing set again), no loader (it stays in sight), its bounds read again; the engine's page area the new one, said once",
+          count("frame \(notes)", since: mark) == followed && r.rests(notesId, in: page(340)) && w.spaces(window: notes) == [FakeHostWorld.marginSpace] && count("fullScreen", since: mark) == 0
+          && window.loadings.count == loadingsAtDrag && window.moves == movesAtDrag + 1 && engine.shown == notesId && engine.placement.page == page(340) && !session.following
+          && session.done.filter { $0.hasPrefix("page area changed") }.count == 1, "\(w.calls.dropFirst(mark)) \(window.loadings.dropFirst(loadingsAtDrag))")
     check("resize: then the hosted window shown again in Margin's window, nothing held", window.hosted == notes && session.resizing == nil, "\(window.hosteds)")
-    check("resize: the parked one untouched: still full screen, out of sight, placed for the page area it had", count("fullScreen false \(edit)", since: mark) == 0 && count("fullScreen true \(edit)", since: mark) == 0
-          && w.wins[edit]?.fullScreen == true && w.spaces(window: edit) == [] && engine.hosts[editId]?.placedPage == page(260), "\(String(describing: engine.hosts[editId]?.placedPage))")
+    check("resize: the parked one untouched: at the page area it had (placed only when it's next shown)", count("frame \(edit)", since: mark) == 0
+          && r.rests(editId, in: page(260)) && engine.hosts[editId]?.phase == .parked, "\(String(describing: w.bounds(window: edit)))")
 
-    // ---- the parked one, shown next: placed once then, with the loading bar, never shown at its old place ----
+    // ---- the parked one, shown next: placed once then, at once (no loading bar), never seen at its old place ----
     mark = w.calls.count
-    reserves = w.reserves.count
     let loadings = window.loadings.count
     var seenAtOldPlace = false
     let before = engine.hostedWindow
-    engine.hostedWindow = { number in if number == edit, w.bounds(window: edit) != page(340) { seenAtOldPlace = true }; before?(number) }
+    // (Seen: told to Margin's window, or revealed, out of the freeze while it's elsewhere.)
+    engine.hostedWindow = { number in if number == edit, !w.frozen, !r.rests(editId, in: page(340)) { seenAtOldPlace = true }; before?(number) }
+    w.onReveal = { if r.seen.contains(edit), !r.rests(editId, in: page(340)) { seenAtOldPlace = true } }
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": item("com.apple.TextEdit")]) }
     engine.hostedWindow = before
-    check("resize: the parked one shown next: placed for the new page area as it's shown (one exit, one entry), the loading bar meanwhile, never in Margin's Space at its old place",
-          engine.shown == editId && count("fullScreen false \(edit)", since: mark) == 1 && count("fullScreen true \(edit)", since: mark) == 1 && w.bounds(window: edit) == page(340)
-          && !seenAtOldPlace && Array(window.loadings.dropFirst(loadings)).count == 2 && window.loadings.last == .some(nil)
-          && w.reserves.dropFirst(reserves).allSatisfy { $0.edges == SlotEdges(left: 340, right: 8, top: 8, bottom: 8) }, "\(w.calls.dropFirst(mark)) \(window.loadings.dropFirst(loadings))")
+    w.onReveal = nil
+    check("resize: the parked one shown next: placed for the new page area as it's shown (its frame set once), no loading bar, never seen at its old place",
+          engine.shown == editId && count("frame \(edit)", since: mark) == 1 && r.rests(editId, in: page(340)) && !seenAtOldPlace && window.loadings.count == loadings,
+          "\(w.calls.dropFirst(mark)) \(window.loadings.dropFirst(loadings))")
     mark = w.calls.count
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": item("com.apple.Notes")]) }
-    check("resize: back to the one placed by the drag: a switch, nothing placed again", engine.shown == notesId && count("fullScreen", since: mark) == 0 && w.bounds(window: notes) == page(340), "\(w.calls.dropFirst(mark))")
+    check("resize: back to the one placed by the drag: a switch, nothing placed again", engine.shown == notesId && count("frame", since: mark) == 0 && r.rests(notesId, in: page(340)), "\(w.calls.dropFirst(mark))")
 
     // ---- a change asked just before the drag, its turn come during it: held too; a drag back to where it began: nothing placed ----
     mark = w.calls.count
@@ -2185,34 +2351,32 @@ func sidebarResizeTests() {
     session.sidebarResizing(window, true)
     run()
     drag(to: [280, 310, 340])
-    check("resize: a change queued before the drag began isn't placed during it", count("fullScreen", since: mark) == 0 && engine.pageRect == page(340), "\(w.calls.dropFirst(mark))")
+    check("resize: a change queued before the drag began isn't placed during it (the drag's own page areas followed)", !w.calls.dropFirst(mark).contains("frame \(notes) 300,41 1204×933")
+          && engine.placement.page == page(340), "\(w.calls.dropFirst(mark))")
+    mark = w.calls.count
     session.sidebarResizing(window, false)
     run()
-    check("resize: let go where it began: nothing leaves full screen", count("fullScreen", since: mark) == 0 && w.bounds(window: notes) == page(340) && window.hosted == notes, "\(w.calls.dropFirst(mark))")
+    check("resize: let go where it began: nothing placed again", count("frame", since: mark) == 0 && r.rests(notesId, in: page(340)) && window.hosted == notes, "\(w.calls.dropFirst(mark))")
 
-    // ---- a window-mode app (one that can't go full screen): it follows the drag live, by Accessibility (one frame set in
-    // flight at a time, the newest page area wins), and is checked once at the page area the drag ended on ----
+    // ---- another app (FaceTime, one that can't go full screen at all): it follows the drag live, by Accessibility (one
+    // frame set in flight at a time, the newest page area wins), and is checked once at the page area the drag ended on ----
     run { session.openApp("com.apple.FaceTime", windowId: 1) }
     let ft = windowOf("com.apple.FaceTime"), ftId = HostTarget.app("com.apple.FaceTime").id
-    check("resize: FaceTime in window mode at the page area", engine.shown == ftId && engine.mode(of: ftId) == .window && w.bounds(window: ft) == page(340), "\(session.done.suffix(4))")
+    check("resize: FaceTime at the page area", engine.shown == ftId && r.rests(ftId, in: page(340)), "\(session.done.suffix(4))")
     mark = w.calls.count
     session.sidebarResizing(window, true)
-    // (Each step a display frame of the stand-in clock, as live-resize-tests' drags: the live pump is a Task of its own
-    // beside the session, sending a frame and reading it land on its own sleeps, which `run()` (the session idle) never
-    // waits for, so how far it had got by then was the machine's: on GitHub's virtual Macs the frame at 330 alone, both
-    // runs, 2026-12-03.)
-    for left in [330.0, 300, 280, 250] { window.layout.left = left; session.pageRectChanged(window); run(); run { await w.sleep(0.009) } }
+    drag(to: [330, 300, 280, 250])
     let liveFrames = count("frame \(ft)", since: mark)
-    check("resize (window mode): it follows the drag live by Accessibility: its frame set as the page area moves (at most once a change), at the drag's last page area, the hole its bounds (read again as it moves), never the page area around it",
-          liveFrames >= 1 && liveFrames <= 4 && w.bounds(window: ft) == page(250) && session.following && !window.followingPage, "\(w.calls.dropFirst(mark))")
+    check("resize (window mode): it follows the drag live by Accessibility: its frame set as the page area moves (at most once a change), at the drag's last page area, the hole that page area",
+          liveFrames >= 1 && liveFrames <= 4 && r.rests(ftId, in: page(250)) && session.following && window.followingPage, "\(w.calls.dropFirst(mark))")
     let movesBefore = window.moves, loadingsBefore = window.loadings.count
     session.sidebarResizing(window, false)
     run()
     check("resize (window mode): let go: checked at the new page area (already there: nothing set again), never parked or put in full screen for it, no loader (it stays in sight); its bounds read again",
-          count("frame \(ft)", since: mark) == liveFrames && w.bounds(window: ft) == page(250) && count("move \(ft)", since: mark) == 0 && count("fullScreen", since: mark) == 0
+          count("frame \(ft)", since: mark) == liveFrames && r.rests(ftId, in: page(250)) && count("move \(ft)", since: mark) == 0 && count("fullScreen", since: mark) == 0
           && window.hosted == ft && window.loadings.count == loadingsBefore && window.moves == movesBefore + 1 && !session.following && !window.followingPage, "\(w.calls.dropFirst(mark)) \(window.loadings.dropFirst(loadingsBefore))")
-    check("resize: both parked full-screen members still as they were (placed again only when shown)", engine.hosts[notesId]?.placedPage == page(340) && engine.hosts[editId]?.placedPage == page(340)
-          && w.wins[notes]?.fullScreen == true && w.wins[edit]?.fullScreen == true)
+    check("resize: both parked ones still as they were (placed again only when shown)", r.rests(notesId, in: page(340)) && r.rests(editId, in: page(340))
+          && engine.hosts[notesId]?.phase == .parked && engine.hosts[editId]?.phase == .parked && r.seen == [ft], w.seen)
 
     // ---- Margin's window taken out of full screen mid-drag: the drag is over for hosting, nothing shown or held ----
     session.sidebarResizing(window, true)
@@ -2226,7 +2390,7 @@ func sidebarResizeTests() {
     run()
     check("resize: … and the drag over: nothing held", session.resizing == nil)
 
-    // ---- an app that comes to be shown mid-drag (picked just before the drag): placed once when the drag ends ----
+    // ---- an app that comes to be shown mid-drag (picked just before the drag): it follows the rest of the drag live ----
     window.layout.left = 250
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": item("com.apple.Notes")]) } // (placed for the page area as it is: 250)
     mark = w.calls.count
@@ -2234,12 +2398,13 @@ func sidebarResizeTests() {
     drag(to: [270, 290])
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": item("com.apple.FaceTime")]) }
     drag(to: [300, 310])
-    check("resize: an app shown mid-drag: Margin's window told its window, its frame held from then on", engine.shown == ftId && window.hosted == ft && w.bounds(window: ft) == page(290)
-          && count("frame \(ft)", since: mark) <= 1, "\(window.hosteds) \(w.calls.dropFirst(mark))")
+    check("resize: an app shown mid-drag: Margin's window told its window, its frame following the drag from then on (window mode)", engine.shown == ftId && window.hosted == ft
+          && r.rests(ftId, in: page(310)) && session.following, "\(window.hosteds) \(w.calls.dropFirst(mark))")
+    mark = w.calls.count
     session.sidebarResizing(window, false)
     run()
-    check("resize: … placed once more when the drag ends, at the page area it ended on", w.bounds(window: ft) == page(310) && session.resizing == nil,
-          "\(String(describing: w.bounds(window: ft)))")
+    check("resize: … checked when the drag ends, at the page area it ended on (nothing set again)", r.rests(ftId, in: page(310)) && count("frame \(ft)", since: mark) == 0 && session.resizing == nil,
+          "\(String(describing: w.bounds(window: ft))) \(w.calls.dropFirst(mark))")
 
     // ---- nothing shown: a drag is the page's alone ----
     run { await engine.quitAll() }
@@ -2257,7 +2422,6 @@ func hostedGeometryTests() {
     let display = CGRect(x: 0, y: 33, width: 1512, height: 949)
     check("hosted: the page area: Margin's whole window less the theme's insets", MarginWindowGeometry.pageRect(layout: arcadia, content: display) == CGRect(x: 260, y: 41, width: 1244, height: 933))
     check("hosted: a layout measured at another size: no page area until the page measures again", MarginWindowGeometry.pageRect(layout: arcadia, content: CGRect(x: 0, y: 33, width: 1200, height: 800)) == nil)
-    check("hosted: that page area as its own Space's reservation", HostLayout.plan(HostPlacement(page: CGRect(x: 260, y: 41, width: 1244, height: 933), area: display)) == SlotEdges(left: 260, right: 8, top: 8, bottom: 8))
     check("hosted: a search's address: the engine's, else Google's", LibraryWindowSource.searchUrl("a b&c", template: nil).hasPrefix("https://www.google.com/search?client=safari")
           && LibraryWindowSource.searchUrl("a b&c", template: nil).contains("q=a%20b%26c")
           && LibraryWindowSource.searchUrl("x", template: "https://duckduckgo.com/?q=%s&t=osx&ia=web") == "https://duckduckgo.com/?q=x&t=osx&ia=web"
@@ -2270,7 +2434,7 @@ func hostedShellTests() {
     defer { try? FileManager.default.removeItem(at: root) }
     var options = Shell.Options()
     options.harness = true
-    options.root = URL(fileURLWithPath: "../../dist/app")
+    options.root = testAppRoot
     options.dataRoot = root
     let w = FakeHostWorld()
     options.hostSystem = w
@@ -2282,7 +2446,7 @@ func hostedShellTests() {
     check("hosted shell: the first run with nothing to import: one space made, for the person to name in the editor",
           shell.library.spaces().count == 1 && shell.library.spaces().first?.value["name"] as? String == "Personal"
             && shell.hosted?.done.contains { $0.contains("a first space made, for the person to name") } == true)
-    check("hosted shell: the engine's Safari windows are the copies'", shell.host?.requestSafariWindow != nil && shell.host?.closeSafariWindow != nil && shell.host?.safariFullScreen != nil && shell.host?.safariLinked != nil && shell.host?.loading != nil)
+    check("hosted shell: the engine's Safari windows are the copies'", shell.host?.requestSafariWindow != nil && shell.host?.closeSafariWindow != nil && shell.host?.safariLinked != nil && shell.host?.loading != nil)
     check("hosted shell: Margin's window told the hosted window, and another app's window in its Space", shell.host?.hostedWindow != nil && shell.host?.others != nil)
     check("hosted shell: a palette pick goes to the session", shell.openApp != nil)
     shell.track()
@@ -2292,13 +2456,14 @@ func hostedShellTests() {
     if let engine = shell.host {
         hostRun { _ = await engine.open(app: .app("com.apple.TextEdit"), in: HostPlacement(page: CGRect(x: 260, y: 8, width: 1000, height: 700), area: FakeHostWorld.display), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
         hostRun { await w.sleep(0.05) }
-        let before = engine.polls
+        var polls = 0
+        let refresh = engine.refreshWindowControls
+        engine.refreshWindowControls = { polls += 1; refresh?() } // (the end of each)
         check("hosted shell: an app hosted and no copy linked: the shell's reads started by the engine's events, armed again while it's hosted", engine.hasHosts && shell.pollTimer != nil, "hosts \(engine.hasHosts) timer \(shell.pollTimer != nil)")
         shell.track()
-        check("hosted shell: and each read polls the host", engine.polls > before && shell.pollTimer != nil, "\(before) → \(engine.polls)")
+        check("hosted shell: and each read polls the host", polls == 1 && shell.pollTimer != nil, "\(polls)")
     }
 }
-
 
 // Margin in front, for the keys' gate (the shell's other parts: none).
 final class OwnFrontApps: AppWatch {
@@ -2317,7 +2482,7 @@ func hostedKeysFromSettingsTests() {
     defer { try? FileManager.default.removeItem(at: root) }
     var options = Shell.Options()
     options.harness = true
-    options.root = URL(fileURLWithPath: "../../dist/app")
+    options.root = testAppRoot
     options.dataRoot = root
     let fake = FakeRegistrar()
     let shell = Shell(link: SocketLink(), apps: OwnFrontApps(), hotKeys: fake, options: options)
@@ -2357,8 +2522,9 @@ func hostedKeysFromSettingsTests() {
     // Reset shortcuts (the core's defaults written back: settings-form.ts resetShortcuts).
     _ = source.perform("updateSettings", ["patch": ["sidebarShortcut": "Alt+KeyS",
         "shortcuts": ["nextTab": "Alt+Meta+ArrowDown", "prevTab": "Alt+Meta+ArrowUp", "nextSpace": "Alt+Meta+ArrowRight", "prevSpace": "Alt+Meta+ArrowLeft"],
-        "appKeys": ["focusAddress": "Meta+KeyL", "copyUrl": "Shift+Meta+KeyC", "togglePin": "Meta+KeyD", "reopenArchived": "Shift+Meta+KeyT", "littleArc": "Alt+Meta+KeyN",
-                    "addSplit": "Ctrl+Shift+Equal", "spaceDigits": "Ctrl+Digit1", "itemDigits": "Meta+Digit1", "paneFocus": "Ctrl+Alt+ArrowLeft", "paneMove": "Ctrl+Alt+Shift+ArrowLeft"]]])
+        "appKeys": ["focusAddress": "Meta+KeyL", "copyUrl": "Shift+Meta+KeyC", "togglePin": "Meta+KeyD", "reopenArchived": "Shift+Meta+KeyT", "littleArc": "Alt+Meta+KeyN", "privateWindow": "Shift+Meta+KeyN", "toggleToolbar": "Shift+Meta+KeyD",
+                    "addSplit": "Ctrl+Shift+Equal", "spaceDigits": "Ctrl+Digit1", "itemDigits": "Meta+Digit1", "paneFocus": "Ctrl+Alt+ArrowLeft", "paneMove": "Ctrl+Alt+Shift+ArrowLeft", "askIntelligence": "Ctrl+Meta+KeyI",
+                    "editTheme": "Ctrl+Meta+KeyE", "themeChanges": "Ctrl+Shift+Meta+KeyE"]]])
     check("keys from settings: Reset: the defaults held again, the changed ones let go",
           shell.hostedKeyBindings == ShortcutSet.bindings && held() == Set(ShortcutSet.bindings.keys) && !held().contains(combo("Ctrl+Alt+KeyN")), "\(held())")
 
@@ -2372,28 +2538,18 @@ func hostedKeysFromSettingsTests() {
     shell.shortcuts.set(active: false)
 }
 
-// Another item picked while an app's first open waits for its window (Tirth, 2026-11-20): that one starts at once, the
-// first one's open given up (an app it started asked to quit, not waited for: no memory held for an app passed over; its
-// loading bar gone), Margin's window hosting all along (no launcher between them). Picked by the tab keys, an app not
+// Another item picked while an app's first open waits for its window (2026-11-20): that one starts at once, the
+// first one's pick given up (its app goes on by itself, there for its next pick; its loading bar gone), Margin's window
+// hosting all along (no launcher between them). Picked by the tab keys, an app not
 // running yet is held a moment first: one only passed over is never started.
 func hostedSupersedeTests() {
     let root = tempFolder("hosted-supersede")
     defer { try? FileManager.default.removeItem(at: root) }
     let library = Library.open(dataRoot: root, background: false)
-    let w = FakeHostWorld()
-    let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
-    let links = FakeHostedLinks()
-    let session = HostedSession(library: library, engine: engine, links: links)
-    session.sleep = { _ in await Task.yield() }
-    session.appName = { ["com.apple.Notes": "Notes", "com.apple.TextEdit": "TextEdit", "com.apple.FaceTime": "FaceTime", "com.apple.calculator": "Calculator"][$0] }
+    let r = HostedRig(library, names: ["com.apple.Notes": "Notes", "com.apple.TextEdit": "TextEdit", "com.apple.FaceTime": "FaceTime", "com.apple.calculator": "Calculator"])
+    let w = r.w, engine = r.engine, session = r.session, window = r.window
     session.options.preparesBrowser = false
-    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-    session.window = { id in id == nil || id == 1 ? window : nil }
-    engine.onEvent = { session.hostEvent($0) }
-    engine.loading = { session.loading($0) }
-    engine.hostedWindow = { session.hosted($0) }
-    func run(_ body: @escaping () async -> Void = {}) { hostRun { await body(); await session.idle() } }
+    func run(_ body: @escaping () async -> Void = {}) { r.run(body) }
     let launches = { (bundle: String) in w.calls.filter { $0 == "launch \(bundle)" }.count }
     _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
 
@@ -2419,25 +2575,26 @@ func hostedSupersedeTests() {
           picked == 1 && engine.shown == edit && session.shown[1] == editItem && !engine.isHosted(notes) && session.done.contains { $0.contains("its open given up") },
           "\(String(describing: engine.shown)) \(session.done.suffix(4))")
     check("supersede: …at once, not after Notes' whole wait for a window (12 s)", w.clock - start < 6, "\(w.clock - start) s")
-    check("supersede: …Notes, started for that open, asked to quit (no memory held for an app passed over), no longer Margin's to keep",
-          notesPid.map { w.calls.contains("terminate \($0)") } == true && engine.launchedPid(bundleId: "com.apple.Notes") == nil, "\(w.calls.suffix(6))")
+    check("supersede: …Notes, started for that open, let be: Margin's, there for its next pick",
+          notesPid.map { w.processRuns(pid: $0) && !w.calls.contains("terminate \($0)") && engine.launchedPid(bundleId: "com.apple.Notes") == $0 } == true, "\(w.calls.suffix(6))")
     check("supersede: …Margin's window hosting all along (no launcher between them), the loader gone, no loading bar left on Notes' row",
           window.hostings == [true] && window.showing == nil && window.loadingTabs.isEmpty && !notesItem.isEmpty,
           "\(window.hostings) \(String(describing: window.showing)) \(window.loadingTabs)")
-    // Notes picked again: started anew (its last instance's exit waited for, never hosted), shown.
+    // Notes picked again: shown, never started a second time.
     let before = launches("com.apple.Notes")
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": notesItem]) }
-    check("supersede: Notes picked again: started anew and shown", engine.shown == notes && session.shown[1] == notesItem && launches("com.apple.Notes") == before + 1,
+    check("supersede: Notes picked again: shown, not started again", engine.shown == notes && session.shown[1] == notesItem && launches("com.apple.Notes") == before,
           "\(String(describing: engine.shown)) \(session.done.suffix(3))")
 
     // ---- the tab keys: FaceTime passed over (never started), Calculator, where they stop, started ----
     let faceItem = (library.perform("addItem", ["windowId": 1, "target": ItemTarget.app(bundleId: "com.apple.FaceTime", name: "FaceTime").json]).result as? JSONObject)?["tabId"] as? String ?? ""
     let calcItem = (library.perform("addItem", ["windowId": 1, "target": ItemTarget.app(bundleId: "com.apple.calculator", name: "Calculator").json]).result as? JSONObject)?["tabId"] as? String ?? ""
     var next: String? = calcItem
-    session.sleep = { _ in
+    let sleep = session.sleep
+    session.sleep = {
         // (The next press comes while FaceTime is held: the keys move on to Calculator.)
         if let item = next, session.requested[1] == faceItem { next = nil; session.cycled(windowId: 1); _ = library.perform("activateTab", ["windowId": 1, "tabId": item]) }
-        await Task.yield()
+        await sleep($0)
     }
     let faceLaunches = launches("com.apple.FaceTime")
     run { session.cycled(windowId: 1); _ = library.perform("activateTab", ["windowId": 1, "tabId": faceItem]) }
@@ -2445,26 +2602,26 @@ func hostedSupersedeTests() {
           next == nil && launches("com.apple.FaceTime") == faceLaunches && engine.shown == HostTarget.app("com.apple.calculator").id && session.shown[1] == calcItem
           && window.loadingTabs.isEmpty && session.done.contains { $0.contains("passed over by the tab keys") }, "\(String(describing: engine.shown)) \(session.done.suffix(4))")
     // A hosted app the keys come to: shown at once (never held).
-    session.sleep = { _ in await Task.yield() }
+    session.sleep = sleep
     let mark = session.done.count
     run { session.cycled(windowId: 1); _ = library.perform("activateTab", ["windowId": 1, "tabId": editItem]) }
     check("supersede: the tab keys on a hosted app: shown at once", engine.shown == edit && !session.done.dropFirst(mark).contains { $0.contains("passed over") },
           "\(String(describing: engine.shown)) \(session.done.dropFirst(mark))")
     run { await engine.quitAll() }
 
-    // The person's own app (running already, not Margin's): its open given up leaves it as it is.
+    // The person's own app (running already, not Margin's): never taken (open outside Margin), so nothing to give up:
+    // left as it is.
     let w2 = FakeHostWorld()
-    let e2 = HostEngine(system: w2, marker: nil, pid: 1)
-    e2.options.privateRetire = 0
+    let e2 = HostEngine(system: w2, marker: nil, pid: 1, observation: w2)
     e2.options.personWindowWait = 3
     let mine = w2.start("com.apple.Notes", policy: .regular, windows: 0)
-    var wanted = true
-    w2.onReopen = { _ in wanted = false; return nil }
+    var reopened = false
+    w2.onReopen = { _ in reopened = true; return nil }
     let page = HostPlacement(page: CGRect(x: 260, y: 8, width: 1244, height: 933), area: FakeHostWorld.display)
-    let r = hostRun { await e2.open(app: .app("com.apple.Notes"), in: page, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, wanted: { wanted }) }
-    if case .failed(.superseded, _)? = r {
-        check("supersede: the person's own app, its open given up: left running, never asked to quit", w2.apps[mine] != nil && !w2.calls.contains("terminate \(mine)"), "\(w2.calls.suffix(4))")
-    } else {
-        check("supersede: the person's own app given up (wanted false at its reopen)", wanted && false, "\(String(describing: r)) \(w2.calls.suffix(4))")
-    }
+    let got = hostRun { await e2.open(app: .app("com.apple.Notes"), in: page, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, wanted: { true }) }
+    var outside = false
+    if case .failed(.outside, _)? = got { outside = true }
+    check("supersede: the person's own app: open outside Margin, never reopened or placed: left running, never asked to quit",
+          outside && !reopened && w2.apps[mine] != nil && !w2.calls.contains("terminate \(mine)") && !e2.hasHosts && !w2.calls.contains { $0.hasPrefix("assign") || $0.hasPrefix("frame") },
+          "\(String(describing: got)) \(w2.calls.suffix(4))")
 }

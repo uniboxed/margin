@@ -1,0 +1,15 @@
+/* The icons to choose from: the system's emoji panel. The box over the grid, the kinds in a strip at its foot. */
+@layer margin-icon-picker {
+  .ui-window { padding: 0; border: 0; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); font: 400 14px/20px var(--k-font); }
+  .ui-bar { height: auto; min-height: 0; gap: 8px; padding: 12px 12px 6px; background: none; }
+  .ui-field { flex: 1; }
+  .ui-list { padding: 0 8px 8px; background: none; }
+  .ui-heading { padding-left: 6px; color: var(--w-ink); font: 600 12px/16px var(--k-font); }
+  .ui-tool { border-radius: 4px; background: none; }
+  .ui-list:not([data-keys]) .icon:hover, .icon.on { background: var(--k-select); }
+  .icon[aria-selected="true"] { background: var(--w-control); box-shadow: inset 0 0 0 2px var(--accent); }
+  .ui-foot { gap: 0; margin: 0; padding: 4px 8px 5px; border-top: 1px solid var(--w-divider); border-radius: 0 0 8px 8px; background: var(--w-base); }
+  .ui-tab { border-radius: 4px; background: none; color: var(--w-dim); }
+  .ui-tab:hover:not(.ui-on) { background: var(--k-select); }
+  .ui-tab.ui-on { background: none; color: var(--w-ink); }
+}

@@ -506,6 +506,99 @@
       "front": true
     },
     {
+      "id": "reload",
+      "command": "reload",
+      "title": [
+        {
+          "text": "Reload Page"
+        }
+      ],
+      "words": [
+        "reload page",
+        "reload",
+        "refresh",
+        "refresh page"
+      ],
+      "icon": "reload",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "nav.reload",
+          null
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "go-back",
+      "command": "go-back",
+      "title": [
+        {
+          "text": "Go Back"
+        }
+      ],
+      "words": [
+        "go back",
+        "back",
+        "previous page"
+      ],
+      "icon": "back",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "nav.back",
+          null
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "go-forward",
+      "command": "go-forward",
+      "title": [
+        {
+          "text": "Go Forward"
+        }
+      ],
+      "words": [
+        "go forward",
+        "forward",
+        "next page"
+      ],
+      "icon": "forward",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "nav.forward",
+          null
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "reset-tab",
+      "command": "reset-tab",
+      "title": [
+        {
+          "text": "Reset Pinned Tab"
+        }
+      ],
+      "words": [
+        "reset pinned tab",
+        "reset tab",
+        "reset",
+        "back to pinned page"
+      ],
+      "icon": "reset",
+      "key": null,
+      "on": false,
+      "run": [],
+      "front": true
+    },
+    {
       "id": "close-tab",
       "command": "close-tab",
       "title": [
@@ -515,6 +608,7 @@
       ],
       "words": [
         "close tab",
+        "close",
         "archive tab",
         "close current tab",
         "exit tab"
@@ -528,7 +622,8 @@
           7
         ]
       ],
-      "front": true
+      "front": true,
+      "closes": true
     },
     {
       "id": "reopen-closed",
@@ -576,7 +671,8 @@
           "today.clear",
           null
         ]
-      ]
+      ],
+      "closes": true
     },
     {
       "id": "add-split",
@@ -643,7 +739,8 @@
       "key": null,
       "on": false,
       "run": [],
-      "front": true
+      "front": true,
+      "closes": true
     },
     {
       "id": "separate-pane",
@@ -732,6 +829,58 @@
       ]
     },
     {
+      "id": "toggle-toolbar",
+      "command": "toggle-toolbar",
+      "title": [
+        {
+          "text": "Show Toolbar"
+        }
+      ],
+      "words": [
+        "show toolbar",
+        "hide toolbar",
+        "toggle toolbar",
+        "page toolbar",
+        "toolbar",
+        "address bar"
+      ],
+      "icon": "toolbar",
+      "key": "toggle-toolbar",
+      "on": true,
+      "run": [
+        [
+          "toolbar.toggle",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "full-page",
+      "command": "full-page",
+      "title": [
+        {
+          "text": "Full Page"
+        }
+      ],
+      "words": [
+        "full page",
+        "full screen",
+        "enter full page",
+        "exit full page",
+        "enter full screen",
+        "exit full screen"
+      ],
+      "icon": "window",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "window.fullscreen",
+          null
+        ]
+      ]
+    },
+    {
       "id": "new-window",
       "command": "new-window",
       "title": [
@@ -751,6 +900,55 @@
       "run": [
         [
           "window.new",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "close-window",
+      "command": "close-window",
+      "title": [
+        {
+          "text": "Close Window"
+        }
+      ],
+      "words": [
+        "close window",
+        "close this window",
+        "close margin window"
+      ],
+      "icon": "close",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "window.close",
+          null
+        ]
+      ],
+      "closes": true
+    },
+    {
+      "id": "view-history",
+      "command": "view-history",
+      "title": [
+        {
+          "text": "View History"
+        }
+      ],
+      "words": [
+        "view history",
+        "history",
+        "show history",
+        "recently visited",
+        "browsing history"
+      ],
+      "icon": "history",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "activity.history",
           null
         ]
       ]
@@ -920,6 +1118,32 @@
       ]
     },
     {
+      "id": "private-window",
+      "command": "private-window",
+      "title": [
+        {
+          "text": "New Private Window"
+        }
+      ],
+      "words": [
+        "new private window",
+        "new incognito window",
+        "incognito",
+        "inprivate",
+        "private browsing",
+        "secret"
+      ],
+      "icon": "private-window",
+      "key": "new-private-window",
+      "on": true,
+      "run": [
+        [
+          "private.new",
+          null
+        ]
+      ]
+    },
+    {
       "id": "pip",
       "command": "pip",
       "title": [
@@ -1044,6 +1268,80 @@
       ]
     },
     {
+      "id": "import-browser",
+      "command": "import-browser",
+      "title": [
+        {
+          "text": "Import from Another Browser"
+        }
+      ],
+      "words": [
+        "import from another browser",
+        "bring",
+        "bookmarks",
+        "move",
+        "switch",
+        "migrate"
+      ],
+      "icon": "browser",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "import.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "set-up",
+      "command": "set-up",
+      "title": [
+        {
+          "text": "Set Up Margin"
+        }
+      ],
+      "words": [
+        "set up margin",
+        "setup",
+        "let pages open here"
+      ],
+      "icon": "settings",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "setup.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "settings-themes",
+      "command": "settings-themes",
+      "title": [
+        {
+          "text": "Themes"
+        }
+      ],
+      "words": [
+        "themes",
+        "theme store",
+        "change theme",
+        "browse themes",
+        "get themes"
+      ],
+      "icon": "themes",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "themes.open",
+          null
+        ]
+      ]
+    },
+    {
       "id": "settings-appearance",
       "command": "settings-appearance",
       "title": [
@@ -1054,7 +1352,9 @@
       "words": [
         "appearance settings",
         "appearance",
-        "theme settings"
+        "theme settings",
+        "sidebar position",
+        "space transition"
       ],
       "icon": "appearance",
       "key": null,
@@ -1072,35 +1372,6 @@
       "category": "appearance"
     },
     {
-      "id": "settings-themes",
-      "command": "settings-themes",
-      "title": [
-        {
-          "text": "Themes"
-        }
-      ],
-      "words": [
-        "themes",
-        "theme store",
-        "browse themes",
-        "get themes"
-      ],
-      "icon": "themes",
-      "key": null,
-      "on": true,
-      "run": [
-        [
-          "settings.category",
-          "themes"
-        ],
-        [
-          "settings.open",
-          null
-        ]
-      ],
-      "category": "themes"
-    },
-    {
       "id": "settings-tabs",
       "command": "settings-tabs",
       "title": [
@@ -1110,9 +1381,10 @@
       ],
       "words": [
         "tab settings",
-        "sleeping tabs",
         "archive settings",
-        "tab sleep"
+        "favorites settings",
+        "memory",
+        "nested tabs"
       ],
       "icon": "tabs",
       "key": null,
@@ -1134,15 +1406,25 @@
       "command": "settings-browsing",
       "title": [
         {
-          "text": "Browsing Settings"
+          "text": "Browser Settings"
         }
       ],
       "words": [
-        "browsing settings",
+        "browser settings",
+        "browsers",
+        "change browser",
+        "choose browser",
+        "open pages in",
+        "set up margin",
         "search settings",
         "search engine",
         "gestures",
-        "default browser"
+        "swipe",
+        "trackpad",
+        "default browser",
+        "history settings",
+        "clear history",
+        "preview links"
       ],
       "icon": "browsing",
       "key": null,
@@ -1193,13 +1475,16 @@
       "command": "settings-apps",
       "title": [
         {
-          "text": "App Settings"
+          "text": "Apps & Startup Settings"
         }
       ],
       "words": [
-        "app settings",
+        "apps & startup settings",
         "apps",
-        "dock icon"
+        "startup",
+        "dock icon",
+        "quit settings",
+        "ask before quitting"
       ],
       "icon": "apps",
       "key": null,
@@ -1215,6 +1500,35 @@
         ]
       ],
       "category": "apps"
+    },
+    {
+      "id": "settings-brief",
+      "command": "settings-brief",
+      "title": [
+        {
+          "text": "AI Settings"
+        }
+      ],
+      "words": [
+        "ai settings",
+        "smart intelligence",
+        "brief",
+        "brief settings"
+      ],
+      "icon": "brief",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "brief"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "brief"
     },
     {
       "id": "edit-shortcuts",

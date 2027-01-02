@@ -1,0 +1,21 @@
+    <!-- The foot: the Library, the spaces as tabs, and "+" at the end. -->
+    <footer class="bar" m-class:asking="{{ask}}">
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
+        <!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 18 24" aria-hidden="true"><path class="lb-box" fill-rule="evenodd" d="M3.5 11H14.5A.5 .5 0 0 1 15 11.5V17.5A2.5 2.5 0 0 1 12.5 20H5.5A2.5 2.5 0 0 1 3 17.5V11.5A.5 .5 0 0 1 3.5 11ZM8 12A1 1 0 0 0 8 14H10A1 1 0 0 0 10 12Z"></path><g class="lb-cut"><path class="lb-star" d="M8.3 8.02A.8 .8 0 0 1 9.7 8.02L10.46 9.41A.8 .8 0 0 0 11.01 9.81L12.57 10.1A.8 .8 0 0 1 13 11.44L11.92 12.59A.8 .8 0 0 0 11.71 13.24L11.91 14.81A.8 .8 0 0 1 10.77 15.63L9.34 14.96A.8 .8 0 0 0 8.66 14.96L7.23 15.63A.8 .8 0 0 1 6.09 14.81L6.29 13.24A.8 .8 0 0 0 6.08 12.59L5 11.44A.8 .8 0 0 1 5.43 10.1L6.99 9.81A.8 .8 0 0 0 7.54 9.41Z"></path><g class="lb-tri"><path class="lb-old" d="M10.62 11.57A.5 .5 0 0 1 10.62 12.43L8.57 13.62A.5 .5 0 0 1 7.82 13.18L7.82 10.82A.5 .5 0 0 1 8.57 10.38Z"></path><path class="lb-new" d="M10.62 11.57A.5 .5 0 0 1 10.62 12.43L8.57 13.62A.5 .5 0 0 1 7.82 13.18L7.82 10.82A.5 .5 0 0 1 8.57 10.38Z"></path></g></g><g class="lb-dot"><path class="lb-old" d="M8.05 12a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0Z"></path><path class="lb-new" d="M8.05 12a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0Z"></path></g></svg>
+        <!-- (Something coming in: a line under it, as long as how much has come.) -->
+        <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
+      </button>
+      <!-- The spaces by their icons, one without by its letters (the name of the one in front is the header's); no room for them all (Margin says so:
+           m-crowded), and the others are dots. A tip over the bar has the name and key of the one under the pointer. -->
+      <nav class="spaces" aria-label="Spaces" m-fit="items">
+        <m-for each="spaces" as="s">
+          <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true"><m-if test="s.iconless">{{s.abbr}}<m-else>{{s.emoji}}</m-else></m-if></span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+        </m-for>
+        <!-- (Create a Space: the space being made, in front.) -->
+        <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
+      </nav>
+      <m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" d="M3 18L4 13A7.75 7 0 1 1 8 16L3 18Z M7 8H13M7 11H10"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
+      <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
+        <!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 13.937 13.937" aria-hidden="true"><path d="M6.968 0.985V12.952M0.985 6.968H12.952"></path></svg>
+      </button>
+    </footer>

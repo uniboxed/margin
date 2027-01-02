@@ -1,0 +1,32 @@
+{
+  "sidebar": {
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "favorites": {
+    "[data-sidebar]": "the same tray docked, hidden or out over the page",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "title": {
+    ".iconless": "the space's icon is at the foot; its title is its name alone",
+    "[data-sidebar]": "the same title docked, hidden or out over the page",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
+  },
+  "bottom": {
+    "[m-list-more]": "the list fades out under the foot whether it goes on or not",
+    "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"
+  },
+  "library": {
+    "[aria-checked]": "a space's editor on its card is the sidebar's, colors and all (space-editor)"
+  },
+  "progress": {
+    "[data-sidebar]": "the line runs in the middle of the page's top, wherever the sidebar is"
+  },
+  "palette": {
+    ".dark-ink": "what's chosen is the Mac's accent, darkened until white words read on it",
+    ".folder": "a folder's name has its picture before it"
+  },
+  "site-panel": {
+    "[m-pointed]": "the pane has no point: macOS 26's popovers float by themselves",
+    "prefers-reduced-motion": "nothing in it moves"
+  }
+}

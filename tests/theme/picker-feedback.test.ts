@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -81,13 +81,13 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('Escape');
       });
 
-      await t.test('a theme\'s own picker (Material): its buttons tick the same', async () => {
+      await t.test('a theme\'s own picker (the kit\'s example): its buttons tick the same', async () => {
         await device('trackpad');
-        await mount(MATERIAL, 'material', ['Google Sans Flex']);
+        await mount(EXAMPLE, 'my-theme', ['Press Start 2P', 'Pixelify Sans']);
         const dark = await ev(() => T.rtBoxText('m-picker [role="radio"]', 'Dark'));
         assert.ok(dark);
         await click(dark!);
-        const chip = await ev(() => T.rtBoxText('m-picker button', 'Sand'));
+        const chip = await ev(() => T.rtBox('m-picker [aria-label="Texture: the next"]'));
         assert.ok(chip);
         await click(chip!);
         assert.deepEqual(await haptics(), ['haptic.alignment', 'haptic.level']);

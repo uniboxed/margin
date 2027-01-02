@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../extension/state/model.ts';
-import { isAuthFlowUrl, isPeekableUrl, peekCardRect, shouldAutoPeek, siteDomain } from '../extension/shared/peek.ts';
+import { isAuthFlowUrl, isPeekableUrl, shouldAutoPeek, siteDomain } from '../extension/shared/peek.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState } from '../app/shared/ui/actions.ts';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
@@ -56,16 +56,6 @@ test('M2.5 Preview: external-domain auto-peek triggers on pinned/favorite tabs a
     assert.equal(isAuthFlowUrl(authUrl), true, authUrl);
     assert.equal(shouldAutoPeek({ href: authUrl, currentUrl: 'https://notion.so/page', fromPinnedOrFav: true, autoPeekEnabled: true }), false, authUrl);
   }
-});
-
-test('M2.5 Preview: centered modal card geometry reserves 44px chrome header and clamps cleanly', () => {
-  const { card, content, headerHeight } = peekCardRect({ x: 260, y: 0, width: 1200, height: 900 });
-  assert.equal(headerHeight, 44);
-  assert.ok(card.width > 900 && card.width <= 1200);
-  assert.ok(card.height > 700 && card.height <= 900);
-  assert.equal(content.x, card.x);
-  assert.equal(content.y, card.y + 44);
-  assert.equal(content.height, card.height - 44);
 });
 
 test('M2.5 Preview: <m-preview> slot and preview part are guarded; view model exposes labels and actions validate', () => {
@@ -132,12 +122,29 @@ test('M2.5 Preview: the view model\'s card: loading until its window is in place
   const ready = vm({ url: 'https://docs.example.org/a', loading: false })!;
   assert.deepEqual([ready.loading, ready.ready], [false, true]);
   assert.equal(vm({ url: 'https://docs.example.org/a', loading: false, closing: true })!.ready, false, 'going: covered again');
-  const arc = vm({ url: '', littleArc: true, query: 'exa' })!;
-  assert.deepEqual([arc.quickTab, arc.isQuickTab, arc.loading, arc.ready, arc.query, arc.host], [true, true, false, false, 'exa', '']);
-  assert.equal(arc.labels.search, 'Search or enter address');
+  const quick = vm({ url: '', littleArc: true, query: 'exa' })!;
+  assert.deepEqual([quick.quickTab, quick.isQuickTab, quick.loading, quick.ready, quick.query, quick.host], [true, true, false, false, 'exa', '']);
+  assert.equal(quick.labels.search, 'Search or enter address');
   assert.equal(vm({ url: '', loading: true })?.loading, true, 'a search on its way: its card loading with no address yet');
   assert.equal(vm({ url: '', loading: false }), null);
   assert.equal(vm(null), null);
   const ctx = contextFromState(s);
   assert.equal(checkAction('quickTab.open', undefined, ctx).ok, true);
+});
+
+test('Quick Tab\'s rows: every word typed, in any order, by the name a tab was given too; the best first, five at most', () => {
+  const s: any = M.defaultState();
+  const tab = (id: number, title: string, url: string, more = {}) => ({ id, windowId: 1, title, url, index: id, active: id === 1, lastActive: id, ...more });
+  s.tabs = Object.fromEntries([
+    tab(1, 'Notes about GitHub', 'https://notes.example/a'), tab(2, 'GitHub Pull Requests', 'https://github.com/pulls'),
+    tab(3, 'Untitled document', 'https://docs.example/d/1', { customTitle: 'Wedding plan' }), tab(4, 'Weather', 'https://weather.example/'),
+    ...[5, 6, 7, 8, 9].map((i) => tab(i, 'Wiki page ' + i, 'https://wiki.example/' + i)),
+  ].map((t) => [t.id, t]));
+  s.tabSpace = Object.fromEntries(Object.keys(s.tabs).map((id) => [id, 'personal']));
+  const rows = (query: string) => buildViewModel({ state: s, ui: { windowId: 1, peek: { url: '', littleArc: true, spaceId: 'personal', query } } } as any).preview!.suggestions;
+  assert.deepEqual(rows('pull github').map((r) => r.title), ['GitHub Pull Requests']);
+  assert.deepEqual(rows('github').map((r) => r.title), ['GitHub Pull Requests', 'Notes about GitHub'], 'a title\'s start before a word further in');
+  assert.deepEqual(rows('wedding').map((r) => [r.title, r.source]), [['Wedding plan', 'Tab']]);
+  assert.equal(rows('wiki').length, 5);
+  assert.deepEqual([rows('').length, rows('nothing like it').length], [0, 0]);
 });

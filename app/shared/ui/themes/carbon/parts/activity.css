@@ -1,0 +1,63 @@
+/* Media, Downloads and what was visited: a data table, 40 to a row; in the Library's page, or a dialog of its own. */
+@layer margin-activity {
+  dialog { background: rgb(22 22 22 / 50%); }
+  .ui-window { background: var(--c-bg); }
+  .ui-bar { flex-wrap: wrap; gap: 0; padding: 0; border: 0; background: none; }
+  .ui-title { flex: 1; padding: 0 16px; font: 300 28px/1.36 var(--k-font); }
+  .ui-bar > .ui-button { min-height: 48px; padding: 0 16px; background: none; color: var(--c-link); }
+  .ui-bar > .ui-button:hover { background: var(--c-hover); }
+  .ui-bar > .ui-button:active { background: var(--c-press); }
+  .ui-bar > .ui-button.ui-on { background: var(--c-sel); color: var(--c-text); }
+  .ui-bar .ui-field { height: 48px; }
+  .ui-heading { display: flex; align-items: center; box-sizing: border-box; height: 32px; margin: 0; padding: 0 16px; background: var(--c-sel); }
+  .ui-list { padding: 0 0 16px; scrollbar-width: none; }
+  .row, .visit { border-radius: 0; box-shadow: inset 0 -1px 0 var(--c-rule); }
+  .row > .ui-row, .visit > .ui-row { gap: 12px; min-height: 40px; height: auto; padding: 0 16px; font-size: 14px; font-weight: 400; }
+  .row:is(:hover, :focus-within) > .ui-row, .visit:is(:hover, :focus-within) > .ui-row { background: var(--c-hover); }
+  .visit:is(:hover, :focus-within) > .ui-row { padding-right: 48px; }
+  .ui-row b { width: 16px; height: 16px; border-radius: 0; background: none; color: var(--c-text2); font-size: 14px; font-weight: 400; line-height: 16px; }
+  .ui-row b img { width: 16px; height: 16px; border-radius: 0; }
+  .ui-row > span { display: flex; align-items: baseline; gap: 16px; }
+  .ui-row strong { flex: 1; min-width: 0; font-weight: 400; }
+  .ui-row small { flex: 0 1 38%; min-width: 0; margin: 0; overflow: hidden; font-family: var(--c-mono); white-space: nowrap; text-overflow: ellipsis; }
+  /* (What's coming: a bar along the row's foot.) */
+  .row[data-coming] > .ui-row > span { position: relative; min-height: 40px; align-items: center; }
+  .row[data-coming] .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; margin: 0; border-radius: 0; background: var(--c-sel); }
+  .row[data-coming] .bar i { border-radius: 0; background: var(--c-line); }
+  .ui-tool { justify-content: center; width: 40px; height: 40px; min-height: 40px; padding: 0; }
+  .visit > .remove { top: 0; right: 0; }
+  .visit:is(:hover, :focus-within) > .remove { opacity: 1; }
+  /* Media: pictures on the grid, a hair between them, the one pointed at with the ring. */
+  .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 1px; padding: 0 0 1px; }
+  .ui-card { aspect-ratio: 4 / 3; border-radius: 0; background: var(--c-layer); }
+  .ui-card:is(:hover, :focus-visible) { z-index: 1; outline: 2px solid var(--c-focus); outline-offset: -2px; }
+  .ui-card em { color: var(--c-text2); font-size: 14px; opacity: 1; }
+  .ui-card i { right: 0; bottom: 0; border-radius: 0; background: #161616; color: #ffffff; font: 400 12px/16px var(--c-mono); }
+  .empty { align-items: flex-start; justify-content: flex-start; margin: 0; padding: 32px 16px; text-align: left; }
+  .empty svg { width: 32px; height: 32px; margin: 0 0 24px; color: var(--c-line); opacity: 1; }
+  .empty .ui-button { min-height: 48px; margin: 1px 0 0; padding: 0 64px 0 16px; text-align: left; }
+  .empty .ui-button { box-sizing: border-box; justify-content: flex-start; width: min(256px, 100%); padding: 0 16px; opacity: 1; text-align: left; }
+  .empty small + .ui-button { margin-top: 24px; }
+  .empty strong { margin-bottom: 8px; font: 400 20px/28px var(--k-font); }
+  .empty small { display: block; max-width: 320px; margin: 0; font-size: 14px; line-height: 20px; }
+  .note { border: 0; border-left: 3px solid var(--c-line); border-radius: 0; background: var(--c-layer); }
+  nav { gap: 0; padding: 0 0 0 16px; }
+  nav .ui-button { min-height: 40px; background: none; color: var(--c-link); }
+  nav .ui-button:hover { background: var(--c-hover); }
+  nav .ui-button:active { background: var(--c-press); }
+  .ui-foot { gap: 0; padding: 0; border-top: 1px solid var(--c-rule); background: var(--c-layer); }
+  .ui-foot .ui-tab { min-height: 40px; padding: 0 16px; }
+  .ui-foot .ui-button:not(.ui-tab, .ui-main) { min-height: 40px; background: none; color: var(--c-link); }
+  .ui-foot .ui-button:not(.ui-tab, .ui-main):is(:hover, [aria-expanded="true"]) { background: var(--c-hover); }
+  .ui-foot .ui-button:not(.ui-tab, .ui-main):active { background: var(--c-press); }
+
+  /* In the Library: the page beside the navigation. */
+  dialog.docked { padding: 0; background: none; }
+  .docked .ui-window { background: none; box-shadow: none; }
+  .docked .ui-list { padding: 0; }
+  .docked .row > .ui-row { gap: 12px; min-height: 40px; padding: 0 16px; font-size: 14px; }
+  .docked .ui-row b { width: 16px; height: 16px; background: none; }
+  .docked .ui-row strong { font-weight: 400; }
+  .docked .ui-heading { height: 32px; margin: 0; padding: 0 16px; }
+  .docked .grid { padding: 0 0 1px; }
+}

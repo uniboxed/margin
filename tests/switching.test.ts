@@ -158,7 +158,7 @@ function onScreen() {
     onRun: (run) => runs.push(run),
   });
   const state = (id: number) => { front = id; switching.settle(); draw(); };
-  // A chain's presses (a next/previous key's, app/shared/host/overlay.ts navTab): each one's request answered later by
+  // A chain's presses (a next/previous key's, app/shared/ui/behaviors/tab-keys.ts): each one's request answered later by
   // its own word (`done`), as a switch request is ({ shown }); a newer press answers the one before (called off).
   let pending: { id: number, press: string, answer: () => void } | null = null;
   const key = (id: number, press: string) => {
@@ -408,6 +408,24 @@ test('a saved row stays highlighted through the browser creation event and ident
   front = 't-saved'; // runtime maps the browser tab's stable mid to the saved target
   switching.settle();
   assert.deepEqual(changes, ['t-saved', null]);
+});
+
+test('switching, on screen: a pin\'s page asked for before the switch comes in front on the way: the highlight stays on the target', async () => {
+  let front: number = 1;
+  const doc = fakeDocument();
+  const changes: (number | string | null)[] = [];
+  const switching = createSwitching({ doc: doc as unknown as Document, front: () => front, onChange: (id) => changes.push(id), onSlow() {}, passes: (id) => id === 30 });
+  switching.start(2, new Promise(() => {}));
+  front = 30; // (the pin's, opened late)
+  switching.settle();
+  assert.deepEqual(changes, [2]);
+  front = 2;
+  switching.settle();
+  assert.deepEqual(changes, [2, null]);
+  switching.start(3, new Promise(() => {}));
+  front = 40;
+  switching.settle();
+  assert.deepEqual(changes, [2, null, 3, null], 'any other one is a switch made elsewhere');
 });
 
 // Margin.app's page makes a runtime, and a switching with it, for every theme drawn, in one document: a switching's

@@ -1,0 +1,25 @@
+---
+// Every theme the site shows, by the app's own names, in the pictures its own theme store shows (app/shared/ui/theme-store/pictures: Margin's real window over made-up tabs).
+import '../styles/words.css';
+import Page from '../layouts/Page.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { THEMES, picture } from '../data/themes.js';
+---
+<Page path="/themes/" title="Themes · Margin" description="The looks Margin comes with, from quiet to loud. Each one draws the whole window its own way, in light and dark.">
+  <canvas id="sky" data-sky="Aurora" aria-hidden="true"></canvas>
+  <Header home="/" here="/themes/" />
+  <main class="page wide">
+    <h1>One window, many looks.</h1>
+    <p class="lead">Not colors for the same sidebar: each one draws the whole window its own way. Give every space a different one, change it, or make your own.</p>
+    <p class="turn" role="group" aria-label="Pictures"><button type="button" aria-pressed="true" data-look="light">Light</button><button type="button" aria-pressed="false" data-look="dark">Dark</button></p>
+    <ul class="looks">{THEMES.map((t, i) => <li><img src={picture(t.id)} data-light={picture(t.id)} data-dark={picture(t.id, 'dark')} width="640" height="400" loading={i < 6 ? 'eager' : 'lazy'} decoding="async" alt={`Margin’s window in the ${t.name} theme`}><h2>{t.name}</h2><p>{t.tagline}</p></li>)}</ul>
+  </main>
+  <Footer home="/" />
+  <script>
+    import '../scripts/sky.js';
+    // Light or dark: each picture's other one is there before the first is taken away.
+    const turn = [...document.querySelectorAll<HTMLButtonElement>('.turn button')], pictures = [...document.querySelectorAll<HTMLImageElement>('.looks img')];
+    for (const b of turn) b.addEventListener('click', () => { for (const x of turn) x.setAttribute('aria-pressed', String(x === b)); for (const p of pictures) { const to = p.dataset[b.dataset.look!]!, next = new Image(); next.src = to; next.decode().catch(() => {}).then(() => { if (b.getAttribute('aria-pressed') === 'true') p.src = to; }); } });
+  </script>
+</Page>

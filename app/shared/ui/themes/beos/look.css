@@ -1,0 +1,233 @@
+/* BeOS's look on Arcadia's window: the whole window is a desktop in the space's color, and on it stand small gray windows, each
+   with a short tab over a part of its top edge. Yellow is what's in front; everything else is gray (DESIGN.md). The colors
+   and the pieces every part is made of: the frame's five lines, the tab, its boxes, the button, the field, the group. */
+.arcadia.beos {
+  --m-own-top: 1;
+  --m-own-top-hidden: 1;
+  --space-default: #4d85c0;
+  --k-font: Nacelle, Helvetica, Arial, sans-serif;
+  /* The desktop: the space's color, as deep as white names can be read on. (`--k-tint`: a stronger one, as deep.) */
+  --k-tint: 0%;
+  --k-base-light: #336698;
+  --k-base-dark: #1b3c5e;
+  /* The panels' grays, light side to dark. */
+  --b-panel: light-dark(#d8d8d8, #2b2b2b); --b-hi: light-dark(#efefef, #4a4a4a); --b-shine: light-dark(#ffffff, #6c6c6c);
+  --b-l1: light-dark(#b8b8b8, #1b1b1b); --b-l2: light-dark(#989898, #121212); --b-l3: light-dark(#888888, #141414); --b-l4: light-dark(#606060, #050505);
+  --b-ink: light-dark(#000000, #fdfdfd); --b-dim: light-dark(#4a4a4a, #c0c0c0); --b-off: light-dark(#808080, #8c8c8c);
+  --b-face: light-dark(#e8e8e8, #3a3a3a); --b-lit: light-dark(#f9f9f9, #505050); --b-low: light-dark(#d8d8d8, #2c2c2c); --b-sunk: light-dark(#b8b8b8, #1d1d1d);
+  --b-menu: light-dark(#d8d8d8, #1c1c1c); --b-sel: light-dark(#989898, #5a5a5a); --b-sel-ink: light-dark(#000000, #ffffff);
+  --b-doc: light-dark(#ffffff, #101010); --b-doc-ink: light-dark(#000000, #eaeaea); --b-doc-dim: light-dark(#505050, #ababab);
+  --b-list: light-dark(#bebebe, #5a5a5a); --b-head: light-dark(#dcdcdc, #343434); --b-trough: light-dark(#c8c8c8, #1a1a1a);
+  --b-kid: light-dark(#c8c8c8, #212121); --b-kid-edge: light-dark(#b5b5b5, #171717);
+  --b-etch: light-dark(#808080, #0e0e0e); --b-etch-lit: light-dark(#ffffff, #4f4f4f); --b-ctl: light-dark(#606060, #8c8c8c);
+  --b-edge: light-dark(#646464, #0a0a0a); --b-tri: light-dark(#606060, #b4b4b4); --b-focus: light-dark(#0000e5, #6fa4ff);
+  --b-name: light-dark(#000000, #fdfdfd); --b-name-ink: light-dark(#ffffff, #000000); --b-status: #3296ff; --b-status-lit: #9ccbff;
+  --b-tip: light-dark(#ffffd8, #4c444f); --b-tip-ink: light-dark(#000000, #ffffff); --b-bad: light-dark(#b01208, #ff8d80);
+  --b-page: light-dark(#ffffff, #16171a); --b-rim: light-dark(transparent, rgb(255 255 255 / 16%));
+  /* A tab, and the boxes in it: in front, and behind. */
+  --b-tab: #ffcb00; --b-tab-hi: light-dark(#ffff50, #ffef7a); --b-tab-lo: light-dark(#af7b00, #9a6c00); --b-tab-ink: #000000;
+  --b-x-line: light-dark(#b78200, #a87700); --b-x-lit: light-dark(#ffff3f, #fff27a); --b-x-a: #fff36a; --b-x-b: #ffcb00; --b-x-c: light-dark(#e6ae00, #e0a800); --b-x-deep: #8a5f00;
+  --b-idle: light-dark(#e8e8e8, #454545); --b-idle-hi: light-dark(#ffffff, #6a6a6a); --b-idle-lo: light-dark(#989898, #1c1c1c); --b-idle-ink: light-dark(#505050, #dcdcdc);
+  --b-i-line: light-dark(#a0a0a0, #242424); --b-i-lit: light-dark(#ffffff, #747474); --b-i-b: light-dark(#e8e8e8, #525252); --b-i-c: light-dark(#d3d3d3, #404040);
+  /* A window's frame, from outside in; a button; what's sunk; a field, one with the keys, and one (or a box) under the pointer. */
+  --b-frame: inset 1px 1px 0 var(--b-l2), inset -1px -1px 0 var(--b-l4), inset 2px 2px 0 var(--b-shine), inset -2px -2px 0 var(--b-l3), inset 3px 3px 0 var(--b-panel), inset -3px -3px 0 var(--b-panel),
+    inset 4px 4px 0 var(--b-l3), inset -4px -4px 0 var(--b-shine), inset 5px 5px 0 var(--b-l2), inset -5px -5px 0 var(--b-l2);
+  --b-up: inset 0 0 0 1px var(--b-l4), inset 2px 2px 0 var(--b-face), inset -2px -2px 0 var(--b-l2), inset 4px 4px 0 var(--b-shine), inset -3px -3px 0 var(--b-low);
+  --b-down: inset 0 0 0 1px var(--b-l4), inset 2px 2px 0 var(--b-l4);
+  --b-pop: inset 1px 1px 0 var(--b-l2), inset -1px -1px 0 var(--b-l4), inset 2px 2px 0 var(--b-face), inset -2px -2px 0 var(--b-l1);
+  --b-well: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 2px 2px 0 var(--b-l4), inset -2px -2px 0 var(--b-panel);
+  --b-typed: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 0 0 0 2px var(--b-focus);
+  --b-aimed: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 0 0 0 2px var(--b-ctl);
+  --b-row: inset 0 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-l1);
+  --b-front: inset 1px 1px 0 var(--b-tab-hi), inset -1px -1px 0 var(--b-tab-lo);
+  --b-grip: radial-gradient(circle at 1px 1px, var(--b-l3) 1px, transparent 1.2px) 0 0 / 4px 4px;
+
+  /* A cross, what's on; the triangle at a pop-up's end. */
+  --b-mark: var(--accent);
+  --b-cross: linear-gradient(45deg, transparent 43%, var(--b-mark) 43% 57%, transparent 57%) center / 8px 8px no-repeat, linear-gradient(-45deg, transparent 43%, var(--b-mark) 43% 57%, transparent 57%) center / 8px 8px no-repeat;
+
+  --k-own: 0%;
+  --k-accent: light-dark(#314e8d, #95bbf5);
+  --k-fg: var(--b-ink); --k-muted: var(--b-dim); --k-line: var(--b-l1);
+  --k-hover: var(--b-face); --k-press: var(--b-l2);
+  --k-active: var(--b-tab); --k-active-fg: var(--b-tab-ink); --k-active-shadow: var(--b-front);
+  --k-behind: var(--b-idle);
+  --k-field: var(--b-doc); --k-field-hover: var(--b-doc); --k-field-fg: var(--b-doc-ink);
+  --k-surface: var(--b-panel); --k-surface-fg: var(--b-ink); --k-surface-muted: var(--b-dim); --k-surface-line: var(--b-edge);
+  --k-select: var(--b-sel); --k-select-fg: var(--b-sel-ink);
+  --k-page: var(--b-panel); --k-page-card: var(--b-doc); --k-shadow: 0 0 0 1px var(--b-edge);
+  --k-r: 0px; --k-r-field: 0px; --k-r-card: 0px;
+  --k-row: 24px; --k-gap: 0px; --k-row-pad: 9px; --k-tile: 46px; --k-tile-gap: 0px; --k-fav-end: 0px;
+  --k-size: 13px; --k-weight: 400; --k-active-weight: 700; --k-mark: 18px; --k-mark-s: 14px; --k-icon: 16px;
+
+  --own-paper: var(--b-panel); --own-ink: var(--b-ink); --own-surface: var(--b-doc); --own-line: var(--b-l1); --own-lift: var(--b-frame);
+  --own-key: var(--b-mark); --own-on-key: light-dark(#ffffff, #000000); --own-r: 0px; --own-edge: 1px solid var(--b-l3); --own-font: var(--k-font);
+  --own-button: var(--b-face); --own-on-button: var(--b-ink); --own-main: var(--b-face); --own-on-main: var(--b-ink); --own-button-r: 1px; --own-button-edge: 0 solid;
+  --own-bar: #ffcb00; --own-on-bar: #000000; --own-hi: var(--b-shine); --own-lo: var(--b-l3);
+  --drop: var(--b-focus);
+  color: var(--b-ink);
+  font: 13px/18px var(--k-font);
+  font-variant-ligatures: no-common-ligatures;
+}
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.beos {
+    /* The accent chosen: a mark deep enough on light panels and light enough on dark ones, and what has the keys in more of it. */
+    --b-mark: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .76) c h));
+    --b-focus: light-dark(oklch(from var(--accent) min(l, .45) calc(c * 2.6) h), oklch(from var(--accent) clamp(.7, calc(l - .065), .82) calc(c * 1.6) h));
+    --b-desk: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h); --b-desk-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
+    --b-to: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h); --b-to-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
+    /* (More of its color, as chosen for the theme: stronger, never lighter.) */
+    --b-more: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .52) min(c, .17) h); --b-more-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .12) h);
+    --b-to-more: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .52) min(c, .17) h); --b-to-more-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .12) h);
+    --k-to-light: color-mix(in srgb, var(--b-to-more) calc(var(--k-tint) * 3), var(--b-to));
+    --k-to-dark: color-mix(in srgb, var(--b-to-more-dark) calc(var(--k-tint-dark) * 3), var(--b-to-dark));
+    --frame-own: light-dark(color-mix(in srgb, var(--b-more) calc(var(--k-tint) * 3), var(--b-desk)), color-mix(in srgb, var(--b-more-dark) calc(var(--k-tint-dark) * 3), var(--b-desk-dark)));
+  }
+}
+/* Another app in front: everything yellow is gray, or the window looks awake when it isn't. */
+.arcadia.beos:not([data-front], .quick-bar-root), .arcadia.beos.quick-bar-root.blurred, .beos .b-idle, .beos .mini-player {
+  --b-tab: var(--b-idle); --b-tab-hi: var(--b-idle-hi); --b-tab-lo: var(--b-idle-lo); --b-tab-ink: var(--b-idle-ink);
+  --b-x-line: var(--b-i-line); --b-x-lit: var(--b-i-lit); --b-x-a: var(--b-i-lit); --b-x-b: var(--b-i-b); --b-x-c: var(--b-i-c); --b-x-deep: var(--b-i-line);
+  --b-front: inset 1px 1px 0 var(--b-tab-hi), inset -1px -1px 0 var(--b-tab-lo);
+}
+@media (prefers-contrast: more) {
+  .arcadia.beos { --b-dim: var(--b-ink); --b-doc-dim: var(--b-doc-ink); --b-l1: light-dark(#808080, #8c8c8c); --b-l2: light-dark(#505050, #a0a0a0); --b-idle-ink: var(--b-ink); --b-off: light-dark(#5c5c5c, #b0b0b0); --b-x-line: #5c3d00; --b-x-deep: #5c3d00; }
+}
+
+/* ---- The pieces ---- */
+
+/* A tab: over the frame's two outer lines, its own lower line the panel's gray, so nothing is between them. */
+.beos .b-tab {
+  position: absolute; z-index: 1; left: 0; top: 0; display: flex; align-items: center; max-width: calc(100% - 40px); height: 25px; padding: 0 8px 1px 6px;
+  background: linear-gradient(var(--b-tab), var(--b-tab)) no-repeat 0 0 / 100% 24px, linear-gradient(var(--b-panel), var(--b-panel)) no-repeat 1px 100% / calc(100% - 3px) 1px;
+  box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-tab-hi), inset -2px 0 0 var(--b-tab-lo);
+  color: var(--b-tab-ink); font: 700 13px/24px var(--k-font);
+}
+.beos .b-tab b { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 1px 20px 0; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.beos .b-tab b:last-child { padding-right: 16px; }
+.beos .b-tab b:first-child { padding-left: 14px; }
+/* The box in it, 14 points and pressed on 20 by 24: a groove round a lit square. */
+.beos .b-box { position: relative; flex: none; display: grid; place-items: center; width: 20px; height: 24px; margin: 0 -3px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #000; outline: none; }
+.beos .bx { position: relative; display: block; width: 14px; height: 14px; }
+.beos .bx > i {
+  position: absolute; inset: 0; border: 1px solid; border-color: var(--b-x-line) var(--b-x-lit) var(--b-x-lit) var(--b-x-line);
+  background: linear-gradient(135deg, var(--b-x-a), var(--b-x-b) 52%, var(--b-x-c)); box-shadow: inset 1px 1px 0 var(--b-x-lit), inset -1px -1px 0 var(--b-x-line);
+}
+.beos .bx.z > i:first-child { inset: 4px 0 0 3px; }
+.beos .bx.z > i:nth-child(2) { inset: 0 5px 5px 0; }
+.beos .bx.m > i:first-child { background: none; }
+.beos .bx.m > i:nth-child(2) { inset: 5px 5px 0 0; }
+.beos .b-box:active .bx > i:last-of-type { border-color: var(--b-x-lit) var(--b-x-line) var(--b-x-line) var(--b-x-lit); background: var(--b-x-c); box-shadow: inset 1px 1px 0 var(--b-x-line), inset -1px -1px 0 var(--b-x-lit); }
+.beos .bx > svg { position: absolute; inset: 0; width: 14px; height: 14px; fill: none; stroke: #000; stroke-width: 1.5; opacity: 0; }
+.beos .b-box:is(:hover, :focus-visible) .bx > svg { opacity: 1; }
+.beos .b-box:focus-visible .bx { outline: 2px solid var(--b-focus); outline-offset: 1px; }
+@media (prefers-color-scheme: dark) { .beos .b-idle .bx > svg, .arcadia.beos:not([data-front], .quick-bar-root) .bx > svg, .blurred .bx > svg { stroke: #fff; } }
+.arcadia.beos[m-appearance="light"] .bx > svg { stroke: #000; }
+.arcadia.beos[m-appearance="dark"] :is(.b-idle) .bx > svg { stroke: #fff; }
+
+/* A frame of five lines round what's in it, and a window that has one. */
+.beos .b-frame { position: absolute; inset: 0; box-shadow: var(--b-frame); pointer-events: none; }
+.beos .b-win { position: relative; padding: 5px; background: var(--b-panel); box-shadow: var(--b-frame); color: var(--b-ink); }
+
+.beos .b-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 76px; height: 24px; padding: 0 14px; border: 0; border-radius: 1px;
+  background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/22px var(--k-font); white-space: nowrap; outline: none;
+}
+/* (Be's buttons had nothing for the pointer: here their face gets lighter.) */
+.beos .b-btn:where(:not(:disabled, [aria-disabled="true"], .active)):hover { background: var(--b-lit); }
+.beos .b-btn:is(:active, [aria-expanded="true"]):not(:disabled):where(:not([aria-disabled="true"])) { background: var(--b-l2); box-shadow: var(--b-down); }
+.beos .b-btn:disabled { color: var(--b-off); }
+/* The one Return presses: a ring round it. */
+.beos .b-btn.def { margin: 4px; }
+.beos .b-btn.def::after { content: ""; position: absolute; inset: -4px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--b-l4), inset 2px 2px 0 var(--b-l1), inset -2px -2px 0 var(--b-l1); pointer-events: none; }
+.beos .b-btn:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -5px; }
+.beos .b-pop { display: inline-flex; align-items: center; gap: 8px; height: 22px; padding: 0 7px 0 8px; border: 0; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-pop); color: var(--b-ink); font: 400 12px/20px var(--k-font); white-space: nowrap; }
+.beos button.b-pop:is(:active, [aria-expanded="true"]) { background: var(--b-l2); box-shadow: var(--b-down); }
+.beos .b-pop::after { content: ""; flex: none; border: 3.5px solid transparent; border-top: 4px solid var(--b-ink); border-bottom: 0; }
+.beos .b-field { height: 22px; padding: 0 7px; border: 0; border-radius: 0; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 13px/20px var(--k-font); outline: none; }
+.beos .b-field:hover { box-shadow: var(--b-aimed); }
+.beos .b-field:focus, .beos .b-field:focus-within { box-shadow: var(--b-typed); }
+/* A label's colon, drawn: the words are Margin's. */
+.beos .b-lb::after { content: ""; display: inline-block; width: 2px; height: 6px; margin-left: 2px; background: linear-gradient(currentColor, currentColor) 0 0 / 1.5px 1.5px no-repeat, linear-gradient(currentColor, currentColor) 0 100% / 1.5px 1.5px no-repeat; }
+/* A group: an etched line round it, its title on the line. */
+.beos .b-group { position: relative; box-shadow: inset 0 0 0 1px var(--b-etch-lit); outline: 1px solid var(--b-etch); outline-offset: -1px; }
+.beos .b-group > .b-title { position: absolute; left: 9px; top: -9px; padding: 0 5px; background: var(--b-panel); font: 700 12px/18px var(--k-font); }
+.beos .b-etch { height: 2px; border-top: 1px solid var(--b-etch); background: var(--b-etch-lit); }
+/* Something under way: a pole whose stripes slide inside it. */
+.beos .b-pole { position: relative; display: block; box-sizing: border-box; height: 9px; overflow: hidden; border: 1px solid var(--b-l4); background: var(--b-status); }
+.beos .b-pole::before { content: ""; position: absolute; inset: 0 0 0 -20px; background: repeating-linear-gradient(-45deg, var(--b-status) 0 7px, var(--b-status-lit) 7px 14px); animation: beos-pole 900ms linear infinite; }
+@keyframes beos-pole { to { transform: translateX(19.8px); } }
+@media (prefers-reduced-motion: reduce) { .beos .b-pole::before { animation: none; } }
+
+/* Tracker's list: what's in it on white, its column heads above, a count under it, and at its right the bar with two arrows at
+   each end (`--b-one`: one). */
+.beos .b-list { overflow: hidden scroll; overscroll-behavior: contain; background: var(--b-doc); color: var(--b-doc-ink); }
+.beos .b-list::-webkit-scrollbar { width: 16px; }
+.beos .b-list::-webkit-scrollbar-track { background: var(--b-trough); box-shadow: inset 1px 0 0 var(--b-l2); }
+.beos .b-list::-webkit-scrollbar-thumb { min-height: 34px; background: linear-gradient(var(--b-l2), var(--b-l2)) 50% calc(50% - 6px) / 7px 1px no-repeat, linear-gradient(var(--b-l2), var(--b-l2)) 50% / 7px 1px no-repeat, linear-gradient(var(--b-l2), var(--b-l2)) 50% calc(50% + 6px) / 7px 1px no-repeat, var(--b-panel); box-shadow: inset 1px 0 0 var(--b-l2), inset 0 -1px 0 var(--b-l4), inset 2px 1px 0 var(--b-shine), inset -1px -2px 0 var(--b-l1); }
+.beos .b-list::-webkit-scrollbar-button { display: block; width: 16px; height: 15px; background: conic-gradient(from 145deg at 50% 0, var(--b-l3) 70deg, transparent 0) 55% 45% / 8px 6px no-repeat, var(--b-face); box-shadow: inset 1px -1px 0 var(--b-l2), inset 2px 1px 0 var(--b-shine), inset -1px -2px 0 var(--b-l1); }
+.beos .b-list::-webkit-scrollbar-button:increment { background: conic-gradient(from -35deg at 50% 100%, var(--b-l3) 70deg, transparent 0) 55% 45% / 8px 6px no-repeat, var(--b-face); }
+.beos .b-list::-webkit-scrollbar-button:active { background-color: var(--b-l2); }
+.beos .b-cols { flex: none; display: flex; height: 19px; padding-right: 16px; background: var(--b-head); box-shadow: inset 0 1px 0 var(--b-shine), inset 0 -1px 0 var(--b-l4), inset 0 -2px 0 var(--b-l2); color: var(--b-ink); font: 12px/18px var(--k-font); }
+.beos .b-cols > span { padding-left: 9px; box-shadow: inset 1px 0 0 var(--b-shine), -1px 0 0 var(--b-l4), -2px 0 0 var(--b-l2); }
+.beos .b-cols > span:first-child { flex: 1; box-shadow: none; }
+.beos .b-cols > span:last-child:not(:first-child) { width: clamp(96px, 32%, 214px); }
+.beos .b-foot { flex: none; display: flex; height: 17px; overflow: hidden; background: var(--b-panel); box-shadow: inset 0 1px 0 var(--b-l2), inset 0 2px 0 var(--b-hi); color: var(--b-ink); font: 11px/17px var(--k-font); white-space: nowrap; }
+.beos .b-foot > .b-count { flex: none; min-width: 74px; padding: 0 8px; box-shadow: 1px 0 0 var(--b-l2); }
+.beos .b-foot > .b-tell { min-width: 0; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Be's alert: no tab, a darker stripe at its left, its icon half over it. */
+.beos .b-alert { padding: 16px 14px 13px 66px; background: linear-gradient(90deg, var(--b-l1) 39px, transparent 0), var(--b-panel); font: 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.beos .b-alert > .b-sign { position: absolute; left: 20px; top: 15px; width: 34px; height: 34px; }
+
+/* ---- Margin's own panels: a window of the same make. Its name is the yellow tab, what closes it the box in it, the rest of
+   its bar a gray strip under it. ---- */
+@layer margin-controls {
+  ::selection { background: var(--b-list); color: var(--b-doc-ink); }
+  select { appearance: none; height: 24px; padding: 0 23px 0 9px; border: 0; border-radius: 0; background: linear-gradient(45deg, transparent 50%, var(--b-ink) 50%) right 12px top 10px / 4px 4px no-repeat, linear-gradient(135deg, var(--b-ink) 50%, transparent 50%) right 8px top 10px / 4px 4px no-repeat, var(--b-panel); box-shadow: var(--b-pop); color: var(--b-ink); font: 400 12px/22px var(--k-font); text-overflow: ellipsis; }
+  select:enabled:hover { background-color: var(--b-face); }
+  select:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 1px; }
+  option { background: var(--b-doc); color: var(--b-doc-ink); }
+  input { border-radius: 0; }
+  input[type="checkbox"] { appearance: none; flex: none; width: 15px; height: 15px; margin: 0; padding: 0; border-radius: 0; background: var(--b-doc); box-shadow: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 2px 2px 0 var(--b-ctl), inset -2px -2px 0 var(--b-panel); }
+  :hover > input[type="checkbox"]:enabled:where(:not(:focus-visible)) { outline: 0; box-shadow: var(--b-aimed); }
+  input[type="checkbox"]:checked { background: var(--b-cross), var(--b-doc); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(#505050, #505050) 0 50% / 100% 4px no-repeat, linear-gradient(#000, #000) 0 50% / 100% 6px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 15px; height: 14px; border: 1px solid var(--b-l4); border-radius: 0; background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l2); }
+  ::-webkit-scrollbar { width: 16px; height: 16px; }
+  ::-webkit-scrollbar-track { background: var(--b-trough); box-shadow: inset 1px 0 0 var(--b-l2); }
+  ::-webkit-scrollbar-corner { background: var(--b-panel); }
+  ::-webkit-scrollbar-thumb { min-height: 34px; border: 0; border-radius: 0; background: linear-gradient(var(--b-l2), var(--b-l2)) 50% calc(50% - 6px) / 7px 1px no-repeat, linear-gradient(var(--b-l2), var(--b-l2)) 50% / 7px 1px no-repeat, linear-gradient(var(--b-l2), var(--b-l2)) 50% calc(50% + 6px) / 7px 1px no-repeat, var(--b-panel); box-shadow: inset 1px 0 0 var(--b-l2), inset 0 1px 0 var(--b-l2), inset 0 -1px 0 var(--b-l2), inset 2px 2px 0 var(--b-shine), inset -1px -2px 0 var(--b-l1); }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-field, .ui-row, .ui-list, .ui-card { border-radius: 0; }
+  .ui-window { padding: 0 5px 5px; border: 0; background: linear-gradient(var(--b-panel), var(--b-panel)) 0 24px no-repeat; box-shadow: none; color: var(--b-ink); font: 12px/16px var(--k-font); }
+  .ui-window::before { content: ""; position: absolute; z-index: 3; inset: 24px 0 0; box-shadow: var(--b-frame); pointer-events: none; }
+  .ui-bar { position: relative; display: flex; align-items: center; gap: 7px; min-height: 64px; padding: 29px 9px 0; border: 0; background: none; color: var(--b-ink); font: 400 12px/16px var(--k-font); letter-spacing: 0; }
+  .ui-title { position: absolute; z-index: 4; left: -5px; top: 0; box-sizing: border-box; max-width: calc(100% - 30px); height: 25px; margin: 0; padding: 0 22px 1px 42px; overflow: hidden; background: linear-gradient(var(--b-tab), var(--b-tab)) no-repeat 0 0 / 100% 24px, linear-gradient(var(--b-panel), var(--b-panel)) no-repeat 1px 100% / calc(100% - 3px) 1px; box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-tab-hi), inset -2px 0 0 var(--b-tab-lo); color: var(--b-tab-ink); font: 700 13px/25px var(--k-font); letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; }
+  .ui-close { position: absolute; z-index: 5; left: 3px; top: 5px; display: grid; place-content: center; width: 14px; height: 14px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 1px solid; border-color: var(--b-x-line) var(--b-x-lit) var(--b-x-lit) var(--b-x-line); background: linear-gradient(135deg, var(--b-x-a), var(--b-x-b) 52%, var(--b-x-c)); box-shadow: inset 1px 1px 0 var(--b-x-lit), inset -1px -1px 0 var(--b-x-line); color: #000; }
+  .ui-close::before { content: ""; position: absolute; inset: -6px; }
+  .ui-close svg { width: 8px; height: 8px; stroke-width: 3; opacity: 0; }
+  .ui-close:is(:hover, :focus-visible) svg { opacity: 1; }
+  .ui-heading { opacity: 1; font: 700 12px/16px var(--k-font); }
+  .ui-button, .ui-tool, .ui-tab { border: 0; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  .ui-button { min-height: 24px; padding: 0 12px; }
+  /* (Its own answer, without the shade Margin gives a control that has none.) */
+  :is(button, select, summary):hover { filter: none; }
+  .ui-button:where(:not(:disabled, :active, .ui-on, [aria-expanded="true"])):hover, .ui-tool:where(:not(:disabled, :active, .ui-on)):hover, .ui-tab:where(:not(:active, .ui-on)):hover { background: var(--b-lit); }
+  .ui-button:enabled:active, .ui-tool:enabled:active, .ui-tab:active, .ui-tab.ui-on, .ui-button[aria-pressed="true"], .ui-button[aria-expanded="true"] { background: var(--b-l2); box-shadow: var(--b-down); transform: none; }
+  .ui-main { outline: 1px solid var(--b-l4); outline-offset: 2px; }
+  .ui-danger { color: var(--b-bad); }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 1; color: var(--b-off); }
+  :is(.ui-button, .ui-tool):disabled svg { opacity: .4; filter: grayscale(1); }
+  .ui-link { background: none; box-shadow: none; color: light-dark(#0000c8, #a9c4ff); text-decoration: underline; }
+  .ui-link:hover { background: none; color: light-dark(#00006a, #dfe8ff); text-decoration-thickness: 2px; }
+  .ui-field { height: 24px; min-height: 24px; padding: 0 7px; border: 0; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 12px/16px var(--k-font); }
+  .ui-field:hover { box-shadow: var(--b-aimed); }
+  .ui-field:focus-visible { outline: 0; box-shadow: var(--b-typed); }
+  .ui-field::placeholder { opacity: 1; color: var(--b-doc-dim); }
+  .ui-note { opacity: 1; color: var(--b-dim); }
+  .ui-foot { border: 0; background: none; }
+}

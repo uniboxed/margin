@@ -1,14 +1,11 @@
 # Smoother switches: what was measured, and the cloth's sheet off the main thread (`perf/sidebar-smooth`, 2026-12-11)
 
-Tirth (2026-12-11), after reading how Zen Browser's HTML/CSS sidebar feels smooth: make sidebar scrolling never go
-through our own code, and let WebKit run more of our animations itself. Measured first, on his Mac (dev-hook swipes,
+Asked for on 2026-12-11: make sidebar scrolling never go
+through our own code, and let WebKit run more of our animations itself. Measured first, on a real Mac (dev-hook swipes,
 cloth chosen, timings recorded in the page, `sample` of Margin.app's process).
 
 **Found:**
-- Zen's sidebar is Firefox's own UI: its scrolling is Firefox's async scrolling (no script per frame), its space swipe
-  Firefox's swipe tracker (patched for its own threshold), its background fade one browser-run animation on a spring
-  sampled into a `linear()` easing.
-- Margin already does the same where it can: the space swipe's settle is one CSS animation on the spring sampled into
+- Margin already lets the browser run what it can: the space swipe's settle is one CSS animation on the spring sampled into
   `linear()` (ui/behaviors/swipe.ts), row moves and the card's are Web Animations. The loops left frame by frame in
   script are the ones the hosted window follows each frame (the card's move, a split's, the Library's slide): the app
   must be told each frame's layout, which no browser-run animation tells.

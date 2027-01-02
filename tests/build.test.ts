@@ -6,8 +6,9 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { themeRecipes } from '../scripts/theme-recipes.ts';
 import { DIST, TARGETS, buildTo, manifestFor } from '../scripts/build.ts';
-import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { LIMITS, sanitizeCss } from '../app/shared/ui/sanitize.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -43,8 +44,8 @@ test('each build loads one bundled script per context', () => {
     assert.deepEqual(manifest.content_scripts[0].js, ['content/content.bundle.js'], target);
     // background/tabs.ts injectIntoOpenTabs finds the sidebar's entry this way.
     assert.deepEqual(manifest.content_scripts.find((c: ContentScript) => c.world !== 'MAIN').js, ['content/content.bundle.js'], target);
-    // Safari's background is a page (the link to Margin.app: background/link.ts), Chrome's a worker.
-    if (target === 'safari') assert.deepEqual(manifest.background, { scripts: ['background.bundle.js'] }, target); // non-persistent: Manifest V3's default (WebKit), and Safari's converter warns on the key
+    // Safari's background is a page (the link to Margin.app: background/link.ts), and Firefox's; Chrome's a worker.
+    if (target !== 'chrome') assert.deepEqual(manifest.background, { scripts: ['background.bundle.js'] }, target); // non-persistent: Manifest V3's default (WebKit), and Safari's converter warns on the key
     else assert.deepEqual(manifest.background, { service_worker: 'background.bundle.js' }, target);
     const background = readFileSync(join(dir, 'background.bundle.js'), 'utf8');
     assert.doesNotMatch(background, /importScripts\(/, `${target}: nothing left to import`);
@@ -56,7 +57,9 @@ test('each build loads one bundled script per context', () => {
     // Nothing in the page's world (the page box, removed 2026-11-16: DECISIONS.md "Hosted only"): from
     // the manifest, registered by the background, or in the build.
     assert.equal(manifest.content_scripts.find((c: ContentScript) => c.world === 'MAIN'), undefined, target);
-    assert.doesNotMatch(background, /\bregisterContentScripts|world: ?["']MAIN["']/, `${target}: no script registered for the page's world`);
+    assert.doesNotMatch(background, /\bregisterContentScripts/, `${target}: no script registered for the page's world`);
+    // (But a page's own `window.open` in Chromium, in Margin's windows alone: engines/chromium/new-tabs.ts `reachPageOpen`.)
+    assert.equal(background.match(/world: ?["']MAIN["']/g)?.length ?? 0, target === 'chrome' ? 1 : 0, `${target}: nothing else run in the page's world`);
     for (const gone of ['content/page.bundle.js', 'content/page', 'content/layout']) assert.ok(!existsSync(join(dir, gone)), `${target}/${gone}: gone`);
     // Each built-in theme ships as its package (read by the background for
     // Margin.app); no theme script is registered.
@@ -76,12 +79,14 @@ test('each build loads one bundled script per context', () => {
 // theme can't silently reach it (Arcadia's theme.css came within 31 bytes of 256 KB, and over it with CRLF on
 // GitHub's Windows runner, 2026-12-01). And still accepted as it is, minified (scripts/build.ts minifyThemeCss).
 const HEADROOM = 0.1;
-const fits = (where: string, kind: 'css' | 'html', text: string) => {
+// (A look on Arcadia's window ships Arcadia's rules with its own after them: 5%, so Arcadia has that much to grow by.)
+const LOOK_HEADROOM = 0.05;
+const fits = (where: string, kind: 'css' | 'html', text: string, headroom: number) => {
   const limit = kind === 'css' ? LIMITS.cssBytes : LIMITS.htmlBytes;
   const room = 1 - text.replace(/\r\n/g, '\n').length / limit;
-  assert.ok(room >= HEADROOM, `${where}: ${text.length} of ${limit} (${(room * 100).toFixed(1)}% free, under ${HEADROOM * 100}%)`);
+  assert.ok(room >= headroom, `${where}: ${text.length} of ${limit} (${(room * 100).toFixed(1)}% free, under ${headroom * 100}%)`);
 };
-test('every built-in theme in dist/ is under the sanitizer\'s limits with at least 10% to spare, and accepted', () => {
+test('every built-in theme in dist/ is under the sanitizer\'s limits with room to spare, and accepted', () => {
   for (const id of PACKAGE_THEMES) {
     const packages: [string, { html: string, css: string }][] = TARGETS.map((target) => {
       const dir = join(root, 'dist', DIST[target], 'themes', id);
@@ -89,8 +94,9 @@ test('every built-in theme in dist/ is under the sanitizer\'s limits with at lea
     });
     packages.push([`dist/app/theme.${id}.json`, JSON.parse(readFileSync(join(root, 'dist', 'app', `theme.${id}.json`), 'utf8'))]);
     for (const [where, pkg] of packages) {
-      fits(`${where} theme.css`, 'css', pkg.css);
-      fits(`${where} theme.html`, 'html', pkg.html);
+      const headroom = Object.hasOwn(ARCADIA_LOOKS, id) ? LOOK_HEADROOM : HEADROOM;
+      fits(`${where} theme.css`, 'css', pkg.css, headroom);
+      fits(`${where} theme.html`, 'html', pkg.html, headroom);
       const css = sanitizeCss(pkg.css, { files: [] });
       assert.deepEqual(css.errors, [], `${where}: its theme.css accepted`);
     }
@@ -101,9 +107,9 @@ test('every built-in theme in dist/ is under the sanitizer\'s limits with at lea
 });
 
 test('each build has its own engine\'s profile and modules, and none of the other\'s', () => {
-  assert.deepEqual(DIST, { safari: 'webkit', chrome: 'chromium' }, 'named by engine');
+  assert.deepEqual(DIST, { safari: 'webkit', chrome: 'chromium', firefox: 'gecko' }, 'named by engine');
   // A function only one engine's module has: [the engine whose build has it, its name].
-  const only = [['safari', 'newTabPageSeen'], ['safari', 'reportEvent'], ['chrome', 'toggleMarginFullscreen'], ['chrome', 'followFullscreen']];
+  const only = [['safari', 'newTabPageSeen'], ['safari', 'reportEvent'], ['safari', 'hostedNavigation'], ['neither', 'followFullscreen'], ['neither', 'toggleMarginFullscreen']];
   for (const target of TARGETS) {
     // (The sources aren't shipped: the profile is in the bundles.)
     const bundle = readFileSync(join(root, 'dist', DIST[target], 'background.bundle.js'), 'utf8');
@@ -174,15 +180,36 @@ test('the validators agree with what was verified by hand', () => {
   assert.equal(webkitShortcut('Hyper+Down'), null);
 });
 
-test('the `search` permission (chrome.search) is Chrome-only; Safari has no search API', () => {
-  assert.ok(manifestFor('chrome').permissions.includes('search'));
-  assert.ok(!manifestFor('safari').permissions.includes('search'));
+test('no build asks for `search` (Margin.app searches, nothing calls the API; a store refuses a permission without a use); `offscreen` is Safari-only', () => {
+  for (const browser of ['chrome', 'safari', 'firefox'] as const) assert.ok(!manifestFor(browser).permissions.includes('search'), browser);
   // Both: nativeMessaging (Safari's extension handler; Chrome's and Edge's connector, docs/PROTOCOL.md).
   assert.ok(manifestFor('safari').permissions.includes('nativeMessaging'));
   assert.ok(manifestFor('chrome').permissions.includes('nativeMessaging'));
-  assert.deepEqual(manifestFor('chrome').permissions.filter((p: string) => p !== 'search').sort(), manifestFor('safari').permissions.slice().sort(), 'otherwise the same list');
+  // And `offscreen` Safari-only: its one hidden page keeps the extension's process in front (engines/webkit/safari/foreground.ts).
+  assert.ok(manifestFor('safari').permissions.includes('offscreen'));
+  assert.ok(!manifestFor('chrome').permissions.includes('offscreen'));
+  assert.deepEqual([...manifestFor('chrome').permissions].sort(), manifestFor('safari').permissions.filter((p: string) => p !== 'offscreen').sort(), 'otherwise the same list');
   assert.equal(CAPABILITIES.chrome.search, 'browser');
   assert.equal(CAPABILITIES.safari.search, 'app');
+});
+
+test('Firefox\'s build: its id the one Margin.app\'s host file names, its new-tab script, no new-tab page, and what it says it reads', () => {
+  const manifest = manifestFor('firefox'), dir = join(root, 'dist', DIST.firefox);
+  const { id } = manifest.browser_specific_settings.gecko;
+  assert.ok(readFileSync(new URL('../app/engines/gecko/src/lib.rs', import.meta.url), 'utf8').includes(`"${id}"`), 'the connector\'s');
+  assert.ok(readFileSync(new URL('../app/engines/gecko/mac/GeckoSetup.swift', import.meta.url), 'utf8').includes(`"${id}"`), 'Settings\' check\'s');
+  assert.ok(manifest.permissions.includes('nativeMessaging'));
+  assert.equal(manifest.chrome_url_overrides, undefined);
+  assert.equal(manifest.key, undefined);
+  // (Mozilla's word for what goes to another program on the same computer too.)
+  assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions, { required: ['browsingActivity', 'websiteContent'] });
+  const built = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+  assert.deepEqual(built.content_scripts.map((c: ContentScript) => c.js), [['content/content.bundle.js'], ['content/new-tabs-page.bundle.js']]);
+  assert.ok(statSync(join(dir, 'content/new-tabs-page.bundle.js')).size > 0);
+  // (Chrome's own is another; Safari's pages are tabs of one window: none.)
+  const page = (target: 'chrome' | 'firefox') => readFileSync(join(root, 'dist', DIST[target], 'content/new-tabs-page.bundle.js'), 'utf8');
+  assert.ok(page('firefox').includes('exportFunction') && !page('chrome').includes('exportFunction'));
+  assert.ok(!existsSync(join(root, 'dist', DIST.safari, 'content/new-tabs-page.bundle.js')));
 });
 
 test('Chrome\'s build: a fixed key, whose id is the one Margin.app\'s host files name (app/engines/chromium/src/lib.rs, the connector\'s)', () => {
@@ -194,4 +221,9 @@ test('Chrome\'s build: a fixed key, whose id is the one Margin.app\'s host files
   assert.equal(id, 'njeebbcmlenfopaecfbphgcfihbdmkec');
   assert.ok(readFileSync(new URL('../app/engines/chromium/src/lib.rs', import.meta.url), 'utf8').includes(`"${id}"`), 'the app names the same id');
   assert.equal(manifestFor('safari').key, undefined, 'Safari\'s build has none');
+});
+
+test('the chat receives the ready looks and the choices behind a short theme answer', () => {
+  const facts = JSON.parse(readFileSync(join(root, 'dist', 'app', 'facts.json'), 'utf8'));
+  assert.deepEqual(facts.themeRecipes, themeRecipes());
 });

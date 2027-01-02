@@ -5,7 +5,7 @@
 // go with 1 to 9 (⌃1–9 the spaces, ⌘1–9 the sidebar's rows); the arrow ones too, a combination with an arrow, whose
 // modifiers go with each of the four (⌃⌥ + arrow the pane beside the focused one, ⌃⌥⇧ + arrow the focused pane moved
 // there: docs/FLEX-SPLIT.md step 4).
-import { format, parse } from './shortcuts.ts';
+import { format, isShortcut, parse } from './shortcuts.ts';
 
 export const APP_KEYS = Object.freeze({
   focusAddress: 'Meta+KeyL',
@@ -13,7 +13,12 @@ export const APP_KEYS = Object.freeze({
   togglePin: 'Meta+KeyD',
   reopenArchived: 'Shift+Meta+KeyT',
   littleArc: 'Alt+Meta+KeyN',
+  privateWindow: 'Shift+Meta+KeyN',
+  toggleToolbar: 'Shift+Meta+KeyD',
   addSplit: 'Ctrl+Shift+Equal',
+  askIntelligence: 'Ctrl+Meta+KeyI',
+  editTheme: 'Ctrl+Meta+KeyE',
+  themeChanges: 'Ctrl+Shift+Meta+KeyE',
   spaceDigits: 'Ctrl+Digit1',
   itemDigits: 'Meta+Digit1',
   paneFocus: 'Ctrl+Alt+ArrowLeft',
@@ -24,7 +29,7 @@ export type AppKeyId = keyof typeof APP_KEYS;
 // Each one's command (AppCommand's raw value; a numbered one's prefix, its digit after).
 const COMMANDS: Record<AppKeyId, string> = {
   focusAddress: 'focus-address', copyUrl: 'copy-url', togglePin: 'toggle-pin', reopenArchived: 'reopen-archived',
-  littleArc: 'little-arc', addSplit: 'add-split', spaceDigits: 'space-', itemDigits: 'item-',
+  littleArc: 'little-arc', privateWindow: 'new-private-window', toggleToolbar: 'toggle-toolbar', addSplit: 'add-split', askIntelligence: 'ask-intelligence', editTheme: 'edit-theme', themeChanges: 'theme-changes', spaceDigits: 'space-', itemDigits: 'item-',
   paneFocus: 'focus-pane-', paneMove: 'move-pane-',
 };
 const DIGITS = new Set<string>(['spaceDigits', 'itemDigits']);
@@ -47,7 +52,7 @@ export function appKeyValue(id: string, combo: unknown): string | null {
   const text = String(combo ?? '');
   if (text === '') return '';
   const parsed = parse(text);
-  if (!parsed) return null;
+  if (!parsed || !isShortcut(text)) return null;
   if (isDigitKey(id)) return DIGIT.test(parsed.code) ? text.replace(/Digit[0-9]$/, 'Digit1') : null;
   if (isArrowKey(id)) return ARROW.test(parsed.code) ? text.replace(/Arrow(Left|Right|Up|Down)$/, 'ArrowLeft') : null;
   return text;
@@ -98,7 +103,7 @@ export function appKeyBindings(settings: any): Record<string, string[]> {
   return out;
 }
 
-/** The space keys' modifiers as their symbols, one a cap (⌃1–9's `['⌃']`), for Arc's tooltip over a space's dot (M2.10);
+/** The space keys' modifiers as their symbols, one a cap (⌃1–9's `['⌃']`), for the tooltip over a space's dot (M2.10);
  *  null when they're off. */
 export function spaceKeyCaps(settings: any): string[] | null {
   const combo = appKeysFor(settings).spaceDigits;

@@ -1,0 +1,11 @@
+Icons, from Material Symbols (0.51.0), its rounded style at weight 500,
+fetched once on 2026-12-27 (npm package @material-symbols/svg-500). Margin
+never fetches them at run time: icons.svg holds the ones it draws, their paths
+joined and rounded.
+
+https://github.com/google/material-design-icons
+
+Drawn for Margin instead: columns, rows, main, stacked, quick-tab, duplicate,
+move, private.
+
+Licence (Apache License 2.0): LICENSE-MaterialSymbols.txt

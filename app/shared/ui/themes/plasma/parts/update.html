@@ -1,0 +1,16 @@
+<!-- A newer Margin: a sign in the tray; under the pointer what it is and its button, in a popup over the panel. -->
+<m-if test="updateAvailable">
+  <div class="release-slot">
+    <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+      <svg class="line-icon release-sign" viewBox="0 0 22 22" aria-hidden="true"><path stroke-width="1.1" stroke-linecap="square" d="M11 15.500v-9M7.500 10L11 6.500l3.500 3.500M3.500 11a7.500 7.500 0 1 0 15 0a7.500 7.500 0 1 0-15 0"/></svg>
+      <div class="release-pop">
+        <div class="release-title">New Version Available</div>
+        <div class="release-controls">
+          <button class="restart" m-action="update.restart">Restart to Update</button>
+          <button class="notes" data-help="What’s New" aria-label="What’s new in this version" m-action="update.notes"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></button>
+        </div>
+        <button class="release-close" data-help="Not Now" aria-label="Not now" m-action="update.hide"><!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg></button>
+      </div>
+    </div>
+  </div>
+</m-if>

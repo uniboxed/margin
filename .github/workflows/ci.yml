@@ -3,8 +3,8 @@
 # Linux: the type check and the unit tests (npm test: the security suite's unit half among them, with every theme
 # package's checks: no browser). macOS: the browser tests (npm run test:theme, with the security suite's browser half,
 # and npm run test:e2e) in Chromium and WebKit, the browsers Margin runs on; npm run test:rust as a Mac runs it
-# (margin-ffi's macOS parts), Margin.app's Swift checks (run.sh unit) and the WebKit host (npm run test:webkit) in one
-# job, the app's end-to-end checks (run.sh e2e: real windows, off screen, against the window server) in another, side
+# (margin-ffi's macOS parts), Margin.app's Swift checks (run.sh unit), its updates (npm run test:updates) and the WebKit
+# host (npm run test:webkit) in one job, the app's end-to-end checks (run.sh e2e: real windows, off screen, against the window server) in another, side
 # by side. Rust: also on Linux with both Windows targets checked, and tested on Windows itself. On the virtual Macs the
 # waits that end on evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3). Motion checks (frame pacing, a slide's
 # frames, how fast a switch or a fallback is in place: TESTING.md "Motion and behaviour") are apart from the behaviour
@@ -137,17 +137,18 @@ jobs:
     name: Browser tests (macOS, ${{ matrix.suite }})
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.browsers_any == 'true' && needs.changes.outputs.macos == 'true')) }}
-    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
-    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
-    timeout-minutes: 40
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user
+    # of its own, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'xcode-27' }}
+    # (About 35 minutes of tests each when they all run; the merge queue waits 120 for all of it.)
+    timeout-minutes: 55
     strategy:
       fail-fast: false
-      # The plan's Mac job (scripts/ci-plan.mts): the theme tests it picked, in WebKit only (MARGIN_TEST_ENGINES; Chromium's
+      # The plan's Mac jobs (scripts/ci-plan.mts): the theme tests it picked, in WebKit only (MARGIN_TEST_ENGINES; Chromium's
       # half runs on Linux, below), in the themes it picked (MARGIN_TEST_THEMES), and the end-to-end tests that link Chrome
-      # to Margin.app, one file at a time (scripts/ci-test-run.mts). One Mac: GitHub's are few for a public repository.
-      # If `changes` failed, everything.
-      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme in WebKit, Chrome linking to Margin.app","kind":"mac","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts tests/e2e/chromium-hosted.test.ts tests/e2e/chromium-relay.test.ts","themes":"","engines":"webkit","shard":"1/1","rust":true}]}') }}
+      # to Margin.app, one file at a time (scripts/ci-test-run.mts), in three jobs when they all run: our Mac has three
+      # runners. If `changes` failed, `CI result` is red whatever these find.
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme in WebKit, Chrome linking to Margin.app","kind":"mac","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/example.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts tests/e2e/chromium-hosted.test.ts tests/e2e/chromium-relay.test.ts","themes":"","engines":"webkit","shard":"1/1","rust":true}]}') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -169,7 +170,7 @@ jobs:
         run: npx playwright install chromium webkit
       - name: Rust (stable, by the runner's own rustup), for the connector's end-to-end test
         if: matrix.rust
-        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        run: scripts/ci-rust.sh
       - if: matrix.rust && runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
@@ -216,9 +217,9 @@ jobs:
     strategy:
       fail-fast: false
       # The plan's Linux jobs (scripts/ci-plan.mts): the theme tests it picked, in Chromium only (MARGIN_TEST_ENGINES;
-      # WebKit's half is the Mac's, above), on two runners when they all run, and the end-to-end tests but those that
+      # WebKit's half is the Mac's, above), on four runners when they all run, and the end-to-end tests but those that
       # link Chrome to Margin.app (they skip anywhere but a Mac). If `changes` failed, everything.
-      matrix: ${{ fromJSON(needs.changes.outputs.browsers_linux || '{"include":[{"suite":"theme in Chromium 1 of 2","kind":"theme","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts","themes":"","engines":"chromium","shard":"1/2","rust":false},{"suite":"theme in Chromium 2 of 2","kind":"theme","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts","themes":"","engines":"chromium","shard":"2/2","rust":false},{"suite":"end to end","kind":"e2e","files":"tests/e2e/chrome-build.test.ts tests/e2e/site.test.ts","themes":"","engines":"","shard":"1/1","rust":false}]}') }}
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers_linux || '{"include":[{"suite":"theme in Chromium 1 of 2","kind":"theme","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/example.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts","themes":"","engines":"chromium","shard":"1/2","rust":false},{"suite":"theme in Chromium 2 of 2","kind":"theme","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/example.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts","themes":"","engines":"chromium","shard":"2/2","rust":false},{"suite":"end to end","kind":"e2e","files":"tests/e2e/chrome-build.test.ts tests/e2e/site.test.ts","themes":"","engines":"","shard":"1/1","rust":false}]}') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -353,9 +354,9 @@ jobs:
     name: Margin.app and Rust (macOS)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || ((needs.changes.outputs.app == 'true' || needs.changes.outputs.rust_mac == 'true') && needs.changes.outputs.macos == 'true')) }}
-    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
-    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user
+    # of its own, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'xcode-27' }}
     timeout-minutes: 50
     env:
       APP: ${{ needs.changes.result != 'success' || needs.changes.outputs.app == 'true' }}
@@ -372,7 +373,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Rust (stable, by the runner's own rustup)
-        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy && rustup default stable
+        run: scripts/ci-rust.sh --component rustfmt,clippy
       - if: runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Rust on a Mac (scripts/rust-test.sh)
@@ -385,6 +386,9 @@ jobs:
           # npm run gate), otherwise only logged.
           MARGIN_MOTION: ${{ github.event_name == 'schedule' && runner.environment != 'github-hosted' && 'judge' || 'log' }}
         run: node scripts/build.ts && tools/app-tests/run.sh unit
+      - name: An app that updates itself for real, a stand-in with a feed of its own (tools/update-tests/)
+        if: env.APP == 'true'
+        run: npm run test:updates
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
       # GitHub's macOS image ships with both on (seen on ci/mac-vm-diagnostics, 2026-12-01): the browsers then report
@@ -414,9 +418,9 @@ jobs:
     name: Margin.app end to end (macOS)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
-    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
-    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user
+    # of its own, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'xcode-27' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -430,7 +434,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Rust (stable, by the runner's own rustup), for the hosting core the shell links
-        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        run: scripts/ci-rust.sh
       - if: runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: The build (the checks load its page)

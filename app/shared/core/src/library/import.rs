@@ -1,6 +1,6 @@
 //! The import's pure half (docs/CORE-REFACTOR.md step 4 part 5): library.ts `importValues` (LT:875-935), each
 //! profile's data set into the library once, its ids namespaced (`ns_id`, `ns_tab_id`: the same sets give the same ids,
-//! so an import run again after a crash merges into itself). Decided by Tirth, 2026-11-15: a set's spaces with the
+//! so an import run again after a crash merges into itself). Decided 2026-11-15: a set's spaces with the
 //! profile as their own, its pins, folders, Margin tabs (web pages only: open or kept, all become items) and archive (a
 //! gone space's entries to the profile's first). The order: the library's own spaces first, then the person's
 //! (browser.json's, `order`), then the rest as the sets gave them. Nothing in the sets is changed.
@@ -16,11 +16,10 @@ use serde_json::{Map, Value};
 use super::js::{self, LocaleCompare};
 use super::state;
 use super::values::{self, Change};
+use crate::browsers::{self, DEFAULT};
 use crate::data::profiles::BrowserProfiles;
 use crate::data::store::DataStore;
 
-/// The browsers a set can be of (LT:39 `BROWSERS`).
-const BROWSERS: [&str; 3] = ["safari", "chrome", "edge"];
 /// The library's collections (LT:24 `COLLECTIONS`), in its order.
 pub const COLLECTIONS: [&str; 10] =
     ["spaces", "pins", "favorites", "airTraffic", "splits", "folders", "tabs", "archive", "windows", "imports"];
@@ -40,14 +39,14 @@ impl ImportSet {
     /// are an object. `None`: the set is left out (not counted, not in the marker's `sets`).
     pub fn from_json(v: &Value) -> Option<ImportSet> {
         let o = v.as_object()?;
-        let browser = o.get("browser")?.as_str().filter(|b| BROWSERS.contains(b))?;
+        let browser = o.get("browser")?.as_str().filter(|b| browsers::known(b))?;
         let profile = o.get("profile")?.as_str().filter(|p| !p.is_empty())?;
         let values = o.get("values")?.as_object()?;
         Some(ImportSet { browser: browser.into(), profile: profile.into(), values: values.clone() })
     }
 
     fn usable(&self) -> bool {
-        BROWSERS.contains(&self.browser.as_str()) && !self.profile.is_empty()
+        browsers::known(&self.browser) && !self.profile.is_empty()
     }
 }
 
@@ -308,7 +307,7 @@ pub fn import_changes(
 pub fn sources(data: &mut DataStore) -> (Vec<ImportSet>, Vec<(String, String, String)>) {
     let all = data.profiles(None);
     let mut browsers: Vec<&str> = all.iter().map(|p| p.browser.as_str()).collect();
-    browsers.sort_by(|a, b| (*a != "safari", *a).cmp(&(*b != "safari", *b)));
+    browsers.sort_by(|a, b| (*a != DEFAULT, *a).cmp(&(*b != DEFAULT, *b)));
     browsers.dedup();
     let root = data.root().to_path_buf();
     let mut sets = Vec::new();
@@ -360,12 +359,49 @@ pub fn imported_in(done: Option<&Value>, sets: Option<&Value>, browser: &str, pr
     first || sets.is_some_and(|s| s.get(&key).is_some())
 }
 
-/// Whether a browser is one a set can be of (LT:39 `BROWSERS`).
-pub fn known_browser(browser: &str) -> bool {
-    BROWSERS.contains(&browser)
+/// A copy linked under a browser's name for the first time whose set was imported under another's: that name. (Brave's
+/// copies said `chrome` until Margin knew Brave. A copy the connector links makes its own profile id, one in all
+/// browsers, so the same id is the same copy.)
+pub fn named_before(done: Option<&Value>, sets: Option<&Value>, browser: &str, profile: &str) -> Option<&'static str> {
+    if !browsers::by_connector(browser) || imported_in(done, sets, browser, profile) {
+        return None;
+    }
+    let others = browsers::ALL.iter().map(|b| b.id).filter(|&id| id != browser && browsers::by_connector(id));
+    others.into_iter().find(|id| imported_in(done, sets, id, profile))
 }
 
-/// Whether a copy's set is only the extension's untouched defaults (MacPro, 2026-12-02): its one space the extension's
+/// The library's records with that copy's browser called `to`, not `from`: every space, target and import note that names
+/// its profile. (Ids stay as they are.) Only the records that change.
+pub fn renamed(current: &Map<String, Value>, from: &str, to: &str, profile: &str) -> Vec<Change> {
+    fn with(v: &Value, from: &str, to: &str, profile: &str) -> Option<Value> {
+        let o = v.as_object()?;
+        let says = |key: &str, what: &str| o.get(key).and_then(Value::as_str) == Some(what);
+        let mut out = None;
+        if says("browser", from) && says("profile", profile) {
+            out.get_or_insert_with(|| o.clone()).insert("browser".into(), to.into());
+        }
+        for (k, v) in o {
+            if let Some(v) = with(v, from, to, profile) {
+                out.get_or_insert_with(|| o.clone()).insert(k.clone(), v);
+            }
+        }
+        out.map(Value::Object)
+    }
+    let of = |collection: &'static str| {
+        let records = current.get(collection).and_then(Value::as_object).into_iter().flatten();
+        records.filter_map(move |(id, v)| {
+            Some(Change::Set { collection, id: id.clone(), value: with(v, from, to, profile)? })
+        })
+    };
+    COLLECTIONS.into_iter().filter(|c| *c != "imports").flat_map(of).collect()
+}
+
+/// Whether a browser is one a set can be of (app/engines/browsers).
+pub fn known_browser(browser: &str) -> bool {
+    browsers::known(browser)
+}
+
+/// Whether a copy's set is only the extension's untouched defaults (2026-12-02): its one space the extension's
 /// default as it made it (id, name, emoji, colour), and no pin or folder. The Margin tabs it tracked of the person's
 /// own windows and its archive don't count (the copy's own passes, nothing the person made in Margin). Such a set
 /// imports nothing: linking a fresh profile never adds an empty default space.

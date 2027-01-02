@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createIntents, OPEN_MS, CLOSE_MS, ANSWER_GRACE_MS } from '../app/shared/ui/intents.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import type { UiState, ViewModelInput } from '../app/shared/ui/view-model.ts';
-import { rowsChanged } from '../app/shared/ui/row-motion.ts';
+import { rowsChanged, rowsMoved } from '../app/shared/ui/row-motion.ts';
 
 const W = 1;
 // Three open tabs (1 in front), a Margin tab not open, a pin with no tab, all in one space of window 1.
@@ -126,6 +126,17 @@ test('a close of the row in front: the core\'s pick where the page\'s own guess 
   }
 });
 
+test('several rows closed at once (Clear): the one shown next is given, never another row on its way out', () => {
+  const s = picked(state(), { 't-1': 't-2' }); // (on its own, the next would be 2, closing too)
+  const clearing = createIntents();
+  for (const id of [1, 2]) clearing.close(id, s, W, null, 3);
+  const out = clearing.apply(s, s);
+  assert.deepEqual([out.front, Object.keys(out.state.tabs)], [{ tab: 3, pin: null }, ['3']]);
+  const last = createIntents();
+  for (const id of [1, 2, 3]) last.close(id, s, W, null, null);
+  assert.equal(last.apply(s, s).front, null, 'nothing stays: nothing in front');
+});
+
 test('a close corrected: its request failed, or answered and the state still has the row a while later', async () => {
   const c = clock();
   let changes = 0;
@@ -231,6 +242,54 @@ test('a second click while one is pending: the newest wins', () => {
   assert.equal(two.size, 1);
 });
 
+test('a favorite with no page here: drawn in front at once, till its page is, wherever that has gone; gone, or its request failed: over', async () => {
+  const s = { ...state(), favorites: [{ id: 'f1', url: 'https://fav.test/', title: 'Fav', pos: 0 }] };
+  const intents = createIntents();
+  intents.openFavorite(s.favorites[0], W, null);
+  const out = intents.apply(s, s);
+  assert.deepEqual(out.front, { tab: null, pin: null, favorite: 'f1' });
+  const vm = buildViewModel({ state: out.state as ViewModelInput['state'], ui: { windowId: W, front: out.front } });
+  assert.deepEqual(vm.favorites.items.filter((f) => f.active).map((f) => f.id), ['f1']);
+  assert.deepEqual(vm.space.today.filter((t) => t.active), [], 'the tab still in front plain');
+  // (A sign-in page it went on to: still its own.)
+  const came = front({ ...s, tabs: { ...s.tabs, 7: { id: 7, windowId: W, index: 3, url: 'https://login.test/', title: 'Sign in', favoriteId: 'f1' } }, tabSpace: { ...s.tabSpace, 7: 's2' } }, 7);
+  assert.equal(intents.apply(came, came).front, null, 'its page in front, of whichever space: the state says it');
+  intents.openFavorite(s.favorites[0], W, null);
+  const removed = { ...s, favorites: [] };
+  assert.equal(intents.apply(removed, removed).front, null, 'the favorite is gone');
+  const r = request();
+  intents.openFavorite(s.favorites[0], W, r.p);
+  r.resolve(undefined);
+  await tick();
+  assert.equal(intents.apply(s, s).front, null, 'it failed');
+});
+
+test('an open a newer switch took the place of: its page in front on the way is known for that, no other is', () => {
+  const s = state(), c = clock();
+  const intents = createIntents({ now: c.now });
+  intents.open(s.pins[0], W, null);
+  assert.equal(intents.passes({ url: 'https://login.test/', pinnedBy: 'p1' }), false, 'still the newest: the state\'s own word ends it');
+  intents.dropOpens();
+  assert.equal(intents.passes({ url: 'https://login.test/', pinnedBy: 'p1' }), true);
+  assert.equal(intents.passes({ url: 'https://pin.test/' }), true, 'at its address');
+  assert.equal(intents.passes({ url: 'https://pin.test/', pinnedBy: 'p2' }), false, 'another pin\'s');
+  assert.equal(intents.passes(s.tabs[2]), false);
+  c.add(OPEN_MS + 1);
+  assert.equal(intents.passes({ url: 'https://pin.test/', pinnedBy: 'p1' }), false);
+});
+
+test('a split\'s row is lit ahead of the state as a tab\'s is, the page\'s own layout with the state', () => {
+  const s = { ...state(), splits: [{ id: 'sp', spaceId: 's1', axis: 'horizontal', panes: ['2', '3'], ratios: [0.5, 0.5] }] };
+  const vm = buildViewModel({ state: s, ui: { windowId: W, switchingTo: 2 } });
+  const row = vm.space.rows.find((r) => r.kind === 'split') as Extract<typeof vm.space.rows[number], { kind: 'split' }>;
+  assert.equal(row.active, true, 'going to it');
+  assert.deepEqual(row.panes.map((p) => p.active), [true, false]);
+  assert.equal(vm.split, null, 'the page still shows the tab left');
+  const there = buildViewModel({ state: front(s, 2), ui: { windowId: W, switchingTo: 1 } });
+  assert.equal(there.space.splits[0].active, false, 'leaving it');
+  assert.deepEqual(there.split?.panes.map((p) => p.active), [true, false], 'the page is the split\'s till it\'s left');
+});
+
 test('rows that slide: rows added or removed in the same space; not the first drawing, a space switched, the same rows, a reorder', () => {
   const s = state();
   const build = (st: any, prev: any = null) => buildViewModel({ state: st, ui: { windowId: W } }, prev);
@@ -239,10 +298,12 @@ test('rows that slide: rows added or removed in the same space; not the first dr
   assert.equal(rowsChanged(a, build(s, a)), false, 'the same model');
   const closed = build(without(s, 3), a);
   assert.equal(rowsChanged(a, closed), true, 'a row gone');
+  assert.equal(rowsMoved(a, closed), false, 'a row went away rather than moving');
   assert.equal(rowsChanged(closed, build(s, closed)), true, 'a row come');
   const reordered = build({ ...s, tabs: { ...s.tabs, 1: { ...s.tabs[1], index: 5 } } }, a);
   assert.notEqual(reordered.space.today, a.space.today);
   assert.equal(rowsChanged(a, reordered), false, 'the same rows in another order');
+  assert.deepEqual([rowsMoved(a, reordered), rowsMoved(a, build(s, a)), rowsMoved(null, a)], [true, false, false], 'they stand elsewhere (by a menu or a key: they slide there)');
   const other = build({ ...s, activeSpaceByWindow: { [W]: 's2' } }, a);
   assert.equal(rowsChanged(a, other), false, 'another space: drawn whole');
 });

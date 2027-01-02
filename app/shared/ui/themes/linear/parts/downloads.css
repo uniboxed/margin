@@ -1,0 +1,12 @@
+/* The files coming in, over the foot: a row each, a line under it as far as it's come. */
+@layer margin-downloads {
+  :host { --download-r: 7px; font: 450 13px/18px var(--k-font); }
+  ul { gap: 1px; }
+  .ui-card { border: 0; background: none; box-shadow: none; }
+  .ui-card:hover { background: var(--k-hover); }
+  .open { padding: 5px 8px; }
+  .open svg { width: 16px; height: 16px; opacity: 1; }
+  .ui-title { font-size: 13px; font-weight: 450; line-height: 18px; }
+  .ui-note { font-size: 12px; line-height: 15px; }
+  .open .bar { height: 2px; border-radius: 1px; background: var(--ln-soft-hover); }
+}

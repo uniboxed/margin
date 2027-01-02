@@ -1,0 +1,349 @@
+/* NeXTSTEP's look on Arcadia's window (looks/base.css). Four grays, one black line and two bevels of whole pixels, light
+   from the top left; colour is in the pictures and in the workspace behind, nowhere else. The drawing and its measures:
+   DESIGN.md. */
+.arcadia.nextstep {
+  --m-own-top: 1;
+  --space-default: #555577;
+  /* The grays: a face, its light and its shade, the black edge; the list; words, second words, what isn't available. */
+  --n-face: light-dark(#aaaaaa, #3b3b4c);
+  --n-list: light-dark(#aaaaaa, #2e2e3e);
+  --n-hi: light-dark(#ffffff, #77778a);
+  --n-lo: light-dark(#555555, #1d1d2a);
+  --n-edge: #000000;
+  --n-fg: light-dark(#000000, #ffffff);
+  --n-second: light-dark(#333333, #c4c4d2);
+  --n-off: light-dark(#555555, #8c8ca0);
+  --n-field: light-dark(#ffffff, #121224);
+  --n-hint: light-dark(#555555, #a4a4bc);
+  --n-mark: light-dark(#aaaaaa, #5c5c78);
+  /* What's chosen is white with black words, in dark too. */
+  --n-sel: #ffffff;
+  --n-sel-fg: #000000;
+  --n-sel-2: #444444;
+  /* Bars: black for the one that has the keys, the face for every other; their light and shade. */
+  --n-bar-hi: light-dark(#aaaaaa, #77778a);
+  --n-bar-lo: light-dark(#555555, #33333f);
+  --n-bar2: light-dark(#aaaaaa, #3b3b4c);
+  --n-bar2-hi: light-dark(#ffffff, #8c8ca0);
+  --n-bar2-lo: light-dark(#555555, #1d1d2a);
+  /* The Dock's tiles, the paper folder, the dot for what's new. */
+  --n-tile1: light-dark(#aaaab7, #62627a);
+  --n-tile2: light-dark(#575767, #26263a);
+  --n-tile-hi: light-dark(#ffffff, #8c8ca0);
+  --n-tile-lo: rgb(0 0 0 / 50%);
+  --n-fold: light-dark(#cda874, #b08c5c);
+  --n-fold-hi: light-dark(#f0d9b0, #d9bb8a);
+  --n-fold-lo: light-dark(#8a6636, #6b4d28);
+  --n-dot: light-dark(#064881, #7db8f0);
+  /* Words straight on the workspace: white, black where a space's own colours are light. */
+  --n-ground-fg: oklch(from var(--frame) clamp(0, (0.68 - l) * 1000, 1) 0 0);
+  --n-led: #00ff33;
+  --n-led-bg: #121224;
+  /* The branch sign ▹: black at the left, dark gray above, white below; the keys' arrows. */
+  --n-sk: light-dark(#000000, #ffffff);
+  --n-so: light-dark(#555555, #d6d6e2);
+  --n-sl: light-dark(#ffffff, #8c8ca0);
+  --n-ink1: light-dark(#7a7a96, #ffffff);
+  --n-ink2: light-dark(#22223a, #a4a4bc);
+  --n-ink3: light-dark(#000000, #ffffff);
+  --n-ink4: light-dark(#22223a, #dcdce8);
+  --n-lit: light-dark(#ffffff, #000000);
+  /* The bevels: raised (white, then #555 inside black) and sunken, which isn't its mirror (#555, then black; white). */
+  --n-up: inset 1px 1px 0 var(--n-hi), inset -1px -1px 0 var(--n-edge), inset -2px -2px 0 var(--n-lo);
+  --n-down: inset 1px 1px 0 var(--n-edge), inset -1px -1px 0 var(--n-hi), inset 2px 2px 0 var(--n-lo);
+  --n-well: inset 1px 1px 0 var(--n-lo), inset -1px -1px 0 var(--n-hi), inset 2px 2px 0 var(--n-edge);
+  --n-in: inset 2px 2px 0 var(--n-lo), inset -1px -1px 0 var(--n-hi), inset -2px -2px 0 var(--n-g2);
+  /* (A field under the pointer: a thin line inside, where the keys' thick one goes.) */
+  --n-aimed: var(--n-in), inset 0 0 0 3px var(--n-hint);
+  --n-cell: inset 1px 1px 0 var(--n-hi), inset -1px -1px 0 var(--n-lo);
+  --n-bar-black: inset 1px 1px 0 var(--n-bar-hi), inset -1px 0 0 var(--n-bar-lo), inset 0 -1px 0 var(--n-bar-lo);
+  --n-bar-gray: inset 1px 1px 0 var(--n-bar2-hi), inset -1px -1px 0 var(--n-bar2-lo);
+  --n-tile: inset 2px 2px 0 var(--n-tile-hi), inset -1px -1px 0 #000000, inset -2px -2px 0 var(--n-tile-lo);
+  /* The grain: a checker of single pixels, in the scrollers and under the pointer. */
+  --n-g1: light-dark(#555555, #1d1d2a);
+  --n-g2: light-dark(#aaaaaa, #3b3b4c);
+  --n-grain: conic-gradient(var(--n-g1) 25%, var(--n-g2) 0 50%, var(--n-g1) 0 75%, var(--n-g2) 0) 0 0 / 2px 2px;
+  --n-grain-hover: conic-gradient(#ffffff 25%, #aaaaaa 0 50%, #ffffff 0 75%, #aaaaaa 0) 0 0 / 2px 2px;
+  /* A key with words under the pointer: the grain as it looks from afar. */
+  --n-hot: #d4d4d4;
+  --n-font: var(--k-font);
+  --n-keys: "Aileron Keys", "Aileron Straight", "Workspace Sans", Helvetica, Arial, sans-serif;
+
+  /* The workspace: the space's own hue at the slate's depth, and nothing else takes it. */
+  --n-ground-light: oklch(from var(--space-color) 0.46 min(c, 0.055) h);
+  --n-ground-dark: oklch(from var(--space-color) 0.27 min(c, 0.045) h);
+  --n-to-light: oklch(from var(--space-to) 0.46 min(c, 0.055) h);
+  --n-to-dark: oklch(from var(--space-to) 0.27 min(c, 0.045) h);
+  /* (More of the space's color, an option: over a ground that's dark in both.) */
+  --k-tint: 0%;
+  --k-tint-dark: 0%;
+  --frame-own: light-dark(color-mix(in srgb, var(--space-color) var(--k-tint-dark), var(--n-ground-light)), color-mix(in srgb, var(--space-color) var(--k-tint-dark), var(--n-ground-dark)));
+  --k-to-light: color-mix(in srgb, var(--space-to) var(--k-tint-dark), var(--n-to-light));
+  --k-to-dark: color-mix(in srgb, var(--space-to) var(--k-tint-dark), var(--n-to-dark));
+
+  /* The shared rules' own names for them. */
+  --k-font: "Aileron Straight", "Workspace Sans", Helvetica, Arial, sans-serif;
+  --k-own: 0%;
+  --k-accent: light-dark(#000000, #ffffff);
+  /* The bar of what has the keys: black, or an accent that is chosen, as deep as white words need. */
+  --n-title: oklch(from var(--accent) calc(min(l, 0.42) * min(1, c * 20)) c h);
+  --k-fg: var(--n-fg);
+  --k-muted: var(--n-second);
+  --k-hover: light-dark(#ffffff66, #ffffff1f);
+  --k-press: #ffffff;
+  --k-active: var(--n-sel);
+  --k-active-fg: var(--n-sel-fg);
+  --k-behind: var(--n-face);
+  --k-line: var(--n-lo);
+  --k-field: var(--n-field);
+  --k-field-hover: var(--n-field);
+  --k-field-fg: var(--n-fg);
+  --k-surface: var(--n-face);
+  --k-surface-fg: var(--n-fg);
+  --k-surface-muted: var(--n-second);
+  --k-surface-line: var(--n-edge);
+  --k-shadow: 0 0 0 1px var(--n-edge);
+  --k-select: var(--n-sel);
+  --k-select-fg: var(--n-sel-fg);
+  --k-page: var(--n-face);
+  --k-page-card: var(--n-face);
+  --k-row: 22px;
+  --k-gap: 0px;
+  --k-row-pad: 7px;
+  --k-icon-gap: 6px;
+  --k-tile: 64px;
+  --k-tile-gap: 0px;
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --k-size: 13px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-folder: var(--n-fold);
+  /* What Margin draws itself (ui/own-surfaces.ts); its windows outside the page know these alone. */
+  --own-paper: var(--n-face); --own-ink: var(--n-fg); --own-surface: var(--n-face); --own-line: var(--n-lo); --own-lift: none;
+  --own-key: var(--n-fg); --own-on-key: light-dark(#ffffff, #000000); --own-r: 0px; --own-edge: 1px solid #000000; --own-font: var(--n-font);
+  --own-button: var(--n-face); --own-on-button: var(--n-fg); --own-main: var(--n-face); --own-on-main: var(--n-fg); --own-button-r: 0px; --own-button-edge: 0;
+  --own-bar: #000000; --own-on-bar: #ffffff; --own-hi: var(--n-hi); --own-lo: var(--n-lo);
+
+  /* The window's places: the page's bar, the Dock's column. */
+  --k-lid: 22px;
+  --k-side: 67px;
+  font: 13px/20px var(--n-font);
+  font-variant-ligatures: none;
+}
+@supports not (color: oklch(from red 0.5 min(c, 0.1) h)) {
+  .arcadia.nextstep { --n-title: #000000; --n-ground-light: #555577; --n-ground-dark: #23233a; --n-to-light: #555577; --n-to-dark: #23233a; --n-ground-fg: #ffffff; }
+}
+@media (prefers-contrast: more) {
+  .arcadia.nextstep { --n-second: var(--n-fg); --n-off: light-dark(#333333, #c4c4d2); --n-hint: var(--n-fg); --n-sel-2: #000000; }
+}
+
+/* The page is the big window in front: a black pixel round it, its title bar over it (.lid) and the resize bar under it.
+   Its left is the sidebar's width to the pixel (a drag writes it so): the sidebar leaves the joint and the edge free. */
+.arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) {
+  --card-top: 0px;
+  --card-inset: 10px;
+  --card-far: 76px;
+  --card-radius: 0px;
+}
+.arcadia.nextstep { --card-radius: 0px; --frame-radius: 0px; --float-radius: 0px; }
+.arcadia.nextstep .card-edge { box-shadow: 0 0 0 1px #000000; }
+/* (The sidebar out over it: the page has the line itself, under the sidebar.) */
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge { box-shadow: none; }
+.arcadia.nextstep.framed:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page { box-shadow: 0 0 0 1px #000000, 0 0 0 100vmax var(--ground); }
+.arcadia.nextstep[m-page-slides].library-wide:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .card-edge { box-shadow: 0 0 0 1px #000000; }
+.arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge::after {
+  content: ""; position: absolute; left: -1px; right: -1px; top: 100%; height: 10px; border: solid #000000; border-width: 0 1px 1px;
+  background:
+    linear-gradient(90deg, var(--n-lo) 2px, var(--n-hi) 0) 28px 100% / 3px 7px no-repeat,
+    linear-gradient(90deg, var(--n-lo) 2px, var(--n-hi) 0) calc(100% - 28px) 100% / 3px 7px no-repeat,
+    linear-gradient(var(--n-lo) 1px, var(--n-hi) 0 2px, transparent 0),
+    var(--n-face);
+}
+
+/* The shelf and the Library use the same solids, by position unless the space has a mark of its own. */
+.nextstep :is(.chip, .lib-card) { --solid: var(--p-gem); }
+.nextstep :is(.chip, .lib-card):nth-of-type(8n+2) { --solid: var(--p-ball); }
+.nextstep :is(.chip, .lib-card):nth-of-type(8n+3) { --solid: var(--p-pyr); }
+.nextstep :is(.chip, .lib-card):nth-of-type(8n+4) { --solid: var(--p-box); }
+.nextstep :is(.chip, .lib-card):nth-of-type(8n+5) { --solid: var(--p-can); }
+.nextstep :is(.chip, .lib-card):nth-of-type(8n+6) { --solid: var(--p-cone); }
+.nextstep :is(.chip, .lib-card):nth-of-type(8n+7) { --solid: var(--p-ring); }
+.nextstep :is(.chip, .lib-card):nth-of-type(8n+8) { --solid: var(--p-star); }
+.nextstep :is(.chip, .lib-card)[data-mark="◆"] { --solid: var(--p-gem); }
+.nextstep :is(.chip, .lib-card)[data-mark="●"] { --solid: var(--p-ball); }
+.nextstep :is(.chip, .lib-card)[data-mark="▲"] { --solid: var(--p-pyr); }
+.nextstep :is(.chip, .lib-card)[data-mark="■"] { --solid: var(--p-box); }
+.nextstep :is(.chip, .lib-card)[data-mark="★"] { --solid: var(--p-star); }
+.nextstep :is(.chip, .lib-card)[data-mark="○"] { --solid: var(--p-ring); }
+
+/* The paper folder: tan, lit from the left, its edge black. */
+.nextstep .nx-fold { fill: var(--n-fold); stroke: #000000; stroke-width: 1; }
+.nextstep .nx-fold-back { fill: var(--n-fold-lo); stroke: #000000; stroke-width: 1; }
+.nextstep .nx-fold-hi { fill: none; stroke: var(--n-fold-hi); stroke-width: 1; }
+.nextstep .nx-fold-lo { fill: none; stroke: var(--n-fold-lo); stroke-width: 1; }
+/* ▹ and ▿, engraved. */
+.nextstep .nx-sub { flex: none; width: 9px; height: 9px; fill: none; stroke-width: 1; overflow: visible; }
+.nextstep .nx-sub .k { stroke: var(--n-sk); }
+.nextstep .nx-sub .o { stroke: var(--n-so); }
+.nextstep .nx-sub .l { stroke: var(--n-sl); }
+
+/* ---- The kit: what every panel is made of ---- */
+/* A panel's black bar with its name; its small keys are 15 px (.nx-wb). */
+.nextstep .nx-pbar2 { position: absolute; left: 0; right: 0; top: 0; height: 22px; padding: 0 26px; overflow: hidden; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; font: 700 13px/21px var(--n-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .nx-wb {
+  position: relative; flex: none; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 0; background: #aaaaaa; color: #000000; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; outline: none;
+}
+.nextstep .nx-wb::before { content: ""; position: absolute; inset: -5px; }
+.nextstep .nx-wb svg { position: absolute; left: 0; top: 0; width: 15px; height: 15px; pointer-events: none; }
+/* (A small sign: a line, or a whole shape.) */
+.nextstep .w { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.nextstep .f { fill: currentColor; fill-rule: evenodd; stroke: none; }
+.nextstep .nx-wb:is(:hover, :focus-visible) { background: var(--n-grain-hover); }
+.nextstep .nx-wb:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
+/* A key with words: raised, paler under the pointer, white and sunken while held; ⏎ on the one Return presses. */
+.nextstep .nx-key { position: relative; box-sizing: border-box; min-width: 80px; min-height: 24px; padding: 1px 14px 3px 12px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); text-align: center; white-space: nowrap; outline: none; }
+.nextstep .nx-key:is(:hover, :focus-visible):enabled:where(:not([aria-disabled="true"])) { background: var(--n-hot); color: #000000; --n-so: #555555; --n-sl: #ffffff; }
+.nextstep .nx-key:focus-visible { box-shadow: var(--n-up), inset 0 0 0 3px #000000; }
+.nextstep .nx-key:is(:active, [aria-expanded="true"]):enabled:where(:not([aria-disabled="true"])) { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.nextstep .nx-key:disabled { color: var(--n-off); }
+.nextstep .nx-ret:not(.danger) { position: relative; padding-right: 34px; text-align: left; }
+.nextstep .nx-ret:not(.danger)::before, .nextstep .nx-ret:not(.danger)::after { content: ""; position: absolute; right: 9px; top: calc(50% - 6px); width: 17px; height: 11px; background: var(--n-so); mask: var(--p-ret) center / 100% no-repeat; pointer-events: none; }
+.nextstep .nx-ret:not(.danger)::after { background: var(--n-sl); mask-image: var(--p-ret-lit); }
+/* A place on a shelf: a 40 px picture on a plate, its name below; the chosen one white. */
+.nextstep .nx-place { position: relative; display: block; flex: none; box-sizing: border-box; width: 88px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--n-fg); font: 13px/15px var(--n-font); text-align: center; outline: none; }
+.nextstep .nx-place > .nx-pic { display: block; width: 58px; height: 46px; margin: 0 auto; border-radius: 6px; background: var(--pic) center / 40px no-repeat; }
+.nextstep .nx-place > b { display: inline-block; max-width: 100%; height: 16px; margin-top: 1px; padding: 0 5px; overflow: hidden; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep button.nx-place:hover > .nx-pic { box-shadow: var(--n-cell); }
+.nextstep button.nx-place:focus-visible > .nx-pic { box-shadow: inset 0 0 0 2px var(--n-fg); }
+.nextstep .nx-place:is(.nx-chosen, .active, :active) > .nx-pic { background-color: var(--n-sel); box-shadow: none; }
+.nextstep .nx-place:is(.nx-chosen, .active, :active) > b { background: var(--n-sel); color: var(--n-sel-fg); }
+/* A list in a panel: sunken, its scroller at the left; the knob follows the list by itself. */
+.nextstep .nx-scroll { position: relative; box-sizing: border-box; overflow: hidden; background: var(--n-list); timeline-scope: --nx-sc; }
+.nextstep .nx-scroll::after { content: ""; position: absolute; z-index: 2; inset: 0; box-shadow: var(--n-well); pointer-events: none; }
+.nextstep .nx-strip { position: absolute; z-index: 1; left: 2px; top: 2px; bottom: 1px; width: 19px; border-right: 1px solid #000000; background: var(--n-grain); box-shadow: inset 1px 1px 0 var(--n-g2), inset -1px -1px 0 var(--n-g2); pointer-events: none; }
+.nextstep .nx-strip i { position: absolute; inset: 1px 1px; display: block; }
+.nextstep .nx-strip i::before { content: ""; position: absolute; left: 0; top: 0; width: 16px; height: 40%; background: radial-gradient(circle at 70% 70%, #ffffff 1.6px, #555555 2px, transparent 3px) center / 6px 6px no-repeat, var(--n-face); box-shadow: var(--n-up); opacity: 0; }
+.nextstep .nx-body { box-sizing: border-box; height: 100%; padding: 2px 1px 1px 21px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; scroll-timeline: --nx-sc block; }
+@supports (animation-timeline: --x) {
+  .nextstep .nx-strip i { animation: nextstep-strip linear both; animation-timeline: --nx-sc; }
+  .nextstep .nx-strip i::before { animation: nextstep-pull linear both; animation-timeline: --nx-sc; }
+}
+@keyframes nextstep-strip { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes nextstep-pull { from { opacity: 1; transform: none; } to { opacity: 1; transform: translateY(-100%); } }
+/* A list to choose from: what's chosen and a small raised bar. */
+.nextstep .nx-pop { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: 20px; padding: 0 28px 2px 8px; border: 0; border-radius: 0; background: var(--p-pop) right 7px center / 13px 9px no-repeat, var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/17px var(--n-font); text-align: left; white-space: nowrap; text-overflow: ellipsis; outline: none; }
+.nextstep .nx-pop:is(:hover, :focus-visible):enabled { background-color: var(--n-hot); color: #000000; }
+.nextstep .nx-pop:is(:active, [aria-expanded="true"]):enabled { background-color: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.nextstep .nx-pop:focus-visible { box-shadow: var(--n-up), inset 0 0 0 3px #000000; }
+.nextstep .nx-pop:disabled { color: var(--n-off); }
+/* A switch: a 15 px raised square, a check in it when it's on. */
+.nextstep .nx-check { -webkit-appearance: none; appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); outline: none; }
+.nextstep .nx-check::before { content: ""; position: absolute; inset: -5px; }
+.nextstep .nx-check::after { content: ""; position: absolute; inset: 0; background: var(--n-fg); mask: var(--p-check) center / 15px no-repeat; opacity: 0; }
+.nextstep .nx-check:checked::after { opacity: 1; }
+.nextstep .nx-check:is(:hover, :focus-visible):enabled { background: var(--n-grain-hover); }
+.nextstep .nx-check:enabled:is(:hover, :focus-visible, :active)::after { background: #000000; }
+.nextstep .nx-check:active:enabled { background: var(--n-sel); box-shadow: var(--n-down); }
+/* A white sunken field. */
+.nextstep .nx-field { -webkit-appearance: none; appearance: none; box-sizing: border-box; min-width: 0; height: 22px; padding: 0 6px 1px; border: 0; border-radius: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); caret-color: var(--n-fg); font: 13px/20px var(--n-font); outline: none; }
+.nextstep .nx-field::placeholder { color: var(--n-hint); opacity: 1; }
+.nextstep .nx-field::selection { background: var(--n-mark); color: var(--n-fg); }
+.nextstep .nx-field:where(:enabled):hover { box-shadow: var(--n-aimed); }
+.nextstep .nx-field:focus-visible { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
+/* A group: its title in the frame, the frame etched. */
+/* Copied: a check in the link's place, there and gone in one frame. */
+.arcadia.nextstep :is([m-copied], .copied) :is(svg.k-i:not(.k-copied, :only-of-type), svg.k-i.k-i > g:first-child:not(:only-child)) { animation: none; opacity: 0; }
+.arcadia.nextstep :is([m-copied], .copied) :is(svg.k-i.k-copied, svg.k-i.k-i > g:nth-child(2)) { animation: none; opacity: 1; }
+.nextstep .nx-box { position: relative; box-sizing: border-box; border: 1px solid var(--n-lo); box-shadow: 1px 1px 0 var(--n-hi), inset 1px 1px 0 var(--n-hi); }
+.nextstep .nx-box > .nx-legend { position: absolute; left: 50%; top: -10px; max-width: calc(100% - 24px); margin: 0; padding: 0 8px; overflow: hidden; background: var(--n-face); font: 13px/20px var(--n-font); white-space: nowrap; text-overflow: ellipsis; transform: translateX(-50%); }
+/* An etched line. */
+.nextstep .nx-line { height: 2px; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0); }
+
+/* ---- What Margin draws itself, made of the same pieces ---- */
+@layer margin-controls {
+  ::selection { background: var(--n-mark); color: var(--n-fg); }
+  input, textarea { caret-color: var(--n-fg); }
+  select { appearance: none; box-sizing: border-box; height: 22px; min-height: 22px; padding: 0 28px 2px 8px; border: 0; border-radius: 0; background: var(--p-pop) right 7px center / 13px 9px no-repeat, var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/18px var(--n-font); }
+  select:is(:hover, :focus-visible):enabled { background-color: var(--n-hot); color: #000000; }
+  select:focus-visible { outline: 0; box-shadow: var(--n-up), inset 0 0 0 3px #000000; }
+  option { background: var(--n-face); color: var(--n-fg); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); }
+  input[type="checkbox"]::after { content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; background: var(--n-fg); box-shadow: none; mask: var(--p-check) center / 15px no-repeat; opacity: 0; transform: none; }
+  input[type="checkbox"]:checked { background: var(--n-face); }
+  input[type="checkbox"]:checked::after { opacity: 1; transform: none; }
+  :hover > input[type="checkbox"]:enabled:where(:not(:focus-visible)) { outline: 0; background: var(--n-grain-hover); }
+  :hover > input[type="checkbox"]:enabled:where(:not(:focus-visible))::after { background: #000000; }
+  input[type="checkbox"]:focus-visible { outline: 2px solid var(--n-fg); outline-offset: 1px; }
+  input[type="range"] { appearance: none; box-sizing: border-box; height: 18px; padding: 2px 1px 1px 2px; border-radius: 0; background: var(--n-grain); box-shadow: var(--n-well); }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 28px; height: 15px; border: 0; border-radius: 0; background: radial-gradient(circle at 70% 70%, #ffffff 1.6px, #555555 2px, transparent 3px) center / 6px 6px no-repeat, var(--n-face); box-shadow: var(--n-up); }
+  input[type="range"]:focus-visible { outline: 2px solid var(--n-fg); outline-offset: 1px; }
+  ::-webkit-scrollbar { width: 18px; height: 18px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--n-grain); }
+  ::-webkit-scrollbar-thumb { min-height: 24px; border: 1px solid transparent; border-radius: 0; background: radial-gradient(circle at 70% 70%, #ffffff 1.6px, #555555 2px, transparent 3px) center / 6px 6px no-repeat, var(--n-face); background-clip: padding-box; box-shadow: var(--n-up); }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-field, .ui-row, .ui-list, .ui-card { border-radius: 0; }
+  .ui-window { border: 1px solid #000000; background: var(--n-face); box-shadow: none; color: var(--n-fg); font: 13px/20px var(--n-font); letter-spacing: 0; }
+  .ui-bar { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; height: 22px; min-height: 22px; padding: 0 26px; border: 0; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; font: 700 13px/20px var(--n-font); letter-spacing: 0; }
+  .ui-title { flex: 0 1 auto; min-width: 0; padding: 0; overflow: hidden; color: #ffffff; font: 700 13px/20px var(--n-font); letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; opacity: 1; }
+  .ui-close { position: absolute; right: 3px; top: 3px; display: grid; place-content: center; width: 15px; height: 15px; min-width: 0; min-height: 0; padding: 0; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; color: #000000; opacity: 1; }
+  .ui-close::before { content: ""; position: absolute; inset: -5px; }
+  .ui-close:hover { background: var(--n-grain-hover); }
+  .ui-close svg { width: 9px; height: 9px; stroke-width: 3; stroke-linecap: butt; opacity: 1; }
+  .ui-heading { color: var(--n-fg); font: 13px/20px var(--n-font); letter-spacing: 0; opacity: 1; }
+  .ui-button { min-height: 24px; padding: 1px 12px 3px; border: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  .ui-tool { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+  .ui-tab { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  /* (Its own answer, without the shade Margin gives a control that has none.) */
+  :is(button, select, summary):hover { filter: none; }
+  .ui-button:enabled:hover:where(:not(.ui-on)), .ui-tool:enabled:hover:where(:not(.ui-on)), .ui-tab:hover:where(:not(.ui-on)) { background: var(--n-hot); color: #000000; }
+  .ui-button:enabled:is(:active, [aria-expanded="true"]), .ui-tool:enabled:is(:active, [aria-expanded="true"]), .ui-tab:enabled:active, .ui-tab.ui-on, .ui-tool.ui-on, .ui-button.ui-on { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; transform: none; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible { outline: 0; box-shadow: var(--n-up), inset 0 0 0 3px var(--n-fg); }
+  .ui-button:disabled, .ui-tool:disabled { background: var(--n-face); color: var(--n-off); opacity: 1; }
+  .ui-danger { color: var(--n-fg); }
+  .ui-link { background: none; color: var(--n-fg); text-decoration: underline; }
+  .ui-link:hover { text-decoration-thickness: 2px; }
+  .ui-field { height: 22px; min-height: 22px; padding: 0 6px 1px; border: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  .ui-field::placeholder { color: var(--n-hint); opacity: 1; }
+  .ui-field:hover { background: var(--n-field); box-shadow: var(--n-aimed); }
+  .ui-field:focus-visible { outline: 0; box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
+  .ui-row { font-weight: 400; }
+  .ui-note { color: var(--n-second); opacity: 1; }
+  .ui-foot { border: 0; background: none; box-shadow: inset 0 1px 0 var(--n-lo), inset 0 2px 0 var(--n-hi); }
+}
+
+/* The pictures, 48 px, drawn for Margin (icons/pictures.svg). */
+.arcadia.nextstep {
+  --p-day: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAzNiAzNic+PHBhdGggZD0nTTQgNGgyOXYzMUg0eicgb3BhY2l0eT0nLjQ1Jy8+PHBhdGggZD0nTTEuNSAxLjVoMjl2MjVsLTYgNmgtMjN6JyBmaWxsPScjZmZmJyBzdHJva2U9JyMwMDAnLz48cGF0aCBkPSdNMSAxaDMwdjlIMXonLz48cGF0aCBkPSdNMzAuNSAyNi41aC02djZ6JyBmaWxsPScjYWFhJyBzdHJva2U9JyMwMDAnLz48L3N2Zz4=);
+--p-ret: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNyAxMSc+PHBhdGggZD0nTTEwLjUgNlYxLjVoNFY4TTEwLjUgNC41aC01VjFMMSA1LjUgNS41IDEwJyBmaWxsPSdub25lJyBzdHJva2U9JyMwMDAnLz48L3N2Zz4=);
+  --p-ret-lit: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNyAxMSc+PHBhdGggZD0nTTEuNSA2bDQgNFY4LjVoOXYtNycgZmlsbD0nbm9uZScgc3Ryb2tlPScjMDAwJy8+PC9zdmc+);
+  --p-pop: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMyA5Jz48cGF0aCBkPSdNMiAyaDExdjdIMnonIGZpbGw9JyM1NTUnLz48cGF0aCBkPSdNMCAwaDExdjdIMHonIGZpbGw9JyMwMDAnLz48cGF0aCBkPSdNMCAwaDEwdjZIMHonIGZpbGw9JyNmZmYnLz48cGF0aCBkPSdNMSAxaDl2NUgxeicgZmlsbD0nIzc3NycvPjxwYXRoIGQ9J00xIDFoOHY0SDF6JyBmaWxsPScjYWFhJy8+PC9zdmc+);
+  --p-check: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNSAxNSc+PHBhdGggZD0nTTMuNSA3bDIuNSAzLjVMMTEuNSAzLjUnIGZpbGw9J25vbmUnIHN0cm9rZT0nIzAwMCcgc3Ryb2tlLXdpZHRoPScyJy8+PC9zdmc+);
+  --p-gem: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGVsbGlwc2UgY3g9JzI5JyBjeT0nNDInIHJ4PScxNCcgcnk9JzMuNScgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjM1Jy8+PHBhdGggZD0nTTI0IDNMNSAyNGwxNSA1eicgZmlsbD0nI2MzYzhmOCcvPjxwYXRoIGQ9J00yNCAzbDE5IDIxLTIzIDV6JyBmaWxsPScjN2M4NmU4Jy8+PHBhdGggZD0nTTUgMjRsMTUgNSA0IDE2eicgZmlsbD0nIzRkNTZiNCcvPjxwYXRoIGQ9J000MyAyNGwtMjMgNSA0IDE2eicgZmlsbD0nIzJhMzA3OCcvPjxwYXRoIGQ9J00yNCAzTDUgMjRsMTkgMjEgMTktMjF6TTUgMjRsMTUgNSAyMy01TTI0IDNsLTQgMjYgNCAxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjMTIxNDNjJyBzdHJva2Utd2lkdGg9JzEnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnLz48L3N2Zz4=);
+  --p-ball: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSdnLW9yYW5nZScgY3g9Jy4zNCcgY3k9Jy4yOCcgcj0nLjg1Jz48c3RvcCBzdG9wLWNvbG9yPScjZmZmMGUwJy8+PHN0b3Agb2Zmc2V0PScuMjUnIHN0b3AtY29sb3I9JyNlZGEyNzcnLz48c3RvcCBvZmZzZXQ9Jy43JyBzdG9wLWNvbG9yPScjYjQ1NzJhJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjNGMxZDA4Jy8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGVsbGlwc2UgY3g9JzMwJyBjeT0nNDInIHJ4PScxNCcgcnk9JzMuNScgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjM1Jy8+PGNpcmNsZSBjeD0nMjQnIGN5PScyMy41JyByPScxOScgZmlsbD0ndXJsKCNnLW9yYW5nZSknIHN0cm9rZT0nIzNhMTUwNScgc3Ryb2tlLXdpZHRoPScxJy8+PC9zdmc+);
+  --p-pyr: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PHBhdGggZD0nTTIwIDQ1bDI2LTgtOCA3eicgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjM1Jy8+PHBhdGggZD0nTTI0IDRMNSAzN2wxNSA3eicgZmlsbD0nI2E2ZTZkMycvPjxwYXRoIGQ9J00yNCA0bC00IDQwIDIzLTd6JyBmaWxsPScjMWY3YTYzJy8+PHBhdGggZD0nTTI0IDRMNSAzN2wxNSA3IDIzLTd6TTI0IDRsLTQgNDAnIGZpbGw9J25vbmUnIHN0cm9rZT0nIzA2MjgxZicgc3Ryb2tlLXdpZHRoPScxJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJy8+PC9zdmc+);
+  --p-box: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PHBhdGggZD0nTTI0IDQ2bDE5LTkgNCAyLTE4IDh6JyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMzUnLz48cGF0aCBkPSdNMjQgNWwxOSA5LTE5IDktMTktOXonIGZpbGw9JyNlNGU0ZWMnLz48cGF0aCBkPSdNNSAxNGwxOSA5djIyTDUgMzZ6JyBmaWxsPScjYTBhMGIyJy8+PHBhdGggZD0nTTQzIDE0bC0xOSA5djIybDE5LTl6JyBmaWxsPScjNGM0YzYwJy8+PHBhdGggZD0nTTI0IDVsMTkgOXYyMmwtMTkgOS0xOS05VjE0ek01IDE0bDE5IDkgMTktOU0yNCAyM3YyMicgZmlsbD0nbm9uZScgc3Ryb2tlPScjMTQxNDFmJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJy8+PC9zdmc+);
+  --p-can: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLWNhbmgnPjxzdG9wIHN0b3AtY29sb3I9JyNlNzhiOTYnLz48c3RvcCBvZmZzZXQ9Jy4zNScgc3RvcC1jb2xvcj0nI2QwNDc1YScvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nIzU2MTAxOScvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxlbGxpcHNlIGN4PScyOScgY3k9JzQyJyByeD0nMTUnIHJ5PSc0JyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMzUnLz48cGF0aCBkPSdNOCAxMXYyNmMwIDQgNyA3IDE2IDdzMTYtMyAxNi03VjExeicgZmlsbD0ndXJsKCNnLWNhbmgpJyBzdHJva2U9JyMzYjBmMTYnLz48ZWxsaXBzZSBjeD0nMjQnIGN5PScxMScgcng9JzE2JyByeT0nNi41JyBmaWxsPScjZjNiNWJkJyBzdHJva2U9JyMzYjBmMTYnLz48L3N2Zz4=);
+  --p-ring: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGVsbGlwc2UgY3g9JzI5JyBjeT0nNDInIHJ4PScxNCcgcnk9JzMuNScgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjM1Jy8+PGNpcmNsZSBjeD0nMjQnIGN5PScyMy41JyByPScxNCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjM2MyYzAwJyBzdHJva2Utd2lkdGg9JzExJy8+PGNpcmNsZSBjeD0nMjQnIGN5PScyMy41JyByPScxNCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjZDlhNTE0JyBzdHJva2Utd2lkdGg9JzknLz48cGF0aCBkPSdNMTIgMTdhMTQgMTQgMCAwMTEyLTcuNScgZmlsbD0nbm9uZScgc3Ryb2tlPScjZmZmM2MwJyBzdHJva2Utd2lkdGg9JzMnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvPjxwYXRoIGQ9J00zNyAyN2ExNCAxNCAwIDAxLTEyIDExJyBmaWxsPSdub25lJyBzdHJva2U9JyM3YTVhMDAnIHN0cm9rZS13aWR0aD0nMycgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8+PC9zdmc+);
+  --p-star: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGVsbGlwc2UgY3g9JzI5JyBjeT0nNDMnIHJ4PScxNCcgcnk9JzMnIGZpbGw9JyMwMDAnIG9wYWNpdHk9Jy4zNScvPjxwYXRoIGQ9J00yNCA0bDUuNSAxMy41TDQ0IDE4LjUgMzMgMjhsMy41IDE0LjVMMjQgMzQuNSAxMS41IDQyLjUgMTUgMjggNCAxOC41bDE0LjUtMXonIGZpbGw9JyNmMGM1M2EnIHN0cm9rZT0nIzRhMzUwMCcgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCcvPjxwYXRoIGQ9J00yNCAyNFY0bDUuNSAxMy41ek0yNCAyNGwyMC01LjVMMzMgMjh6TTI0IDI0bDEyLjUgMTguNUwyNCAzNC41ek0yNCAyNEwxMS41IDQyLjUgMTUgMjh6TTI0IDI0TDQgMTguNWwxNC41LTF6JyBmaWxsPScjYTg3ODAwJyBvcGFjaXR5PScuNTUnLz48L3N2Zz4=);
+  --p-cone: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLWNvbmVoJz48c3RvcCBzdG9wLWNvbG9yPScjY2ZlMmZiJy8+PHN0b3Agb2Zmc2V0PScuNCcgc3RvcC1jb2xvcj0nIzRiODZjOScvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nIzBkMmE1NScvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxlbGxpcHNlIGN4PSczMCcgY3k9JzQyJyByeD0nMTUnIHJ5PSc0JyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMzUnLz48cGF0aCBkPSdNMjQgM0w3IDM3YzAgNCA3LjUgNyAxNyA3czE3LTMgMTctN3onIGZpbGw9J3VybCgjZy1jb25laCknIHN0cm9rZT0nIzBhMWYzZicgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCcvPjwvc3ZnPg==);
+  --p-sheet: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLXBhcGVyJyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agc3RvcC1jb2xvcj0nI2ZmZicvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nI2NjY2NkNicvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxwYXRoIGQ9J00xMyAxMGwyNyA0djMxbC0yNy00eicgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjQnLz48cGF0aCBkPSdNOSA0bDI4IDR2MzNMOSAzN3onIGZpbGw9J3VybCgjZy1wYXBlciknIHN0cm9rZT0nIzExMScvPjxwYXRoIGQ9J005LjUgNC42TDE3IDUuN3YzMkw5LjUgMzYuNnonIGZpbGw9JyNiOWI5ZDAnLz48cGF0aCBkPSdNMTcgNS4ydjMzJyBzdHJva2U9JyNkMjNmMzEnIHN0cm9rZS13aWR0aD0nMS42Jy8+PHBhdGggZD0nTTIwLjUgMTIuNWwxMyAxLjlNMjAuNSAxN2wxMyAxLjlNMjAuNSAyMS41bDEzIDEuOU0yMC41IDI2bDEzIDEuOU0yMC41IDMwLjVsOCAxLjInIHN0cm9rZT0nIzY2NjY3Yycgc3Ryb2tlLXdpZHRoPScxLjUnLz48cGF0aCBkPSdNMTIgMTJoMi41TTEyIDIxaDIuNU0xMiAzMGgyLjUnIHN0cm9rZT0nIzMzMzM0YScgc3Ryb2tlLXdpZHRoPScxLjUnLz48L3N2Zz4=);
+  --p-cycle: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLWZvbGQnIHgxPScwJyB5MT0nMCcgeDI9JzAnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjNWQ1ZDc0Jy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjYjZiNmM2Jy8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9J2ctcGFwZXInIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjZmZmJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjY2NjY2Q2Jy8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGcgdHJhbnNmb3JtPSd0cmFuc2xhdGUoMjUuNSAyNyknIG9wYWNpdHk9Jy41Jz48ZyB0cmFuc2Zvcm09J3JvdGF0ZSgwKSc+PHBhdGggZD0nTS0xMy44IC03LjZMLTcuNiAtMTguNFEtNi4zIC0yMC42IC0zLjcgLTIwLjZMLTMuNSAtMjAuNkwxLjMgLTEyLjdRLjIgLTE0LjIgLS44IC0xMi41TC01LjkgLTMuNnonIGZpbGw9JyMwMDAnLz48cGF0aCBkPSdNLTMuNyAtMjAuNkw1LjQgLTIwLjZROCAtMjAuNiA5LjMgLTE4LjNMMTEuNyAtMTQuMUwxNS4yIC0xNkwxMC43IC00LjhMLTEgLTYuOUwyLjcgLTlMMSAtMTJ6JyBmaWxsPScjMDAwJy8+PHBhdGggZD0nTTEuOCAtMTcuM0w2LjUgLTE3LjNNNC44IC0xMy4zTDguMiAtOScgc3Ryb2tlPSdub25lJyBzdHJva2Utd2lkdGg9JzEnIGZpbGw9J25vbmUnLz48L2c+PGcgdHJhbnNmb3JtPSdyb3RhdGUoMTIwKSc+PHBhdGggZD0nTS0xMy44IC03LjZMLTcuNiAtMTguNFEtNi4zIC0yMC42IC0zLjcgLTIwLjZMLTMuNSAtMjAuNkwxLjMgLTEyLjdRLjIgLTE0LjIgLS44IC0xMi41TC01LjkgLTMuNnonIGZpbGw9JyMwMDAnLz48cGF0aCBkPSdNLTMuNyAtMjAuNkw1LjQgLTIwLjZROCAtMjAuNiA5LjMgLTE4LjNMMTEuNyAtMTQuMUwxNS4yIC0xNkwxMC43IC00LjhMLTEgLTYuOUwyLjcgLTlMMSAtMTJ6JyBmaWxsPScjMDAwJy8+PHBhdGggZD0nTTEuOCAtMTcuM0w2LjUgLTE3LjNNNC44IC0xMy4zTDguMiAtOScgc3Ryb2tlPSdub25lJyBzdHJva2Utd2lkdGg9JzEnIGZpbGw9J25vbmUnLz48L2c+PGcgdHJhbnNmb3JtPSdyb3RhdGUoMjQwKSc+PHBhdGggZD0nTS0xMy44IC03LjZMLTcuNiAtMTguNFEtNi4zIC0yMC42IC0zLjcgLTIwLjZMLTMuNSAtMjAuNkwxLjMgLTEyLjdRLjIgLTE0LjIgLS44IC0xMi41TC01LjkgLTMuNnonIGZpbGw9JyMwMDAnLz48cGF0aCBkPSdNLTMuNyAtMjAuNkw1LjQgLTIwLjZROCAtMjAuNiA5LjMgLTE4LjNMMTEuNyAtMTQuMUwxNS4yIC0xNkwxMC43IC00LjhMLTEgLTYuOUwyLjcgLTlMMSAtMTJ6JyBmaWxsPScjMDAwJy8+PHBhdGggZD0nTTEuOCAtMTcuM0w2LjUgLTE3LjNNNC44IC0xMy4zTDguMiAtOScgc3Ryb2tlPSdub25lJyBzdHJva2Utd2lkdGg9JzEnIGZpbGw9J25vbmUnLz48L2c+PC9nPjxnIHRyYW5zZm9ybT0ndHJhbnNsYXRlKDI0IDI1KScgc3Ryb2tlPScjMTQxNDFmJyBzdHJva2Utd2lkdGg9Jy45JyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48ZyB0cmFuc2Zvcm09J3JvdGF0ZSgwKSc+PHBhdGggZD0nTS0xMy44IC03LjZMLTcuNiAtMTguNFEtNi4zIC0yMC42IC0zLjcgLTIwLjZMLTMuNSAtMjAuNkwxLjMgLTEyLjdRLjIgLTE0LjIgLS44IC0xMi41TC01LjkgLTMuNnonIGZpbGw9J3VybCgjZy1mb2xkKScvPjxwYXRoIGQ9J00tMy43IC0yMC42TDUuNCAtMjAuNlE4IC0yMC42IDkuMyAtMTguM0wxMS43IC0xNC4xTDE1LjIgLTE2TDEwLjcgLTQuOEwtMSAtNi45TDIuNyAtOUwxIC0xMnonIGZpbGw9J3VybCgjZy1wYXBlciknLz48cGF0aCBkPSdNMS44IC0xNy4zTDYuNSAtMTcuM000LjggLTEzLjNMOC4yIC05JyBzdHJva2U9JyM4YThhYTQnIHN0cm9rZS13aWR0aD0nMScgZmlsbD0nbm9uZScvPjwvZz48ZyB0cmFuc2Zvcm09J3JvdGF0ZSgxMjApJz48cGF0aCBkPSdNLTEzLjggLTcuNkwtNy42IC0xOC40US02LjMgLTIwLjYgLTMuNyAtMjAuNkwtMy41IC0yMC42TDEuMyAtMTIuN1EuMiAtMTQuMiAtLjggLTEyLjVMLTUuOSAtMy42eicgZmlsbD0ndXJsKCNnLWZvbGQpJy8+PHBhdGggZD0nTS0zLjcgLTIwLjZMNS40IC0yMC42UTggLTIwLjYgOS4zIC0xOC4zTDExLjcgLTE0LjFMMTUuMiAtMTZMMTAuNyAtNC44TC0xIC02LjlMMi43IC05TDEgLTEyeicgZmlsbD0ndXJsKCNnLXBhcGVyKScvPjxwYXRoIGQ9J00xLjggLTE3LjNMNi41IC0xNy4zTTQuOCAtMTMuM0w4LjIgLTknIHN0cm9rZT0nIzhhOGFhNCcgc3Ryb2tlLXdpZHRoPScxJyBmaWxsPSdub25lJy8+PC9nPjxnIHRyYW5zZm9ybT0ncm90YXRlKDI0MCknPjxwYXRoIGQ9J00tMTMuOCAtNy42TC03LjYgLTE4LjRRLTYuMyAtMjAuNiAtMy43IC0yMC42TC0zLjUgLTIwLjZMMS4zIC0xMi43US4yIC0xNC4yIC0uOCAtMTIuNUwtNS45IC0zLjZ6JyBmaWxsPSd1cmwoI2ctZm9sZCknLz48cGF0aCBkPSdNLTMuNyAtMjAuNkw1LjQgLTIwLjZROCAtMjAuNiA5LjMgLTE4LjNMMTEuNyAtMTQuMUwxNS4yIC0xNkwxMC43IC00LjhMLTEgLTYuOUwyLjcgLTlMMSAtMTJ6JyBmaWxsPSd1cmwoI2ctcGFwZXIpJy8+PHBhdGggZD0nTTEuOCAtMTcuM0w2LjUgLTE3LjNNNC44IC0xMy4zTDguMiAtOScgc3Ryb2tlPScjOGE4YWE0JyBzdHJva2Utd2lkdGg9JzEnIGZpbGw9J25vbmUnLz48L2c+PC9nPjwvc3ZnPg==);
+  --p-glass: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLXdvb2QnIHgxPScwJyB5MT0nMScgeDI9JzEnIHkyPScwJz48c3RvcCBzdG9wLWNvbG9yPScjNWEyYzBjJy8+PHN0b3Agb2Zmc2V0PScuNTUnIHN0b3AtY29sb3I9JyNkOTlhNWEnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyM3YTQ0MTgnLz48L2xpbmVhckdyYWRpZW50PjxyYWRpYWxHcmFkaWVudCBpZD0nZy1nbGFzcycgY3g9Jy4zNScgY3k9Jy4zJyByPScuOCc+PHN0b3Agc3RvcC1jb2xvcj0nI2ZmZicvPjxzdG9wIG9mZnNldD0nLjQ1JyBzdG9wLWNvbG9yPScjY2ZkY2VjJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjN2Y5M2I0Jy8+PC9yYWRpYWxHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9J2ctZ3JheScgeDE9JzAnIHkxPScwJyB4Mj0nMScgeTI9JzEnPjxzdG9wIHN0b3AtY29sb3I9JyNlOGU4ZWUnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyM2ZDZkN2UnLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBkPSdNMzEgMzNsMTIgMTInIHN0cm9rZT0nIzAwMCcgc3Ryb2tlLXdpZHRoPSc3JyBvcGFjaXR5PScuMzUnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvPjxjaXJjbGUgY3g9JzIxJyBjeT0nMjAuNScgcj0nMTQnIGZpbGw9JyMwMDAnIG9wYWNpdHk9Jy4zJy8+PHBhdGggZD0nTTI4IDI4bDEzIDEzLjUnIHN0cm9rZT0nIzJhMTIwNCcgc3Ryb2tlLXdpZHRoPSc3LjUnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvPjxwYXRoIGQ9J00yOC41IDI4LjVsMTIgMTIuNScgc3Ryb2tlPSd1cmwoI2ctd29vZCknIHN0cm9rZS13aWR0aD0nNS41JyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz48Y2lyY2xlIGN4PScxOScgY3k9JzE4JyByPScxMy41JyBmaWxsPSd1cmwoI2ctZ2xhc3MpJyBzdHJva2U9JyMxMTEnIHN0cm9rZS13aWR0aD0nNScvPjxjaXJjbGUgY3g9JzE5JyBjeT0nMTgnIHI9JzEzLjUnIGZpbGw9J25vbmUnIHN0cm9rZT0ndXJsKCNnLWdyYXkpJyBzdHJva2Utd2lkdGg9JzMnLz48cGF0aCBkPSdNMTEgMTdhOC41IDguNSAwIDAxNy03LjUnIGZpbGw9J25vbmUnIHN0cm9rZT0nI2ZmZicgc3Ryb2tlLXdpZHRoPScyLjUnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvPjwvc3ZnPg==);
+  --p-tabs: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLXBhcGVyJyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agc3RvcC1jb2xvcj0nI2ZmZicvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nI2NjY2NkNicvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxwYXRoIGQ9J00yMCAyMGgyNnYyNEgyMHonIGZpbGw9JyMwMDAnIG9wYWNpdHk9Jy4zNScvPjxwYXRoIGQ9J00zLjUgNC41aDI0djIxaC0yNHonIGZpbGw9JyM4YThhOWMnIHN0cm9rZT0nIzExMScvPjxwYXRoIGQ9J005LjUgMTEuNWgyNHYyMWgtMjR6JyBmaWxsPScjYzJjMmNlJyBzdHJva2U9JyMxMTEnLz48cGF0aCBkPSdNMTUuNSAxOC41aDI3djIyaC0yN3onIGZpbGw9J3VybCgjZy1wYXBlciknIHN0cm9rZT0nIzExMScvPjxwYXRoIGQ9J000IDVoMjN2NEg0ek0xMCAxMmgyM3Y0SDEweicgZmlsbD0nIzNhM2E0YycvPjxwYXRoIGQ9J00xNiAxOWgyNnY1SDE2eicgZmlsbD0nIzAwMCcvPjxwYXRoIGQ9J00xOS41IDI4LjVoMTlNMTkuNSAzMi41aDE5TTE5LjUgMzYuNWgxMicgc3Ryb2tlPScjNjY2NjdjJyBzdHJva2Utd2lkdGg9JzEuNScvPjwvc3ZnPg==);
+  --p-globe: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSdnLXNlYScgY3g9Jy4zNCcgY3k9Jy4yOCcgcj0nLjg1Jz48c3RvcCBzdG9wLWNvbG9yPScjY2ZlNmZmJy8+PHN0b3Agb2Zmc2V0PScuMycgc3RvcC1jb2xvcj0nIzRiODZjOScvPjxzdG9wIG9mZnNldD0nLjc1JyBzdG9wLWNvbG9yPScjMTUzYTc4Jy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjMDgxYTNjJy8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGVsbGlwc2UgY3g9JzI5JyBjeT0nNDMnIHJ4PScxNCcgcnk9JzMuNScgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjM1Jy8+PGNpcmNsZSBjeD0nMjQnIGN5PScyMycgcj0nMTknIGZpbGw9J3VybCgjZy1zZWEpJyBzdHJva2U9JyMwNTExMmEnLz48ZyBmaWxsPSdub25lJyBzdHJva2U9JyNmZmYnIG9wYWNpdHk9Jy42Jz48ZWxsaXBzZSBjeD0nMjQnIGN5PScyMycgcng9JzgnIHJ5PScxOC41Jy8+PHBhdGggZD0nTTI0IDQuNXYzN001LjUgMjNoMzdNOC41IDEzaDMxTTguNSAzM2gzMScvPjwvZz48L3N2Zz4=);
+  --p-apps: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLWdyYXknIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjZThlOGVlJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjNmQ2ZDdlJy8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGcgaWQ9J2FwJz48cGF0aCBkPSdNNyA3aDE4djE4SDd6JyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMzUnLz48cGF0aCBkPSdNNC41IDQuNWgxOHYxOGgtMTh6JyBmaWxsPSd1cmwoI2ctZ3JheSknIHN0cm9rZT0nIzExMScvPjxwYXRoIGQ9J001LjUgMjEuNXYtMTZoMTYnIGZpbGw9J25vbmUnIHN0cm9rZT0nI2ZmZicvPjwvZz48dXNlIGhyZWY9JyNhcCcgeD0nMjEnLz48dXNlIGhyZWY9JyNhcCcgeT0nMjEnLz48dXNlIGhyZWY9JyNhcCcgeD0nMjEnIHk9JzIxJy8+PGNpcmNsZSBjeD0nMTMuNScgY3k9JzEzLjUnIHI9JzUnIGZpbGw9JyMyZjc0ZTAnIHN0cm9rZT0nIzBiMmE1YycvPjxwYXRoIGQ9J00zNC41IDguNWw1LjUgMTBIMjl6JyBmaWxsPScjMWI5YTU5JyBzdHJva2U9JyMwNjNjMjAnLz48cGF0aCBkPSdNOS41IDI5LjVoOHYxMGgtOHonIGZpbGw9JyNmNWM2M2MnIHN0cm9rZT0nIzViNDMwMCcvPjxwYXRoIGQ9J00zNC41IDI4LjVsNiA2LTYgNi02LTZ6JyBmaWxsPScjZDIzZjMxJyBzdHJva2U9JyM1NTEwMGEnLz48L3N2Zz4=);
+  --p-win: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PHBhdGggZD0nTTggOWgzOHYzNkg4eicgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjM1Jy8+PHBhdGggZD0nTTQuNSA1LjVoMzh2MzVoLTM4eicgZmlsbD0nI2FhYScgc3Ryb2tlPScjMDAwJy8+PHBhdGggZD0nTTUgNmgzN3Y2SDV6JyBmaWxsPScjMDAwJy8+PHBhdGggZD0nTTYuNSA3LjVoM3YzaC0zek0zNy41IDcuNWgzdjNoLTN6JyBmaWxsPScjYWFhJy8+PHBhdGggZD0nTTguNSAxNS41aDMwdjIxaC0zMHonIGZpbGw9JyNmZmYnIHN0cm9rZT0nIzU1NScvPjxwYXRoIGQ9J00xMiAyMGgxNE0xMiAyNGgyM00xMiAyOGgyM00xMiAzMmgxNycgc3Ryb2tlPScjNjY2NjdjJyBzdHJva2Utd2lkdGg9JzEuNScvPjwvc3ZnPg==);
+  --p-bulb: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSdnLWJ1bGInIGN4PScuMzgnIGN5PScuMzInIHI9Jy44Jz48c3RvcCBzdG9wLWNvbG9yPScjZmZmJy8+PHN0b3Agb2Zmc2V0PScuNDUnIHN0b3AtY29sb3I9JyNmZmU5OGEnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyNjMDhhMTQnLz48L3JhZGlhbEdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0nZy1ncmF5JyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agc3RvcC1jb2xvcj0nI2U4ZThlZScvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nIzZkNmQ3ZScvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxlbGxpcHNlIGN4PScyOScgY3k9JzQ0JyByeD0nMTInIHJ5PSczJyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMzUnLz48cGF0aCBkPSdNMjQgM2ExNCAxNCAwIDAwLTggMjUuNWMxLjYgMS4zIDIuNSAzIDIuNSA1aDExYzAtMiAuOS0zLjcgMi41LTVBMTQgMTQgMCAwMDI0IDN6JyBmaWxsPSd1cmwoI2ctYnVsYiknIHN0cm9rZT0nIzRhMzUwMCcvPjxwYXRoIGQ9J00yMCAzMmwtMi41LTExIDMuNSAzIDMtMyAzIDMgMy41LTNMMjggMzInIGZpbGw9J25vbmUnIHN0cm9rZT0nIzhhNWEwMCcgc3Ryb2tlLXdpZHRoPScxLjInLz48cGF0aCBkPSdNMTguNSAzNGgxMXYzaC0xMXpNMTkgMzcuNWgxMHYzSDE5ek0yMSA0MWg2djNoLTZ6JyBmaWxsPSd1cmwoI2ctZ3JheSknIHN0cm9rZT0nIzIyMicgc3Ryb2tlLXdpZHRoPScuOCcvPjwvc3ZnPg==);
+  --p-keys: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLWdyYXknIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjZThlOGVlJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjNmQ2ZDdlJy8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZD0nTTUgMTdoNDJ2MjFINXonIGZpbGw9JyMwMDAnIG9wYWNpdHk9Jy4zNScvPjxwYXRoIGQ9J00xLjUgMTMuNWg0M3YyMGgtNDN6JyBmaWxsPSd1cmwoI2ctZ3JheSknIHN0cm9rZT0nIzExMScvPjxwYXRoIGQ9J00yLjUgMzIuNXYtMThoNDEnIGZpbGw9J25vbmUnIHN0cm9rZT0nI2ZmZicvPjxnIGZpbGw9JyNmNGY0ZjgnIHN0cm9rZT0nIzIyMicgc3Ryb2tlLXdpZHRoPScuOCc+PHBhdGggZD0nTTUgMTdoNHY0SDV6TTEwLjUgMTdoNHY0aC00ek0xNiAxN2g0djRoLTR6TTIxLjUgMTdoNHY0aC00ek0yNyAxN2g0djRoLTR6TTMyLjUgMTdoNHY0aC00ek0zOCAxN2g0djRoLTR6TTcgMjJoNHY0SDd6TTEyLjUgMjJoNHY0aC00ek0xOCAyMmg0djRoLTR6TTIzLjUgMjJoNHY0aC00ek0yOSAyMmg0djRoLTR6TTM0LjUgMjJoNy41djRoLTcuNXpNNSAyN2g2djRINXpNMTIuNSAyN2gyMXY0aC0yMXpNMzUgMjdoN3Y0aC03eicvPjwvZz48L3N2Zz4=);
+  --p-look: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGcgc3Ryb2tlPScjMTExJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNOSAxMmwxMi00IDExIDMyLTEyIDR6JyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMzUnIHN0cm9rZT0nbm9uZScvPjxwYXRoIGQ9J000LjUgMTMuNWwxMi01LjUgMTQgMzEtMTIgNS41eicgZmlsbD0nI2QyM2YzMScvPjxwYXRoIGQ9J00xMy41IDdsMTMtMyA4IDMzLTEzIDN6JyBmaWxsPScjZjBjNTNhJy8+PHBhdGggZD0nTTI0LjUgNC41bDEzLjUgMUwzNSAzOS41bC0xMy41LTF6JyBmaWxsPScjMWI5YTU5Jy8+PHBhdGggZD0nTTM0LjUgNi41bDExIDUuNS0xNCAzMC0xMi01LjV6JyBmaWxsPScjNWI2YmQwJy8+PC9nPjxwYXRoIGQ9J00zNS41IDkuNWw3IDMuNS0zIDYuNS03LTMuNXonIGZpbGw9JyNmZmYnIG9wYWNpdHk9Jy44NScvPjxjaXJjbGUgY3g9JzI1LjUnIGN5PSczNicgcj0nMS44JyBmaWxsPScjZmZmJyBzdHJva2U9JyMxMTEnLz48L3N2Zz4=);
+  --p-gear: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSdnLWdzJyBjeD0nLjM0JyBjeT0nLjI4JyByPScuODUnPjxzdG9wIHN0b3AtY29sb3I9JyNmZmYnLz48c3RvcCBvZmZzZXQ9Jy40JyBzdG9wLWNvbG9yPScjYjRiNGM0Jy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjMzMzMzRhJy8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGcgdHJhbnNmb3JtPSd0cmFuc2xhdGUoMjUuNSAyNi41KScgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjM1Jz48Y2lyY2xlIHI9JzE2Jy8+PC9nPjxnIHRyYW5zZm9ybT0ndHJhbnNsYXRlKDI0IDI0KScgc3Ryb2tlPScjMTQxNDFmJyBmaWxsPSd1cmwoI2ctZ3MpJz48cGF0aCBkPSdNLTMuNSAtMjBoN2wxIDUuNSA0IDEuNyA0LjYtMy4yIDUgNS0zLjIgNC42IDEuNyA0IDUuNSAxdjdsLTUuNSAxLTEuNyA0IDMuMiA0LjYtNSA1LTQuNi0zLjItNCAxLjctMSA1LjVoLTdsLTEtNS41LTQtMS43LTQuNiAzLjItNS01IDMuMi00LjYtMS43LTQtNS41LTF2LTdsNS41LTEgMS43LTQtMy4yLTQuNiA1LTUgNC42IDMuMiA0LTEuN3onIHRyYW5zZm9ybT0ndHJhbnNsYXRlKDAgLTIuMSknLz48Y2lyY2xlIHI9JzYuNScgZmlsbD0nIzMzMzM0YScvPjwvZz48L3N2Zz4=);
+  --p-disc: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLWRpc2MnIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjNzc3NzhlJy8+PHN0b3Agb2Zmc2V0PScuNScgc3RvcC1jb2xvcj0nIzRhNGE2MCcvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nIzJjMmM0MCcvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxjaXJjbGUgY3g9JzI1LjUnIGN5PScyNS41JyByPScyMCcgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjQnLz48Y2lyY2xlIGN4PScyNCcgY3k9JzI0JyByPScyMCcgZmlsbD0ndXJsKCNnLWRpc2MpJyBzdHJva2U9JyMwMDAnLz48ZyBpZD0nZmFuJz48cGF0aCBkPSdNMjQgMjRMMzAuMiA1QTIwIDIwIDAgMDEzNy42IDkuM3onIGZpbGw9JyM3Y2UwZDInIG9wYWNpdHk9Jy43NScvPjxwYXRoIGQ9J00yNCAyNEwzNy42IDkuM0EyMCAyMCAwIDAxNDEgMTMuNXonIGZpbGw9JyNmZmYnLz48cGF0aCBkPSdNMjQgMjRMNDEgMTMuNUEyMCAyMCAwIDAxNDMuNiAyMHonIGZpbGw9JyNjNDljZjAnIG9wYWNpdHk9Jy44Jy8+PC9nPjx1c2UgaHJlZj0nI2ZhbicgdHJhbnNmb3JtPSdyb3RhdGUoMTgwIDI0IDI0KScvPjxjaXJjbGUgY3g9JzI0JyBjeT0nMjQnIHI9JzE5LjMnIGZpbGw9J25vbmUnIHN0cm9rZT0nI2ZmZicgb3BhY2l0eT0nLjQ1JyBzdHJva2Utd2lkdGg9Jy44Jy8+PGNpcmNsZSBjeD0nMjQnIGN5PScyNCcgcj0nOCcgZmlsbD0nI2Q2ZDZlMCcgc3Ryb2tlPScjMzMzMzRhJy8+PGNpcmNsZSBjeD0nMjQnIGN5PScyNCcgcj0nNScgZmlsbD0nIzhhOGE5ZScgc3Ryb2tlPScjMzMzMzRhJyBzdHJva2Utd2lkdGg9Jy44Jy8+PGNpcmNsZSBjeD0nMjQnIGN5PScyNCcgcj0nMi4yJyBmaWxsPScjMTExJy8+PC9zdmc+);
+  --p-down: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLWdyYXknIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjZThlOGVlJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjNmQ2ZDdlJy8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9J2ctcGFwZXInIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjZmZmJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjY2NjY2Q2Jy8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZD0nTTggMzFsNi02aDI2bDYgNnYxMGwtMyA0SDExeicgZmlsbD0nIzAwMCcgb3BhY2l0eT0nLjM1Jy8+PHBhdGggZD0nTTUgMjhsNi02aDI2bDYgNnonIGZpbGw9JyM3Nzc3OGUnIHN0cm9rZT0nIzE0MTQxZicvPjxwYXRoIGQ9J001IDI4aDM4djEzSDV6JyBmaWxsPSd1cmwoI2ctZ3JheSknIHN0cm9rZT0nIzE0MTQxZicvPjxwYXRoIGQ9J00xNCAyOGgyMGwtMiA1SDE2eicgZmlsbD0nIzMzMzM0YScgc3Ryb2tlPScjMTQxNDFmJy8+PHBhdGggZD0nTTYgNDAuNVYyOWg3JyBmaWxsPSdub25lJyBzdHJva2U9JyNmZmYnIHN0cm9rZS13aWR0aD0nLjknLz48cGF0aCBkPSdNMjAgNGgxMnYxMmg3TDI2IDI5IDEzIDE2aDd6JyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMzUnLz48cGF0aCBkPSdNMTggM2gxMnYxMmg3TDI0IDI4IDExIDE1aDd6JyBmaWxsPSd1cmwoI2ctcGFwZXIpJyBzdHJva2U9JyMxNDE0MWYnLz48L3N2Zz4=);
+  --p-easel: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLXdvb2QnIHgxPScwJyB5MT0nMScgeDI9JzEnIHkyPScwJz48c3RvcCBzdG9wLWNvbG9yPScjNWEyYzBjJy8+PHN0b3Agb2Zmc2V0PScuNTUnIHN0b3AtY29sb3I9JyNkOTlhNWEnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyM3YTQ0MTgnLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0nZy1wYXBlcicgeDE9JzAnIHkxPScwJyB4Mj0nMScgeTI9JzEnPjxzdG9wIHN0b3AtY29sb3I9JyNmZmYnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyNjY2NjZDYnLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBkPSdNMTQgNDVsNS0xMmgxOGw4IDExLTMgMS04LTlIMjBsLTMgOXonIGZpbGw9JyMwMDAnIG9wYWNpdHk9Jy4zNScvPjxwYXRoIGQ9J00yMi41IDNoM3Y0MGgtM3onIGZpbGw9JyM3YTQ0MTgnIHN0cm9rZT0nIzFjMGQwMycgc3Ryb2tlLXdpZHRoPScuOScvPjxwYXRoIGQ9J00xNSA2bDMgMUw5LjUgNDRsLTMtLjh6TTMzIDZsLTMgMSA4LjUgMzcgMy0uOHonIGZpbGw9J3VybCgjZy13b29kKScgc3Ryb2tlPScjMWMwZDAzJyBzdHJva2Utd2lkdGg9Jy45JyBzdHJva2UtbGluZWpvaW49J3JvdW5kJy8+PHBhdGggZD0nTTYuNSA4LjVoMzV2MjJoLTM1eicgZmlsbD0ndXJsKCNnLXBhcGVyKScgc3Ryb2tlPScjMTQxNDFmJy8+PHBhdGggZD0nTTEwIDI2YzQtOSA4LTEzIDExLTExcy01IDktMSA5IDYtOCA5LTctMSA2IDIgNiAzLTIgNS00JyBmaWxsPSdub25lJyBzdHJva2U9JyMyYjRiYjAnIHN0cm9rZS13aWR0aD0nMi4yJyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz48Y2lyY2xlIGN4PSczNScgY3k9JzE0LjUnIHI9JzIuNicgZmlsbD0nI2QyM2YzMScvPjxwYXRoIGQ9J001IDMxLjVoMzh2My41SDV6JyBmaWxsPScjY2Y5NzU5JyBzdHJva2U9JyMxYzBkMDMnIHN0cm9rZS13aWR0aD0nLjknLz48L3N2Zz4=);
+  --p-media: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLXBhcGVyJyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agc3RvcC1jb2xvcj0nI2ZmZicvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nI2NjY2NkNicvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSdnLXNreScgeDE9JzAnIHkxPScwJyB4Mj0nMCcgeTI9JzEnPjxzdG9wIHN0b3AtY29sb3I9JyM1ZjliZDAnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyNkY2VjZjgnLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0nZy1ncmVlbicgeDE9JzAnIHkxPScwJyB4Mj0nMScgeTI9JzEnPjxzdG9wIHN0b3AtY29sb3I9JyM3ZmRjOTInLz48c3RvcCBvZmZzZXQ9Jy41JyBzdG9wLWNvbG9yPScjMWY5NDQ3Jy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjMGE0YTIyJy8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZD0nTTEwIDQwbDMwIDQgNi0yNi01LTF6JyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMzUnLz48cGF0aCBkPSdNMTQgNWwyOSA1LTUgMjctMjktNXonIGZpbGw9J3VybCgjZy1wYXBlciknIHN0cm9rZT0nIzE0MTQxZicgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCcvPjxwYXRoIGQ9J000LjUgMTMuNWgzMnYyN2gtMzJ6JyBmaWxsPScjZmZmJyBzdHJva2U9JyMxNDE0MWYnLz48cGF0aCBkPSdNNy41IDE2LjVoMjZ2MThoLTI2eicgZmlsbD0ndXJsKCNnLXNreSknIHN0cm9rZT0nIzMzMzM0YScgc3Ryb2tlLXdpZHRoPScuOCcvPjxjaXJjbGUgY3g9JzI3JyBjeT0nMjEuNScgcj0nMi44JyBmaWxsPScjZmZmNmM4Jy8+PHBhdGggZD0nTTggMzR2LTVsNi02IDYgNiAzLTIuNSAxMCA2LjV2MXonIGZpbGw9J3VybCgjZy1ncmVlbiknLz48L3N2Zz4=);
+  --p-brush: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLXBhcGVyJyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agc3RvcC1jb2xvcj0nI2ZmZicvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nI2NjY2NkNicvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSdnLXdvb2QnIHgxPScwJyB5MT0nMScgeDI9JzEnIHkyPScwJz48c3RvcCBzdG9wLWNvbG9yPScjNWEyYzBjJy8+PHN0b3Agb2Zmc2V0PScuNTUnIHN0b3AtY29sb3I9JyNkOTlhNWEnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyM3YTQ0MTgnLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0nZy1ncmF5JyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agc3RvcC1jb2xvcj0nI2U4ZThlZScvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nIzZkNmQ3ZScvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxwYXRoIGQ9J00xMCA0NWwzMC0zMSA1IDMtMjkgMjh6JyBmaWxsPScjMDAwJyBvcGFjaXR5PScuMycvPjxwYXRoIGQ9J000IDMzLjVoMjR2MTFINHonIGZpbGw9J3VybCgjZy1wYXBlciknIHN0cm9rZT0nIzE0MTQxZicvPjxwYXRoIGQ9J002IDM1LjVoNi41djdINnonIGZpbGw9JyNkMjNmMzEnLz48cGF0aCBkPSdNMTIuNSAzNS41SDE5djdoLTYuNXonIGZpbGw9JyNmMGM1M2EnLz48cGF0aCBkPSdNMTkgMzUuNWg3djdoLTd6JyBmaWxsPScjNWI2YmQwJy8+PHBhdGggZD0nTTM5LjUgMy41bDQuNSA0LjUtMTUgMTgtNy03eicgZmlsbD0ndXJsKCNnLXdvb2QpJyBzdHJva2U9JyMxYzBkMDMnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnLz48cGF0aCBkPSdNMjIgMTlsNyA3LTQgNC03LTd6JyBmaWxsPSd1cmwoI2ctZ3JheSknIHN0cm9rZT0nIzE0MTQxZicgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCcvPjxwYXRoIGQ9J00xOCAyM2w3IDdjLTMgNC04IDQuNS0xMyAzIDMtMiAyLTYuNSA2LTEweicgZmlsbD0nIzFiOWE1OScgc3Ryb2tlPScjMGEzYTFjJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJy8+PHBhdGggZD0nTTM4LjUgNkwyNSAxOS41JyBzdHJva2U9JyNmZmYnIHN0cm9rZS13aWR0aD0nLjknIG9wYWNpdHk9Jy43Jy8+PC9zdmc+);
+  --p-route: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0OCA0OCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnLWdyYXknIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjZThlOGVlJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjNmQ2ZDdlJy8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9J2ctZ3JlZW4nIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBzdG9wLWNvbG9yPScjN2ZkYzkyJy8+PHN0b3Agb2Zmc2V0PScuNScgc3RvcC1jb2xvcj0nIzFmOTQ0NycvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nIzBhNGEyMicvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSdnLXNreScgeDE9JzAnIHkxPScwJyB4Mj0nMCcgeTI9JzEnPjxzdG9wIHN0b3AtY29sb3I9JyM1ZjliZDAnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyNkY2VjZjgnLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBkPSdNMjQgNDVsMTYtNCA2IDItMTYgNHonIGZpbGw9JyMwMDAnIG9wYWNpdHk9Jy4zNScvPjxwYXRoIGQ9J00yMS41IDNoNXY0MmgtNXonIGZpbGw9J3VybCgjZy1ncmF5KScgc3Ryb2tlPScjMTQxNDFmJy8+PHBhdGggZD0nTTEwIDguNWgyNmw3IDYtNyA2SDEweicgZmlsbD0ndXJsKCNnLWdyZWVuKScgc3Ryb2tlPScjMGEyYTE0JyBzdHJva2UtbGluZWpvaW49J3JvdW5kJy8+PHBhdGggZD0nTTExIDkuNWgyNC41JyBzdHJva2U9JyNkOGY4ZGYnIHN0cm9rZS13aWR0aD0nLjknLz48cGF0aCBkPSdNMTQuNSAxNC41SDMzTTI5LjUgMTEuNWw0IDMtNCAzJyBmaWxsPSdub25lJyBzdHJva2U9JyNmZmYnIHN0cm9rZS13aWR0aD0nMS44Jy8+PHBhdGggZD0nTTM4IDI0LjVIMTNsLTcgNiA3IDZoMjV6JyBmaWxsPSd1cmwoI2ctc2t5KScgc3Ryb2tlPScjMGQyYTU1JyBzdHJva2UtbGluZWpvaW49J3JvdW5kJy8+PHBhdGggZD0nTTM3IDI1LjVIMTMuNScgc3Ryb2tlPScjZmZmJyBzdHJva2Utd2lkdGg9Jy45Jy8+PHBhdGggZD0nTTM0IDMwLjVIMTUuNU0xOSAyNy41bC00IDMgNCAzJyBmaWxsPSdub25lJyBzdHJva2U9JyMwZDJhNTUnIHN0cm9rZS13aWR0aD0nMS44Jy8+PC9zdmc+);
+}

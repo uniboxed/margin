@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "luna",
+  "name": "Windows XP",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "Blue title bar, green button, 2001",
+  "description": "A blue title bar and taskbar, a green New Tab and folding blue panels of tabs.",
+  "licence": "Icons: drawn for Margin, see icons/SOURCES.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 246, "min": 160, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 246 }
+}

@@ -1,0 +1,33 @@
+/* The top row: the window's lamps, the sidebar's button, and at the far end Back and Forward in one capsule with a line
+   between them, then Reload. In a narrow sidebar they draw closer, all of them there; at its narrowest without the capsule,
+   which would touch the button beside it. */
+.raycast .margin-sidebar .top { position: relative; flex: none; display: flex; align-items: center; height: 28px; margin: 16px 0 6px; }
+.arcadia.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { margin-top: 10px; }
+.raycast .margin-sidebar .top .spacer { flex: 1; min-width: 0; align-self: stretch; }
+.raycast .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; width: clamp(19px, (100% - 60px) / 5.200, 28px); height: 28px; padding: 0; border-radius: 9px; background: none; color: var(--k-muted); outline: 0; }
+.raycast .margin-sidebar .top .window-controls + .keep-open { margin-left: clamp(0px, (100% - 170px) * .2, 6px); }
+.raycast .margin-sidebar .top .rc-pair { position: absolute; top: 0; right: calc(clamp(19px, (100% - 60px) / 5.200, 28px) + clamp(0px, (100% - 150px) * .1, 4px)); width: clamp(0px, (100% - 152px) * 999, 2 * clamp(19px, (100% - 60px) / 5.200, 28px)); height: 28px; border-radius: 14px; background: linear-gradient(var(--k-line), var(--k-line)) 50% 50% / 1px 14px no-repeat, var(--k-field); box-shadow: inset 0 0 0 1px var(--k-line); }
+.raycast .margin-sidebar .top .rc-back { border-radius: 14px 0 0 14px; }
+.raycast .margin-sidebar .top .rc-forward { border-radius: 0 14px 14px 0; }
+.raycast .margin-sidebar .top .rc-reload { margin-left: clamp(0px, (100% - 150px) * .1, 4px); border-radius: 14px; }
+.raycast .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--k-hover); color: var(--k-fg); }
+.raycast .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--k-press); color: var(--k-fg); }
+.raycast .margin-sidebar .top :is(.keep-open, .nav):focus-visible { box-shadow: inset var(--focus); }
+.arcadia.raycast .margin-sidebar .top svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.arcadia.raycast .margin-sidebar .top .keep-open svg.k-i { width: 18px; height: 18px; }
+.arcadia.raycast .margin-sidebar .top .nav-stop { position: absolute; inset: 0; margin: auto; }
+.arcadia.raycast .margin-sidebar .top .nav:not(.loading) > .nav-stop, .arcadia.raycast .margin-sidebar .top .nav.loading > .nav-reload { opacity: 0; }
+/* On the right: the sidebar's button in the window's corner, the arrows and Reload before it. */
+.arcadia.raycast[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia.raycast[data-side="right"] .margin-sidebar .top .keep-open { order: 1; margin-left: clamp(0px, (100% - 170px) * .1, 4px); }
+.arcadia.raycast[data-side="right"] .margin-sidebar .top .rc-pair { right: calc(2 * clamp(19px, (100% - 60px) / 5.200, 28px) + clamp(0px, (100% - 150px) * .1, 4px) + clamp(0px, (100% - 170px) * .1, 4px)); }
+/* A new space being made: nothing to go back in; with the toolbar over the page they are in that. */
+.arcadia.raycast.creating .margin-sidebar .top :is(.nav, .rc-pair), .arcadia.raycast[m-page-toolbar] .margin-sidebar .top .rc-pair { display: none; }
+/* (The Library has the lamps in the very same place, over these.) */
+.arcadia.raycast:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .raycast .margin-sidebar .top svg.k-i { transition: transform 260ms var(--row-press); }
+  .raycast .margin-sidebar .top .rc-back:active svg { transform: translateX(-2px); }
+  .raycast .margin-sidebar .top .rc-forward:active svg { transform: translateX(2px); }
+  .raycast .margin-sidebar .top .rc-reload:active .nav-reload { transform: rotate(70deg); }
+}

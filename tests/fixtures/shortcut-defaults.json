@@ -1,5 +1,5 @@
 {
-  "about": "Margin's keyboard shortcut defaults per OS, exactly as the core sends them in the page's hello (`shortcuts`: app/shared/core/src/shortcuts.rs settings_defaults, the only source; Settings shows and resets to them: app/shared/ui/settings-form.ts). `defaults`: each command the OS has, by its name, and its combination. `readAsDefault`: by command, combinations a copy may have saved that the keys read as that default there (bindings_from: on Windows, the Mac-written ones). The Rust tests check the core gives exactly this; tests/shortcut-defaults.test.ts checks the extension's own copy (extension/shared/navigation-defaults.ts, app-keys.ts, used while Margin.app isn't linked) agrees with it, and that Settings shows it.",
+  "about": "Margin's keyboard shortcut defaults per OS, exactly as the core sends them in the page's hello (`shortcuts`: app/shared/core/src/shortcuts.rs settings_defaults, the only source; Settings shows and resets to them: app/shared/ui/settings-form.ts). `defaults`: each command the OS has, by its name, and its combination. `readAsDefault`: by command, combinations a copy may have saved that the keys read as that default there (bindings_from: on Windows, the Mac-written ones). `reserved`: the menu's own combinations, which no field takes. The Rust tests check the core gives exactly this; tests/shortcut-defaults.test.ts checks the extension's own copy (extension/shared/navigation-defaults.ts, app-keys.ts, used while Margin.app isn't linked) agrees with it, and that Settings shows it.",
   "mac": {
     "defaults": {
       "next-tab": "Alt+Meta+ArrowDown",
@@ -40,9 +40,37 @@
       "move-pane-left": "Ctrl+Alt+Shift+ArrowLeft",
       "move-pane-right": "Ctrl+Alt+Shift+ArrowRight",
       "move-pane-up": "Ctrl+Alt+Shift+ArrowUp",
-      "move-pane-down": "Ctrl+Alt+Shift+ArrowDown"
+      "move-pane-down": "Ctrl+Alt+Shift+ArrowDown",
+      "ask-intelligence": "Ctrl+Meta+KeyI",
+      "edit-theme": "Ctrl+Meta+KeyE",
+      "theme-changes": "Ctrl+Shift+Meta+KeyE",
+      "new-private-window": "Shift+Meta+KeyN",
+      "toggle-toolbar": "Shift+Meta+KeyD"
     },
-    "readAsDefault": {}
+    "readAsDefault": {},
+    "reserved": [
+      {"combo": "Meta+KeyN", "name": "New Window"},
+      {"combo": "Meta+KeyW", "name": "Close Tab"},
+      {"combo": "Shift+Meta+KeyW", "name": "Close Window"},
+      {"combo": "Meta+KeyQ", "name": "Quit"},
+      {"combo": "Alt+Meta+KeyQ", "name": "Quit"},
+      {"combo": "Meta+KeyH", "name": "Hide"},
+      {"combo": "Alt+Meta+KeyH", "name": "Hide Others"},
+      {"combo": "Meta+KeyM", "name": "Minimize"},
+      {"combo": "Meta+Comma", "name": "Settings"},
+      {"combo": "Meta+BracketLeft", "name": "Back"},
+      {"combo": "Meta+BracketRight", "name": "Forward"},
+      {"combo": "Meta+KeyR", "name": "Reload Page"},
+      {"combo": "Ctrl+Meta+KeyF", "name": "Enter Full Screen"},
+      {"combo": "Meta+KeyO", "name": "Open in Space"},
+      {"combo": "Meta+KeyC", "name": "Copy"},
+      {"combo": "Meta+KeyV", "name": "Paste"},
+      {"combo": "Meta+KeyX", "name": "Cut"},
+      {"combo": "Meta+KeyA", "name": "Select All"},
+      {"combo": "Meta+KeyZ", "name": "Undo"},
+      {"combo": "Shift+Meta+KeyZ", "name": "Redo"},
+      {"combo": "Meta+Backquote", "name": "the next window"}
+    ]
   },
   "windows": {
     "defaults": {
@@ -61,6 +89,16 @@
       "prev-space": ["Alt+Meta+ArrowLeft", "Ctrl+Meta+ArrowLeft"],
       "palette": ["Meta+KeyT"],
       "new-window": ["Meta+KeyN"]
-    }
+    },
+    "reserved": [
+      {"combo": "Ctrl+KeyN", "name": "New Window"},
+      {"combo": "Alt+F4", "name": "Close Window"},
+      {"combo": "Ctrl+KeyC", "name": "Copy"},
+      {"combo": "Ctrl+KeyV", "name": "Paste"},
+      {"combo": "Ctrl+KeyX", "name": "Cut"},
+      {"combo": "Ctrl+KeyA", "name": "Select All"},
+      {"combo": "Ctrl+KeyZ", "name": "Undo"},
+      {"combo": "Ctrl+KeyY", "name": "Redo"}
+    ]
   }
 }

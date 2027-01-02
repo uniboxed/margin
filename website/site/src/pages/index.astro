@@ -1,0 +1,46 @@
+---
+// The homepage: the window, first taken apart and then to try, with the themes on a dial beside it. Then, in a few words, how to make one's own, and questions.
+// What moves, and when, is in scripts/home.js. Everything else has a page of its own.
+import '../styles/story.css';
+import Page from '../layouts/Page.astro';
+import Header from '../components/Header.astro';
+import Hero from '../components/Hero.astro';
+import Dial from '../components/Dial.astro';
+import Hints from '../components/Hints.astro';
+import Make from '../components/Make.astro';
+import Questions from '../components/Questions.astro';
+import End from '../components/End.astro';
+import Footer from '../components/Footer.astro';
+import Layers from '../components/Layers.astro';
+import { shown } from '../others/index.js';
+import Tags from '../components/Tags.astro';
+import { picture } from '../data/themes.js';
+// The first two screens' words: what Margin is, and then the window itself, to try. That one only shows once Margin is there and takes a click (scripts/show.js).
+const line = 'It’s the space around your browser and apps.', tryIt = 'Try it yourself.', real = 'This is Margin, running right here.' + (shown.length ? ' The pages in it are pictures.' : '');
+---
+<Page path="/" title="Margin: keep your browser, change everything around it" description="Margin isn’t another browser. It’s a new interface for the one you have: Safari, Chrome, Edge or Brave on the Mac. Free, open source, no account.">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <Header />
+  <main id="top">
+    <div class="film">
+      <i id="themes"></i>
+      <div class="pin">
+        <div class="win" id="big"><p class="sr">Margin’s window, taken apart into its layers: Margin’s own part with tabs, pins and spaces in a sidebar, over it a page in your browser, and an app beside the page.</p><Layers /></div>
+        <Tags />
+        <i class="grip"></i>
+        <noscript><img class="plain" src={picture('arcadia')} width="640" height="400" alt="Margin’s window: tabs, pins and spaces in a sidebar, and a page beside it"></noscript>
+        <div class="enter"><button type="button">Try the window with the keyboard</button></div>
+        <Hero line={line} />
+        <section class="said"><h2>{tryIt}</h2><p>{real} <span class="click">Click anything.</span><span class="tap">Tap anything.</span></p></section>
+        <Hints />
+        <Dial />
+      </div>
+    </div>
+    <Make />
+    <Questions />
+    <End />
+  </main>
+  <Footer />
+  <div class="alone" inert><button>Back</button></div>
+  <script>import '../scripts/clips.js'; import '../scripts/home.js';</script>
+</Page>

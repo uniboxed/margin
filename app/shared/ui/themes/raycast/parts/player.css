@@ -1,0 +1,54 @@
+/* What's playing: one row over the action bar on the same dark glass, its picture, its words, its controls. More than one: the
+   next one's edge shows over it, and with the pointer there they all stand on one sheet. */
+.raycast .mini-player { container-type: inline-size; position: relative; z-index: 4; flex: none; height: 48px; margin: 8px 0 0; color: var(--k-fg); font: 400 11.500px/15px var(--k-font); }
+.raycast .margin-sidebar > .mini-player { z-index: 6; }
+.raycast .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(280px, 70vh); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 14px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); }
+.raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) { box-shadow: var(--rc-pill-edge), 0 -5px 20px light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 42%)); }
+.raycast .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
+.raycast .mini-player:not(:hover, :has(:focus-visible)):has(.mini-card + .mini-card)::before { content: ""; position: absolute; left: 12px; right: 12px; top: -5px; height: 12px; border-radius: 10px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); clip-path: inset(-1px -1px 7px); }
+.raycast .mini-card { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 8px; }
+.raycast .mini-info { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0; border-radius: 9px; background: none; color: inherit; text-align: left; outline: 0; }
+.raycast .mini-info:hover { background: var(--k-hover); }
+.raycast .mini-art { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
+.raycast .mini-art.letter { background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font-size: 14px; font-weight: 600; }
+.raycast .mini-text { min-width: 0; flex: 1; display: grid; }
+.raycast :is(.mini-title, .mini-sub) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .mini-title { font-size: 12.500px; line-height: 16px; font-weight: 500; }
+.raycast .mini-sub { color: var(--k-muted); }
+.raycast .mini-controls { flex: none; display: flex; align-items: center; }
+.raycast .mini-btn { flex: none; display: grid; place-items: center; width: 27px; height: 28px; padding: 0; border-radius: 8px; background: none; color: var(--k-muted); outline: 0; }
+.raycast .mini-btn:enabled:hover { background: var(--k-active); color: var(--k-fg); }
+.raycast .mini-btn:enabled:active { background: var(--k-press); }
+.raycast :is(.mini-btn, .mini-dismiss, .mini-info):focus-visible { box-shadow: inset var(--focus); }
+.arcadia.raycast .margin-sidebar .mini-btn svg.k-i { width: 16px; height: 16px; }
+/* (Only what it can do: a page with no next track gives its words the room.) */
+.raycast .mini-btn:disabled { display: none; }
+.raycast .mini-btn:not(.muted) .k-off, .raycast .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.raycast .mini-card.paused .mini-art { opacity: .65; }
+/* (Its ✕ lies on the picture while the pointer is on the row; the words beside it go to the page.) */
+.raycast .mini-dismiss { position: absolute; z-index: 1; left: 8px; top: 8px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; background: rgb(18 18 20 / 72%); color: #ffffff; opacity: 0; outline: 0; }
+.raycast .mini-card:is(:hover, :has(:focus-visible)) .mini-dismiss { opacity: 1; }
+.raycast .mini-dismiss:hover { background: rgb(18 18 20 / 88%); }
+.raycast .mini-dismiss:active { background: #121214; }
+.arcadia.raycast .margin-sidebar .mini-dismiss svg.k-i { width: 14px; height: 14px; }
+.arcadia.raycast.creating .margin-sidebar .mini-player { display: none; }
+/* (Narrow: the picture, the words and Play; the others come beside it with the pointer, the words over them. Play stands last, so
+   it stays where it is.) */
+@container (max-width: 214px) {
+  .raycast .mini-card { gap: 0; padding: 0 6px; }
+  .raycast .mini-player:not(:hover, :has(:focus-visible)) .mini-dismiss { visibility: hidden; }
+  .raycast .mini-btn { flex: 0 1 24px; width: 24px; min-width: 20px; }
+  .raycast .mini-btn[aria-label="Play or pause"] { order: 1; }
+  .raycast .mini-player:not(:hover, :has(:focus-visible)) .mini-btn:not([aria-label="Play or pause"]) { display: none; }
+  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-info { flex: none; width: 32px; }
+  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-controls { flex: 1; min-width: 0; justify-content: space-between; margin-left: 5px; }
+  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-card { height: 84px; padding-top: 36px; }
+  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-text { position: absolute; left: 11px; right: 10px; top: 7px; display: grid; }
+  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-dismiss { top: 5px; left: auto; right: 6px; width: 24px; height: 24px; }
+  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-text { right: 34px; }
+}
+@media (max-height: 480px) { .raycast .mini-deck { max-height: 184px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .raycast .mini-btn svg { transition: transform 240ms var(--row-press); }
+  .raycast .mini-btn:enabled:active svg { transform: scale(.88); }
+}

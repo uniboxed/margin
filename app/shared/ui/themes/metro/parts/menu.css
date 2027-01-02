@@ -1,0 +1,51 @@
+/* A menu: large words on the page's opposite, black in light and white in dark, as the phone's own were. The one from
+   the application bar's + is the bar itself risen, in its own color with its round buttons. */
+.metro m-menu { --ground: light-dark(#000, #fff); --menu-ink: light-dark(#fff, #000); --menu-muted: light-dark(#b4b4b4, #5b5b5b); --menu-line: light-dark(#4a4a4a, #c4c4c4); font-family: var(--k-font); }
+.metro .tab-menu { min-width: min(208px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 8px 0 10px; border-radius: 0; background: var(--ground); color: var(--menu-ink); -webkit-font-smoothing: antialiased; }
+.metro .tab-menu.child { position: absolute; width: max-content; box-shadow: -1px 0 0 var(--menu-line); }
+.metro m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .metro m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.metro m-menu[m-stacked] { visibility: hidden; }
+.metro m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.metro .menu-slot:focus { outline: none; }
+.metro .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 32px; padding: 0 16px; border-radius: 0; color: inherit; font-size: 17px; font-weight: 400; line-height: 1.412; text-align: left; text-transform: lowercase; white-space: nowrap; outline: none; }
+.metro .tab-menu .menu-item > * { pointer-events: none; }
+.metro .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (Words alone: no signs but the application bar's own, a split's layouts, each drawn at its row's end, and in a list of folders or spaces the icon each was given.) */
+.metro m-menu:not([m-creation]) .tab-menu .menu-icon { display: none; }
+.metro m-menu:not([m-creation]) .tab-menu .menu-item:is([data-icon=columns], [data-icon=rows], [data-icon=grid], [data-icon=main], [data-icon=stacked], [data-icon=layout]) .menu-icon { display: block; flex: none; order: 1; width: 20px; height: 20px; margin-left: 14px; }
+.metro m-menu:not([m-creation]) .tab-menu.child:has(.menu-icon[data-glyph*=" "]) .menu-item:not([data-icon=return]) .menu-icon { display: block; flex: none; width: 20px; height: 20px; margin-right: 12px; }
+.metro m-menu:not([m-creation]) .tab-menu .menu-icon svg:not(.k-i) { display: block; width: 20px; height: 20px; fill: currentColor; }
+.metro m-menu:not([m-creation]) .tab-menu .menu-icon svg.k-i { display: block; width: 20px; height: 20px; }
+.metro .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); margin: 0 2px 0 16px; }
+.metro .tab-menu .menu-item[data-icon=return] { color: var(--menu-muted); }
+.metro .tab-menu .menu-item.danger { color: light-dark(#ff8a80, #b3121d); }
+.metro .tab-menu .menu-item.inert { color: var(--menu-muted); opacity: .7; }
+.metro .tab-menu .menu-item.confirming { background: #c4161c; color: #fff; }
+.metro .tab-menu .menu-keys { flex: none; margin-left: 20px; color: var(--menu-muted); font-size: 14px; text-transform: none; }
+.metro m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .metro m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .metro m-menu[m-keyboard] .tab-menu .menu-item:focus, .metro .tab-menu .menu-item:focus-visible { background: var(--fill); color: #fff; }
+.metro m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) .menu-keys, .metro m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) .menu-keys, .metro m-menu[m-keyboard] .tab-menu .menu-item:focus .menu-keys { color: #fff; }
+.metro m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--fill) 80%, #000); }
+.metro .menu-separator { height: 1px; margin: 8px 16px; background: var(--menu-line); }
+
+/* (As wide as the sidebar, down to the round buttons.) */
+.metro m-menu[m-creation] { left: 0; }
+.metro[data-side="right"] m-menu[m-creation] { left: auto; right: 0; }
+.metro m-menu[m-creation] .tab-menu { width: max(208px, var(--width)); min-width: 0; translate: 0 9px; padding: 10px 0; background: var(--chrome); color: var(--chrome-ink); }
+.metro m-menu[m-creation] .menu-item { gap: 12px; height: 48px; padding: 0 14px; font-size: 20px; font-weight: 300; line-height: 1.4; }
+.metro m-menu[m-creation] .menu-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid currentColor; border-radius: 50%; }
+.metro m-menu[m-creation] .menu-icon svg.k-i { width: 18px; height: 18px; }
+.metro m-menu[m-creation] .menu-keys { margin-left: 8px; color: var(--k-surface-muted); }
+.metro m-menu[m-creation] .menu-separator { margin: 8px 14px; background: var(--k-line); }
+@media (max-height: 365px) { .metro m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); } }
+@media (prefers-contrast: more) {
+  .metro .tab-menu { outline: 2px solid var(--menu-ink); }
+  .metro .tab-menu .menu-keys, .metro m-menu[m-creation] .menu-keys { color: inherit; }
+}
+/* Risen from where it was asked for, its words a moment after it. */
+.metro m-menu[m-closing] { --m-exit: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro m-menu:not([m-closing]) .tab-menu { animation: metro-rise 180ms var(--metro-out); }
+  .metro m-menu:not([m-closing]) .tab-menu.child { animation-name: metro-turn; transform-origin: 0 50%; }
+  .metro m-menu[m-closing] .tab-menu { animation: metro-gone 90ms linear both; }
+}
+@media (prefers-reduced-motion: reduce) { .metro m-menu .tab-menu { animation: none !important; } }

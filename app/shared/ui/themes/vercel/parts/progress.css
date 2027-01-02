@@ -1,0 +1,27 @@
+/* A page loading: ink running along the grid's own line, under the bar. */
+.vercel .loader { position: absolute; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }
+.arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader.loader { top: -2px; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 0; }
+.arcadia.vercel.loading .loader { opacity: 1; visibility: visible; transition: opacity 200ms ease-out; }
+.vercel .loader-bar { position: absolute; inset: 0; width: 34%; background: var(--fg); }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader-bar { background: var(--ring); }
+.arcadia.vercel.loading .loader-bar { animation: vercel-load 1.4s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes vercel-load { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+/* The trackpad's gestures. */
+.vercel .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--float); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.vercel .gesture::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--main) calc(var(--g) * 360deg), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); }
+.vercel .gesture svg.k-i { width: 16px; height: 16px; }
+.vercel .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 20px); transform: translateY(calc((var(--g) - 1) * 24px)); }
+.vercel .gesture.pull svg { transform: rotate(calc(var(--g) * 300deg)); }
+.vercel .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 20px); }
+.vercel .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translateX(calc((var(--g) - 1) * 24px)); }
+.vercel .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translateX(calc((1 - var(--g)) * 24px)); }
+.vercel .gesture.swipe.forward svg { scale: -1 1; }
+.vercel .gesture.armed { background: var(--main); color: var(--on-main); }
+.vercel .gesture.done { opacity: 0; transition: opacity 180ms ease-out 140ms; }
+.vercel .gesture.pull.done svg { animation: vercel-spin 600ms linear infinite; }
+.vercel .gesture.leaving { transition: opacity 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .arcadia.vercel.loading .loader-bar { width: 100%; animation: none; }
+  .vercel .gesture, .vercel .gesture svg { animation: none !important; transition: none; }
+}

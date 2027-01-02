@@ -1,4 +1,4 @@
-// Times the theme renderer with Neubrutalism and 200 tabs, in Playwright's
+// Times the theme renderer with the theme kit's example and 200 tabs, in Playwright's
 // WebKit and Chromium, headless. `npm run bench:theme` (add `--runs=N`).
 // The page is cross-origin isolated (COOP and COEP headers on a routed
 // localhost page, nothing listens there) for Chromium's 5 µs clock; WebKit's
@@ -35,7 +35,7 @@ for (const [name, engine] of [['WebKit', webkit], ['Chromium', chromium]] as con
   });
   await page.goto('http://localhost:8765/');
   await page.addScriptTag({ content: script });
-  await page.evaluate((p) => T.loadNeo(p), pkg);
+  await page.evaluate((p) => T.loadExample(p), pkg);
   const clock = await page.evaluate(() => T.resolution());
   const sanitize = await page.evaluate((p) => T.timeSanitize(p), pkg);
   const version = browser.version();

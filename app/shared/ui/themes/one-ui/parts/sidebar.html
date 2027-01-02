@@ -1,0 +1,20 @@
+  <!-- A tablet's screen: the app with its list (the space's name in it, so it goes as the list is scrolled), the page's pop-up
+       window with its bar and the address in it, the taskbar under both. With the toolbar hidden (and out over the page) the
+       bar's things are the sidebar's: its buttons over the list, the address floating over the list's foot. -->
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <div class="lid u-window" m-resize-box="inset" m-attr:data-front="{{window.focused}}">
+      <!-- part: top -->
+      <!-- part: address -->
+      <m-drag-region class="u-end docked-only"></m-drag-region>
+    </div>
+    <div class="u-list" data-swipe-box>
+      <!-- part: create-space -->
+      <div class="space-pane">
+        <!-- part: rows -->
+      </div>
+    </div>
+    <!-- part: update -->
+    <div class="downloads-slot"></div>
+    <!-- part: bottom -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

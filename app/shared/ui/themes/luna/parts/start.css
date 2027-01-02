@@ -1,0 +1,3 @@
+@layer margin-start {
+  h1 { color: var(--x-legend); font: 700 26px/1.25 var(--caption-font); }
+}

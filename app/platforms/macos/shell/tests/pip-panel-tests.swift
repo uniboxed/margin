@@ -47,6 +47,17 @@ private func gestureRecord(kind: Int64, step: Double, phase: Int64) -> CGEvent? 
 
 private func pipGestureDecision() {
     let m = PipGesture.magnify, r = PipGesture.rotate
+    check("swipe tap: the Dock's own, sideways alone: on its way, ended, given up", DockSwipe.step(kind: 23, motion: 1, phase: 1) == .moves && DockSwipe.step(kind: 23, motion: 1, phase: 2) == .moves && DockSwipe.step(kind: 23, motion: 1, phase: 4) == .ends(givenUp: false)
+          && DockSwipe.step(kind: 23, motion: 1, phase: 8) == .ends(givenUp: true) && DockSwipe.step(kind: 23, motion: 1, phase: 128) == nil && DockSwipe.step(kind: 23, motion: 2, phase: 1) == nil && DockSwipe.step(kind: 8, motion: 1, phase: 1) == nil)
+    let left = DesktopKey(code: 123, flags: 0x840000), right = DesktopKey(code: 124, flags: 0x840000)
+    check("swipe tap: the keys to the next Desktop: as macOS has them, only where there is one", DesktopKey.all(saved: nil, left: true, right: true) == [left, right] && DesktopKey.all(saved: ["79": ["enabled": true]], left: true, right: false) == [left] && DesktopKey.all(saved: nil, left: false, right: false).isEmpty)
+    check("swipe tap: ...turned off, or others set", DesktopKey.all(saved: ["79": ["enabled": false], "81": ["enabled": 1, "value": ["type": "standard", "parameters": [65535, 124, 0x980000]] as [String: Any]]], left: true, right: true) == [DesktopKey(code: 124, flags: 0x980000)])
+    check("swipe tap: Mission Control's own key, turned off or another", DesktopKey.row(saved: nil) == [DesktopKey(code: 126, flags: 0x840000)] && DesktopKey.row(saved: ["32": ["enabled": false]]).isEmpty
+          && DesktopKey.row(saved: ["32": ["enabled": 1, "value": ["type": "standard", "parameters": [65535, 46, 0x100000]] as [String: Any]]]) == [DesktopKey(code: 46, flags: 0x100000)])
+    check("swipe tap: into Mission Control: up and down alone", DockSwipe.step(kind: 23, motion: 2, phase: 2, along: DockSwipe.upright) == .moves && DockSwipe.step(kind: 23, motion: 1, phase: 2, along: DockSwipe.upright) == nil)
+    let fingers = Fingers()
+    check("swipe tap: the fingers: how far they are while they're down, their first moment told once", fingers.now == nil && fingers.at(.moves, 0) && fingers.now == 0 && !fingers.at(.moves, -0.4) && fingers.now == -0.4
+          && !fingers.at(.ends(givenUp: false), -0.9) && fingers.now == nil && fingers.at(.moves, 0.1) && !fingers.at(.moves, .nan) && fingers.now == nil)
     check("pip pinch tap: a magnify that begins over it is its own", PipGesture.take(kind: m, phase: 1, over: true, pinching: false) == (true, true))
     check("pip pinch tap: one that begins elsewhere goes on to the app in front", PipGesture.take(kind: m, phase: 1, over: false, pinching: false) == (false, false))
     check("pip pinch tap: its own until it ends, the fingers off it or not", PipGesture.take(kind: m, phase: 2, over: false, pinching: true) == (true, true)
@@ -124,7 +135,7 @@ private func pipPresenceFront() {
         check("pip panel: a magnify event made for the check", false)
     }
 
-    let pages = OverlayPages(root: URL(fileURLWithPath: "../../dist/app"))
+    let pages = OverlayPages(root: testAppRoot)
     let pip = PipPanelController(pages: pages, harness: true)
     var performed: [String] = []
     pip.perform = { name, _ in performed.append(name) }
@@ -167,8 +178,21 @@ private func pipPresenceFront() {
         check("pip panel: a gesture record made for the tap", false)
     }
 
+    // A theme's look, light on a dark Mac or the other way: the panel is that for its page's glass, colours and `light-dark()`.
+    do {
+        let shade = Dictionary(uniqueKeysWithValues: OwnLook.needed.map { ($0, "#808080" as Any) })
+        func look(_ mode: String?) -> OwnLook? { OwnLook(["theme": "t", "mode": mode ?? NSNull(), "light": shade, "dark": shade] as JSONObject) }
+        pip.look = look("light")
+        let light = pip.panel?.appearance?.name, told = pip.pushed.last { $0.hasPrefix(#"{"type":"pipLook""#) } != nil
+        pip.look = look("dark")
+        let dark = pip.panel?.appearance?.name
+        pip.look = look(nil)
+        check("pip panel: as light or dark as the theme's look says, told to its page", light == .aqua && dark == .darkAqua && pip.panel?.appearance == nil && told, "\(light?.rawValue ?? "-") \(dark?.rawValue ?? "-")")
+        pip.look = nil
+    }
+
     // Its place kept for the next one: its page's word kept as said, and given back in its `hello`.
-    let suite = "margin.tests.pip.\(UUID().uuidString)"
+    let suite = testSuite("pip")
     pip.defaults = UserDefaults(suiteName: suite)
     pip.pageSaid("place", ["place": ["area": [0, 25, 1512, 870], "corner": "tl", "at": ["x": 300, "y": 40], "width": 520]])
     let hello = pip.pageHello()

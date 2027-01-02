@@ -1,0 +1,24 @@
+/* Easels, Link Routing and Boosts in the Library: Files' list again under its path bar, and its foot. */
+@layer margin-library-panels {
+  :host { gap: 0; padding: 0; color: var(--k-fg); font: 473 14px/20px var(--k-font); overflow: hidden; }
+  form { flex: none; gap: 8px; padding: 12px 12px 4px; }
+  form select { flex: 3; height: 34px; }
+  form .ui-button { flex: 2; height: 34px; padding: 0 12px; font-size: 14px; }
+  .ui-list { padding: 4px 12px 12px; }
+  @media (max-width: 1099px) { .ui-list { padding: 4px 6px 8px; } }
+  .ui-row { min-height: 46px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--u-strong); }
+  .item { padding: 0 12px 0 10px; font-weight: 473; line-height: 18px; }
+  .item small { margin: 0; font-size: 12px; line-height: 15px; }
+  .item:hover { background: var(--k-hover); }
+  .item:active { background: color-mix(in srgb, var(--u-orange) 20%, transparent); }
+  .item i { width: 22px; height: 22px; border-radius: 6px; background: var(--k-hover); color: var(--k-fg); }
+  .item svg { width: 16px; height: 16px; }
+  .ui-row strong { font-weight: 473; }
+  .ui-tool { height: 30px; padding: 0 9px; font-size: 13px; }
+  .ui-note { font-size: 13px; line-height: 17px; }
+  .ui-foot { flex: none; box-sizing: border-box; min-height: 58px; gap: 8px; padding: 12px; }
+  .ui-foot .ui-button { flex: none; font-size: 14px; }
+  .empty { gap: 6px; padding-bottom: 58px; }
+  .empty svg { width: 72px; height: 72px; margin-bottom: 8px; stroke-width: 1; opacity: .55; }
+  .empty strong { color: var(--u-strong); font-size: 20px; font-weight: 800; line-height: 26px; letter-spacing: 0; }
+}

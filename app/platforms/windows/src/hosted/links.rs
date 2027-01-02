@@ -297,8 +297,10 @@ impl Links {
                     done.push(LinkDo::Log { warn: true, text: format!("{name} not passed on: {why}") })
                 }
                 // (The copies' state, themes and other messages: the app owns the library here, none read yet.
-                // Safari's dispatch, its note and appUp: the Mac's.)
+                // Safari's dispatch, its note and appUp: the Mac's. A copy newer than this app: logged by the hub, and
+                // Windows' Margin has no updates of its own to look for.)
                 HubOut::Received { .. }
+                | HubOut::Newer { .. }
                 | HubOut::State { .. }
                 | HubOut::Theme { .. }
                 | HubOut::ThemeRefused { .. }
@@ -486,7 +488,7 @@ mod tests {
         assert!(!sent(&l.close_window("p-abc", 93, false, 2.0)).contains("keepTabs"), "a row's close: closed");
     }
 
-    // Which of a copy's windows Margin draws (`drawn`, docs/PROTOCOL.md; MacPro's extension guard, 2026-12-01): once
+    // Which of a copy's windows Margin draws (`drawn`, docs/PROTOCOL.md; the extension's guard, 2026-12-01): once
     // its state is here, each window it lists told once, Margin's own (`hosted`) drawn, the person's own not; then only
     // a change (margin-core session/route.rs `drawn`).
     #[test]

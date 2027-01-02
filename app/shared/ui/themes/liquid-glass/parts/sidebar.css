@@ -1,0 +1,54 @@
+/* The panel's own column. What stands at its two ends (buttons, address, favorites; player, spaces) floats over the list,
+   which goes on under them for --under and fades. */
+.liquid-glass .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; padding: 0 var(--pad); background: none; color: var(--fg); -webkit-font-smoothing: antialiased; }
+.liquid-glass[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.liquid-glass .margin-sidebar > :is(.top, .address-bar, .favorites, .favorites-drop, .mini-player, .release-slot, .downloads-slot, .bar) { position: relative; z-index: 2; }
+.liquid-glass .margin-sidebar .space-pane { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: calc(-1 * var(--under)) 0; }
+.liquid-glass .downloads-slot { flex: none; --download-r: 14px; }
+/* (A slide between spaces, cut to the panel.) */
+.liquid-glass .margin-sidebar.m-swiping { overflow: clip; }
+.arcadia.liquid-glass:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar.m-swiping { clip-path: inset(var(--panel-in) round var(--panel-r)); }
+.liquid-glass .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.liquid-glass .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.liquid-glass.creating .margin-sidebar .space-pane { display: none; }
+
+/* Out over the page: the panel is the sidebar, on the ground. */
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  --pad: 10px; top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); background: var(--ground);
+  box-shadow: var(--panel-edge), var(--panel-shade, var(--k-shadow)); transform: translateX(calc(-100% - var(--panel-x) - 48px)); visibility: hidden; transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
+}
+.arcadia.liquid-glass[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.liquid-glass[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 48px)); }
+.arcadia.liquid-glass[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
+.arcadia.liquid-glass.m-resizing .margin-sidebar { transition: none; }
+/* The same pane as docked, over the silk, a picture or the plain ground. */
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--panel-fill); pointer-events: none; }
+/* Sliding between a flat ground and a picture, paint the changing ground over the picture and under the pane. */
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
+  background: linear-gradient(var(--panel-fill) 0 100%), var(--ground);
+}
+/* …and in the system's glass (look.css): over the silk it brings with it, never right over the page, which is mostly white. */
+@supports (-apple-visual-effect: -apple-system-glass-material) {
+  @media (prefers-contrast: no-preference) {
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: var(--panel-shade, var(--k-shadow)); }
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { overflow: hidden; background: var(--pane); -apple-visual-effect: -apple-system-glass-material; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: var(--panel-edge), var(--panel-shade, var(--k-shadow)); }
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { background: var(--panel-fill); -apple-visual-effect: none; }
+  }
+}
+/* Under the Library: it gives way as that comes in. */
+.arcadia.liquid-glass:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: max(0, calc(1 - var(--lib-p) / .55)); transform: translateX(calc(var(--lib-p) * 27px)); }
+.arcadia.liquid-glass[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -27px)); }
+.arcadia.liquid-glass[m-sidebar-fixed]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: none; }
+.arcadia.liquid-glass.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+/* Its edge, to make it wider: a short grip in the gap to the page. */
+.liquid-glass .resizer { position: absolute; z-index: 3; top: 0; right: -2px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }
+.liquid-glass[data-side="right"] .resizer { right: auto; left: -2px; }
+.liquid-glass .resizer::after { content: ""; position: absolute; left: 4px; top: calc(50% - 28px); width: 4px; height: 56px; border-radius: 2px; background: var(--k-fg); opacity: 0; }
+.liquid-glass .resizer:is(:hover, .m-resizing)::after { opacity: .34; }
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.liquid-glass:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .liquid-glass .resizer::after { transition: opacity 120ms ease-out; } }
+@media (prefers-reduced-motion: reduce) { .liquid-glass .margin-sidebar { transition: none !important; } }

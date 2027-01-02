@@ -1,10 +1,9 @@
 # What isn't verified yet
 
-Written against Microsoft's documentation and checked only by compiling for Windows on the Mac (and the OS-neutral
-parts, the link's listener among them, by tests on the Mac). One line each: what, why it might be wrong, how to check.
-Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
+What compiling for Windows and the tests on any OS can't say. Each entry: what, why it might be wrong, how to check, and
+what a PC (or GitHub's Windows runner) has shown since, with its date. Log: `%LOCALAPPDATA%\Margin\logs\hosted.log`.
 
-## Tirth's checklist: what only a person on the PC can check (2026-12-04)
+## Checklist: what only a person on the PC can check (2026-12-04)
 
 Everything else in this file is checked, by the e2e, a unit test or a one-off on the PC, or marked not yet. Each item
 below says how; the section named after it has the detail. Settings changed for a check go back after it.
@@ -14,8 +13,8 @@ Edge disables an unpacked copy at its profile's next start, so Margin starting a
 - [ ] Margin starting Edge for a space, steps 1–6: Edge closed; open with another profile; Startup boost on; a profile
   restoring its last session; Margin quit, and ended by force ("Chrome and Edge for the hosted design").
 - [ ] The same, and everything else, with Chrome: its copy's hello (`chrome:p-…` in the log), its connector started
-  through `cmd.exe` by Chrome, the copy linking again after Margin restarts, a hot key with Chrome in front, Chrome's
-  own Start menu shortcut opened from the palette ("The connector and the pipe", "Keys", "--hosted").
+  through `cmd.exe` by Chrome, the copy linking again after Margin restarts, a hot key with a hosted Chrome page in front,
+  Chrome's own Start menu shortcut opened from the palette ("The connector and the pipe", "Keys", "--hosted").
 - [ ] Items' popups: an item moved from the main window keeps its page (scroll, a typed field); Margin's quit with your
   own Edge window closed, then open; Edge's own popup rules (full screen, `window.resizeTo`, "Open in new window").
 - [ ] The card: a real Shift+click in an item's page; a link in the card that opens a tab; the card at quit and after a
@@ -24,7 +23,7 @@ Edge disables an unpacked copy at its profile's next start, so Margin starting a
 
 **Margin as the default browser** (Settings › Apps › Default apps › Margin › Set default; your browser back after):
 - [ ] A link clicked in Mail: Margin comes to the front with the link's item.
-- [ ] Default apps lists Margin with its icon, offering http and https; Margin's Settings › Browsing switch opens that
+- [ ] Default apps lists Margin with its icon, offering http and https; Margin's Settings › Browsers switch opens that
   page and shows on when you come back.
 - [ ] An internet shortcut (`.url`) picked in Margin's palette opens once, as a web item; a link from a sandboxed
   (AppContainer) app arrives, or the log says it didn't take it in time.
@@ -46,11 +45,11 @@ Edge disables an unpacked copy at its profile's next start, so Margin starting a
 - [ ] A real app set to start minimized (a shortcut with Run: Minimized): its card, Show it here.
 
 **Your session and the PC's settings:**
-- [ ] Sign out and in with Margin set to open at sign-in: the log says "starting at sign-in".
+- [ ] Sign out and in with Margin set to open at sign-in: the log says "started at sign-in".
 - [ ] Sleep and wake; Wi-Fi off and on; a VPN: Edge's copy links again (a new `listening on` line if made again).
 - [ ] Another keyboard layout (AZERTY): Ctrl+T is the key in the T place of a US keyboard.
 - [ ] An app, and Chrome, started as administrator (answering the UAC prompt): never hosted, the refusal in the log.
-- [ ] Which program holds Alt+F4: quit Deskflow, then Lenovo's hot key tools, one at a time, starting Margin after each;
+- [ ] Which program holds Alt+F4: quit the ones with hot keys of their own, one at a time, starting Margin after each;
   when hosted.log no longer says "Alt+vk0x73 didn't register", that one held it. Then Alt+F4 with a hosted app in
   front: Margin's quit prompt.
 - [ ] An hour of normal use with Edge's copy linked: the link stays up, no `socket ended before its hello`.
@@ -60,7 +59,7 @@ Edge disables an unpacked copy at its profile's next start, so Margin starting a
 - [ ] From that account, Margin's pipe refuses its connector, and its port answers a WebSocket upgrade without the token
   with `403`.
 
-## Open questions for Tirth (the morning list)
+## Questions answered (2026-12-03)
 
 - **An app whose only window opens minimized: answered (2026-12-03), done.** Its card on Margin's page says it's
   minimized, with Show it here when its window can be brought back (not when its app runs as administrator); its app
@@ -74,14 +73,14 @@ Edge disables an unpacked copy at its profile's next start, so Margin starting a
   private in front, < 30 MB working set behind another app, < 1 % CPU at rest); the e2e's `--budgets` fails over either.
   (Below: "The budgets at rest".)
 - **Alt+Tab to a hosted app: answered (2026-12-03), done: as it is.** Checked by hand, Alt held through Tabs never
-  reaches the hosted app (removing its taskbar button also takes it out of Alt+Tab on this Windows 11); you kept it so:
+  reaches the hosted app (removing its taskbar button also takes it out of Alt+Tab on this Windows 11); kept so:
   Margin's entry brings it back with Margin. The plan is corrected. (Below: "Alt+Tab".)
 - **ApplicationFrameHost restarted: answered (2026-12-03), closed.** The check stays CI-only (#93, merged; it passed on
-  GitHub's runner), skipped on the PC since ApplicationFrameHost frames your own apps there.
+  GitHub's runner), skipped on the PC since ApplicationFrameHost frames the person's own apps there.
 
-### Tonight's Windows work (2026-12-02 to 12-03), for the morning
+### The Windows work of 2026-12-02 and 12-03
 
-Each item merged to main through its pull request's CI or MacPro's Mac gate; DECISIONS.md has the detail.
+Each item merged to main through its pull request's CI or the Mac gate; DECISIONS.md has the detail.
 
 - **The link checked on the PC:** the socket turns away a wrong token, a missing one and a web page's Origin; Margin
   started again with Edge already open links; the pipe held first still links.
@@ -92,16 +91,16 @@ Each item merged to main through its pull request's CI or MacPro's Mac gate; DEC
   single-instance app, and one that refuses to hide.
 - **Window keys checked end to end** (Win+Down, Win+Up, Win+D twice). Two placement bugs they found are fixed: a
   maximized window restored learned a wrong minimum size, and a correction held by the loop guard was never made.
-- **A hosted window closed by you:** heard and said in the log; picked again within the 1 s grace, the app is now
+- **A hosted window closed by the person:** heard and said in the log; picked again within the 1 s grace, the app is now
   reopened (through the core's own rule, shared with the Mac) instead of being answered "shown" with no window.
 - **A switch between hosted apps: 53 ms → 30 ms → 15 ms** (median of 20, the budget is 16 ms). ApplicationFrameHost's
   pids are kept instead of listing every process each switch, and a host Margin itself parked is no longer taken for a
   lost window. The crash marker's write (about 4 ms) stays: each switch really changes it.
-- **CI's Mac jobs now run on your Mac** for this repository's own pull requests: a self-hosted runner in its own macOS
-  user, `margin-ci` (MacPro's #53; DECISIONS.md, "The Mac jobs on our own Mac"). Pull requests from forks still go to
+- **CI's Mac jobs now run on a self-hosted Mac** for this repository's own pull requests: a runner in its own macOS
+  user (#53; DECISIONS.md, "The Mac jobs on our own Mac"). Pull requests from forks still go to
   GitHub's Macs.
-- **Not done tonight:** Chrome (only Edge was used, on throwaway profiles), and anything needing another account on
-  the PC. The ApplicationFrameHost restart check (above) merges once its first run on the runner passes.
+- **Not done then:** Chrome (only Edge was used, on throwaway profiles), and anything needing another account on
+  the PC.
 
 ### The real-PC pass of the day's merged changes (2026-12-03)
 
@@ -129,7 +128,7 @@ every PC run. Throwaway Edge profiles and the run's own test apps only.
 
 - **Windows Firewall doesn't ask about a listener on 127.0.0.1.** It prompts for programs that listen on other
   addresses; a loopback-only one shouldn't. Check: the first launch of a fresh `margin.exe` shows no "Windows Defender
-  Firewall has blocked some features" dialog; margin.log says `listening on 127.0.0.1:<port>`. **Checked (2026-12-04, the
+  Firewall has blocked some features" dialog; hosted.log says `listening on 127.0.0.1:<port>`. **Checked (2026-12-04, the
   PC):** a running Margin's only listener read as `127.0.0.1:<port>` (`Get-NetTCPConnection`), and Windows holds no
   firewall rule naming a Margin program after hundreds of e2e runs from new folders (the prompt, answered either way,
   leaves one).
@@ -137,34 +136,34 @@ every PC run. Throwaway Edge profiles and the run's own test apps only.
   same PC (fast user switching, Remote Desktop) can connect to the port; only the token (32 random bytes, in the
   `link`, which only this user's connector gets) lets a socket in. Check: from another user's PowerShell,
   `(New-Object Net.Sockets.TcpClient).Connect('127.0.0.1', <port>)` connects, and a WebSocket request without the token
-  gets `403` (margin.log: `socket refused: wrong token`); never a `welcome`. **Checked for this user (2026-12-03, e2e
+  gets `403` (hosted.log: `socket refused: wrong token`); never a `welcome`. **Checked for this user (2026-12-03, e2e
   "the link's socket turns away…"):** on the real listener, with Edge's copy linked, raw upgrades to its port:
   - no token, and a wrong one of the same length: `403`, `socket refused: wrong token`;
   - the copy's own token with a web page's Origin, and with none: `403`, `socket refused: not from Margin's extension`;
   - never a welcome, and the copy stays linked.
 
-  **Needs Tirth:** from another user's session (never run here: another account).
+  **Needs a person:** from another user's session (never run here: another account).
 - **Antivirus, proxies or "web protection" on loopback.** Some security products inspect or block local HTTP and
   WebSocket traffic, or slow it. Check: with Windows Security (and any other antivirus) on, the link comes up within a
-  second of Chrome starting; margin.log has no `socket ended before its hello` lines in normal use; `tick`/`tock` keep
+  second of Chrome starting; hosted.log has no `socket ended before its hello` lines in normal use; `tick`/`tock` keep
   the link up over an hour. **Checked (2026-12-04, the PC, Defender's real-time protection and network inspection
-  on):** 114 kept e2e runs' logs, 544 links (Edge's copy), no `socket ended before its hello`. **Needs Tirth:** an hour's
+  on):** 114 kept e2e runs' logs, 544 links (Edge's copy), no `socket ended before its hello`. **Needs a person:** an hour's
   link in normal use (the e2e's are minutes); another antivirus.
 - **Chrome's service worker opens `ws://127.0.0.1` with Origin `chrome-extension://<id>`.** Chrome may send another
-  Origin from a worker, or none. Check: margin.log says `socket open` then `hello: chrome:p-…`, never
+  Origin from a worker, or none. Check: hosted.log says `socket open` then `hello: chrome:p-…`, never
   `socket refused: not from Margin's extension`. Same in Edge (`hello: edge:p-…`). **Seen for Edge** (every Windows
   e2e run since 2026-12-01, `feat/hosted-links`; the e2e's "Edge's copy linked" check, and since 7083acac its socket
-  checks: the worker's own upgrade let in, never refused). **Needs Tirth:** Chrome (its own profile).
+  checks: the worker's own upgrade let in, never refused). **Needs a person:** Chrome (its own profile).
 - **Nagle off (`set_nodelay`) on the accepted socket.** Check: dragging a tab in the sidebar feels as quick as on the
-  Mac (no 40 ms steps); margin.log never says `a connection's Nagle couldn't be turned off`. **Checked (2026-12-03,
+  Mac (no 40 ms steps); hosted.log never says `a connection's Nagle couldn't be turned off`. **Checked (2026-12-03,
   e2e "every link the run made had Nagle turned off", `test/windows-webview-guards`):** never said over a run's links
-  (Edge's copy, its restarts, the refused sockets). **Needs Tirth:** a drag in the sidebar felt by a person.
+  (Edge's copy, its restarts, the refused sockets). **Needs a person:** a drag in the sidebar felt by a person.
 - **The listener made again.** A bind that fails is tried every second, an accept failing for 5 s makes it again on a
   new port (`listener waiting`, `listener still waiting after 5 s: made again`). Check after sleep and wake, and a
   network change (Wi-Fi off and on, a VPN): the link comes back; a new port's `listening on` line if it was made again.
-  **Needs Tirth:** the PC's sleep and its network changed (never done by a run).
+  **Needs a person:** the PC's sleep and its network changed (never done by a run).
 - **The `bye`s on quitting.** Dropping the listener gives queued writes 0.3 s. Check: quit Margin with the copy linked;
-  its log says the app said goodbye (the overlay pages' `link: off` at once, not after 6 s). **Checked (2026-12-04,
+  its log says the app said goodbye. **Checked (2026-12-04,
   e2e, `test/windows-unverified-link-socket`):** at each of the restarts' quits, Edge's copy's worker says "the app
   said goodbye" (read from its console), never a link found gone by its timeout.
 - **Ending a connection.** `end` writes what's queued, shuts down sending, and waits up to 2 s for the copy's end.
@@ -183,33 +182,32 @@ on it (`ConnectNamedPipe`'s ERROR_PIPE_CONNECTED) left the accept loop waiting f
 unseen: Chrome (its branded build ignores `--load-extension`: a test needs Chrome for Testing, not downloaded), the
 items below not named here.
 - **Chrome starts the host through `cmd.exe /d /c`, so the browser is the connector's grandparent.** If Chrome starts
-  it directly or through something else, `browser` or `pid` is wrong. Check: the copy's hello in margin.log
-  (`hello: chrome:p-…`) and its windows getting overlays; the connector's pid's parent chain in Process Explorer ends
+  it directly or through something else, `browser` or `pid` is wrong. Check: the copy's hello in hosted.log
+  (`hello: chrome:p-…`); the connector's pid's parent chain in Process Explorer ends
   at chrome.exe's main process (the one with no `--type=`); same for Edge. **Checked for Edge (2026-12-03, e2e
   "Edge's copy's connector…", `test/windows-connector-checks`):** every connector of the run's Edge is this build's,
-  its parent `cmd.exe /d /s /c …`, whose parent is Edge's main process. **Needs Tirth:** Chrome.
+  its parent `cmd.exe /d /s /c …`, whose parent is Edge's main process. **Needs a person:** Chrome.
 - **The connector, a console program, flashes no console window** when Chrome starts it (Chrome hides its hosts'
   consoles), nor when the app runs its `--install` (`CREATE_NO_WINDOW`). Check: nothing flashes at Margin's start or
-  when a page opens. **Needs Tirth:** watched by eye at Margin's start and as pages open (a flash is too brief for a
+  when a page opens. **Needs a person:** watched by eye at Margin's start and as pages open (a flash is too brief for a
   run's reads).
 - **The pipe's checks of both ends.** The app lets in only `margin-connector.exe` beside `margin.exe`
   (`GetNamedPipeClientProcessId` → `QueryFullProcessImageNameW`); the connector links only to the `margin.exe` beside it
   (`GetNamedPipeServerProcessId`). Paths compare case-insensitively without `\\?\`, but 8.3 short names, a `subst`
-  drive or a symbolic link may make them differ. Check: margin.log never says `relay: refused pid N: not Margin's
+  drive or a symbolic link may make them differ. Check: hosted.log never says `relay: refused pid N: not Margin's
   connector` for your own; try from a folder with a space and an accent in its path. **Checked (2026-12-03):** the
   whole Windows e2e (41/41, Edge's copy linking through the connector included) from a copy of the build in
   `%TEMP%\margin-path-…\Margin Tést Ünï`, deleted after. The run registered the browsers' host file to that folder's
   connector, and the next start of the usual build put it back. **Not yet:** 8.3 short names, a `subst` drive, a
   symbolic link.
 - **The pipe's DACL (`D:P(A;;GA;;;<SID>)`) lets this user's connector in and nobody else.** Check: linking works at
-  all; another user's `margin-connector.exe` can't open the pipe. **Needs Tirth:** another user (never run here:
+  all; another user's `margin-connector.exe` can't open the pipe. **Needs a person:** another user (never run here:
   another account).
 - **`FILE_FLAG_FIRST_PIPE_INSTANCE` refuses a pipe someone else made first.** Check: in PowerShell
-  `$s = New-Object IO.Pipes.NamedPipeServerStream('Margin-<your SID>')`, then start Margin: margin.log says
-  `relay: Chrome and Edge can't find the app: the pipe couldn't be made` (`whoami /user` shows the SID). **Checked
+  `$s = New-Object IO.Pipes.NamedPipeServerStream('Margin-<your SID>')`, then start Margin: hosted.log says
+  `links: Chrome and Edge can't find Margin: the pipe couldn't be made` (`whoami /user` shows the SID). **Checked
   (2026-12-03, one-off, no other Margin running, a throwaway data folder):**
-  - with the name held first by PowerShell, Margin's log says `links: Chrome and Edge can't find Margin: the pipe
-    couldn't be made: 0x800700e7 All pipe instances are busy` (the words are hosted mode's now);
+  - with the name held first by PowerShell, Margin's log says so, with `0x800700e7 All pipe instances are busy`;
   - with the pipe let go, the next start makes its own (the name listed under `\\.\pipe\`, no warning);
   - no Margin left running.
 - **Overlapped I/O with cancellation (CancelIoEx, then waiting for the result) never hangs or crashes.** Check:
@@ -223,19 +221,19 @@ items below not named here.
 
   **Checked with kills (2026-12-03, e2e "Margin ended by force and started again…", `test/windows-connector-checks`):**
   Margin ended by `TerminateProcess` (its watchdog left to recover) and started again 3 times with the throwaway Edge
-  open: each start, Edge's copy linked again, its page drawn, no `the pipe couldn't be made`. **Needs Tirth:** Chrome.
+  open: each start, Edge's copy linked again, its page drawn, no `the pipe couldn't be made`. **Needs a person:** Chrome.
 - **The connector starting the app outlives the connector.** Chrome may run hosts in a job that kills its processes
   when the host exits and refuses `CREATE_BREAKAWAY_FROM_JOB`. Check: quit Margin, open a new tab in Chrome (the copy
   asks; the connector starts the app); close the tab: `margin.exe` must still be running in Task Manager. **Checked for
   Edge (2026-12-04, one-off on the PC):** no Margin running, a throwaway Edge (a new folder, the unpacked build) given a
   test run's Margin environment (its own data folder, run key and browser folder) and no `MARGIN_CONNECTOR_NO_LAUNCH`.
   Its copy's connector started `margin.exe` (the connector its parent); Margin kept running after that connector
-  exited, and after Edge was ended by force; then ended by the script, nothing left running. **Needs Tirth:** Chrome.
+  exited, and after Edge was ended by force; then ended by the script, nothing left running. **Needs a person:** Chrome.
 - **The connector inherits none of Chrome's handles to the app.** Otherwise Chrome's port wouldn't close when the
   connector exits. Check: after `port.disconnect()`, the connector process is gone within a second. **Checked for Edge
   (2026-12-03, e2e "Edge's copy reloaded…", `test/windows-connector-checks`):** the copy's worker reloaded (its port
   closed), each of its connectors' exit time read from its own process: gone 6 to 8 ms after the port's close; the
-  copy linked again. **Needs Tirth:** Chrome.
+  copy linked again. **Needs a person:** Chrome.
 - **The version check.** Built with the same `MARGIN_APP_VERSION`, both link; another version's connector exits on
   the app's welcome (the browser starts the new one next time). Built without it, the connector isn't checked.
   **Checked (2026-12-04, e2e, `test/windows-unverified-connector`):** two connectors started as a browser starts one,
@@ -246,13 +244,13 @@ items below not named here.
 
 - **Chrome Beta, Dev and Canary read `HKCU\Software\Google\Chrome\NativeMessagingHosts`.** Canary may use its own
   key (`Google\Chrome SxS`). Check: the link comes up in each; "Specified native messaging host not found" in the
-  service worker's console means not. **Needs Tirth:** none of them is on the PC.
-- **Brave and Chromium's keys.** Check the same way in each. **Needs Tirth:** neither is on the PC.
+  service worker's console means not. **Needs a person:** none of them is on the PC.
+- **Brave and Chromium's keys.** Check the same way in each. **Needs a person:** neither is on the PC.
 - **The host file's `path` with spaces or non-ASCII letters.** JSON-escaped, absolute. Check: install under a folder
   with a space and an accent. **Checked for Edge (2026-12-03, `test/windows-link-checks` 7083acac):** the e2e run
   from `…\Margin Tést Ünï` (above, the pipe's checks): Margin's start wrote the host file naming that folder's connector, and Edge started it and linked.
   **Not yet:** Chrome.
-- **The install at each launch.** margin.log says `the browsers' host files written: N` (the registry keys are written
+- **The install at each launch.** hosted.log says `the browsers' host files written: N` (the registry keys are written
   every time, so N is at least 4), never `weren't written` or `no connector beside margin.exe`. **Checked (2026-12-03,
   e2e "the browsers' host files written at the start", `test/windows-webview-guards`):** N at least 4, no warning, on
   the PC and on CI's runner.
@@ -262,13 +260,13 @@ items below not named here.
   `margin.exe` started as a browser starts a native host (`chrome-extension://<id>/ --parent-window=0`) exits at once,
   never reaching the running Margin or making a window.
 - **`Local\Margin-<SID>` is one per sign-in session.** Fast user switching gives each session its own app (wanted).
-  Check: double-click `margin.exe` twice; margin.log says "another Margin is running" once. **Checked (2026-12-03, e2e
+  Check: double-click `margin.exe` twice; hosted.log says "another Margin is running" once. **Checked (2026-12-03, e2e
   "at sign-in…", `test/windows-connector-checks`):** a second launch while Margin runs says it once, shows the first's
-  window and exits. **Needs Tirth:** fast user switching (another account).
+  window and exits. **Needs a person:** fast user switching (another account).
 - **Opening at sign-in through the Run key.** Settings › Apps › Startup can turn it off apart (`StartupApproved`),
-  which `opens_at_login` doesn't read. Check: turn it on, sign out and in; margin.log says "starting at sign-in".
+  which Margin reads and never changes. Check: turn it on, sign out and in; hosted.log says "started at sign-in".
   (The e2e starts Margin with `--login` and checks it kept out of sight; a real sign-out would end the PC's session the
-  checks run in, so it's left to a person: 2026-12-02.) **Needs Tirth:** a sign-out and sign-in.
+  checks run in, so it's left to a person: 2026-12-02.) **Needs a person:** a sign-out and sign-in.
 
 ### Links from other apps (browser.rs, args.rs `link_of`; docs/LINK-ROUTING.md)
 
@@ -276,7 +274,7 @@ Checked by the e2e on the PC under the run's own key, by calling `margin.exe --l
 browser is never changed): the registration's values, a link handed to the running Margin and opened in the space it
 came from, an address holding `"` and flags taken whole, `javascript:` and `file:` refused, a rule's link with Open
 Here Instead, and two links while Margin starts (the one that started it, one handed over before its window took
-messages). Not checked here (**Needs Tirth:** each needs Margin as the PC's default browser, or Settings, never
+messages). Not checked here (**Needs a person:** each needs Margin as the PC's default browser, or Settings, never
 changed by a run):
 
 - **Windows itself starting Margin for a link.** Only once Margin is the default browser, which the PC never is in a
@@ -286,7 +284,7 @@ changed by a run):
   real (non-test) Margin. Check: open Margin once, then Settings › Apps › Default apps: "Margin" is there, its page
   offers http and https.
 - **The switch's page.** `ms-settings:defaultapps?registeredAppUser=Margin` should open Margin's own page; on a
-  Windows that doesn't know the parameter it opens Default apps. Check: Settings › Browsing › Open links from other
+  Windows that doesn't know the parameter it opens Default apps. Check: Settings › Browsers › Open links from other
   apps in Margin, turned on.
 - **The switch drawn again when Margin comes back to the front** (Margin reads Windows' choice then). Check: choose
   Margin in Settings, go back to Margin: the switch is on.
@@ -304,9 +302,9 @@ changed by a run):
 
 - **DIPs on monitors at different scales.** The layout follows Chromium's shape (screens.rs) but its offset rule may
   differ. Check: a window on a 100% monitor beside a 150% primary; compare `bounds` with `windows.get` (left, top).
-  **Needs Tirth:** 100 % and 150 % (the PC is at 200 % and 300 %, its display settings left as they are).
+  **Needs a person:** 100 % and 150 % (the PC is at 200 % and 300 %, its display settings left as they are).
 - **Elevated browsers.** `OpenProcess` on a Chrome running as administrator fails from a normal Margin: not found.
-  Check: start Chrome "as administrator": not hosted (expected), no errors in the log. **Needs Tirth:** an elevated
+  Check: start Chrome "as administrator": not hosted (expected), no errors in the log. **Needs a person:** an elevated
   start.
 - **The window events.** Out-of-context hooks: foreground for every process, the rest per browser pid (the browser
   process owns all its top-level windows). Check: move, resize, minimize, restore, switch virtual desktops
@@ -319,14 +317,14 @@ changed by a run):
 
 ### Keys (hotkeys.rs)
 
-- **WM_HOTKEY on a message-only window.** Check: a hot key while Chrome is in front reaches Margin. **Checked (e2e,
+- **WM_HOTKEY on a message-only window.** Check: a hot key while a hosted app is in front reaches Margin. **Checked (e2e,
   2026-12-04):** with another app in front (a hosted test app holding the keyboard), Ctrl+F4 and Ctrl+T reach Margin
-  (its Close Tab, its palette). **Needs Tirth:** Chrome in front.
+  (its Close Tab, its palette). **Needs a person:** a hosted Chrome page in front.
 - **Held keys repeat, and the repeats are marked.** RegisterHotKey without `MOD_NOREPEAT` repeats at the keyboard's
-  rate; `repeat` is true until the key is let go (polled every 30 ms). Check: hold the next-tab key. **Needs Tirth:** a key held
-  down (the run's probe presses and lets go).
+  rate; `repeat` is true until the key is let go (polled every 30 ms). Check: hold the next-tab key. **Needs a person:**
+  a key held down (the run's probe presses and lets go).
 - **Printable keys in other layouts.** The key's scan code → the layout of the window in front. Check on AZERTY:
-  the palette's Ctrl+T is the key in the T place of a US keyboard, as on the Mac. **Needs Tirth:** another keyboard
+  the palette's Ctrl+T is the key in the T place of a US keyboard, as on the Mac. **Needs a person:** another keyboard
   layout on the PC.
 - **Win-key combinations.** Windows keeps most for itself: they fail to register (reported). Check the log.
 
@@ -335,7 +333,7 @@ changed by a run):
 - **Nothing reaches the network.** `WebResourceRequested` with `*`, all contexts and (where the runtime has
   `ICoreWebView2_22`) all request sources, workers included, answers every request; `--disable-background-networking` and SmartScreen off for the runtime's own.
   WebSockets aren't seen by that event (the CSP's `connect-src 'none'` blocks them). Check: Resource Monitor's Network
-  tab or Wireshark, filtered to `msedgewebview2.exe`, while the overlay runs: no connections. **Checked (2026-12-04,
+  tab or Wireshark, filtered to `msedgewebview2.exe`, while Margin runs: no connections. **Checked (2026-12-04,
   e2e, `test/windows-unverified-older`):** after the apps part's checks (the page's fetches, pictures, themes, splits),
   none of Margin's WebView2 processes holds a TCP connection to an address off the PC (`Get-NetTCPConnection` by its
   processes, every descendant of margin.exe). A snapshot: a connection opened and closed in between isn't seen.
@@ -344,7 +342,7 @@ changed by a run):
   reach the network…", `test/windows-webview-guards`):** the fetch fails and the page's `securitypolicyviolation` names
   `connect-src`.
 - **The transparent background.** `DefaultBackgroundColor` alpha 0 and `WEBVIEW2_DEFAULT_BACKGROUND_COLOR=00000000`
-  (its format may want another spelling). Check: no white flash as an overlay first shows.
+  (its format may want another spelling). Check: no white flash as Margin's window first shows.
 - **Mouse forwarding.** Wheel deltas (signed, as `mouseData`), horizontal wheel, X buttons, double clicks, leave, the
   capture while dragging, and the page's cursor. Check: scroll the sidebar, drag a tab, hover links (hand cursor).
 - **Keyboard focus by `MoveFocus` under visual hosting.** Check: after `take_keyboard` and `focus`, the palette's field
@@ -353,11 +351,10 @@ changed by a run):
 - **Script dialogs off without a handler.** `alert()` should return at once. Check: `alert(1)` in the page.
   **Checked (2026-12-03, e2e "the page's script dialogs return at once", `test/windows-webview-guards`):** `alert` and
   `confirm` together return in about 10 ms, `confirm` answering false, nothing shown.
-- **The page's bridge.** `overlay.ts` speaks WebKit's `messageHandlers` only: the WebView2 side (`postMessage({ id, op
-  })`, replies as `message` events) is a reviewed change to shared code still to make (BRIEF.md). Check after it.
-  **Done since and checked:** the page speaks to Margin through `chrome.webview` (the e2e drives every check through it).
-- **The rasterization scale follows the overlay's monitor.** Check: drag a browser window to a monitor of another
-  scale: the overlay's text stays sharp. **Needs Tirth:** sharpness to the eye (the e2e checks the layout at 200 %
+- **The page's bridge.** The page speaks to Margin through `chrome.webview` (`postMessage({ op, …, rid })`, replies as
+  `message` events). **Checked:** the e2e drives every check through it.
+- **The rasterization scale follows the window's monitor.** Check: drag Margin's window to a monitor of another
+  scale: its text stays sharp. **Needs a person:** sharpness to the eye (the e2e checks the layout at 200 %
   and 300 %).
 
 ### The app's start (app.rs, log.rs)
@@ -365,16 +362,16 @@ changed by a run):
 - **DPI awareness from `SetProcessDpiAwarenessContext` rather than a manifest.** Some APIs read the manifest only. Check:
   on a 150% monitor, the windows Margin hosts line up with its page area to the pixel; else embed a manifest (`dpiAwareness`
   PerMonitorV2) with a build script. **Checked at 200 % and 300 % (e2e):** hosted windows at the page area to the pixel
-  on both monitors. **Needs Tirth:** 150 % (the display settings stay as they are).
+  on both monitors. **Needs a person:** 150 % (the display settings stay as they are).
 - **The log rotating.** Rust opens files with FILE_SHARE_DELETE, so a rename while the file is open should work.
-  Check: margin.log rotates to margin.1.log at about 1 MiB. **Checked (2026-12-04, unit test):** rotation at the limit,
+  Check: hosted.log rotates to hosted.1.log at about 1 MiB. **Checked (2026-12-04, unit test):** rotation at the limit,
   and with another writer holding the same file open (`rotates_while_another_writer_holds_the_file_open`).
 
 ## Hosting (the hosted design, 2026-11-22)
 
 docs/HOSTED-WINDOWS-CHROMIUM.md §4. Compile- and clippy-checked for `x86_64-pc-windows-msvc` and
 `aarch64-pc-windows-msvc`; the logic unit-tested against a simulated Windows on the Mac (`hosting/tests.rs`, `hole.rs`,
-`marker.rs`, `chromium.rs`, `hostcheck.rs`). Nothing here has run on Windows. Most checks use the dev mode
+`marker.rs`, `chromium.rs`, `hostcheck.rs`), then run on a PC from 2026-11-30. Most checks use the dev mode
 `margin.exe --host-check <program | window>` (hostcheck.rs): Margin's window, plainly painted, with a sidebar's room
 (280 pt) and a title band (48 pt), one window hosted in its page area; its log is
 `%LOCALAPPDATA%\Margin\logs\host-check.log` (one line per correction and per look, with its time in µs). Quit Margin
@@ -382,7 +379,7 @@ docs/HOSTED-WINDOWS-CHROMIUM.md §4. Compile- and clippy-checked for `x86_64-pc-
 MainWindowHandle` (decimal is fine).
 
 **First real-PC run (2026-11-30):** Windows 11 build 26300, one display 3840 × 2160 at 300 % (29 Hz), x64; the checks
-by computer use (screenshots, clicks, keys) and Win32 reads (DWM's frame bounds, `GetWindowRgnBox`, z-order,
+by a screen-control tool (screenshots, clicks, keys) and Win32 reads (DWM's frame bounds, `GetWindowRgnBox`, z-order,
 `WM_NCHITTEST` asked at points, the foreground window). Marked below: **Seen**, **Fixed** (with its branch), **Not
 yet**. Windows 10 and Arm: not on this PC (untested).
 
@@ -396,17 +393,17 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   DefWindowProc painted its classic caption (icon, title, square buttons) and a light border over the theme; the same
   window without a region is dark with Windows 11's rounded corners and border. **Fixed** (`fix/app-window-frame`):
   `WM_NCACTIVATE` with lParam -1 and `WM_NCPAINT` left unpainted: no caption through activation, maximize, restore,
-  minimize. No DWM shadow or rounded corners while a region is set: the theme's frame is all of it (DECISIONS.md "The
-  hole on Windows is the window region"). Also **fixed** (`fix/host-check-window-shown`): the window opened at its size in
-  pixels (1400 × 900 px, a third of it at 300 %); its size is in points now, centred in the work area.
+  minimize. DWM gives a window with a region no shadow or rounded corners by itself: Windows 11's are asked for since
+  (`DWMWCP_ROUND`, `fix/app-window-corners`). Also **fixed** (`fix/host-check-window-shown`): the
+  window opened at its size in pixels (1400 × 900 px, a third of it at 300 %); its size is in points now, centred in the
+  work area.
 - **Its hit test.** The top band drags it (`HTCAPTION`), double-click maximizes; the rightmost 138 pt of the band are
-  minimize, maximize, close (thirds); the edges resize it (8 pt). Check each, and hover the maximize third on Windows
-  11: the snap layouts flyout comes. Maximized: no resize edges, and nothing of the window past the monitor (the
-  overhang trimmed in `WM_NCCALCSIZE`).
+  minimize, maximize, close (thirds); the edges resize it (8 pt). Check each. Maximized: no resize edges, and nothing of
+  the window past the monitor (the overhang trimmed in `WM_NCCALCSIZE`).
   **Seen:** `WM_NCHITTEST` right at each point (caption 2, minimize 8, maximize 9, close 20, left 10, right 11, bottom
-  15, client 1); a double-click on the band maximizes and restores; the snap layouts flyout comes on the maximize third;
-  maximized, the client is the work area (3840 × 2016) in a window overhanging it by 18 px. But a press on the three
-  controls did nothing (Windows runs none of them for a window whose client is the whole window): **fixed**
+  15, client 1); a double-click on the band maximizes and restores; the snap layouts flyout came on the maximize third (not
+  since `fix/windows-snap-flyout`, below); maximized, the client is the work area (3840 × 2016) in a window overhanging it
+  by 18 px. But a press on the three controls did nothing (Windows runs none of them for a window whose client is the whole window): **fixed**
   (`fix/app-window-frame`, `hole::button_command`): minimize, maximize, restore and close each seen working.
 - **Per-monitor DPI.** Drag it to a monitor of another scale: it takes Windows' suggested size (no jump), the page area
   is laid out again at the new scale and the hosted window follows.
@@ -464,27 +461,26 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   the keyboard, the log says `restacked 1` each time and never `left in front`; look for a frame where the app covers
   Margin's frame (record the screen at 120 fps if you can): none, or one frame at most.
   **Seen:** 10 of 10 `restacked 1` (each look 3.6–5.6 ms), never `left in front`, the app keeping the keyboard. A frame
-  of the app over Margin's: **not yet** (no 120 fps recording; the display runs at 29 Hz). **Needs Tirth:** a screen
+  of the app over Margin's: **not yet** (no 120 fps recording; the display runs at 29 Hz). **Needs a person:** a screen
   recording at 120 fps or more (a camera or a capture card), which the checks can't make.
 - **An app that raises its own window again and again** is stopped at the third time in 5 s (`restack 3 times within
   5 s: left in front`). Hard to make on purpose; note it if the log ever says so.
   **Checked (2026-12-04, e2e, the test app `pushy`, which raises its window to the top every 0.4 s without activating
   it):** put back under Margin's window, then left in front at the third time (1.2 s after its show), said once, and
   over Margin's window after.
-- **Alt+Tab.** **Decided (Tirth, 2026-12-03): as it is.** Margin's window alone is listed: the hosted window has no
+- **Alt+Tab.** **Decided (2026-12-03): as it is.** Margin's window alone is listed: the hosted window has no
   entry of its own (its taskbar button removed takes it out of Alt+Tab too, checked by hand below), and Margin's entry
   brings it back with Margin, the hosted one under it (the plan's §4 item 7 and decision 1, corrected).
   **Seen:** Alt+Tab from the hosted app to Margin: Margin's window in front, the app under it. Picking the hosted app's
   own entry: **not yet** (it needs Alt held through several Tabs). **Tried (2026-12-03, `--hosted`):** one Alt+Tab
   from Margin, with the app the last window used before it, went to another app's window: the hosted app isn't next
   in Windows' order (its taskbar button removed). Picking its entry needs the switcher read, so it's left to a person.
-  **Checked by hand (2026-12-03, Tirth's ask: keep both entries):** a throwaway Margin with test app A hosted, an
+  **Checked by hand (2026-12-03, asked for: both entries kept):** a throwaway Margin with test app A hosted, an
   unhosted test window, A activated and then Margin. Alt held through 1, 2 and 3 Tabs from Margin (SendInput, every
-  modifier let go after; computer use couldn't send them: it minimizes windows of apps not granted to it, the test
-  app's and WebView2's among them, and their grant was refused) went to the unhosted test window (1 and 2) and then
+  modifier let go after) went to the unhosted test window (1 and 2) and then
   to the person's next window (3), **never to A**. A is an ordinary top-level window (no owner, no `WS_EX_TOOLWINDOW`);
   the only thing Margin does to it there is `ITaskbarList::DeleteTab`, which on this Windows 11 also takes it out of
-  Alt+Tab. The plan's "both listed" didn't hold; Tirth kept it so (no entry of its own), and the plan now says so.
+  Alt+Tab. The plan's "both listed" didn't hold; it was kept so (no entry of its own), and the plan now says so.
 - **Minimize, restore, maximize.** Minimize Margin's window (its button, Win+↓, the taskbar): the hosted window is
   hidden with it; restore: both back, the app at the page area. Win+↓ while the app has the keyboard: Margin's window
   minimizes too (`MinimizeMargin`). Win+↑ while the app has it: Margin's window maximizes (`MaximizeMargin`) and the
@@ -511,7 +507,7 @@ yet**. Windows 10 and Arm: not on this PC (untested).
 - **An elevated app.** Start Notepad as administrator, then `--host-check <its window>`: `not hosted: Elevated`, nothing
   moved. Also check `process::integrity` reads a normal app as 0x2000 and the elevated one as 0x3000 (or fails: then
   the refusal comes from `SetWindowPos` failing instead; the log says `Windows refused`).
-  **Needs Tirth:** starting an app as administrator asks the PC's own consent (UAC), which the checks never answer.
+  **Needs a person:** starting an app as administrator asks the PC's own consent (UAC), which the checks never answer.
 - **Virtual desktops.** Move Margin's window to another desktop (Task View, right-click, Move to): the log says
   `OtherDesktop` once. What the session does then is step 6's.
   **Found and fixed (2026-12-04, #114):** with an app hosted, another desktop made current (Win+Ctrl+D) left the hosted
@@ -541,29 +537,41 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   timed again. The idle CPU and memory: **checked (2026-12-03, the e2e's `--budgets`, #95)** in `--hosted` against
   the restated budgets (docs/HOSTED-WINDOWS-CHROMIUM.md §5), a switch 15 ms.
 
+### Brave (its row in app/engines/browsers, 2026-12-27)
+
+Never run on Windows: the row's `brave.exe` and `%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data` are from Brave's source.
+To see on a PC with Brave:
+
+- **Its host file.** By its source a Chromium-branded build reads `HKCU\Software\Chromium\NativeMessagingHosts`, then Chrome's
+  key, both of which `margin-connector --install` writes; Brave's own key, which it writes too, may never be read.
+- Its windows by the covered route (its top band's height, Shields and the wallet in it), and its frame class.
+- `--no-startup-window`, the profile's folder learned at its start, and what's left as Margin quits.
+- A page's new tab is an ordinary window there as before (the popup from the start is the Mac's alone, for every Chromium browser): Brave
+  puts its last windows back with the first of a run unless told otherwise.
+
 ### Chrome and Edge for the hosted design (chromium.rs, browsers.rs `candidates`, the extension's `newWindow { mark }`)
 
 **Seen on the PC (2026-12-01, feat/hosted-browser-window, Edge 158 on a throwaway profile):** an Edge space's item
 opened in Margin's page area: the session asked the copy for a window (`newWindow { hosted, mark }`, answered in
 124 ms), the engine found it by the mark in its title among Edge's windows that weren't there before (87 ms later; the
 profile's own window left alone), hosted it at the page area (the window route: Edge's toolbar shown) under Margin's
-window with the keys, and the item's tab shown in it (Example Domain). Margin's quit has its copy close it. **Not yet:**
-the framed and covered routes, Chrome (not testable here: below). A browser not running: below.
+window with the keys, and the item's tab shown in it (Example Domain). Margin's quit has its copy close it. The covered
+route since: below. **Not yet:** Chrome (not testable here: below). A browser not running: below.
 - **Chrome or Edge started for a space's profile** (feat/browser-start, `hosted/starter.rs`, DECISIONS "Chrome or Edge
   started for a space's profile"). **Seen (2026-12-01, throwaway Edge folders only):** Edge not running started in
   `Default` with its start window off the screens, found by its mark and hidden within a second, its copy linked and its
   folder learned into `browser.json`; an ask for another profile answered `why: "start"` at 30 s with the
   `browser-start` notice; Margin's quit closed the start window and Edge went with it. Edge started with no window
-  (`--no-startup-window`) while not running quits at once (exit 0): why the start window. **Not yet, for Tirth on his
-  own Edge and Chrome (Margin's copy installed in a profile, never a throwaway):**
+  (`--no-startup-window`) while not running quits at once (exit 0): why the start window. **Not yet, for a person's own
+  Edge and Chrome (Margin's copy installed in a profile, never a throwaway):**
   1. Edge closed, an item of that profile's space picked: Edge starts with no window on any screen (none in the
-     taskbar or Alt+Tab; a flash is a fail), the item shows in Margin's page area, and margin.log says "a copy's folder
+     taskbar or Alt+Tab; a flash is a fail), the item shows in Margin's page area, and hosted.log says "a copy's folder
      learned" (once; `browser.json` in `%LOCALAPPDATA%\Margin\data` has the profile's folder).
   2. Edge closed again, the item picked again: the same, with "its folder known".
   3. Edge open with that profile closed (another profile's window open): the item picked: its folder known, the profile
-     loads with no window, the item shows; with its folder not known yet: the `browser-profile` notice.
+     loads with no window, the item shows; with its folder not known yet: the page's card (`profile`).
   4. Edge's "Startup boost" or "Continue running background extensions" on: Edge counts as running (its `lockfile`
-     held): nothing learned, the `browser-profile` notice until the profile's folder is known.
+     held): nothing learned, the page's card (`profile`) until the profile's folder is known.
   5. A profile set to open its previous session ("Open tabs from the previous session"): whether its windows restore
      on the desktop when Margin starts Edge (the start window's URL doesn't stop a restore).
   6. Margin quit: Edge's start window gone, Edge itself gone when it has no window of the person's; Margin ended by
@@ -574,7 +582,7 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
   `--load-extension`, and Edge disables such a copy at its profile's next start (its Secure Preferences:
   `disable_reasons` 16777216, 1 << 24; its pages an error; developer mode on changes nothing). So only a profile's first
   start can load it, which is why 2026-12-01's start worked: Margin started a throwaway Edge again later, the copy
-  never linked and the item gave up at 30 s. These need Margin's copy installed in Tirth's own Edge and Chrome, as
+  never linked and the item gave up at 30 s. These need Margin's copy installed in a person's own Edge and Chrome, as
   listed; the e2e checks only what a first start shows.
 - **The covered route** (feat/covered-route, DECISIONS "The covered route for Chrome and Edge on Windows"). **Seen
   (2026-12-01, throwaway Edge, 200 %):** an Edge item's window with its band (160 px) under Margin's window, the page's
@@ -591,8 +599,8 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
   shown: its window inside Margin's new frame each time, its middle its own and the strip over its band Margin's
   (`WindowFromPoint`), back at its frame once restored; 4, a switch from a covered Edge item to an app: the strip's point
   the app's now, the app from the page area's top (below where the covered window starts) to the same bottom. **Needs
-  Tirth:** 1 (display scales other than this PC's 200 % and 300 %: changing them is the person's), 2 and 5 (his own Edge's
-  favorites bar and side panel, and Chrome), 6 by eye.
+  a person:** 1 (display scales other than this PC's 200 % and 300 %: changing them is the person's), 2 and 5 (their own
+  Edge's favorites bar and side panel, and Chrome), 6 by eye.
 - **An item's own window a popup** (feat/item-popups, DECISIONS "An item's own window a popup on Windows"). **Seen
   (2026-12-01, throwaway Edge):** an item's popup made around its address, bound by its bounds and title, covered (a
   21-point strip); Margin's quit moved its tab into the throwaway's own normal window. **Fixed (feat/new-tab-items):** a `target=_blank` link or `window.open` from a page in a popup is a new item of
@@ -609,15 +617,15 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
   6. Chrome.
 
   **Checked (2026-12-04, e2e, throwaway Edge):** 2, two items asked at once: each its own popup (one page of Edge's per
-  address), each hosted when shown, never "not told apart". Not yet: 1, 3, 4, 5; 6 needs Tirth's Chrome.
+  address), each hosted when shown, never "not told apart". Not yet: 1, 3, 4, 5; 6 needs a person's Chrome.
 - **New tabs from a hosted item's page** (feat/new-tab-items, DECISIONS "New tabs from a hosted Chrome or Edge item
-  become Margin items"). **Seen (2026-12-01, throwaway Edge):** `window.open` â†’ a new item right below its opener,
-  shown, its popup made around its tab; a Ctrl+click and a middle click (trusted, the debugging port's input) â†’ items
-  opened parked, hidden, the item in front staying in front, one picked â†’ shown by window moves alone; a page's sized
-  `window.open` â†’ left as the browser's, in front of Margin. **The flash:** the person's own Edge window in front for
-  320 ms before Margin is again (Chromium activates it as it adds the tab). **Not yet, for Tirth:**
-  1. With eyes, on his own Edge with Margin's copy: the flash of his Edge window (and whether it's his real window that
-     comes up, with his tabs), a link's new item shown with its page as it was opened (logged in, no second load).
+  become Margin items"). **Seen (2026-12-01, throwaway Edge):** `window.open` → a new item right below its opener,
+  shown, its popup made around its tab; a Ctrl+click and a middle click (trusted, the debugging port's input) → items
+  opened parked, hidden, the item in front staying in front, one picked → shown by window moves alone; a page's sized
+  `window.open` → left as the browser's, in front of Margin. **The flash:** the person's own Edge window in front for
+  320 ms before Margin is again (Chromium activates it as it adds the tab). **Not yet, for a person:**
+  1. With eyes, on their own Edge with Margin's copy: the flash of its window (and whether it's the real window that
+     comes up, with its tabs), a link's new item shown with its page as it was opened (logged in, no second load).
   2. A real Ctrl+click and middle click with the mouse; Shift+click (Chromium makes a new normal window: a new item
      too); a link that opens in a named target twice (`target="x"`): the second into the same tab, no second item.
   3. An OAuth or sign-in window (e.g. "Sign in with Google" on a site): it works, and stays above Margin while its
@@ -628,20 +636,19 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
 
   **Checked (2026-12-04, e2e, throwaway Edge):** 4 in part, five tabs opened by a page one right after another (a user
   gesture each: Edge's popup blocker lets one `window.open` through per gesture, as any page meets it): five items, none
-  lost. The item windows' cap and sleep: not yet. 1–3 and 5 stay Tirth's.
-- **The mark in the window's title.** In Chrome with Margin's extension linked (the overlay app), the copy's
+  lost. The item windows' cap and sleep: not yet. 1–3 and 5 stay a person's.
+- **The mark in the window's title.** In Chrome with Margin's extension linked, the copy's
   `newWindow { mark: "abcd1234" }` opens a window whose title is `Margin abcd1234 - Google Chrome` (Edge:
   `Margin abcd1234 - <profile> - Microsoft Edge`) until an item is shown there. **Seen for Edge** (above): the window found
   by it. Chrome: **not yet**.
-- **Chromium's own full screen held at a rect** (the framed route): `windows.update({ state: 'fullscreen' })` from the
-  copy, then `SetWindowPos` to the page area. Does Chrome keep it there, or refit it to its monitor (then the covered
-  route: the adapter steps down after two placements that didn't hold, `SteppedDown`)? Does a "Press F11/Esc to exit full
-  screen" bubble show, and for how long? Same for Edge.
+- **Chromium's own full screen held at a rect** (the framed route): ruled out on the PC (2026-12-01): Edge refits a
+  full-screen window to its monitor. A browser's page is hosted by the covered route, or as it is where its band can't be
+  read (engine.rs).
 - **`--no-startup-window`.** `chrome.exe --profile-directory="Profile 1" --no-startup-window` with Chrome not running:
-  no window opens, the profile's copy links (margin.log `hello: chrome:p-…`), and a later `newWindow` opens one window
+  no window opens, the profile's copy links (hosted.log `hello: chrome:p-…`), and a later `newWindow` opens one window
   with no restored session around it. Same for `msedge.exe`.
   **Seen for Edge (2026-12-01, above):** not running, it quits at once with no window (exit 0): why Margin starts it
-  with an off-screen window of its own instead. Chrome: Tirth's.
+  with an off-screen window of its own instead. Chrome: not yet.
 - **App Paths.** `chromium::executable("chrome.exe")` and `("msedge.exe")` find both browsers on a stock install
   (per-user Chrome installs register under HKCU).
   **Read on the PC (2026-12-04):** both registered machine-wide (HKLM `App Paths`), their files there; Edge's found and
@@ -675,14 +682,14 @@ at the next launch.
   Calculator's; minimize, maximize (Calculator following) and restore pressed. **Since fix/windows-snap-flyout:** the
   controls are the window's client, pressed by Margin: no snap layouts' flyout over them on a rest (Win+Z opens it),
   each control pressed after a 1.5 s rest (maximize and restore three of three, twice over), close too (DECISIONS.md,
-  "The theme's window controls on Windows"). **Needs Tirth:** a drag by the title area (a person's mouse drag; the
+  "The theme's window controls on Windows"). **Needs a person:** a drag by the title area (a person's mouse drag; the
   run's keys never drag). **Open:** right after a restore by
   the control, the sidebar comes out a move late (the page draws its hidden sidebar only at the next input).
 - **A resize, a maximize, a move to a monitor at another scale:** the web view follows the window's size; the page lays
   out again. **Seen (2026-12-01):** eight resizes in a row, each followed (the page's size and the page area); a
   maximize (the page 1280 × 752, the hosted window at the new page area to the pixel) and a restore. A monitor at
   another scale: **seen (2026-12-02, e2e)** for a second Margin window moved by `SetWindowPos` onto a 300 % monitor
-  beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Needs Tirth:** a person's
+  beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Needs a person:** a person's
   drag across the monitors' edge (Windows' suggested size mid-drag).
 - **A field of Margin's taking the keys** (the palette, a rename): the window takes the keyboard (`take_keyboard`).
   **Found failing and fixed (2026-12-04, `test/windows-unverified-hosted-mode`):** with a hosted app holding the
@@ -700,7 +707,7 @@ at the next launch.
   `visible`. **Measured (2026-12-03, 6f, `test/windows-budgets` 1559fd47):** with the occlusion check off and another app in front, nothing on the page
   runs (no animation, no caret); margin.exe uses at most one clock tick a minute, WebView2's own processes about 1 %
   of a core (DECISIONS.md, "Windows' budgets at rest, measured"). **Not yet:** a page animating while minimized (none
-  of the themes' rest states animate today).
+  of that day's themes did at rest).
 - **The budgets at rest:** **measured (2026-12-03, 6f, the e2e's `--budgets`: `test/windows-budgets` 1559fd47,
   `perf/windows-webview-at-rest` 5cfff283, `feat/core-switch-time` 8f189a71)**, DECISIONS.md "Windows' budgets at rest,
   measured" and "WebView2 at rest on Windows: one tuning pass":
@@ -711,13 +718,13 @@ at the next launch.
     (median 30) since `perf/windows-frame-host-pids` (DECISIONS.md, "Windows: ApplicationFrameHost's pids kept"); 14 to
     17 ms (median 15, within the 16 ms budget) since `perf/windows-switch-replacements`.
 
-  **Restated (2026-12-03, Tirth; `perf/windows-budgets-restated`):** Margin's own share budgeted, WebView2's baseline
+  **Restated (2026-12-03; `perf/windows-budgets-restated`):** Margin's own share budgeted, WebView2's baseline
   held as a regression line, both checked by `--budgets` (docs/HOSTED-WINDOWS-CHROMIUM.md §5, its tables). On four runs
   that day: margin.exe and its watchdog 11.6 to 12.5 MB, 0 ms CPU a minute; WebView2 198.8 to 201.3 MB in front, 0.38
   to 0.68 % CPU, 21.4 to 21.9 MB working set behind another app (the ~75 MB above is margin.exe's and WebView2's
   together).
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first
-  launch, then the core's ground, kept). **Needs Tirth:** dark mode's first launch (the system's colour should be
+  launch, then the core's ground, kept). **Needs a person:** dark mode's first launch (the system's colour should be
   dark: the PC's own setting), and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.
 - **The apps** (feat/hosted-apps): **seen** the palette's list in the hello (124 hostable of the shell's 146, Explorer's
   order) and Character Map and Notepad started by their ids and hosted. **Not yet:** an app whose window isn't its own
@@ -734,14 +741,13 @@ at the next launch.
   keyboard's rate.
 - **The quit prompt** (feat/hosted-quit-prompt): **seen** Alt+F4's prompt, Cancel, Quit, Always quit and Left with
   Margin in front. **Checked (2026-12-04, e2e, GitHub's runner):** with a hosted app in front (Alt+F4 through the hot
-  key). **Needs Tirth:** the same on the PC, where another program holds Alt+F4 (which one, and whether a low-level
+  key). **Needs a person:** the same on the PC, where another program holds Alt+F4 (which one, and whether a low-level
   keyboard hook should stand in, is open); its look in dark mode; a note of three lines.
 - **Which program holds Alt+F4 on this PC** (RegisterHotKey: "already registered"): not named. Windows has no API that
   says a hot key's owner, and naming it for sure means quitting programs or hooking into them. The candidates in the
-  session: Deskflow (`deskflow-core`, user-set hot keys: the first suspect), Lenovo's `FnHotkeyUtility` and
-  `FnHotkeyCapsLKNumLK`, `sw2_tray`, `SmartSenseController`, `AutoModeDetect`, and the Claude desktop app. **The check
-  (Tirth's, one at a time):** quit one, start `margin.exe --hosted`, and look in hosted.log: when "Alt+vk0x73 didn't
-  register … already registered" is gone, that one held it.
+  session are the programs with hot keys of their own: a keyboard-sharing tool (user-set ones: the first suspect), the PC
+  maker's Fn-key tools, apps in the tray. **The check (a person's, one at a time):** quit one, start `margin.exe --hosted`, and look
+  in hosted.log: when "Alt+vk0x73 didn't register … already registered" is gone, that one held it.
 - **The runs' reads** (feat/hosted-engine-ports): **seen** Calculator (packaged, UWP) and Character Map. **Checked
   (2026-12-03, e2e, `test/windows-runs-reads`; DECISIONS.md "Windows: the runs' reads checked"):**
   - an app with two windows: its frontmost hosted (`main`, Windows' reading), the other left on screen as it was;
@@ -756,26 +762,21 @@ at the next launch.
     window gone), the hand-over's new window adopted onto the same host and hosted; never answered `shown` without it.
 
   A desktop app whose Start menu shortcut names its executable (as Chrome's does): **checked by the e2e** (each test
-  app is opened through such a shortcut, `Margin E2E`, and hosted). **Needs Tirth:** Chrome's own shortcut (its
+  app is opened through such a shortcut, `Margin E2E`, and hosted). **Needs a person:** Chrome's own shortcut (its
   profile is the person's).
 - **A host's close and Margin's quit** (feat/hosted-close): **seen** an app Margin started closed by its item (given
   back, `WM_CLOSE`, gone) and Margin's quit closing Paint before the window went. An app asking something as it's
   closed: **checked by the e2e** (`margin-test-app-ask.exe`, "Save changes?": shown to the person with its question,
-  closed once answered); Paint's own prompt, below. The core's `asking` (a Mac app's sheet or alert) has a Windows equivalent: a modal dialog the app's
-  window owns (an enabled window owned by the hosted one, with the hosted one disabled, `IsWindowEnabled` false). Read,
-  it would make a row's close ask the app to quit at once and leave its window where it is (`QuitAtOnce`), as on the
-  Mac; until then `asking` is always false, so its window is given back and pressed while its dialog is up (the dialog
-  stays; the app may ask to save). Also **not yet:** the apps a row's close asked that didn't quit taken back
-  (`TakeBackOverdue`), and the unfinished hosts kept for the crash marker (recovery).
+  closed once answered); Paint's own prompt, below. The core's `asking` (a Mac app's sheet or alert) is read as a modal
+  dialog the app's window owns (an enabled window owned by the hosted one, with the hosted one disabled,
+  `IsWindowEnabled` false; hosting/apps.rs `asking`): a row's close then leaves the window in front, never hidden, and
+  presses it once the dialog is answered. A packaged app's dialog, drawn inside its own window, isn't seen by it.
   **Seen (2026-12-01):** Character Map's own close (its window's `WM_CLOSE`) ended its item (`its app quit`). Paint
-  with a stroke not saved, closed by its row: given back to where it opened (under Margin's window), pressed, still
-  open after the press (`its window closed first: stillOpen`), the item forgotten; and no save prompt at all. Paint
-  doesn't act on a `WM_CLOSE` while it isn't the active window: the same message once it was brought in front showed
-  "Do you want to save your work?". So the app is left running behind Margin's window with nothing asked. Its prompt is
-  in its own window (XAML), not a window it owns, so reading `asking` wouldn't see it either. **Open:** how Windows
-  answers it (the window brought in front before its press, or after a press that left it open). The take-back
-  **seen:** 6 s after the row's close, `pid … didn't quit within its wait: Margin's again`; it quit once its prompt
-  was answered (its exit heard).
+  with a stroke not saved, closed by its row, was left running under Margin's window with its save prompt unseen (it's
+  drawn in its own window, so `asking` doesn't read it): **fixed** the same day (feat/close-reveal): a window still open
+  after its press comes in front with the prompt that press brought up, and is never pressed again. Seen with Paint:
+  "Don't save" ended it, Cancel left it on screen. The take-back **seen:** 6 s after the row's close, `pid …
+  didn't quit within its wait: Margin's again`; it quit once its prompt was answered (its exit heard).
 - **The stray count** (refactor/windows-stray-count): **seen (2026-12-01)** Character Map, parked behind Calculator and
   shown again from outside (`ShowWindow`), hidden again by Margin before the first read 4 ms later.
 - **Minimize, restore, maximize of Margin's window while hosting** (`WM_SYSCOMMAND`, as its taskbar button and
@@ -811,10 +812,10 @@ at the next launch.
     first, so its `ITaskbarList` couldn't be made and a removed button stayed removed until the window was shown
     again: unseen either way).
 
-  **Limits, by decision (MacPro, 2026-12-03):**
+  **Limits, by decision (2026-12-03):**
   - a Margin that hangs without ending never wakes it (no heartbeat);
   - `taskkill /f /im margin.exe` ends the watchdog too (the same image name), so that case recovers at the next start.
-- **A check's own tool:** computer use (a screenshot, even a pointer move) minimizes the web view's own top-level window
+- **A check's own tool:** a screen-control tool (a screenshot, even a pointer move) can minimize the web view's own top-level window
   (msedgewebview2's `Chrome_WidgetWin_1`, titled "Margin", a tool window at Margin's window's frame) to mask it: the
   page then says `hidden`, draws nothing new and no longer follows Margin's window's size (`SetBounds` still called);
   `ShowWindow(SW_SHOWNOACTIVATE)` on it brings it back. The checks above use Win32 reads, UI Automation and the page's
@@ -827,12 +828,11 @@ at the next launch.
   (another band height: a profile's own window with tabs is taller, kept as the tallest covered band); 100 % and 150 %
   scales; a theme whose `--m-split-gap` is wider than the band; a divider dragged with stacked Edge panes (their
   windows follow only at the drag's end on Windows: `follows_page` isn't Windows' yet); flipping a shown split between
-  side by side and stacked; three panes, a row inside a column. **For the check:** a run's own
-  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (the debugging port) replaces Margin's own `--disable-features=CalculateNativeWinOcclusion`:
-  add it to the variable (the page was seen `hidden` after a computer-use screenshot, above, so the two weren't told apart); and the page is read from
-  `target\release\app`, which `npm run build` doesn't refresh (copy `dist\app` there).
+  side by side and stacked; three panes, a row inside a column. **For the check:** the page's debugging
+  port is opened by `MARGIN_TEST_DEVTOOLS_PORT` (a run's own `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` would replace Margin's own
+  arguments); and the page is read from `target\release\app`, which `npm run build` doesn't refresh (copy `dist\app` there).
 - **Chrome's and Edge's card** (feat/windows-card): **seen (2026-12-01, throwaway Edge, 200 %)** as in DECISIONS.md.
-  **For Tirth:** the card popup's band stays under the theme's 52 pt bar at 100 %, 125 % and 150 % and with Edge's own
+  **For a person:** the card popup's band stays under the theme's 52 pt bar at 100 %, 125 % and 150 % and with Edge's own
   title-bar settings (its vertical tabs, a title bar shown or not): the log's `top band (N points)` line refuses a card
   past 52; a real Shift+click in an item's page (the click the person makes, not a debugging one): the item never left
   above Margin's window; a link in the card's page that opens a new tab (it opens in a normal window: not the card's);
@@ -843,7 +843,7 @@ at the next launch.
 - **Turned upright by its EXIF orientation.** WIC's metadata names tried: `/app1/ifd/{ushort=274}` (JPEG),
   `/ifd/{ushort=274}` (TIFF), `/heifProps/{ushort=274}` (HEIF); the turn and flip are margin-core's `upright`. A JPEG's
   orientation 6 is **checked (2026-12-02)**: pictures.rs's test writes one through WIC's own metadata writer
-  (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Needs Tirth:** a phone's own photo (its maker's
+  (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Needs a person:** a phone's own photo (its maker's
   EXIF layout), and a HEIC's orientation (`/heifProps`): WIC's HEIF encoder on the PC writes no orientation (tried
   2026-12-04), so a turned HEIC can't be made here; a test photo from a phone is needed.
 - **HEIC needs Windows' HEIF extension, WebP its codec.** Without them WIC can't decode it: refused ("Margin couldn't
@@ -870,11 +870,11 @@ at the next launch.
   without holding Margin (above); its card's picture (PrintWindow with `PW_RENDERFULLCONTENT` reads DWM's surface,
   never asking the window: a test app stuck on `WM_PRINT` was pictured all the same; the 400 ms cap is unit-tested)
   **not yet** read for the hung test app; the picture as the page draws it, faded (only its arrival is checked:
-  `pagePicture` sent, the log's "with its page's picture"). **Needs Tirth:** an elevated app's window (never hosted);
+  `pagePicture` sent, the log's "with its page's picture"). **Needs a person:** an elevated app's window (never hosted);
   HDR or 10-bit surfaces (the picture is GDI's 8-bit read).
 - **An item moving to a window on another monitor or scale:** **checked (2026-12-02, e2e)**, window 2 on the PC's
   300 % monitor beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Needs
-  Tirth:** 100 % and 150 % (the PC's display settings stay as they are).
+  a person:** 100 % and 150 % (the PC's display settings stay as they are).
 - **A close held while what it shows is parked:** **checked (2026-12-02, e2e)**, window 2 closed while it hosts: held,
   its app parked, then gone, the hold answered by the core's `Done` (never its cap). **Checked (2026-12-03, e2e,
   `test/windows-runs-reads`):** with a window that refuses to hide (the test app's `stays`), the hold is answered as

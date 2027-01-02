@@ -1,0 +1,45 @@
+/* A menu: white, square, a thin grey line and a shadow to the lower right, a column for the icons, the row under the
+   pointer blue. "+"'s is the same, a size up, as the list the green button opens. */
+.luna .tab-menu {
+  min-width: min(196px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px);
+  padding: 2px; overflow: hidden auto; overscroll-behavior: none;
+  border: 1px solid light-dark(#aca899, #6a7bb0); background: light-dark(#fff, #1f2741); box-shadow: 4px 4px 4px -1px rgb(0 0 0 / 38%);
+  color: var(--x-ink); font: 13px/1.2 var(--k-font);
+}
+.luna .tab-menu.child { position: absolute; width: max-content; }
+.luna m-menu:not([m-stacked]) .child .menu-item[data-icon=return],
+.luna m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.luna m-menu[m-stacked] { visibility: hidden; }
+.luna m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.luna .menu-slot:focus { outline: none; }
+.arcadia.luna .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 26px; padding: 0 8px 0 4px; border-radius: 0; outline: none; font-size: 13px; text-align: left; white-space: nowrap; }
+.luna .tab-menu .menu-item > * { pointer-events: none; }
+.luna .tab-menu .menu-icon { flex: none; display: grid; place-items: center; width: 24px; margin-right: 4px; }
+.luna .tab-menu .menu-icon svg { width: 17px; height: 17px; }
+.luna .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.luna .tab-menu .menu-keys { flex: none; margin-left: 24px; color: var(--x-dim); }
+.luna .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 5px; height: 9px; margin-left: 18px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.luna .tab-menu .menu-item[data-icon=return] { font-weight: 700; }
+.luna .tab-menu .menu-item.danger { color: light-dark(#a8180c, #ffa293); }
+.luna .tab-menu .menu-item.inert { color: light-dark(#77756a, #8c98bb); }
+.luna .tab-menu .menu-item.inert .menu-icon { opacity: .45; }
+.luna .tab-menu .menu-item.confirming { background: light-dark(#fbe3dd, #55271f); font-weight: 700; }
+.luna m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
+.luna m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
+.luna m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-active); color: #fff; }
+.luna m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) :is(.menu-keys, .menu-icon svg *),
+.luna m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) :is(.menu-keys, .menu-icon svg *),
+.luna m-menu[m-keyboard] .tab-menu .menu-item:focus :is(.menu-keys, .menu-icon svg *) { color: #fff; }
+.luna m-menu[m-keyboard] .tab-menu .menu-item.inert:focus { background: none; outline: 1px dotted currentColor; outline-offset: -2px; color: light-dark(#77756a, #8c98bb); }
+.luna m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--k-active), #000 18%); }
+.luna .menu-separator { height: 1px; margin: 3px 2px 3px 32px; background: light-dark(#d5d2c5, #45527f); }
+.luna m-menu .tab-menu { animation: luna-in var(--x-fade) linear; }
+.luna m-menu[m-closing] .tab-menu { animation: luna-out 110ms linear both; }
+.luna m-menu[m-creation] .tab-menu { position: relative; width: 226px; max-height: none; }
+@media (max-height: 365px) { .luna m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); } }
+.arcadia.luna m-menu[m-creation] .menu-item { height: 34px; padding-right: 10px; }
+.luna m-menu[m-creation] .menu-icon { width: 32px; margin-right: 6px; }
+.luna m-menu[m-creation] .menu-icon svg { width: 22px; height: 22px; }
+.luna m-menu[m-creation] .menu-separator { margin: 4px 2px 4px 42px; }
+@media (prefers-contrast: more) { .luna .tab-menu { border-color: currentColor; } .luna .tab-menu .menu-keys { color: inherit; } .luna .menu-separator { background: currentColor; } }
+@media (prefers-reduced-motion: reduce) { .luna m-menu .tab-menu { animation: none !important; } }

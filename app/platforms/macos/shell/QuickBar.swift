@@ -1,14 +1,16 @@
-// Margin's own bar over a quick window (docs/LINK-ROUTING.md "Margin's bar over the quick window"; Tirth, 2026-12-05):
+// Margin's own bar over a quick window (docs/LINK-ROUTING.md "Margin's bar over the quick window"; 2026-12-05):
 // only the mechanism. What the bar shows and what its buttons do are margin-core's (session/quick.rs `quick_bar`, its
 // `quickBar` pushes, which Margin's windows pass here: MarginWindowController.push); its look is its page's and the
 // theme's (app/shared/host/quick-bar.ts, app/shared/ui/quick-bar.ts).
 //
 // - **The panel**: borderless, non-activating (a press on it never activates Margin nor takes the keys from the page),
-//   never key, at the normal window level (other apps' windows cover it with its window: an ordinary window), out of
+//   key only while its menu is typed in (`keys`: its "Search Spaces…"; Margin isn't made the active app for it, and the
+//   keys go back to the window as it closes), at the normal window level (other apps' windows cover it with its window: an ordinary window), out of
 //   Mission Control and the window cycle (`transient`: Mission Control shows the Safari window alone), laid over the
 //   quick window's toolbar (its title bar and toolbar, its window buttons included: as tall as Safari draws them, read
 //   by Accessibility, `chrome`), ordered just above that window.
-// - **The follower** (lab measured on the real Mac, 2026-12-05): every millisecond, while a bar is up, the window's
+// - **The follower** (lab measured on the real Mac, 2026-12-05): every millisecond while its window moves or may be about
+//   to (`QuickBarPace`: seldom while it's still, and hidden), the window's
 //   composed transform (`SLSGetCatenatedWindowTransform`, a read of another app's window: no permission) is the cheap
 //   gate; only while it changes is the window's box read (the window list, ~0.1 ms) and the bar's own transform set to
 //   lie over its top (`SLSSetWindowTransform` on Margin's own window), at its scale: through a drag (the window moved by
@@ -30,7 +32,8 @@ import WebKit
 nonisolated enum QuickBarMath {
     // Safari's title bar and toolbar in a normal window (measured: QuickBarAX), until its own is read.
     static let defaultChrome: CGFloat = 52
-    // A window's corner radius under its toolbar (macOS 27's windows with a toolbar), until read otherwise.
+    // A window's corner radius under its toolbar (macOS 27's windows with a toolbar), where its own can't be read. (Safari as
+    // Margin starts it has square ones: HostEngine `squareArguments`.)
     static let defaultRadius: CGFloat = 16
 
     // The bar over a window (top left, points): its top `chrome` points, the panel `room` tall (its menu's).
@@ -85,11 +88,45 @@ nonisolated enum QuickBarMath {
             guard let t = transform(drawn: drawn, real: base.size) else { return .keep }
             return .transform(t, springing: true)
         }
-        if same(drawn.size, base.size) { return .transform(placement(drawn.origin), springing: false) }
+        if same(drawn.size, base.size) {
+            // (Moved, and no call to place the bar there by: laid out there.)
+            if !canFollow, abs(drawn.minX - base.minX) >= 0.5 || abs(drawn.minY - base.minY) >= 0.5 { return .rebase(drawn) }
+            return .transform(placement(drawn.origin), springing: false)
+        }
         // (Another size: a resize, or, without the composed transform to tell, maybe a spring.)
         if canFollow || stable { return .rebase(drawn) }
         return .hide("its window's box isn't its size (a spring, without the calls to follow it)")
     }
+
+    // The window's frame once that look is done: where it was moved to. A drag starts from there, and the bar is laid out
+    // there again (its menu opened, its Desktop shown again).
+    static func placed(_ base: CGRect, _ step: Step, drawn: CGRect?) -> CGRect {
+        guard case .transform(_, springing: false) = step, let drawn else { return base }
+        return CGRect(origin: drawn.origin, size: base.size)
+    }
+}
+
+// How often the follower looks. Every millisecond as its window moves, or may be about to (`stir`), and for half a second
+// after. Still, 30 times a second: a move nobody told of (macOS's tiling, another app's) is a frame or two late at most.
+// Hidden, four times a second. (Every millisecond all along until 2026-12-28: 1000 wakes a second for each quick window
+// left open, seen or not.)
+nonisolated struct QuickBarPace {
+    enum Speed: Equatable {
+        case fast, still, hidden
+        // (`canFollow` false: only the window's box to go by, ~0.1 ms a read: never faster than the still pace.)
+        func every(canFollow: Bool) -> (interval: DispatchTimeInterval, leeway: DispatchTimeInterval) {
+            switch self {
+            case .fast where canFollow: (.milliseconds(1), .microseconds(200))
+            case .fast, .still: (.milliseconds(33), .milliseconds(4))
+            case .hidden: (.milliseconds(250), .milliseconds(100))
+            }
+        }
+    }
+    static let after = 0.5
+    private var until = -Double.infinity
+
+    mutating func stir(at now: Double) { until = now + Self.after }
+    func speed(at now: Double, visible: Bool) -> Speed { now < until ? .fast : visible ? .still : .hidden }
 }
 
 // ---- Safari's window through Accessibility ----
@@ -97,7 +134,7 @@ nonisolated enum QuickBarMath {
 nonisolated enum QuickBarAX {
     // The window of `pid` at `frame` (within 2 points; top left).
     static func window(pid: pid_t, frame: CGRect) -> AXUIElement? {
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, 0.5)
         guard let windows = attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
         return windows.first { w in
@@ -139,21 +176,58 @@ nonisolated enum QuickBarAX {
         return AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) == .success
     }
 
-    // One of its window's own buttons pressed (close, minimize, zoom: its full screen).
+    static func raise(_ w: AXUIElement) -> Bool {
+        AXUIElementSetMessagingTimeout(w, pressWithin)
+        defer { AXUIElementSetMessagingTimeout(w, moveWithin) }
+        let main = AXUIElementSetAttributeValue(w, kAXMainAttribute as CFString, kCFBooleanTrue) == .success
+        return AXUIElementPerformAction(w, kAXRaiseAction as CFString) == .success || main
+    }
+
+    // Its window's moves give up soon, the next one is on its way; one of its buttons is waited for.
+    static let moveWithin: Float = 0.1, pressWithin: Float = 1
+    // One of its window's own buttons pressed (close, minimize, zoom: its full screen). (`QuickBarHand`'s, never the main thread.)
     static func press(_ w: AXUIElement, _ button: String) -> Bool {
+        AXUIElementSetMessagingTimeout(w, pressWithin)
+        defer { AXUIElementSetMessagingTimeout(w, moveWithin) }
         guard let b = attr(w, button) else { return false }
+        AXUIElementSetMessagingTimeout(b as! AXUIElement, pressWithin)
         return AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString) == .success
     }
+}
+
+// What's asked of the window's browser as the bar is dragged or a button pressed, one after another off the main thread: a
+// browser that doesn't answer for a moment held all of Margin up, 0.1 s for each move. Only the newest point is kept while
+// one is on its way; a press comes after the move before it.
+nonisolated final class QuickBarHand: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "margin.quick-bar.hand", qos: .userInteractive)
+    private let lock = NSLock()
+    private var next: (() -> Void)?, moving = false
+
+    func move(_ to: @escaping () -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        next = to
+        guard !moving else { return }
+        moving = true
+        queue.async { [self] in while let step = take() { step() } }
+    }
+    private func take() -> (() -> Void)? {
+        lock.lock()
+        defer { lock.unlock() }
+        defer { next = nil }
+        if next == nil { moving = false }
+        return next
+    }
+    func press(_ button: @escaping () -> Void) { queue.async { button() } }
 }
 
 // ---- the panel ----
 
 final class QuickBarPanel: NSPanel {
-    // (`moveToActiveSpace`: ordered in, it goes to the Space shown, where its window is: a show while the screen passed
-    // through Margin's Space left it there, off the Desktop, on the real Mac. `canJoinAllApplications`: never one of
+    // (`moveToActiveSpace` comes and goes, `comesIn`. `canJoinAllApplications`: never one of
     // Margin's own in Stage Manager, which otherwise swept it into the strip as a thumbnail of its own, apart from its
     // window's (a regular app's panel, transient or not: the lab and the real Mac, 2026-12-05); the follower places it.)
-    static let behavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle, .fullScreenDisallowsTiling, .moveToActiveSpace, .canJoinAllApplications]
+    static let behavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle, .fullScreenDisallowsTiling, .canJoinAllApplications]
 
     init() {
         super.init(contentRect: NSRect(x: -30000, y: -30000, width: 600, height: QuickBarMath.defaultChrome), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -164,29 +238,68 @@ final class QuickBarPanel: NSPanel {
         collectionBehavior = Self.behavior
         animationBehavior = .none
         hidesOnDeactivate = false
+        canHide = false // (Margin hidden, its window stays where the person reads it: HostEngine `goAway`)
         isReleasedWhenClosed = false
         isExcludedFromWindowsMenu = true
         becomesKeyOnlyIfNeeded = true
         isMovable = false
     }
 
-    override var canBecomeKey: Bool { false }
+    var allowKey = false // (its menu's field: `QuickBarController.keys`)
+    var lostKey: (() -> Void)?
+    override var canBecomeKey: Bool { allowKey }
     override var canBecomeMain: Bool { false }
+    override func resignKey() { super.resignKey(); lostKey?() }
 }
 
 // The follower's state, shared between its queue and the main thread.
 private final class QuickBarFollow: @unchecked Sendable {
     let lock = NSLock()
-    var base = CGRect.zero // the window's frame the bar is laid out at (top left)
+    var base = CGRect.zero // the window's frame: its size the one the bar is laid out at, its place the last one seen at rest or moved (top left)
     var visible = false
     var rebasing = false // the main thread laying it out again: the follower holds off
     var springing = false
     var lastComposed: CGAffineTransform?
-    var settle = 0
-    var lastDrawn: CGRect?
-    var stableReads = 0
+    var pace = QuickBarPace()
+    var settleUntil = -Double.infinity, lookedAt = -Double.infinity
+    var lastDrawn: CGRect?, lastOn = false // (its window, on the screen)
+    var displays: [CGRect] = [] // (top left; read again as one comes, goes or changes its size)
     var hiddenWhy: String?
     func with<T>(_ fn: (QuickBarFollow) -> T) -> T { lock.lock(); defer { lock.unlock() }; return fn(self) }
+}
+
+// The follower's timer: `look` at the pace it says each time, on the bars' one queue.
+nonisolated private final class QuickBarTimer: @unchecked Sendable {
+    private let queue: DispatchQueue, canFollow: Bool, look: () -> QuickBarPace.Speed
+    private var source: DispatchSourceTimer?, speed: QuickBarPace.Speed?, over = false // (the queue's)
+
+    init(queue: DispatchQueue, canFollow: Bool, look: @escaping () -> QuickBarPace.Speed) {
+        (self.queue, self.canFollow, self.look) = (queue, canFollow, look)
+        again()
+    }
+    // A look now, the next ones as fast as it says.
+    func again() { queue.async { [self] in tick() } }
+    func cancel() {
+        queue.async { [self] in
+            over = true
+            source?.cancel()
+            source = nil
+        }
+    }
+    private func tick() {
+        guard !over else { return }
+        let next = look()
+        guard next != speed else { return }
+        speed = next
+        source?.cancel()
+        // (Strict, never put off to save power, only as it follows a move.)
+        let t = DispatchSource.makeTimerSource(flags: next == .fast && canFollow ? .strict : [], queue: queue)
+        let (interval, leeway) = next.every(canFollow: canFollow)
+        t.schedule(deadline: .now() + interval, repeating: interval, leeway: leeway)
+        t.setEventHandler { [weak self] in self?.tick() }
+        source = t
+        t.resume()
+    }
 }
 
 // One quick window's bar.
@@ -204,12 +317,14 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     private var ready = false
     private var waiting: [String] = []
     private var ax: AXUIElement?
+    private let hand = QuickBarHand()
     private var chrome = QuickBarMath.defaultChrome
     private var room: CGFloat?
-    private var buttons: [CGRect] = []
-    private var drag: (start: CGPoint, origin: CGPoint)?
+    private var buttons: [(rect: CGRect, kind: ButtonKind)] = []
+    private enum ButtonKind: Int { case button, field, own } // (`field`: most of the bar, it drags the window too; `own`: its window's three)
+    private var drag: (start: CGPoint, origin: CGPoint, moving: Bool)?
     private let follow = QuickBarFollow()
-    private var timer: DispatchSourceTimer?
+    private var timer: QuickBarTimer?
     private static let queue = DispatchQueue(label: "margin.quick-bar.follow", qos: .userInteractive)
     // (The tests and the log read these.)
     private(set) var told: [String] = []
@@ -226,11 +341,30 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         self.harness = harness
         super.init()
         follow.base = frame
+        follow.displays = Self.displaysNow()
         make()
+        screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displaysChanged() }
+        }
         if !harness { readAX(frame: frame) }
     }
 
     var canFollow: Bool { sky?.canFollow == true }
+
+    // ---- the displays ----
+
+    static var displaysNow: () -> [CGRect] = { NSScreen.screens.map { ScreenGeometry.appKitRect($0.frame) } } // (top left: the same flip both ways; the tests' are their own)
+    private var screenObserver: NSObjectProtocol?
+    var displays: [CGRect] { follow.with { $0.displays } }
+    // (A bar went on by the ones there as its window opened: hidden, or left standing, on a display plugged in since.)
+    private func displaysChanged() {
+        let now = Self.displaysNow()
+        guard now != displays else { return }
+        follow.with { $0.displays = now }
+        (joins, came, misses) = (now.count == 1, false, 0)
+        guard timer != nil else { return }
+        stir()
+    }
 
     // ---- its page ----
 
@@ -244,6 +378,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             self?.tell(#"{"type":"quickBarHover","x":\#(Double(p.x)),"y":\#(Double(p.y))}"#)
         }
         webView.onPress = { [weak self] phase, at, local in self?.pressed(phase, at: at, local: local) }
+        webView.takesEditKeys = { [weak panel] in panel?.allowKey == true }
+        panel.lostKey = { [weak self] in self?.lostKeys() }
         pages.bridge.register(webView, self)
         panel.contentView = webView
         self.panel = panel
@@ -251,7 +387,16 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         pages.ready { [weak webView] in webView?.load(URLRequest(url: OverlaySchemeHandler.quickBarPage)) }
     }
 
+    private(set) var last: String? // the core's word on the bar, the newest (its page loaded again, or its bar made anew, has it first)
+    var frame: CGRect { follow.with { $0.base } }
+    private let since = ProcessInfo.processInfo.systemUptime
+    var isNew: Bool { ProcessInfo.processInfo.systemUptime - since < 2 }
     func push(_ json: String) {
+        last = json
+        say(json)
+    }
+    // (What isn't the bar: how its rows light up.)
+    func say(_ json: String) {
         guard ready else { waiting.append(json); return }
         tell(json)
     }
@@ -266,9 +411,10 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     }
 
     func pageHello() -> String {
-        let theme = owner?.theme() ?? "null"
+        let theme = owner?.theme() ?? "null", clean = owner?.cleanTheme(theme) ?? "null"
         let profiles = owner?.profiles() ?? "null"
-        return #"{"theme":\#(theme),"profiles":\#(profiles)}"#
+        let instant = owner?.instantHighlights() == true
+        return #"{"theme":\#(theme),"clean":\#(clean),"profiles":\#(profiles),"instantHighlights":\#(instant)}"#
     }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject { ["ok": false, "error": "not a request of this page"] }
@@ -280,6 +426,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             tellRoom()
             let early = waiting
             waiting = []
+            // (Its page loaded again, its process ended: what it showed. Empty it lay over the browser's own buttons, 2026-12-29.)
+            if let last, !early.contains(last) { tell(last) }
             for json in early { tell(json) }
             owner?.refresh(self)
         case "perform":
@@ -289,10 +437,12 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             let h = (body["height"] as? NSNumber).map { CGFloat(truncating: $0) }
             room = h.flatMap { $0.isFinite && $0 > chrome ? min($0, 600) : nil }
             layOut()
+        case "keys":
+            keys(body["on"] as? Bool == true)
         case "buttons":
             buttons = (body["rects"] as? [[Any]] ?? []).compactMap { r in
-                guard r.count == 4, let x = num(r[0]), let y = num(r[1]), let w = num(r[2]), let h = num(r[3]) else { return nil }
-                return CGRect(x: x, y: y, width: w, height: h)
+                guard r.count == 5, let x = num(r[0]), let y = num(r[1]), let w = num(r[2]), let h = num(r[3]), let kind = num(r[4]) else { return nil }
+                return (CGRect(x: x, y: y, width: w, height: h), ButtonKind(rawValue: Int(kind)) ?? .button)
             }
         case "log":
             if let text = body["text"] as? String { Diagnostics.note("quick bar's page: \(text.prefix(300))") }
@@ -301,8 +451,33 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         }
     }
 
+    // Its menu's field: the panel key while the menu is open, then the keys back to its window (Margin never the app in front).
+    var typing: Bool { panel?.allowKey == true }
+    private func keys(_ on: Bool) {
+        guard let panel, panel.allowKey != on else { return }
+        panel.allowKey = on
+        guard !harness else { return }
+        if on {
+            if let webView { panel.makeFirstResponder(webView) }
+            panel.makeKey()
+        } else if panel.isKeyWindow {
+            panel.resignKey()
+            MarginWindowController.activate(pid)
+        }
+    }
+    // A press in another window, or the keys gone to one: its menu closes.
+    func pressedElsewhere() { if room != nil || typing { tell(#"{"type":"pressOutside"}"#) } }
+    // (The press that opens it also brings its window in front, which gets the keys a moment later: taken back, the menu left
+    // open. It closed at once, 2026-12-28.)
+    private func lostKeys() {
+        guard typing, ProcessInfo.processInfo.systemUptime - frontedAt < 1, NSEvent.pressedMouseButtons == 0,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return pressedElsewhere() }
+        DispatchQueue.main.async { [weak self] in if let self, typing { panel?.makeKey() } }
+    }
+    private var frontedAt = -Double.infinity
+
     private func tellRoom() {
-        tell(#"{"type":"quickBarRoom","height":\#(Double(chrome)),"radius":\#(Double(QuickBarMath.defaultRadius))}"#)
+        tell(#"{"type":"quickBarRoom","height":\#(Double(chrome)),"radius":\#(Double(sky?.cornerRadii(of: window)?.first ?? QuickBarMath.defaultRadius))}"#)
     }
 
     // ---- its buttons ----
@@ -310,27 +485,55 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     private func performed(_ name: String, _ arg: JSONObject) {
         switch name {
         case "quickBar.minimize":
-            if let ax { _ = QuickBarAX.press(ax, kAXMinimizeButtonAttribute) }
+            if let ax { hand.press { _ = QuickBarAX.press(ax, kAXMinimizeButtonAttribute) } }
         case "quickBar.zoom":
             // (Safari's own green button: its full screen; the bar hides there and comes back as it leaves.)
-            if let ax { _ = QuickBarAX.press(ax, kAXFullScreenButtonAttribute) || QuickBarAX.press(ax, kAXZoomButtonAttribute) }
+            if let ax { hand.press { _ = QuickBarAX.press(ax, kAXFullScreenButtonAttribute) || QuickBarAX.press(ax, kAXZoomButtonAttribute) } }
         default:
             owner?.perform?(quickId, name, arg)
         }
     }
 
+    // Its window in front with the keys, if it isn't: its app first, else it's raised only as far as under the window of the
+    // app that was in front.
+    private func comesFront() {
+        guard let ax, let owner, !owner.isFront(self) else { return }
+        let (pid, window) = (pid, window), alone = owner.becomesFront(pid, window)
+        frontedAt = ProcessInfo.processInfo.systemUptime
+        hand.press { [weak self, weak owner] in
+            let raised = QuickBarAX.raise(ax)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard alone || raised, !(alone && self?.typing == true) else { return } // (its menu's field has them by now)
+                    owner?.takesKeys(pid, window, alone)
+                }
+            }
+        }
+    }
+
     // A press on the bar: one of its buttons is the page's; anywhere else it drags the window (Accessibility), the
-    // follower bringing the bar along.
+    // follower bringing the bar along. On its field, most of the bar, it does once it has moved: no press then.
+    // And as on any window's title bar it brings the window in front, but for its own three buttons, or with ⌘ held.
+    nonisolated static let slop: CGFloat = 4
     private func pressed(_ phase: String, at: CGPoint, local: CGPoint) {
+        stir()
         switch phase {
         case "began":
-            if !buttons.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(local) }) {
-                tell(#"{"type":"pressOutside"}"#)
-                drag = (at, follow.with { $0.base.origin })
-            } else { drag = nil }
+            let on = buttons.first { $0.rect.insetBy(dx: -2, dy: -2).contains(local) }
+            if on == nil { tell(#"{"type":"pressOutside"}"#) }
+            // (Else the bar alone comes up over the app in front, its page still behind that: 2026-12-28.)
+            NSApp.preventWindowOrdering()
+            if on?.kind != .own, !NSEvent.modifierFlags.contains(.command) { comesFront() }
+            drag = on == nil || on?.kind == .field ? (at, follow.with { $0.base.origin }, on == nil) : nil
         case "moved":
+            if let d = drag, !d.moving {
+                guard hypot(at.x - d.start.x, at.y - d.start.y) > Self.slop else { return }
+                drag = (at, d.origin, true)
+                tell(#"{"type":"quickBarDragged"}"#)
+            }
             guard let drag, let ax else { return }
-            _ = QuickBarAX.move(ax, to: CGPoint(x: drag.origin.x + at.x - drag.start.x, y: drag.origin.y + at.y - drag.start.y))
+            let to = CGPoint(x: drag.origin.x + at.x - drag.start.x, y: drag.origin.y + at.y - drag.start.y)
+            hand.move { _ = QuickBarAX.move(ax, to: to) }
         default:
             drag = nil
         }
@@ -338,14 +541,21 @@ final class QuickBarController: NSObject, OverlayPageOwner {
 
     // ---- Safari's window ----
 
+    // (Accessibility lists no window on another Desktop: read once its own is shown, `QuickBars.changed`.)
+    private(set) var stale = false
+    func readsAgain() {
+        stale = true
+        if !harness, hiddenWhy == nil { readAX(frame: follow.with { $0.base }) }
+    }
     private func readAX(frame: CGRect) {
         let pid = self.pid
         DispatchQueue.global(qos: .userInitiated).async {
             let w = QuickBarAX.window(pid: pid, frame: frame)
             let c = w.flatMap(QuickBarAX.chrome(of:))
+            if let w { AXUIElementSetMessagingTimeout(w, QuickBarAX.moveWithin) } // (6 s each else)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    self.ax = w
+                    if let w { self.ax = w; self.stale = false } else if self.stale { return }
                     if let c, abs(c - self.chrome) >= 0.5 { self.chrome = c; self.tellRoom(); self.layOut() }
                     Diagnostics.note("quick bar \(self.quickId): Safari's window \(w == nil ? "not found by Accessibility (no drag, no window buttons)" : "found"), its toolbar \(c.map { "\(Int($0)) pt" } ?? "not read (\(Int(self.chrome)) pt)")")
                 }
@@ -369,14 +579,42 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     func show() {
         guard let panel else { return }
         hiddenWhy = nil
+        (misses, came) = (0, false)
         if !harness {
             layOut()
-            panel.orderFrontRegardless()
-            orderAbove()
+            comesIn(panel)
+            staysAbove()
             panel.ignoresMouseEvents = false
         }
         follow.with { $0.visible = true; $0.hiddenWhy = nil }
         startFollowing()
+    }
+    // On the Desktop its window is on. Ordered in, a window of Margin's is on Margin's Desktop, or with `moveToActiveSpace` on the one
+    // shown on the display in use. With one display that's the right one. With two it may be Margin's: then without, and laid out again,
+    // it's on the Desktop shown at its place (27.3, 2026-12-25: the bar was on Margin's Desktop, seen on neither).
+    // (Where it is by then macOS says a moment later: the one way, and the other the next time it's found elsewhere.)
+    private var joins = NSScreen.screens.count == 1, came = false, misses = 0
+    private func comesIn(_ panel: NSPanel) {
+        if came, apart { joins.toggle() }
+        came = true
+        if panel.isVisible { panel.orderOut(nil) }
+        panel.collectionBehavior = joins ? QuickBarPanel.behavior.union(.moveToActiveSpace) : QuickBarPanel.behavior
+        panel.orderFrontRegardless()
+        layOut() // (macOS may have it on the display in use, at the same place there)
+        orderAbove(again: false)
+    }
+    private var apart: Bool {
+        guard let panel, let mine = owner?.spaces(panel.windowNumber), let its = owner?.spaces(window), !mine.isEmpty, !its.isEmpty else { return false }
+        return Set(mine).isDisjoint(with: its)
+    }
+    // (Its browser raises its window a moment after it's made the active app or clicked, over the bar by then: 2026-12-23.)
+    private var stays = 0
+    func staysAbove() {
+        stays += 1
+        let mine = stays
+        for wait in [0.03, 0.08, 0.16, 0.3, 0.6, 1.2] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in if let self, stays == mine, hiddenWhy == nil { orderAbove() } }
+        }
     }
 
     // Its window gone (the follower read it so): the bar dropped by its owner.
@@ -394,8 +632,9 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     }
 
     // Just above its window in the window list (only when it isn't).
-    func orderAbove() {
+    func orderAbove(again: Bool = true) {
         guard let panel, !harness, panel.isVisible else { return }
+        if again, apart { return comesIn(panel) }
         let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
         let numbers = list.compactMap { $0[kCGWindowNumber as String] as? Int }
         if let b = numbers.firstIndex(of: panel.windowNumber), let w = numbers.firstIndex(of: window), b + 1 == w { return }
@@ -406,29 +645,35 @@ final class QuickBarController: NSObject, OverlayPageOwner {
 
     // ---- the follower ----
 
+    // Its window moves, or may be about to: followed every millisecond from now (`QuickBarPace`).
+    func stir() {
+        follow.with { $0.pace.stir(at: ProcessInfo.processInfo.systemUptime) }
+        timer?.again()
+    }
+
     private func startFollowing() {
+        stir()
         guard timer == nil, !harness else { return }
-        let t = DispatchSource.makeTimerSource(flags: .strict, queue: Self.queue)
         let sky = self.sky, window = self.window, follow = self.follow
         let panelNumber = panel?.windowNumber ?? 0
         let canFollow = self.canFollow
         var ptrs: [UnsafeRawPointer?] = [UnsafeRawPointer(bitPattern: UInt(window)), UnsafeRawPointer(bitPattern: UInt(max(0, panelNumber)))]
         let one = CFArrayCreate(nil, &ptrs, 2, nil)
-        let displays = NSScreen.screens.map { ScreenGeometry.appKitRect($0.frame) } // (top left: the same flip both ways)
-        var slow = 0
-        t.schedule(deadline: .now(), repeating: canFollow ? .milliseconds(1) : .milliseconds(33), leeway: .microseconds(200))
-        t.setEventHandler { [weak self] in
-            // (The cheap gate: the composed transform, read every millisecond; the box only while it changes, and every
+        var display: CGRect?
+        let read = { [weak self] (now: Double) in
+            // (The cheap gate: the composed transform, read at each look; the box only while it changes, and every
             // 250 ms anyway for what moves nothing (hidden, another Space).)
             var composed: CGAffineTransform?
             if canFollow { composed = sky?.composedTransform(of: window) }
-            slow += 1
             let look = follow.with { f -> Bool in
                 if f.rebasing { return false }
-                if !canFollow { return true }
-                if composed != f.lastComposed { f.lastComposed = composed; f.settle = 30; return true }
-                if f.settle > 0 { f.settle -= 1; return true }
-                return slow % 250 == 0
+                if canFollow, composed != f.lastComposed {
+                    (f.lastComposed, f.settleUntil) = (composed, now + 0.03)
+                    f.pace.stir(at: now)
+                }
+                guard !canFollow || now < f.settleUntil || now - f.lookedAt >= 0.25 || f.pace.speed(at: now, visible: f.visible) == .hidden else { return false }
+                f.lookedAt = now
+                return true
             }
             guard look, let one else { return }
             let both = (CGWindowListCreateDescriptionFromArray(one) as? [[String: Any]]) ?? []
@@ -439,13 +684,21 @@ final class QuickBarController: NSObject, OverlayPageOwner {
                 return CGRect(x: x, y: y, width: w, height: h)
             }
             let onScreen = d?[kCGWindowIsOnscreen as String] as? Bool ?? false
-            let (step, wasVisible, springChanged) = follow.with { f -> (QuickBarMath.Step, Bool, Bool?) in
+            let (step, wasVisible, springChanged, displays) = follow.with { f -> (QuickBarMath.Step, Bool, Bool?, [CGRect]) in
                 let stable = drawn == f.lastDrawn
-                f.lastDrawn = drawn
-                let step = QuickBarMath.step(canFollow: canFollow, composed: composed, drawn: drawn, onScreen: onScreen, base: f.base, displays: displays, stable: stable)
+                if !stable || onScreen != f.lastOn { f.pace.stir(at: now) }
+                (f.lastDrawn, f.lastOn) = (drawn, onScreen)
+                let step = QuickBarMath.step(canFollow: canFollow, composed: composed, drawn: drawn, onScreen: onScreen, base: f.base, displays: f.displays, stable: stable)
+                f.base = QuickBarMath.placed(f.base, step, drawn: drawn)
                 var changed: Bool?
                 if case .transform(_, let springing) = step, springing != f.springing { f.springing = springing; changed = springing }
-                return (step, f.visible, changed)
+                return (step, f.visible, changed, f.displays)
+            }
+            // (On another display by now, by a drag or as it's put where the person is: its Desktop is another too, and the bar, its own
+            // frame on the one before, stayed there, 2026-12-25.)
+            if displays.count > 1, onScreen, let drawn, let now = displays.first(where: { $0.contains(CGPoint(x: drawn.midX, y: drawn.midY)) }), now != display {
+                if display != nil, wasVisible { DispatchQueue.main.async { MainActor.assumeIsolated { self?.rebase(drawn); self?.staysAbove() } } }
+                display = now
             }
             switch step {
             case .keep:
@@ -466,14 +719,39 @@ final class QuickBarController: NSObject, OverlayPageOwner {
                 if wasVisible { DispatchQueue.main.async { MainActor.assumeIsolated { self?.hide(why) } } }
             }
         }
-        t.resume()
-        timer = t
+        timer = QuickBarTimer(queue: Self.queue, canFollow: canFollow) {
+            let now = ProcessInfo.processInfo.systemUptime
+            read(now)
+            return follow.with { $0.pace.speed(at: now, visible: $0.visible) }
+        }
     }
 
+    // (On its way in with its Desktop, by a swipe: ordered in now the bar would be on the one that's left. Once it's there.)
+    private var arriving = false
+    private func arrives() {
+        guard !arriving else { return }
+        arriving = true
+        let from = ProcessInfo.processInfo.systemUptime
+        func look() {
+            guard panel != nil else { return }
+            let there = owner?.isShown(window) != false
+            guard there || ProcessInfo.processInfo.systemUptime - from > 3 else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { MainActor.assumeIsolated { look() } } }
+            arriving = false
+            if there, follow.with({ $0.lastOn }) { followed(visible: true, springing: nil, lost: true) }
+        }
+        look()
+    }
+    private var foundAt = 0.0
     private func followed(visible: Bool, springing: Bool?, lost: Bool = false) {
-        if hiddenWhy != nil { show() } else if lost, let panel, !harness {
-            panel.orderFrontRegardless()
-            orderAbove()
+        if hiddenWhy != nil || lost {
+            guard !arriving else { return }
+            if owner?.isShown(window) == false { return arrives() }
+        }
+        if hiddenWhy != nil { show() } else if lost, let panel, !harness, ProcessInfo.processInfo.systemUptime - foundAt > (misses < 8 ? 0.1 : 2) {
+            misses += 1
+            foundAt = ProcessInfo.processInfo.systemUptime // (the follower says so every millisecond until it's there)
+            comesIn(panel)
+            staysAbove()
             Diagnostics.note("quick bar \(quickId): ordered in again where its window is (it was on another Space)")
         }
         if let springing {
@@ -489,6 +767,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     }
 
     func stop() {
+        screenObserver.map(NotificationCenter.default.removeObserver)
+        screenObserver = nil
         timer?.cancel()
         timer = nil
         if let webView {
@@ -513,12 +793,22 @@ final class QuickBars {
     var sky: () -> SkyLight? = { nil }
     // The theme package its page draws with (JSON; nil: Arcadia), and Margin's profiles' names (JSON).
     var theme: () -> String? = { nil }
+    var cleanTheme: (String) -> String? = { _ in nil } // (MarginWindows `cleanTheme`)
+    var instantHighlights: () -> Bool = { false }
+    func highlightsChanged() {
+        guard !bars.isEmpty else { return }
+        let message = #"{"type":"quickBarHighlights","instant":\#(instantHighlights())}"#
+        for bar in bars.values { bar.say(message) }
+    }
     var profiles: () -> String = { "null" }
     // Its buttons for the core: `quickBar.close`, `quickBar.copy`, `quickBar.open` (and its space).
     var perform: ((String, String, JSONObject) -> Void)?
     // The quick windows' window numbers changed (the host never takes them as its own: margin-core kinds.rs).
     var onWindows: ((Set<Int>) -> Void)?
+    // One of them closed, or was let go: its window's number and its browser.
+    var onGone: ((_ quickId: String, _ window: Int, _ pid: pid_t, _ frame: CGRect) -> Void)?
     private(set) var bars: [String: QuickBarController] = [:]
+    var numbers: [String: LinkFront.WindowNumber] = [:] // for the one being brought in front: its window by now (Safari may make its first one anew)
     private var pending: [String: String] = [:] // the core's bar for a quick window whose window isn't found yet
     private var observers: [NSObjectProtocol] = []
     private var monitor: Any?
@@ -529,6 +819,7 @@ final class QuickBars {
     }
 
     var windows: Set<Int> { Set(bars.values.map(\.window)) }
+    var typing: Bool { bars.values.contains(where: \.typing) } // (in one's menu)
 
     // The core's `quickBar { quickId, bar }` (bar null: gone).
     func push(_ json: String) {
@@ -541,6 +832,7 @@ final class QuickBars {
             onWindows?(windows)
             if bars.isEmpty { unwatch() }
             Diagnostics.note("quick bar \(id): gone")
+            onGone?(id, bar.window, bar.pid, bar.frame)
             return
         }
         if let bar = bars[id] { bar.push(json) } else { pending[id] = json }
@@ -591,6 +883,7 @@ final class QuickBars {
     func place(_ quickId: String, window number: Int, pid: pid_t, frame rect: CGRect) -> QuickBarController {
         let bar = QuickBarController(quickId: quickId, window: number, pid: pid, frame: rect, pages: pages, sky: sky(), owner: self, harness: harness)
         bars[quickId] = bar
+        numbers[quickId]?.value = number
         if let json = pending.removeValue(forKey: quickId) { bar.push(json) }
         onWindows?(windows)
         watch()
@@ -607,7 +900,18 @@ final class QuickBars {
         onWindows?(windows)
         if bars.isEmpty { unwatch() }
         Diagnostics.note("quick bar \(bar.quickId): its window \(bar.window) closed: dropped")
+        // (Safari's first one after a start in hiding: made, and another in its place 0.1 s later as it comes out, 27.3.)
+        let closed = { [self] in onGone?(bar.quickId, bar.window, bar.pid, bar.frame) ?? () }
+        guard !harness, bar.isNew, let bundle = NSRunningApplication(processIdentifier: bar.pid)?.bundleIdentifier else { return closed() }
+        pending[bar.quickId] = bar.last
+        made(bar.quickId, frame: bar.frame, bundle: bundle, tries: 60) { [weak self] in
+            guard $0 == nil else { return }
+            self?.pending[bar.quickId] = nil
+            closed()
+        }
     }
+    // Safari's toolbar gone from its windows, all at once, or back: how high it is in these now.
+    func readsAgain() { for bar in bars.values { bar.readsAgain() } }
 
     // A running app by its bundle id: LaunchServices' answer, else the workspace's list (the real Mac, 2026-12-05 16:01:
     // the first came back empty for a Safari running all along).
@@ -622,27 +926,36 @@ final class QuickBars {
     // Windows that can never be a quick window (the host's own).
     var excluded: () -> Set<Int> = { [] }
 
+    var unseen: () -> Set<Int> = { [] } // the host's out of sight (HostEngine)
+    // The Desktops a window is on (nil: not known), and whether one of them is shown.
+    var spaces: (Int) -> [UInt64]? = { _ in nil }
+    var isShown: (Int) -> Bool? = { _ in nil }
+
     // Which listed window is the one made: that size (2 points), at that place first, else the newest (Stage Manager
     // places a new window as it likes).
     nonisolated static func pick(_ candidates: [(number: Int, rect: CGRect)], frame: CGRect) -> (Int, CGRect)? {
         let sized = candidates.filter { abs($0.rect.width - frame.width) <= 2 && abs($0.rect.height - frame.height) <= 2 }
-        if let exact = sized.first(where: { abs($0.rect.minX - frame.minX) <= 2 }) { return (exact.number, exact.rect) }
-        return sized.max { $0.number < $1.number }.map { ($0.number, $0.rect) }
+        // (The newest of those too: one Safari brought back from its last session lay at the very same place, and got the bar.)
+        let exact = sized.filter { abs($0.rect.minX - frame.minX) <= 2 }
+        return (exact.isEmpty ? sized : exact).max { $0.number < $1.number }.map { ($0.number, $0.rect) }
     }
 
     // The pid whose window is a quick window's in front with the keys: its id (⌘O's), nil: none.
     func front(appPid: pid_t?) -> String? {
         guard let appPid, !bars.isEmpty else { return nil }
         let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
-        guard let top = list.first(where: { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == appPid && ($0[kCGWindowLayer as String] as? NSNumber)?.intValue == 0 }),
-              let number = top[kCGWindowNumber as String] as? Int else { return nil }
+        let unseen = unseen()
+        guard let number = list.lazy.filter({ ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == appPid && ($0[kCGWindowLayer as String] as? NSNumber)?.intValue == 0 })
+            .compactMap({ $0[kCGWindowNumber as String] as? Int }).first(where: { !unseen.contains($0) }) else { return nil }
         return bars.values.first { $0.window == number }?.quickId
     }
 
-    func refresh(_ bar: QuickBarController) {
-        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        bar.focus(self.front(appPid: front) == bar.quickId)
-    }
+    func refresh(_ bar: QuickBarController) { bar.focus(isFront(bar)) }
+    func isFront(_ bar: QuickBarController) -> Bool { front(appPid: NSWorkspace.shared.frontmostApplication?.processIdentifier) == bar.quickId }
+    // An app the front one for a window of its, none moved (false: there's no call for it); that window its key one, `alone`, or
+    // the app the front one with all it has.
+    var becomesFront: (pid_t, Int) -> Bool = { _, _ in false }
+    var takesKeys: (_ pid: pid_t, _ window: Int, _ alone: Bool) -> Void = { _, _, _ in }
 
     // ---- its app and the Spaces: each bar ordered and told its focus again ----
 
@@ -655,7 +968,7 @@ final class QuickBars {
             })
         }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.changed() } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.pressedElsewhere(); self?.changed() } }
         }
     }
 
@@ -666,20 +979,17 @@ final class QuickBars {
         monitor = nil
     }
 
+    private func pressedElsewhere() { for bar in bars.values { bar.pressedElsewhere() } }
+
     private func changed() {
         for bar in bars.values {
+            bar.stir()
             bar.orderAbove()
+            bar.staysAbove()
             refresh(bar)
+            if bar.stale { bar.readsAgain() }
         }
         // (Which window has the keys may have changed without an app's activation: ⌘O's hold looked at again.)
         onWindows?(windows)
-    }
-
-    func stopAll() {
-        for bar in bars.values { bar.stop() }
-        bars = [:]
-        pending = [:]
-        unwatch()
-        onWindows?([])
     }
 }

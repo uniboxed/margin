@@ -1,0 +1,39 @@
+/* Round buttons on the bar of the page's window, and the pill with the window's own. */
+.one-ui .margin-sidebar .top { flex: none; display: flex; align-items: center; column-gap: clamp(0px, 100% - 262px, 2px); height: 40px; margin: 0 min(-6px, (var(--width) - 176px) / 2) 2px; }
+.one-ui .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: 0 1 34px; display: grid; place-items: center; min-width: 20px; width: 34px; height: 34px; margin: 0; padding: 0; border-radius: 17px; background: none; color: var(--fg); isolation: auto; }
+.one-ui .margin-sidebar .top :is(.keep-open, .nav)::before { content: none; }
+.one-ui .margin-sidebar .top :is(.keep-open, .nav) svg { grid-area: 1 / 1; position: static; margin: 0; opacity: 1; pointer-events: none; }
+.arcadia.one-ui .margin-sidebar .top :is(.keep-open, .nav) svg.k-i { width: min(20px, 80%); height: 20px; }
+.one-ui .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--hover); }
+.one-ui .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--press); }
+.one-ui .margin-sidebar .top :is(.keep-open, .nav, .u-win-btn):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.one-ui .margin-sidebar .top .spacer { flex: 1; align-self: stretch; min-width: 0; height: auto; }
+.one-ui .margin-sidebar .nav:not(.loading) > .nav-stop, .one-ui .margin-sidebar .nav.loading > .nav-reload { opacity: 0; transform: scale(.6) rotate(-60deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .one-ui .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity 140ms ease, transform 220ms var(--out); }
+  .one-ui .margin-sidebar .top :is(.keep-open, .nav) svg { transition: transform 220ms var(--spring); }
+  .one-ui .margin-sidebar .top :is(.keep-open, .nav):active svg { transform: scale(.86); }
+}
+/* The handle: a short bar in the middle of the page's bar, over the address, longer under the pointer. It moves the window. (None where the
+   buttons reach the middle.) */
+.one-ui .u-handle { display: none; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .u-handle { display: block; position: absolute; top: 4px; left: calc(50% - 22px); width: clamp(0px, (100% - 330px) * 99, 44px); height: 4px; border-radius: 2px; background: light-dark(#c4c6ce, #55565f); pointer-events: none; }
+.one-ui .margin-sidebar .top .spacer:hover .u-handle { background: var(--key); }
+@media (prefers-reduced-motion: no-preference) { .one-ui .u-handle { transition: transform 260ms var(--spring), background-color 160ms ease; } .one-ui .margin-sidebar .top .spacer:hover .u-handle { transform: scaleX(1.35); } }
+
+/* Minimize, full screen, close: three thin signs in one pill. */
+.one-ui .window-controls { flex: 0 1 auto; order: 9; display: flex; align-items: center; min-width: 72px; height: 30px; margin: 0; padding: 0 2px; border-radius: 15px; background: var(--k-field); color: var(--k-fg); }
+.one-ui .window-controls:empty { display: none; }
+.one-ui .u-win-btn { flex: 0 1 32px; display: grid; place-items: center; min-width: 22px; width: 32px; height: 26px; padding: 0; border-radius: 13px; color: inherit; }
+.one-ui .u-win-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.one-ui .u-win-btn:hover { background: light-dark(#d8dae2, #4a4b54); }
+.one-ui .u-win-btn:active { background: light-dark(#c9ccd6, #5a5b66); }
+.one-ui .u-win-close:hover { background: #d3302f; color: #ffffff; }
+.one-ui .u-win-close:active { background: #ab1f22; color: #ffffff; }
+.one-ui .window-controls[data-full] .grow, .one-ui .window-controls:not([data-full]) .shrink { display: none; }
+.one-ui .window-controls:not([data-front], :hover) { color: light-dark(#8a8c96, #7b7d87); }
+@media (prefers-contrast: more) { .one-ui .window-controls { box-shadow: inset 0 0 0 1px currentColor; } }
+
+.arcadia.one-ui:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):has(> .library) .top .window-controls { visibility: var(--row-buttons, visible); }
+.arcadia.one-ui.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top .nav { display: none; }
+.arcadia.one-ui[data-side="right"] .toggle-icon { scale: -1 1; }

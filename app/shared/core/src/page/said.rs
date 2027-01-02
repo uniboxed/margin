@@ -22,8 +22,10 @@ pub enum Said {
     Ready,
     /// Its layout report, kept (`set_layout_bytes`).
     Layout(LayoutSaid),
-    /// Where the theme draws the preview card's page, in the window (rounded to whole points); None: none.
-    PeekRect(Option<Rect>),
+    /// Where the theme draws the preview card's page, in the window (rounded to whole points; None: none), how round its card
+    /// draws that page's corners, and how much of Margin's own is right above it, opaque (its bar, or the page's toolbar and
+    /// the frame: the card's window keeps its title bar under it; None: not said).
+    PeekRect { rect: Option<Rect>, radius: f64, above: Option<f64> },
     /// What the theme draws over the page area that takes the pointer, kept (`set_hits`; the rects in `rects`).
     Hits { all: bool },
     /// The theme's window controls (None: none) and its drag regions (in `rects`).
@@ -31,10 +33,11 @@ pub enum Said {
     /// A field of Margin's wants the keys, or let go (`on`), kept (`Page::set_field_keys`); `was`: whether one
     /// wanted them before.
     Focus { on: bool, was: bool },
-    /// Its sidebar's spaces and numbered rows.
-    Counts { spaces: i64, items: i64 },
-    /// The positions the page wants, kept (the pointer's).
-    Want,
+    /// Its sidebar's spaces and numbered rows, and whether the toolbar is shown (None: it has none to show or hide).
+    Counts { spaces: i64, items: i64, toolbar: Option<bool> },
+    /// The positions the page wants, kept (the pointer's); `over`: something of Margin's is open over the page (the
+    /// sidebar brought out, the command bar, a menu).
+    Want { over: bool },
     /// The window's own full screen toggled (`window.fullscreen`).
     FullScreen,
     /// A drag or theme switch began or ended. `keep` is the largest page area during a switch.
@@ -127,7 +130,7 @@ impl Page {
         match op {
             "ready" => Said::Ready,
             "peekRect" => {
-                Said::PeekRect(body.get("rect").and_then(rect).filter(|r| r.width >= 1.0 && r.height >= 1.0).map(|r| {
+                let its = body.get("rect").and_then(rect).filter(|r| r.width >= 1.0 && r.height >= 1.0).map(|r| {
                     let (cx, cy) =
                         (content.x.min(content.x + content.width), content.y.min(content.y + content.height));
                     Rect {
@@ -136,7 +139,10 @@ impl Page {
                         width: r.width.round(),
                         height: r.height.round(),
                     }
-                }))
+                });
+                let radius = body.get("radius").and_then(Value::as_f64).filter(|r| (0.0..=200.0).contains(r));
+                let above = body.get("above").and_then(Value::as_f64).filter(|a| (0.0..=400.0).contains(a));
+                Said::PeekRect { rect: its, radius: its.and(radius).unwrap_or(0.0), above: its.and(above) }
             }
             "hits" => {
                 let mut list = std::mem::take(&mut self.said_rects);
@@ -159,12 +165,14 @@ impl Page {
                 Said::Focus { on, was: self.set_field_keys(on) }
             }
             "counts" => match (swift_int(body.get("spaces")), swift_int(body.get("items"))) {
-                (Some(spaces), Some(items)) if spaces >= 0 && items >= 0 => Said::Counts { spaces, items },
+                (Some(spaces), Some(items)) if spaces >= 0 && items >= 0 => {
+                    Said::Counts { spaces, items, toolbar: json::boolean(body.get("toolbar")) }
+                }
                 _ => Said::None,
             },
             "pointerWant" => {
                 self.pointer.set_want(pointer_want(&body).want());
-                Said::Want
+                Said::Want { over: flag(body.get("over")) }
             }
             "perform" => {
                 let name = json::string(body.get("name")).unwrap_or("");
@@ -218,14 +226,23 @@ mod tests {
         let mut p = Page::default();
         assert_eq!(said(&mut p, "ready", json!({})), Said::Ready);
         assert_eq!(
-            said(&mut p, "peekRect", json!({ "rect": [10.4, 20.5, 300.5, 200], "radius": 8 })),
-            Said::PeekRect(Some(Rect { x: 110.0, y: 71.0, width: 301.0, height: 200.0 }))
+            said(&mut p, "peekRect", json!({ "rect": [10.4, 20.5, 300.5, 200], "radius": 8, "above": 52 })),
+            Said::PeekRect {
+                rect: Some(Rect { x: 110.0, y: 71.0, width: 301.0, height: 200.0 }),
+                radius: 8.0,
+                above: Some(52.0)
+            }
         );
-        assert_eq!(said(&mut p, "peekRect", json!({ "rect": [1, 2, 0.5, 9] })), Said::PeekRect(None));
-        assert_eq!(said(&mut p, "peekRect", json!({ "rect": null })), Said::PeekRect(None));
+        let none = Said::PeekRect { rect: None, radius: 0.0, above: None };
+        assert_eq!(said(&mut p, "peekRect", json!({ "rect": [1, 2, 0.5, 9], "radius": 8, "above": 9 })), none);
+        assert_eq!(said(&mut p, "peekRect", json!({ "rect": null })), none);
         assert_eq!(
             said(&mut p, "peekRect", json!({ "rect": [1, "x", 2, true, 3, 4] })),
-            Said::PeekRect(Some(Rect { x: 101.0, y: 52.0, width: 3.0, height: 4.0 })),
+            Said::PeekRect {
+                rect: Some(Rect { x: 101.0, y: 52.0, width: 3.0, height: 4.0 }),
+                radius: 0.0,
+                above: None
+            },
             "anything but numbers left out of a rect's list"
         );
         let many: Vec<Value> = (0..70).map(|i| json!([i, 0, 1, 1])).collect();
@@ -242,12 +259,18 @@ mod tests {
         assert_eq!(p.said_rects().len(), 2);
         assert_eq!(said(&mut p, "focus", json!({ "on": 1 })), Said::Focus { on: true, was: false });
         assert_eq!(said(&mut p, "focus", json!({})), Said::Focus { on: false, was: true });
-        assert_eq!(said(&mut p, "counts", json!({ "spaces": 2, "items": 3.0 })), Said::Counts { spaces: 2, items: 3 });
+        let counts = |toolbar| Said::Counts { spaces: 2, items: 3, toolbar };
+        assert_eq!(said(&mut p, "counts", json!({ "spaces": 2, "items": 3.0 })), counts(None));
+        assert_eq!(said(&mut p, "counts", json!({ "spaces": 2, "items": 3, "toolbar": false })), counts(Some(false)));
         assert_eq!(said(&mut p, "counts", json!({ "spaces": 2, "items": 3.5 })), Said::None);
         assert_eq!(said(&mut p, "counts", json!({ "spaces": -1, "items": 3 })), Said::None);
         assert_eq!(
             said(&mut p, "pointerWant", json!({ "mode": "edges", "edges": ["left", 3], "zone": true })),
-            Said::Want
+            Said::Want { over: false }
+        );
+        assert_eq!(
+            said(&mut p, "pointerWant", json!({ "mode": "all", "edges": [], "zone": 24, "over": true })),
+            Said::Want { over: true }
         );
         let w = pointer_want(
             json!({ "mode": "edges", "edges": ["left"], "zone": true }).as_object().unwrap_or(&Object::new()),
@@ -287,6 +310,14 @@ mod tests {
             said(&mut p, "perform", json!({ "name": "pinTab", "arg": [1] })),
             Said::Ask { name: "pinTab".into(), arg: Object::new() }
         );
+        // The window's own buttons, a theme's: carried out by its app, none of them the library's.
+        for name in ["window.close", "window.minimize"] {
+            assert_eq!(
+                said(&mut p, "perform", json!({ "name": name })),
+                Said::Ask { name: name.into(), arg: Object::new() }
+            );
+        }
+        assert_eq!(said(&mut p, "perform", json!({ "name": "window.fullscreen" })), Said::FullScreen);
         assert_eq!(
             said(&mut p, "log", json!({ "level": "warn", "text": "x" })),
             Said::Log { warn: true, text: "x".into() }

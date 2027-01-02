@@ -1,0 +1,158 @@
+/* Mondrian, after De Stijl (DESIGN.md): the window is one composition. Upright planes between black lines of three weights,
+   the white ones where things are read, small ones of red, blue and yellow where something is said: red is what's in front,
+   blue what opens, yellow what sounds or waits. No round corner, no slope, no shadow. Every part but the page's own card is
+   its own (parts/); here are the values they share. */
+.arcadia.blocks {
+  --m-own-top: 1; --m-own-top-hidden: 1;
+  --space-default: #1746a8;
+  --k-font: "Familjen Grotesk", system-ui, sans-serif;
+  --display: "Margin Planes", "Familjen Grotesk", system-ui, sans-serif;
+  --red: #e0201b;
+  --blue: #1746a8;
+  --yellow: #ffd20a;
+  --gray: light-dark(#e4e7ec, #383a42);
+  --paper: light-dark(#ffffff, #26272c);
+  --line: light-dark(#0c0c0e, #000000);
+  /* The lines: between two rows, between two groups, between the window's fields. */
+  --l1: 2px;
+  --l2: 4px;
+  --l3: 6px;
+  --cell: 36px;          /* the column a row's icon stands in */
+  --focus: light-dark(#1746a8, #8fb0ff);
+  /* (On a dark page a black line is no edge: what floats has a thin light one round it.) */
+  --rim: light-dark(rgb(0 0 0 / 0), #5a5d68);
+  --blue-ink: light-dark(#1746a8, #8fb0ff);
+  --red-ink: light-dark(#b3120e, #ff8f88);
+  --k-tint: 0%;
+  --k-base-light: #ffffff;
+  --k-base-dark: #26272c;
+  --k-own: 0%;
+  --k-accent: #1746a8;
+  --k-fg: light-dark(#0c0c0e, #ffffff);
+  --k-muted: light-dark(#53555c, #bcbec6);
+  --k-hover: light-dark(#eef0f3, #32343b);
+  --k-press: light-dark(#d5d9e0, #484b55);
+  --k-active: #e0201b;
+  --k-active-fg: #ffffff;
+  --k-behind: light-dark(#f2b9b6, #6d2623);
+  --k-line: var(--line);
+  --k-field: var(--paper);
+  --k-field-hover: var(--k-hover);
+  --k-surface: var(--paper);
+  --k-surface-fg: var(--k-fg);
+  --k-surface-muted: var(--k-muted);
+  --k-surface-line: var(--line);
+  --k-select: var(--k-hover);
+  --k-shadow: 0 0 0 4px var(--line);
+  --k-page: var(--paper);
+  --k-row: 36px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --k-mark: 16px;
+  --k-mark-s: 12px;
+  --k-mark-menu: 16px;
+  --k-size: 14px;
+  --k-weight: 600;
+  --k-active-weight: 700;
+  --k-tile: 44px;
+  --k-tile-gap: 0px;
+  --k-lid: 52px;
+  --frame-radius: 0px;
+  --frame-inset: 0px;
+  --float-inset: 0px;
+  --float-radius: 0px;
+  --pad: 0px;
+  --pane-shadow: 0 0 0 2px var(--line);
+}
+/* The page's field: the line at its top is the strip's own; hidden and framed, a line goes round it. */
+.blocks .card-edge { box-shadow: none; }
+.arcadia.blocks.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --frame-inset: 6px; --frame: var(--line); }
+/* A plane is pulled across its field, or drops into it: upright, straight, and at rest at once. */
+@keyframes blocks-in { from { opacity: 0; } }
+@keyframes blocks-shown { from { visibility: hidden; } }
+@keyframes blocks-out { to { opacity: 0; } }
+@keyframes blocks-drop { from { transform: translateY(-14px); opacity: 0; } }
+/* (A plane grows from a line, never from nothing: what is on it is there to be pressed from the first frame.) */
+@keyframes blocks-grow-x { from { transform: scaleX(.03); } }
+@keyframes blocks-grow-y { from { transform: scaleY(.03); } }
+.arcadia.blocks { --slide: cubic-bezier(.2, .8, .2, 1); }
+
+/* What Margin draws itself (themes/README.md): white planes with black lines, headings in the planes' own letters, the main
+   button blue. What only one of them has is in parts/, in a file by its name. */
+.arcadia.blocks {
+  --own-paper: var(--paper);
+  --own-ink: var(--k-fg);
+  --own-line: var(--line);
+  --own-surface: var(--paper);
+  --own-key: var(--blue-ink);
+  --own-on-key: light-dark(#ffffff, #0c0c0e);
+  --own-lift: none;
+  --own-r: 0px;
+  --own-edge: 2px solid var(--line);
+  --own-font: var(--k-font);
+  --own-button: var(--paper);
+  --own-on-button: var(--k-fg);
+  --own-main: var(--blue);
+  --own-on-main: #ffffff;
+  --own-button-r: 0px;
+  --own-button-edge: 2px solid var(--line);
+  --own-bar: var(--yellow);
+  --own-on-bar: #0c0c0e;
+  --own-hi: var(--line);
+  --own-lo: var(--line);
+  /* A list's sign: a wedge of three steps. */
+  --arrow: linear-gradient(var(--line), var(--line)) right 28px center / 2px 100% no-repeat, linear-gradient(currentColor, currentColor) right 8px top calc(50% - 2px) / 12px 2px no-repeat, linear-gradient(currentColor, currentColor) right 10px top 50% / 8px 2px no-repeat, linear-gradient(currentColor, currentColor) right 12px top calc(50% + 2px) / 4px 2px no-repeat;
+}
+@layer margin-controls {
+  ::selection { background: color-mix(in srgb, var(--yellow) 99%, transparent); color: #0c0c0e; }
+  input, textarea { caret-color: var(--red-ink); }
+  select { appearance: none; min-height: 32px; padding: 0 38px 0 10px; border: 2px solid var(--line); border-radius: 0; background: var(--arrow), var(--paper); color: var(--k-fg); font-weight: 600; }
+  select:hover { background: var(--arrow), var(--k-hover); }
+  /* A check box: an empty plane, or one with a block of red in it. */
+  input[type="checkbox"] { appearance: none; flex: none; position: relative; width: 22px; height: 22px; margin: 0; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; }
+  input[type="checkbox"]:hover { background: var(--k-hover); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:checked { background: linear-gradient(var(--red), var(--red)) center / 10px 10px no-repeat, var(--paper); }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--k-fg), var(--k-fg)) no-repeat 50% / 100% 4px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 24px; border: 2px solid var(--line); border-radius: 0; background: var(--red); box-shadow: none; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 0; background: var(--k-muted) padding-box; }
+}
+@layer margin-panels {
+  .ui-window { border: 4px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); box-shadow: 0 0 0 1px var(--rim); }
+  .ui-bar { min-height: 40px; padding: 0 12px; border: 0; border-bottom: 4px solid var(--line); border-radius: 0; background: var(--yellow); color: #0c0c0e; }
+  .ui-title { font: 400 18px/22px var(--display); letter-spacing: 0; }
+  .ui-heading { color: var(--k-fg); font: 400 12px/18px var(--display); letter-spacing: 0; opacity: 1; }
+  .ui-button { min-height: 32px; padding: 0 12px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 13px/18px var(--k-font); box-shadow: none; }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-hover); color: var(--k-fg); }
+  .ui-button.ui-on { background: var(--red); color: #ffffff; }
+  .ui-main { background: var(--blue); color: #ffffff; }
+  .ui-main:enabled:hover { background: #1f53c0; color: #ffffff; }
+  .ui-danger { color: var(--red-ink); }
+  .ui-button:enabled:active { background: var(--yellow); color: #0c0c0e; transform: none; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 1; background: var(--gray); color: var(--k-muted); }
+  .ui-tool, .ui-close { border-radius: 0; color: inherit; }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: var(--k-press); color: var(--k-fg); }
+  .ui-tool:enabled:active, .ui-close:active { background: var(--yellow); color: #0c0c0e; transform: none; }
+  .ui-link { color: var(--blue-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .ui-link:hover { color: var(--red-ink); }
+  /* A few to choose one of: cells of one box. */
+  .ui-tabs { gap: 0; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--line); box-shadow: none; }
+  .ui-tab { padding: 0 12px; border-radius: 0; background: var(--paper); color: var(--k-fg); box-shadow: 2px 0 0 var(--line); font-weight: 700; }
+  .ui-tab:hover:not(.ui-on) { background: var(--k-hover); color: var(--k-fg); }
+  .ui-tab.ui-on { background: var(--red); color: #ffffff; box-shadow: 2px 0 0 var(--line); }
+  .ui-field { min-height: 34px; padding: 0 10px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); box-shadow: none; }
+  .ui-field:hover { background: var(--k-hover); }
+  .ui-field:is(:focus, :focus-visible) { background: var(--paper); outline: 3px solid var(--focus); outline-offset: -2px; box-shadow: none; }
+  .ui-field::placeholder { color: var(--k-muted); opacity: 1; }
+  .ui-row { border-radius: 0; }
+  .ui-row:hover:not(.ui-on) { background: var(--k-hover); }
+  .ui-row.ui-on { background: var(--red); color: #ffffff; }
+  .ui-card { border: 2px solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; }
+  .ui-note { color: var(--k-muted); font-size: 13px; opacity: 1; }
+  .ui-foot { border: 0; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-close:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible, .ui-link:focus-visible, .ui-card:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+}

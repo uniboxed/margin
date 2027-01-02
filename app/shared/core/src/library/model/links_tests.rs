@@ -106,7 +106,7 @@ fn patterns_as_javascriptcore_normalises_them() {
 
 #[test]
 fn addresses_match_as_the_browsers() {
-    // Tirth's answer 11 (js::RULES_PARSE_URLS): the rules parse addresses, so link rules route as in the browsers'
+    // answer 11 (js::RULES_PARSE_URLS): the rules parse addresses, so link rules route as in the browsers'
     // copies (js.json `url`: Node with a URL), and in Margin.app since the switch. Its JSContext had none before (js.json
     // `jscUrl`): no pattern matched.
     const { assert!(js::RULES_PARSE_URLS) };
@@ -156,7 +156,7 @@ fn addresses_once_parsed_match_as_the_browsers() {
     assert!(!parsed("not a pattern", "https://a.com/"));
     assert!(!parsed("a.com", "not a url"));
     assert!(parsed("a.com/%7E", "https://a.com/%7E"));
-    // The rules: the first enabled, of a space there is, in order.
+    // The rules: the most exact enabled one, of a space there is.
     let s = lib(json!({
         "r1": { "pattern": "github.com/my-org/*", "spaceId": "work", "enabled": true, "order": 0 },
         "r2": { "pattern": "github.com", "spaceId": "personal", "enabled": true, "order": 1 },
@@ -187,6 +187,35 @@ fn addresses_once_parsed_match_as_the_browsers() {
     shuffled[2] = Rc::new(none);
     let first = match_air_traffic_rule_with("https://github.com/my-org/x", &shuffled, None, url_parts);
     assert_eq!(first.map(|r| &*r.id), Some("r1"));
+}
+
+#[test]
+fn the_most_exact_rule_wins() {
+    // tests/air-traffic.test.ts's.
+    let s = lib(json!({
+        "wide": { "pattern": "*.google.com", "spaceId": "work", "order": 0 },
+        "docs": { "pattern": "docs.google.com", "spaceId": "personal", "order": 1 },
+        "deep": { "pattern": "*.corp.google.com", "spaceId": "design", "order": 2 },
+        "gh": { "pattern": "github.com", "spaceId": "personal", "order": 3 },
+        "org": { "pattern": "github.com/my-org", "spaceId": "work", "order": 4 },
+        "repo": { "pattern": "github.com/my-org/app/*", "spaceId": "design", "order": 5 },
+    }));
+    let wins = |s: &LibState, url: &str| {
+        match_air_traffic_rule_with(url, &s.air_traffic, Some(&s.spaces), url_parts).map(|r| r.id.to_string())
+    };
+    assert_eq!(wins(&s, "https://docs.google.com/d/1").as_deref(), Some("docs"));
+    assert_eq!(wins(&s, "https://mail.google.com/").as_deref(), Some("wide"));
+    assert_eq!(wins(&s, "https://x.corp.google.com/").as_deref(), Some("deep"));
+    assert_eq!(wins(&s, "https://github.com/my-org/app/pull/1").as_deref(), Some("repo"));
+    assert_eq!(wins(&s, "https://github.com/my-org/other").as_deref(), Some("org"));
+    assert_eq!(wins(&s, "https://github.com/torvalds").as_deref(), Some("gh"));
+    let off = toggle_air_traffic_rule(&s, "docs", Some(false));
+    assert_eq!(wins(&off, "https://docs.google.com/d/1").as_deref(), Some("wide"), "one turned off never wins");
+    let even = lib(json!({
+        "b": { "pattern": "a.com/x/*", "spaceId": "work", "order": 1 },
+        "a": { "pattern": "a.com/x", "spaceId": "work", "order": 0 },
+    }));
+    assert_eq!(wins(&even, "https://a.com/x/y").as_deref(), Some("a"), "as exact: the first in their order");
 }
 
 #[test]

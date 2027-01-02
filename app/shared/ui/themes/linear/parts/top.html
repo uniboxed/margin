@@ -1,0 +1,16 @@
+    <!-- The window's row: its three buttons and the sidebar's, then the ways back, forward and again at its end. -->
+    <header class="top">
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="ln-light close-light" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3.9 3.9 4.2 4.2M8.1 3.9 3.9 8.1"/></svg></button>
+        <button class="ln-light" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.4 6h5.2"/></svg></button>
+        <button class="ln-light" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.6 3.5h1.9v1.9M5.4 8.5H3.5V6.6"/><path class="shrink" d="M8.8 5.2H6.8v-2M3.2 6.8h2v2"/></svg></button>
+      </m-window-controls>
+      <m-if test="window.pinnedOpen">
+        <button class="keep-open" data-help="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle"><!-- icon: sidebar --><svg class="line-icon toggle-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+        <m-else><button class="keep-open" data-help="Keep the sidebar open" aria-label="Keep the sidebar open" aria-pressed="false" m-action="sidebar.toggle"><!-- icon: sidebar --><svg class="line-icon toggle-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button></m-else>
+      </m-if>
+      <m-drag-region class="spacer"></m-drag-region>
+      <button class="bar-button nav" data-help="Back" aria-label="Back" m-action="nav.back"><!-- icon: back --><svg class="line-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+      <button class="bar-button nav" data-help="Forward" aria-label="Forward" m-action="nav.forward"><!-- icon: forward --><svg class="line-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+      <button class="bar-button nav" m-class:loading="{{tab.loading}}" m-attr:data-help="{{window.reloadLabel}}" m-attr:aria-label="{{window.reloadLabel}}" m-action="nav.reloadOrStop"><!-- icon: reload --><svg class="line-icon nav-reload" viewBox="0 0 24 24" aria-hidden="true"></svg><!-- icon: close --><svg class="line-icon nav-stop" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    </header>

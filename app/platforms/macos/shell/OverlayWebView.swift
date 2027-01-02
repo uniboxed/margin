@@ -46,8 +46,8 @@ final class OverlayWebView: WKWebView {
         case ("c", .command): return #selector(NSText.copy(_:))
         case ("v", .command): return #selector(NSText.paste(_:))
         case ("x", .command): return #selector(NSText.cut(_:))
-        case ("z", .command): return Selector(("undo:"))
-        case ("z", [.command, .shift]): return Selector(("redo:"))
+        case ("z", .command): return #selector(MarginMenuTarget.undo(_:))
+        case ("z", [.command, .shift]): return #selector(MarginMenuTarget.redo(_:))
         default: return nil
         }
     }
@@ -123,6 +123,20 @@ final class OverlayWebView: WKWebView {
         super.mouseExited(with: event)
     }
 
+    // WebKit's own menu at a right-click where the page has none (Reload, over the sidebar's empty part: it reloaded Margin's
+    // own page): only an editing one comes up, over a field or selected words. As on Windows, where none of the engine's does.
+    static func keepsMenu(_ menu: NSMenu) -> Bool {
+        let ids = menu.items.compactMap { $0.identifier?.rawValue }.filter { $0.hasPrefix("WKMenuItemIdentifier") }
+        return ids.isEmpty || ids.contains("WKMenuItemIdentifierCopy") || ids.contains("WKMenuItemIdentifierPaste")
+    }
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        guard !Self.keepsMenu(menu) else { return }
+        menu.removeAllItems()
+        menu.allowsContextMenuPlugIns = false // (macOS adds its AutoFill and Services to what is left)
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func shouldDelayWindowOrdering(for event: NSEvent) -> Bool { true }
 
@@ -149,11 +163,16 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
     static let page = URL(string: "margin-app://app/overlay.html")!
     static let pipPage = URL(string: "margin-app://app/pip.html")!
     static let quickBarPage = URL(string: "margin-app://app/quick-bar.html")!
+    // The one place a window's page may go.
+    static func isPage(_ action: WKNavigationAction) -> Bool {
+        let url = action.request.url
+        return url?.scheme == scheme && url?.host == "app" && url?.path == page.path && action.targetFrame?.isMainFrame == true
+    }
     // PLAN.md §4: scripts only Margin's own (this folder), styles adopted or
     // inline, images and fonts from data and blobs (a theme's bundled files),
     // no connections, no frames, nothing posted anywhere.
     static let policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
-    private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8"]
+    private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "png": "image/png"]
 
     let root: URL
     // The pictures spaces' backgrounds name (M2.9 step 7: BackgroundStore.swift), served at `/background/<id>`.
@@ -169,24 +188,21 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
         // made of anything in the address), its type the stored one's. A picture is its bytes' hash, so it never changes.
         if url.host == "app", url.path.hasPrefix("/background/") {
             let id = String(url.path.dropFirst("/background/".count))
-            guard task.request.httpMethod == nil || task.request.httpMethod == "GET", url.query == nil,
-                  let found = backgrounds?.file(id: id), let data = try? Data(contentsOf: found.url) else {
-                task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Security-Policy": Self.policy])!)
-                return task.didFinish()
-            }
-            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
-                "Content-Type": found.mime, "Content-Length": String(data.count), "Content-Security-Policy": Self.policy,
-                "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
-            ])!)
-            task.didReceive(data)
-            return task.didFinish()
+            let small = url.query == "small"
+            guard task.request.httpMethod == nil || task.request.httpMethod == "GET", url.query == nil || small,
+                  let found = backgrounds?.file(id: id) else { return refuse(task, url) }
+            if small { return sendSmall(task, url, id, found.url) }
+            guard let data = try? Data(contentsOf: found.url) else { return refuse(task, url) }
+            return send(task, url, data, found.mime)
         }
+        // The theme store's pictures (dist/app/pictures/): by plain name in that one folder, each read as it's shown.
+        let picture = url.path.hasPrefix("/pictures/")
         let name = url.path.split(separator: "/").last.map(String.init) ?? ""
-        let file = root.appendingPathComponent(name)
-        guard url.host == "app", url.path == "/" + name, !name.hasPrefix("."), let type = Self.types[file.pathExtension],
+        let file = (picture ? root.appendingPathComponent("pictures", isDirectory: true) : root).appendingPathComponent(name)
+        guard url.host == "app", url.path == (picture ? "/pictures/" : "/") + name, !name.hasPrefix("."),
+              let type = picture ? (file.pathExtension == "webp" ? "image/webp" : nil) : Self.types[file.pathExtension],
               task.request.httpMethod == nil || task.request.httpMethod == "GET", let data = try? Data(contentsOf: file) else {
-            task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Security-Policy": Self.policy])!)
-            return task.didFinish()
+            return refuse(task, url)
         }
         task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
             "Content-Type": type, "Content-Length": String(data.count), "Content-Security-Policy": Self.policy, "Cache-Control": "no-store",
@@ -195,7 +211,43 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
         task.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) { making.remove(ObjectIdentifier(task)) }
+
+    private func refuse(_ task: any WKURLSchemeTask, _ url: URL) {
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Security-Policy": Self.policy])!)
+        task.didFinish()
+    }
+
+    private func send(_ task: any WKURLSchemeTask, _ url: URL, _ data: Data, _ mime: String) {
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
+            "Content-Type": mime, "Content-Length": String(data.count), "Content-Security-Policy": Self.policy,
+            "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
+        ])!)
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    // A card's in the Library (`?small`): the picture made small, off the main thread (every space may have one, and a
+    // large photo takes a while to decode) and kept for the next time. A task the page let go of meanwhile isn't answered.
+    static let smallSide = 960
+    private let smalls = NSCache<NSString, NSData>()
+    private var making: Set<ObjectIdentifier> = []
+    private func sendSmall(_ task: any WKURLSchemeTask, _ url: URL, _ id: String, _ file: URL) {
+        if let kept = smalls.object(forKey: id as NSString) { return send(task, url, kept as Data, Self.kind(kept as Data)) }
+        making.insert(ObjectIdentifier(task))
+        Task { @MainActor in
+            let side = Self.smallSide
+            let made = await Task.detached(priority: .userInitiated) {
+                (try? Data(contentsOf: file, options: .mappedIfSafe)).flatMap { BackgroundStore.prepare($0, attempts: [(side: side, quality: 0.85)], maxBytes: .max) }
+            }.value
+            if let made { smalls.setObject(made as NSData, forKey: id as NSString) }
+            guard making.remove(ObjectIdentifier(task)) != nil else { return }
+            guard let made else { return refuse(task, url) }
+            send(task, url, made, Self.kind(made))
+        }
+    }
+    // (One with transparency stays a PNG: BackgroundStore's `prepare`.)
+    private static func kind(_ data: Data) -> String { data.first == 0x89 ? "image/png" : "image/jpeg" }
 }
 
 // What the page asks of the app (MarginWindowController answers).
@@ -204,21 +256,40 @@ protocol OverlayPageOwner: AnyObject {
     func pageHello() -> String
     // { op: 'send' }: a request for the extension (the reply's body).
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject
+    // Synchronous with receipt, before the closing panel releases its keyboard.
+    func pageWillSendTool(_ payload: JSONObject)
     // { op: 'cover' }: the old theme's picture over the page while a switch draws another (ThemeCover.swift).
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void)
+    // { op: 'themePackage', id }: a space's theme, read ahead by the page (ui/next-space.ts): its package's JSON, the
+    // very text the window is sent when it shows that space; nil: none.
+    func pageTheme(_ id: String) -> String?
+    // ...with what Margin's build made of it (`[package, clean]`), when it's one of Margin's own (BuiltinThemes `clean`).
+    func cleanTheme(_ package: String) -> String?
+    // { op: 'appearance', hold }: its window's light or dark kept as it is, or let go.
+    func pageHoldsAppearance(_ on: Bool)
     // Everything else ({ op: 'layout' | 'hits' | 'ready' | 'focus' | 'perform' | 'log' }).
     func pageSaid(_ op: String, _ body: JSONObject)
 }
 
 // (A page of Margin's with no theme switch of its own, the quick bar's or picture in picture's: no cover.)
 extension OverlayPageOwner {
+    func pageWillSendTool(_ payload: JSONObject) {}
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void) { reply(false) }
+    func pageTheme(_ id: String) -> String? { nil }
+    func pageHoldsAppearance(_ on: Bool) {}
+    func cleanTheme(_ package: String) -> String? { nil }
 }
 
 // The pages' messages, for every overlay's page (one configuration), each to its own overlay.
 final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var owners: [ObjectIdentifier: () -> OverlayPageOwner?] = [:]
-    var registrationCount: Int { owners.count }
+    // What a page loaded ahead of its window said (its hello), kept until that window takes its words (`hears`).
+    private var kept: [ObjectIdentifier: [(WKScriptMessage, @MainActor @Sendable (Any?, String?) -> Void)]] = [:]
+    func keeps(_ webView: WKWebView) { kept[ObjectIdentifier(webView)] = [] }
+    func hears(_ webView: WKWebView) {
+        guard let said = kept.removeValue(forKey: ObjectIdentifier(webView)) else { return }
+        for (message, reply) in said { userContentController(webView.configuration.userContentController, didReceive: message, replyHandler: reply) }
+    }
 
     func register(_ webView: WKWebView, _ owner: OverlayPageOwner) {
         owners[ObjectIdentifier(webView)] = { [weak owner] in owner }
@@ -226,11 +297,13 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     func unregister(_ webView: WKWebView) {
         owners[ObjectIdentifier(webView)] = nil
+        kept[ObjectIdentifier(webView)] = nil
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
         guard let body = message.body as? JSONObject, let op = body["op"] as? String else { return replyHandler(nil, "not a message") }
+        if let its = message.webView.map(ObjectIdentifier.init), kept[its] != nil { kept[its]?.append((message, replyHandler)); return }
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == OverlaySchemeHandler.scheme,
               let webView = message.webView, let owner = owners[ObjectIdentifier(webView)]?() else { return replyHandler(nil, "no overlay") }
         switch op {
@@ -242,6 +315,7 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
             guard let type = body["type"] as? String, (1...64).contains(type.count) else { return replyHandler(nil, "no type") }
             StartTrace.mark("its page's first request")
             let payload = body["payload"] as? JSONObject ?? [:]
+            if type == "pageTool" { owner.pageWillSendTool(payload) }
             Task {
                 do {
                     let answer = try await owner.pageSend(type: type, payload: payload)
@@ -251,6 +325,12 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
                 }
             }
         case "appearance":
+            // ...or for its window to stay in the light or dark it's in, while a space's own theme comes in over the one
+            // before (ui/next-space.ts).
+            if let hold = body["hold"] as? Bool {
+                owner.pageHoldsAppearance(hold)
+                return replyHandler(true, nil)
+            }
             // The page asks for WebKit's system appearance while something it draws uses the system's materials (a
             // theme whose theme.json says `systemMaterials`: Liquid Glass; Edit Theme Color's panel while it's open),
             // before that one's style sheet is made, and turns it off again (app/shared/host/materials.ts). The
@@ -260,6 +340,9 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
             replyHandler(said.hasPrefix("on"), nil)
         case "cover":
             owner.pageCover(body) { done in replyHandler(done, nil) }
+        case "themePackage":
+            let text = (body["id"] as? String).flatMap { (1...64).contains($0.count) ? owner.pageTheme($0) : nil }
+            replyHandler(text.map { text in owner.cleanTheme(text).map { [text, $0] as Any } ?? text }, nil)
         default:
             owner.pageSaid(op, body)
             replyHandler(nil, nil)
@@ -379,6 +462,48 @@ final class OverlayPages {
     let sharesProcess: Bool
     private let live = NSHashTable<WKWebView>.weakObjects()
 
+    // The first window's web view, its page asked for before the window is made: WebKit starts its process meanwhile, most of a
+    // start's wait for the page (0.27 s of it, 2026-12-28), while Margin goes on with its session and its window. What the page
+    // says before then waits for the window (`OverlayBridge.keeps`). Only for a start that shows one (AppDelegate): never a
+    // page made ahead of being opened.
+    private var ahead: (view: OverlayWebView, asked: Double?, watch: Ahead)?
+    private final class Ahead: NSObject, WKNavigationDelegate {
+        let ended: () -> Void
+        init(_ ended: @escaping () -> Void) { self.ended = ended }
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+            decisionHandler(OverlaySchemeHandler.isPage(action) ? .allow : .cancel)
+        }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { ended() }
+    }
+    func loadsAhead(size: NSSize) {
+        guard ahead == nil, live.count == 0 else { return }
+        // (Stopped before its window has it: let go, and the window makes its own.)
+        let view = makeWebView(size: size), watch = Ahead { [weak self] in self?.dropsAhead() }
+        view.navigationDelegate = watch
+        bridge.keeps(view)
+        ahead = (view, nil, watch)
+        ready { [weak self, weak view] in
+            guard let self, let view, ahead?.view === view else { return }
+            StartTrace.mark("its page asked to load, its window still to be made")
+            ahead?.asked = ProcessInfo.processInfo.systemUptime
+            view.load(URLRequest(url: OverlaySchemeHandler.page))
+        }
+    }
+    // The window's own from here (`asked`: when its page was asked to load; nil: not yet, the window's to ask).
+    func takesAhead() -> (view: OverlayWebView, asked: Double?)? {
+        defer { ahead = nil }
+        return ahead.map { ($0.view, $0.asked) }
+    }
+    // No window comes of this start after all.
+    func dropsAhead() {
+        guard let view = ahead?.view else { return }
+        ahead = nil
+        bridge.unregister(view)
+        forget(view)
+        view.navigationDelegate = nil
+        view.stopLoading()
+    }
+
     func makeWebView(size: NSSize, configuration viewConfiguration: WKWebViewConfiguration? = nil) -> OverlayWebView {
         var chosen = viewConfiguration ?? configuration
         if viewConfiguration == nil, sharesProcess {
@@ -459,7 +584,7 @@ enum OverlayJIT {
     @MainActor static func off(_ configuration: WKWebViewConfiguration) -> String {
         let initSel = NSSelectorFromString("_initWithConfiguration:"), allocSel = NSSelectorFromString("alloc")
         // (The pool's class by name: its own name is deprecated, a warning the app's build refuses.)
-        guard let poolClass = NSClassFromString("WKProcessPool"), let cfgClass = NSClassFromString("_WKProcessPoolConfiguration") as? NSObject.Type,
+        guard !PublicOnly.on, let poolClass = NSClassFromString("WKProcessPool"), let cfgClass = NSClassFromString("_WKProcessPoolConfiguration") as? NSObject.Type,
               cfgClass.instancesRespond(to: NSSelectorFromString("setJITEnabled:")), cfgClass.instancesRespond(to: NSSelectorFromString("isJITEnabled")),
               let initMethod = class_getInstanceMethod(poolClass, initSel),
               method_getTypeEncoding(initMethod).map({ String(cString: $0) }) == "@24@0:8@16",
@@ -484,6 +609,7 @@ enum OverlaySharedProcess {
 
     /// A copy of `base` whose web view goes in `related`'s process, or nil and why not (said: "own process: …").
     @MainActor static func configuration(_ base: WKWebViewConfiguration, relatedTo related: WKWebView?) -> (WKWebViewConfiguration?, String) {
+        guard !PublicOnly.on else { return (nil, "own process: public calls only") }
         guard let related else { return (nil, "the first page: a process of its own") }
         let sel = NSSelectorFromString(setter)
         // (An object argument: `v24@0:8@16`.)
@@ -529,7 +655,7 @@ enum OverlayFrameRate {
         let list = NSSelectorFromString("_features")
         let set = NSSelectorFromString("_setEnabled:forFeature:")
         let get = NSSelectorFromString("_isEnabledForFeature:")
-        guard (cls as AnyObject).responds(to: list), preferences.responds(to: set), preferences.responds(to: get),
+        guard !PublicOnly.on, (cls as AnyObject).responds(to: list), preferences.responds(to: set), preferences.responds(to: get),
               let setter = class_getInstanceMethod(cls, set), let getter = class_getInstanceMethod(cls, get),
               let features = (cls as AnyObject).perform(list)?.takeUnretainedValue() as? [NSObject] else {
             return "kept near 60 fps: WebKit's feature list isn't there"
@@ -593,7 +719,7 @@ enum OverlayFrameRate {
 // live. It's on only while the page asks for it (the theme drawn says `systemMaterials`, or Edit Theme Color's panel
 // is open: its glass, M2.9 step 5), since it changes more than the property: links take AppKit's colours, and in Dark
 // Mode `color-scheme: light` is no longer honoured (a light-only theme's own controls, scroll bars and `light-dark()`
-// would turn dark: Neubrutalism's Settings; DECISIONS.md "Liquid Glass", "M2.9 step 5 spike"). The page asks before it
+// would turn dark: an imported theme's Settings; DECISIONS.md "Liquid Glass", "M2.9 step 5 spike"). The page asks before it
 // makes a style sheet that uses them (app/shared/host/materials.ts, the `appearance` message). Each step is checked,
 // and anything missing leaves the switch off: the theme then draws its plain fills and the picker its solid panel
 // (`@supports (-apple-visual-effect: …)` is false). `defaults write com.unibox.margin MarginSystemAppearance -bool NO`
@@ -609,7 +735,7 @@ enum OverlaySystemAppearance {
         let set = NSSelectorFromString(setter)
         let get = NSSelectorFromString(getter)
         // (A BOOL is `B` on Apple silicon, `c` on Intel.)
-        guard webView.responds(to: set), webView.responds(to: get),
+        guard !PublicOnly.on, webView.responds(to: set), webView.responds(to: get),
               let setMethod = class_getInstanceMethod(cls, set), let getMethod = class_getInstanceMethod(cls, get),
               let setTypes = method_getTypeEncoding(setMethod).map({ String(cString: $0) }),
               let getTypes = method_getTypeEncoding(getMethod).map({ String(cString: $0) }),

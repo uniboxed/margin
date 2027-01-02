@@ -21,7 +21,10 @@
 //! [`DataStore::background`], the writer is a thread of its own, which wakes the owner after each save (the Mac: a hop
 //! to its main thread; a write never holds the UI up); made with [`DataStore::new`], it writes at once, in the
 //! caller's thread (the tests, the Windows shell for now). [`DataStore::save`] is a submit that waits for its own
-//! result. `flat` ([`DataStore::flat`]): one data set in the root itself (Margin.app's library: `data/app/set.json`
+//! result. A background store may be made to gather ([`DataStore::gathering`], the Mac's library): a save is written at
+//! once, the ones that come within that time after it wait for each other and are written as one, so a page whose title
+//! never stops changing isn't five flushes of the disk for each; whoever waits for the writes ends the wait (a quit, sleep,
+//! a load, an archive). `flat` ([`DataStore::flat`]): one data set in the root itself (Margin.app's library: `data/app/set.json`
 //! and `items/`), not one per browser and profile under it.
 //!
 //! On Windows: `std::fs::rename` over an existing file replaces it (MoveFileExW with REPLACE_EXISTING), and
@@ -29,12 +32,15 @@
 //! (`FlushFileBuffers` needs a file handle), so the renames' lasting is NTFS's journal's; the folders are
 //! flushed on unix only.
 
+mod transaction;
+
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -181,6 +187,8 @@ struct Job {
     /// The changed collections' files, each once, with its newest text.
     collections: Vec<(PathBuf, Vec<u8>)>,
     allowed: Option<usize>,
+    /// The library's import record and what it names must survive a stop together.
+    whole: bool,
 }
 
 /// A job written, and how many of its files were: each of its saves' results (the same for all).
@@ -213,6 +221,7 @@ impl Job {
                 None => self.collections.push((path, text)),
             }
         }
+        self.whole |= later.whole;
         self.rev = later.rev;
         self.acked = later.acked;
         self.saved_at = later.saved_at;
@@ -230,7 +239,12 @@ impl Job {
         let last = (self.set_json.clone(), self.manifest(self.acked));
         files.extend(self.collections);
         files.push(last);
-        let outcome = match write_all(&files, &dirs, self.allowed, &mut written) {
+        let result = if self.whole {
+            transaction::write(self.set_json.parent().unwrap(), &files, &dirs, self.allowed, &mut written)
+        } else {
+            write_all(&files, &dirs, self.allowed, &mut written)
+        };
+        let outcome = match result {
             Ok(true) => Outcome::Saved,
             Ok(false) => Outcome::Crashed,
             Err(e) => Outcome::Failed(e.to_string()),
@@ -255,7 +269,20 @@ struct Shared {
     queue: VecDeque<Job>,
     /// A writer thread is running (it takes the queue's jobs in order until it's empty, then ends).
     running: bool,
+    /// When the last job was taken: the next one waits for `gather` after it, unless somebody waits for it (`hurry`).
+    taken: Option<Instant>,
+    hurry: bool,
     finished: VecDeque<Finished>,
+}
+
+impl Shared {
+    /// How much longer the job in front is gathered (None: it's taken now, or there's none).
+    fn gathers(&self, time: Duration) -> Option<Duration> {
+        if self.hurry || self.queue.is_empty() {
+            return None;
+        }
+        time.checked_sub(self.taken?.elapsed()).filter(|left| !left.is_zero())
+    }
 }
 
 /// The background writer: a thread started when a save is handed over and none is running, which takes the jobs in
@@ -263,6 +290,8 @@ struct Shared {
 struct Writer {
     shared: Arc<(Mutex<Shared>, Condvar)>,
     wake: Arc<dyn Fn() + Send + Sync>,
+    /// How long after one job was taken the next one's saves are gathered (zero: each taken as soon as it can be).
+    gather: Duration,
     /// The last thread started, joined when the store goes.
     thread: Option<JoinHandle<()>>,
 }
@@ -292,6 +321,8 @@ pub struct DataStore {
     cache: HashMap<DataProfile, Stored>,
     /// A later format's: read nothing, write nothing.
     unusable: HashSet<DataProfile>,
+    /// An interrupted import couldn't be put back. Leave the library alone until the next start.
+    recovery_error: Option<String>,
     log: Vec<Note>,
 }
 
@@ -314,6 +345,7 @@ impl DataStore {
             scheduled: 0,
             cache: HashMap::new(),
             unusable: HashSet::new(),
+            recovery_error: None,
             log: Vec::new(),
         }
     }
@@ -322,8 +354,17 @@ impl DataStore {
     /// is written (the owner then drains [`DataStore::take_done`] on its own thread).
     pub fn background(root: impl Into<PathBuf>, wake: impl Fn() + Send + Sync + 'static) -> Self {
         let mut store = Self::new(root);
-        store.writer = Some(Writer { shared: Arc::default(), wake: Arc::new(wake), thread: None });
+        store.writer =
+            Some(Writer { shared: Arc::default(), wake: Arc::new(wake), gather: Duration::ZERO, thread: None });
         store
+    }
+
+    /// A background store that writes a save at once and gathers the ones within `time` after it into one.
+    pub fn gathering(mut self, time: Duration) -> Self {
+        if let Some(w) = &mut self.writer {
+            w.gather = time;
+        }
+        self
     }
 
     /// `job` to the writer: queued (made part of the last one waiting if that's the same profile's and `merge`), and a
@@ -344,13 +385,19 @@ impl DataStore {
         if !start {
             return Ok(());
         }
-        let (shared, wake) = (Arc::clone(&w.shared), Arc::clone(&w.wake));
+        let (shared, wake, gather) = (Arc::clone(&w.shared), Arc::clone(&w.wake), w.gather);
         let spawned = std::thread::Builder::new().name("margin-data".into()).spawn(move || {
             loop {
                 let job = {
                     let mut s = shared.0.lock().unwrap_or_else(|e| e.into_inner());
+                    while let Some(left) = s.gathers(gather) {
+                        s = shared.1.wait_timeout(s, left).unwrap_or_else(|e| e.into_inner()).0;
+                    }
                     match s.queue.pop_front() {
-                        Some(job) => job,
+                        Some(job) => {
+                            s.taken = Some(Instant::now());
+                            job
+                        }
                         None => {
                             s.running = false;
                             return;
@@ -462,12 +509,62 @@ impl DataStore {
         self.cache.get(p)
     }
 
+    /// Before the app seeds or imports anything. An empty directory is a new library. A directory we
+    /// could not enumerate, a failed manifest or a lost spaces collection must never look like one.
+    pub(crate) fn readable_library(&mut self, p: &DataProfile) -> bool {
+        // Opening the store first rolls back an interrupted import. Inspect the files as restored,
+        // never the empty or half-written directory it may have left behind.
+        let _ = self.load(p);
+        if self.recovery_error.is_some() || self.unusable.contains(p) {
+            return false;
+        }
+        let dir = self.directory(p);
+        let items = dir.join("items");
+        let exists = |path: &Path| path.try_exists().unwrap_or(true);
+        let manifest = dir.join("set.json");
+        let mut any = exists(&manifest) || exists(&bak_of(&manifest));
+        let mut named_spaces = false;
+        let mut has_content = false;
+        match fs::read_dir(&items) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+            Err(_) => return false,
+            Ok(files) => {
+                for entry in files {
+                    let Ok(entry) = entry else { return false };
+                    let name = entry.file_name();
+                    let name = name.to_string_lossy();
+                    let Some(key) = name.trim_end_matches(".bak").strip_suffix(".json") else { continue };
+                    any = true;
+                    named_spaces |= key == "spaces";
+                    has_content |= matches!(key, "pins" | "folders" | "tabs" | "favorites");
+                }
+            }
+        }
+        if !any {
+            return true;
+        }
+        let Some(stored) = self.load(p) else { return false };
+        (!named_spaces && !has_content) || stored.set.collections().iter().any(|c| c == "spaces")
+    }
+
+    pub(crate) fn different_format(&self, p: &DataProfile) -> bool {
+        self.unusable.contains(p)
+    }
+
     fn read(&mut self, p: &DataProfile) -> Option<Stored> {
-        if self.unusable.contains(p) {
+        if self.unusable.contains(p) || self.recovery_error.is_some() {
             return None;
         }
         let dir = self.directory(p);
         let items = dir.join("items");
+        if self.flat {
+            if let Err(e) = transaction::recover(&dir) {
+                let reason = format!("couldn't restore the previous library: {e}");
+                self.log.push(Note::warn(format!("{p}: {reason}: left alone")));
+                self.recovery_error = Some(reason);
+                return None;
+            }
+        }
         self.remove_temps(&dir);
         self.remove_temps(&items);
         let manifest = self.read_object(&dir.join("set.json"))?;
@@ -597,6 +694,9 @@ impl DataStore {
         }
         let mut stored = stored;
         let before = self.load(p).map(|b| (b.rev.clone(), b.acked));
+        if let Some(reason) = &self.recovery_error {
+            return Err(SaveError::Io(io::Error::other(reason.clone())));
+        }
         if self.unusable.contains(p) {
             return Err(SaveError::LaterFormat); // found so by that read
         }
@@ -631,6 +731,7 @@ impl DataStore {
             acked: stored.acked,
             saved_at: (self.now)(),
             collections: files,
+            whole: self.flat && collections.contains("imports"),
             allowed: self.crash_after_writes.map(|n| n.saturating_sub(self.scheduled)),
             dirs: vec![items, dir],
         };
@@ -649,14 +750,18 @@ impl DataStore {
         Ok(ticket)
     }
 
-    /// Waits until every save handed to the writer is written (before a load from the disk, an archive, a test).
+    /// Waits until every save handed to the writer is written, none gathered any longer (before a load from the disk, an
+    /// archive, a quit, a test).
     pub fn wait_for_writes(&self) {
         let Some(w) = &self.writer else { return };
         let (lock, ready) = &*w.shared;
         let mut s = lock.lock().unwrap_or_else(|e| e.into_inner());
+        s.hurry = true;
+        ready.notify_all();
         while s.pending > 0 {
             s = ready.wait(s).unwrap_or_else(|e| e.into_inner());
         }
+        s.hurry = false;
     }
 
     /// The saves written since the last call, in order (a failed one has dropped its profile's memory already;
@@ -679,6 +784,9 @@ impl DataStore {
                 match &done.outcome {
                     Outcome::Saved => {}
                     Outcome::Crashed => {
+                        if self.flat {
+                            self.cache.remove(p);
+                        }
                         if !self.crashed {
                             self.log.push(Note::warn(format!("{p}: the store stopped mid-write (a test's crash)")));
                         }
@@ -736,13 +844,14 @@ impl Drop for DataStore {
 pub fn write_atomically(data: &[u8], path: &Path) -> io::Result<()> {
     let dir = path.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?;
     fs::create_dir_all(dir)?;
-    write_file(data, path, true)?;
+    take_place(&write_beside(data, path)?, path)?;
     sync_directory(dir);
     Ok(())
 }
 
-/// The files in order, each whole or not at all. `Ok(false)`: a test's crash stopped it (the next file left as a
-/// temporary file).
+/// The files in order, each whole or not at all. All of them are written beside their places first, then each takes its
+/// place: a save that can't be finished (a full disk) changes none, so half of what belongs together is never there.
+/// `Ok(false)`: a test's crash stopped it (the next file left as a temporary file).
 fn write_all(
     files: &[(PathBuf, Vec<u8>)],
     dirs: &[&Path],
@@ -752,13 +861,40 @@ fn write_all(
     for dir in dirs {
         fs::create_dir_all(dir)?;
     }
-    for (path, data) in files {
-        if allowed.is_some_and(|a| *written >= a) {
-            let _ = write_file(data, path, false); // the crash: a temporary file left, the file as it was
-            return Ok(false);
+    // (The crash: one more written beside its place than may take it.)
+    let places = allowed.map_or(files.len(), |a| a.saturating_sub(*written).min(files.len()));
+    let mut beside: Vec<PathBuf> = Vec::with_capacity(files.len());
+    let failed = files.iter().take(places + 1).find_map(|(path, data)| match write_beside(data, path) {
+        Ok(tmp) => {
+            beside.push(tmp);
+            None
         }
-        write_file(data, path, true)?;
+        Err(e) => Some(e),
+    });
+    if let Some(e) = failed {
+        beside.iter().for_each(|tmp| drop(fs::remove_file(tmp)));
+        return Err(e);
+    }
+    let mut were: Vec<Was> = Vec::with_capacity(places);
+    for (i, (path, _)) in files.iter().take(places).enumerate() {
+        match take_place(&beside[i], path) {
+            Ok(was) => were.push(was),
+            Err(e) => {
+                beside[i..].iter().for_each(|tmp| drop(fs::remove_file(tmp)));
+                // The ones that took theirs already back to what they replaced.
+                for ((path, _), was) in files.iter().zip(&were).rev() {
+                    let _ = match was {
+                        Was::Kept => fs::rename(bak_of(path), path),
+                        Was::Nothing => fs::remove_file(path),
+                    };
+                }
+                return Err(e);
+            }
+        }
         *written += 1;
+    }
+    if places < files.len() {
+        return Ok(false);
     }
     for dir in dirs {
         sync_directory(dir);
@@ -766,9 +902,8 @@ fn write_all(
     Ok(true)
 }
 
-/// `data` to `.<name>.<random>.tmp` beside `path`, flushed; then (with `replace`) the file it replaces linked as
-/// `<name>.bak` and the temporary file renamed over it.
-fn write_file(data: &[u8], path: &Path, replace: bool) -> io::Result<()> {
+/// `data` to `.<name>.<random>.tmp` beside `path`, flushed: that file.
+fn write_beside(data: &[u8], path: &Path) -> io::Result<PathBuf> {
     let name = file_name_of(path);
     let dir = path.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?;
     let tmp = dir.join(format!(".{name}.{}.tmp", random_hex(4)));
@@ -782,24 +917,39 @@ fn write_file(data: &[u8], path: &Path, replace: bool) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
         return Err(context(&name, "write", e));
     }
-    drop(file);
-    if !replace {
-        return Ok(());
-    }
+    Ok(tmp)
+}
+
+/// What a file replaced.
+enum Was {
+    Nothing,
+    /// It's `<name>.bak` now.
+    Kept,
+}
+
+/// The file `tmp` renamed over `path`, the one it replaces linked as `<name>.bak` first.
+fn take_place(tmp: &Path, path: &Path) -> io::Result<Was> {
+    let mut was = Was::Nothing;
     // The version it replaces, kept: a hard link (the file stays where it is throughout), else a copy.
-    if path.exists() {
+    if path.try_exists()? {
         let bak = bak_of(path);
         let bak_tmp = PathBuf::from(format!("{}.tmp", bak.display()));
         let _ = fs::remove_file(&bak_tmp);
-        if fs::hard_link(path, &bak_tmp).is_ok() || fs::copy(path, &bak_tmp).is_ok() {
-            let _ = fs::rename(&bak_tmp, &bak);
+        let backup = fs::hard_link(path, &bak_tmp)
+            .or_else(|_| fs::copy(path, &bak_tmp).map(drop))
+            .and_then(|()| fs::rename(&bak_tmp, &bak));
+        if let Err(e) = backup {
+            let _ = fs::remove_file(&bak_tmp);
+            let _ = fs::remove_file(tmp);
+            return Err(context(&file_name_of(path), "backup", e));
         }
+        was = Was::Kept;
     }
-    if let Err(e) = fs::rename(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(context(&name, "rename", e));
+    if let Err(e) = fs::rename(tmp, path) {
+        let _ = fs::remove_file(tmp);
+        return Err(context(&file_name_of(path), "rename", e));
     }
-    Ok(())
+    Ok(was)
 }
 
 fn context(name: &str, what: &str, e: io::Error) -> io::Error {
@@ -1073,6 +1223,49 @@ mod tests {
     }
 
     #[test]
+    fn saves_soon_after_one_another_are_gathered() {
+        // (A page's title that never stops changing: 2026-12-28.) The first save is written at once; the ones after it wait
+        // for each other as long as the store gathers, here for good, and are one job; waiting for the writes ends it.
+        let dir = temp();
+        let root = dir.path().to_path_buf();
+        let mut store = DataStore::background(&root, || {}).gathering(Duration::from_secs(3600));
+        store.now = Box::new(|| 1000.0);
+        let p = DataProfile::new("safari", "P1");
+        let mut set = set_of(&[change("spaces", "s1", 1.0, Some(space("One")))]);
+        store.submit(&p, Stored::new(set.clone(), 0.0), None).expect("handed over");
+        let written = |store: &DataStore| {
+            let w = store.writer.as_ref().expect("a writer");
+            let s = w.shared.0.lock().unwrap_or_else(|e| e.into_inner());
+            s.pending == 0
+        };
+        while !written(&store) {
+            std::thread::yield_now(); // (nobody waits for it: written by itself)
+        }
+        let changed: BTreeSet<String> = ["tabs".to_string()].into();
+        let mut tickets = Vec::new();
+        for i in 0..20 {
+            set.merge(&[change("tabs", "t1", 2.0 + f64::from(i), Some(json!({ "title": i })))]);
+            tickets.push(store.submit(&p, Stored::new(set.clone(), 0.0), Some(&changed)).expect("handed over"));
+        }
+        assert_eq!(queued(&store), [tickets.clone()], "20 titles, one job, not taken yet");
+        assert_eq!(store.take_done().len(), 1, "the first alone is written");
+        assert_eq!(store.writes(), 2, "its file and set.json");
+        store.wait_for_writes();
+        assert_eq!(store.take_done().iter().map(|d| d.ticket).collect::<Vec<_>>(), tickets, "each save's result");
+        assert_eq!(store.writes(), 2 + 3, "20 saves: set.json, tabs.json once, set.json");
+        let mut fresh = test_store(&root);
+        let title = fresh.load(&p).and_then(|s| s.set.item("tabs", "t1")).and_then(|i| i.value.clone());
+        assert_eq!(title, Some(json!({ "title": 19 })), "the last one on disk");
+        // Gathered saves are written as the store goes, too.
+        set.merge(&[change("tabs", "t1", 50.0, Some(json!({ "title": "last" })))]);
+        store.submit(&p, Stored::new(set, 0.0), Some(&changed)).expect("handed over");
+        drop(store);
+        let mut fresh = test_store(&root);
+        let title = fresh.load(&p).and_then(|s| s.set.item("tabs", "t1")).and_then(|i| i.value.clone());
+        assert_eq!(title, Some(json!({ "title": "last" })));
+    }
+
+    #[test]
     fn a_test_crash_merges_nothing() {
         // (A test's crash counts files as one save at a time writes them: with it set, nothing is merged.)
         let dir = temp();
@@ -1119,6 +1312,7 @@ mod tests {
             acked,
             saved_at: 1.0,
             collections: files.iter().map(|f| (PathBuf::from(*f), f.as_bytes().to_vec())).collect(),
+            whole: false,
             allowed: None,
         };
         let mut a = job(1, false, None, 1.0, &["tabs.json"]);
@@ -1340,6 +1534,89 @@ mod tests {
         assert!(to.starts_with(root.path().join("chrome/.archived")) && to.join("set.json").exists() && !dir.exists());
         assert!(store.profiles(None).is_empty() && store.load(&p).is_none(), "out of the profiles");
         assert!(store.archive(&p).is_none(), "nothing to put away");
+    }
+
+    #[test]
+    fn a_save_that_fails_changes_no_file() {
+        let root = temp();
+        let p = DataProfile::new("safari", "P");
+        let mut store = test_store(root.path());
+        let first = set_of(&[change("pins", "p", 1.0, Some(json!(1))), change("spaces", "a", 1.0, Some(space("A")))]);
+        store.save(&p, Stored::new(first.clone(), 0.0), None).expect("saved");
+        let items = store.directory(&p).join("items");
+        let mut more = first;
+        more.merge(&[
+            change("folders", "f", 2.0, Some(json!(1))),
+            change("pins", "q", 2.0, Some(json!(2))),
+            change("spaces", "b", 2.0, Some(space("B"))),
+        ]);
+        let all = BTreeSet::from(["folders".into(), "pins".into(), "spaces".into()]);
+        // The spaces' file can't take its place: a folder is in it.
+        let at = items.join("spaces.json");
+        let own = fs::read(&at).expect("read");
+        fs::remove_file(&at).expect("moved away");
+        fs::create_dir_all(at.join("x")).expect("in its place");
+        let result = store.save(&p, Stored::new(more.clone(), 0.0), Some(&all));
+        fs::remove_dir_all(&at).expect("gone again");
+        fs::write(&at, own).expect("as it was");
+        assert!(matches!(result, Err(SaveError::Io(_))), "it says so");
+        let mut after = test_store(root.path());
+        let read = after.load(&p).expect("read").set.clone();
+        assert_eq!(read.live_values("pins").len(), 1, "what took its place already is back");
+        assert_eq!(read.live_values("spaces").len(), 1);
+        assert!(read.live_values("folders").is_empty(), "a file that wasn't there isn't there");
+        assert_eq!(after.removed_temps(), 0, "nothing left lying");
+        assert_eq!(store.load(&p).map(|s| s.set.live_values("pins").len()), Some(1), "nor in memory");
+        store.save(&p, Stored::new(more, 0.0), Some(&all)).expect("saved now");
+        assert_eq!(test_store(root.path()).load(&p).map(|s| s.set.live_values("folders").len()), Some(1));
+    }
+
+    #[test]
+    fn a_stop_outside_the_import_leaves_the_library_and_no_spare_copies() {
+        let root = temp();
+        let p = DataProfile::new("app", "library");
+        let home = Stored::new(set_of(&[change("spaces", "s", 1.0, Some(space("Home")))]), 0.0);
+        test_store(root.path()).flat().save(&p, home, None).unwrap();
+        let stage = root.path().join(".import-stage");
+        fs::create_dir(&stage).unwrap();
+        fs::write(stage.join("set.json"), b"old").unwrap();
+        let mut next = test_store(root.path()).flat();
+        assert_eq!(name_of(&mut next, &p, "spaces", "s").as_deref(), Some("Home"));
+        assert!(!stage.exists());
+    }
+
+    #[test]
+    fn an_incomplete_recovery_blocks_writes_until_the_library_can_be_restored() {
+        let root = temp();
+        let p = DataProfile::new("app", "library");
+        let home = Stored::new(set_of(&[change("spaces", "s", 1.0, Some(space("Home")))]), 0.0);
+        test_store(root.path()).flat().save(&p, home.clone(), None).unwrap();
+        let rollback = root.path().join(".import-rollback");
+        fs::create_dir(&rollback).unwrap();
+        fs::rename(root.path().join("set.json"), rollback.join("set.json")).unwrap();
+        let mut stuck = test_store(root.path()).flat();
+        assert!(matches!(stuck.save(&p, home, None), Err(SaveError::Io(_))));
+        assert!(!root.path().join("set.json").exists());
+        assert!(rollback.join("set.json").is_file());
+        fs::create_dir(rollback.join("items")).unwrap();
+        let mut next = test_store(root.path()).flat();
+        assert_eq!(name_of(&mut next, &p, "spaces", "s").as_deref(), Some("Home"));
+        assert!(!rollback.exists());
+    }
+
+    #[test]
+    fn a_missing_backup_cannot_leave_half_a_save() {
+        let root = temp();
+        let dir = root.path();
+        let first = dir.join("first.json");
+        let second = dir.join("second.json");
+        fs::write(&first, b"before").unwrap();
+        fs::create_dir(bak_of(&first)).unwrap();
+        fs::create_dir(&second).unwrap();
+        let files = [(first.clone(), b"after".to_vec()), (second, Vec::new())];
+        assert!(write_all(&files, &[dir], None, &mut 0).is_err());
+        assert_eq!(fs::read(&first).unwrap(), b"before");
+        assert!(!list_names(dir).iter().any(|name| name.ends_with(".tmp")));
     }
 
     #[test]

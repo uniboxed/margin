@@ -1,0 +1,32 @@
+/* One line: the spinner, the icon, the words; Margin's buttons under it. */
+:where(.omarchy) .opening { display: flex; align-items: center; justify-content: center; justify-self: stretch; gap: 10px; padding: 0 24px; color: var(--o-fg); font-size: 13px; }
+:where(.omarchy) .opening-mark { position: relative; flex: none; display: flex; gap: 10px; }
+:where(.omarchy) .opening-mark::before, .arcadia:where(.omarchy) > m-startup::before, .arcadia:where(.omarchy) m-pane > m-pane-loader::before { content: ""; width: 16px; height: 16px; background: var(--o-dots); }
+:where(.omarchy) .opening-mark::after, .arcadia:where(.omarchy) > m-startup::after, .arcadia:where(.omarchy) m-pane-loader > m-pane-spinner { content: ""; width: 3px; height: 3px; background: var(--load-bg); transform: translate(5px, 0); animation: omarchy-spin 0.8s step-end infinite; }
+:where(.omarchy) .opening-mark::after { position: absolute; left: 4px; top: 0; }
+:where(.omarchy) .opening-icon { width: 16px; height: 16px; object-fit: contain; }
+:where(.omarchy) .opening-label { min-width: 0; max-width: 460px; overflow-wrap: anywhere; }
+/* Not here (minimized, in another window, outside): the icon at half strength and the words, nothing turning. */
+.arcadia:where(.omarchy):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::before,
+.arcadia:where(.omarchy):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { content: none; }
+.arcadia:where(.omarchy):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: 0.5; }
+/* Margin's own start: the spinner alone on the tiles' ground. */
+.arcadia:where(.omarchy) > m-startup { background: var(--load-bg); color: var(--load-fg); font: 400 13px/20px var(--k-font); }
+.arcadia:where(.omarchy) > m-startup > [m-startup-spin] { display: none; }
+.arcadia:where(.omarchy) > m-startup::before { grid-area: 1 / 1; }
+.arcadia:where(.omarchy) > m-startup::after { grid-area: 1 / 1; margin: -13px 0 0 -5px; }
+.arcadia:where(.omarchy) > m-startup [m-startup-action] { min-height: 30px; padding: 0 14px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+.arcadia:where(.omarchy) > m-startup [m-startup-action]:hover { background: var(--o-hover); }
+.arcadia:where(.omarchy) > m-startup [m-startup-action]:active { background: var(--o-press); }
+.arcadia:where(.omarchy) > m-startup [m-startup-action]:focus-visible { outline: 1px solid var(--o-fg); outline-offset: 2px; }
+/* A web item's picture over its window (Margin's): faded into the frame, the words on a small tile. */
+.arcadia:where(.omarchy) > m-page-picture { background: var(--frame); }
+.arcadia:where(.omarchy) > m-page-picture > [m-picture-label] { border-radius: 0; background: var(--o-bg); color: var(--o-fg); }
+/* A pane of a split that opens: the same line in its tile. */
+.arcadia:where(.omarchy) m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "spin icon label" 20px / 16px auto minmax(0, auto); place-content: center; align-items: center; column-gap: 10px; background: var(--load-bg); color: var(--o-fg); font-weight: 400; }
+.arcadia:where(.omarchy) m-pane > m-pane-loader::before { grid-area: spin; }
+.arcadia:where(.omarchy) m-pane-loader > m-pane-spinner { grid-area: spin; align-self: start; margin: 2px 0 0 4px; border: 0; border-radius: 0; -webkit-mask: none; mask: none; }
+.arcadia:where(.omarchy) m-pane-loader > img[m-pane-icon] { grid-area: icon; width: 16px; height: 16px; }
+.arcadia:where(.omarchy) m-pane-loader:not([m-with-icon]) { column-gap: 5px; }
+.arcadia:where(.omarchy) m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 90px); overflow: hidden; opacity: 1; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { :where(.omarchy) .opening-mark::after, .arcadia:where(.omarchy) > m-startup::after, .arcadia:where(.omarchy) m-pane-loader > m-pane-spinner { animation: none; } }

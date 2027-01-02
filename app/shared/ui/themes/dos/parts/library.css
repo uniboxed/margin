@@ -1,0 +1,133 @@
+/* The Library fills the window but for a strip of the page, as the Spaces have it in every look; its first panel stands where
+   the sidebar's did. (A window as wide as the sidebar: one panel over the other.) */
+.arcadia.dos:not([m-sidebar-fixed]) { --d-lib: max(417px, var(--width), 100vw - 56px); --library-width: var(--d-lib); }
+/* (Spaces takes only what its cards need: the page starts where it does in every other theme, and the panel goes over it.) */
+.arcadia.dos:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed]) { --library-width: max(417px, var(--width)); }
+.arcadia.dos[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--d-lib) - var(--width) + (var(--lib-full) - var(--d-lib)) * var(--lib-wide)) * var(--lib-p) + var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
+/* (Its other sections fill the window, two panes side by side; Spaces is only as wide as its panels, so it closes up to them.) */
+.arcadia.dos:not([m-sidebar-fixed]) { --lib-full: max(417px, min(100vw - 56px, var(--lib-rest) + var(--m-library-cards, var(--lib-cards, 1)) * var(--lib-step))); }
+.arcadia.dos:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--d-lib) + (var(--lib-full) - var(--d-lib)) * var(--lib-wide)); }
+:where(.dos) .library {
+  --on-paper: var(--d-btn);
+  position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); display: flex; overflow: hidden; background: var(--d-ground); color: var(--d-ink); font: 400 16px/20px var(--k-font);
+  --m-swipe-feel: dia; transform: translateX(round(calc((var(--lib-p) - 1) * 100%), 9px));
+}
+.arcadia:where(.dos):not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
+.arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia:where(.dos).library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.arcadia:where(.dos)[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+.arcadia:where(.dos)[data-side="right"] .library { left: auto; right: 0; flex-direction: row-reverse; transform: translateX(round(calc((1 - var(--lib-p)) * 100%), 9px)); }
+:where(.dos) .lib-side { flex: 0 0 min(var(--width), round(down, 40%, 9px)); }
+:where(.dos) .lib-main { flex: 1 1 0; min-width: 0; outline: 0; }
+.arcadia:where(.dos)[m-sidebar-fixed] .library { flex-direction: column; }
+.arcadia:where(.dos)[m-sidebar-fixed] .lib-side { flex: 0 0 auto; }
+/* (A panel of Margin's lies over the box and holds nothing open: the frame's last line goes to the foot by itself.) */
+:where(.dos) .lib-main > .line-bottom { order: 1; margin-top: auto; }
+:where(.dos) .line > .dash { flex: 0 0 9px; }
+:where(.dos) .lib-name { flex: none; padding: 0 9px; }
+:where(.dos) .lib-on { flex: 0 1 auto; min-width: 0; padding: 0 9px; background: var(--d-cur); color: var(--d-cur-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) .lib-far { flex: 1 1 0; min-width: 0; display: flex; }
+.arcadia.dos .word { flex: none; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--d-ink); font: inherit; white-space: nowrap; }
+.arcadia.dos .word > i { color: var(--d-line); }
+.arcadia.dos .word:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+.arcadia.dos .word:active { background: var(--d-press); color: var(--d-press-ink); }
+.arcadia.dos .word:is(:hover, :focus-visible, :active) > i { color: inherit; }
+.arcadia.dos .lib-filter:is(.active, [aria-expanded="true"]):not(:hover, :active) { color: var(--d-many); }
+
+/* A row of either panel: one bar, as the tabs' have. */
+.arcadia:where(.dos) .lib-side .lib-row { display: flex; box-sizing: border-box; width: calc(100% - 4px); height: 20px; margin: 0 2px; padding: 0 9px; border: 0; border-radius: 0; outline: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
+:where(.dos) .lib-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .updir { flex: none; margin-left: 9px; }
+.arcadia:where(.dos) .lib-side .lib-row:is(:hover, :focus-visible) { background: var(--d-hov); color: var(--d-hov-ink); }
+.arcadia:where(.dos) .lib-side .lib-row.active { background: var(--d-cur); color: var(--d-cur-ink); }
+.arcadia:where(.dos) .lib-side .lib-row:active { background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .lib-rail { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+
+/* Archived Tabs: the Full view, Name and Address with a line between, the days yellow words in a line across. */
+:where(.dos) .lib-main { --col: 57%; }
+:where(.dos) .lib-heads { flex: none; display: flex; height: 20px; margin: 0 2px; color: var(--d-head); }
+:where(.dos) .lib-heads > span { flex: none; box-sizing: border-box; width: var(--col); padding-left: 36px; white-space: nowrap; }
+:where(.dos) .lib-heads > span + span { padding-left: 12px; }
+:where(.dos) .lib-table { position: relative; flex: 1; min-height: 0; margin-top: -20px; padding-top: 20px; }
+:where(.dos) .lib-heads { position: relative; z-index: 1; }
+:where(.dos) .lib-col { position: absolute; top: 0; bottom: -10px; left: calc(2px + (100% - 4px) * 0.57); width: 2px; background: var(--d-line); }
+:where(.dos) .lib-list { position: relative; height: 100%; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+:where(.dos) .lib-day { display: flex; gap: 9px; height: 20px; margin: 0; color: var(--d-head); font: inherit; white-space: nowrap; }
+:where(.dos) .lib-day::before, :where(.dos) .lib-day::after { content: ""; flex: 0 0 11px; height: 20px; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; }
+:where(.dos) .lib-day::after { flex: 1; }
+:where(.dos) .lib-list > .lib-row { position: relative; height: 20px; margin: 0 2px; }
+.arcadia:where(.dos) .lib-link { display: flex; width: 100%; height: 20px; color: var(--d-ink); text-decoration: none; white-space: nowrap; outline: 0; }
+:where(.dos) .lib-link > .avatar.avatar.avatar { margin: calc(2px - var(--over, 0px)) calc(10px - var(--over, 0px)) calc(0px - var(--over, 0px)); }
+:where(.dos) .lib-title { flex: none; box-sizing: border-box; width: calc(var(--col) - 36px); padding-right: 9px; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .lib-sub { flex: 1; min-width: 0; padding: 0 9px 0 12px; overflow: hidden; text-overflow: ellipsis; }
+.arcadia:where(.dos) .lib-list > .lib-row:is(:hover, :focus-within) > .lib-link { background: linear-gradient(currentColor, currentColor) var(--col) 0 / 2px 20px no-repeat var(--d-hov); color: var(--d-hov-ink); }
+.arcadia:where(.dos) .lib-list > .lib-row > .lib-link:active { background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .lib-tools { position: absolute; top: 0; right: 9px; display: none; background: var(--d-hov); }
+:where(.dos) .lib-list > .lib-row:is(:hover, :focus-within) > .lib-tools { display: flex; }
+:where(.dos) .lib-list > .lib-row:is(:hover, :focus-within) .lib-sub { padding-right: calc(12ch + 36px); }
+.arcadia.dos .lib-list .lib-tool { margin-left: 9px; color: var(--d-hov-ink); }
+.arcadia.dos .lib-list .lib-tool > i { color: inherit; }
+.arcadia.dos .lib-list .lib-tool:hover { background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .lib-note { margin: 20px 9px; color: var(--d-dim); }
+
+/* Its foot: the ranges when asked for, and the line to search in. */
+:where(.dos) .lib-foot { flex: none; order: 1; padding: 20px 11px 0; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; }
+:where(.dos) .lib-ranges { display: flex; flex-wrap: wrap; margin-left: -9px; }
+.arcadia:where(.dos) .lib-range { height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; background: none; color: var(--d-ink); font: inherit; white-space: nowrap; }
+.arcadia:where(.dos) .lib-range:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+.arcadia:where(.dos) .lib-range.active { background: var(--d-cur); color: var(--d-cur-ink); }
+:where(.dos) .lib-search { display: flex; height: 20px; padding: 0 9px; background: var(--d-dos); }
+.dos .lib-search .typed > input { color: var(--d-dos-ink); caret-color: currentColor; }
+.dos .lib-search .typed > .cursor { background: var(--d-dos-ink); }
+.dos .lib-search input::placeholder { color: var(--d-dos-dim); }
+
+/* Nothing in it yet. */
+:where(.dos) .lib-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; margin: 0 auto; padding: 20px 27px; max-width: 420px; text-align: center; }
+:where(.dos) .lib-empty-title { display: block; margin-bottom: 20px; font: inherit; color: var(--d-strong); }
+:where(.dos) .lib-empty-text { margin: 0 0 20px; color: var(--d-ink); }
+:where(.dos) .lib-x { padding: 0 9px; color: var(--d-sign); }
+
+/* The spaces, a panel each, on its own paper. */
+.arcadia.dos { --lib-step: 270px; --lib-rest: 351px; }
+:where(.dos) .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 18px; padding: 20px 11px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+:where(.dos) .lc-new { flex: none; }
+:where(.dos) .lib-card {
+  position: relative; flex: none; box-sizing: border-box; width: 252px; min-height: 168px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden; padding: 0 7px; color: var(--d-ink);
+  background:
+    linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 2px calc(100% - 17px), linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 2px calc(100% - 21px),
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 2px calc(100% - 17px), linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 2px calc(100% - 21px), var(--d-paper);
+  background-repeat: no-repeat;
+}
+:where(.dos) .lib-card[m-grounded] { --d-paper: transparent; --d-ink: var(--m-fg); --d-line: var(--m-fg); --d-head: var(--m-fg); --d-strong: var(--m-fg); --d-sign: var(--m-fg); --d-dim: var(--m-fg); --d-off: var(--m-fg-2, var(--m-fg)); --d-hov: color-mix(in srgb, var(--m-fg) 24%, transparent); --d-hov-ink: var(--m-fg); --d-press: var(--m-fg); --d-press-ink: var(--m-bg); --d-cur: var(--m-fg); --d-cur-ink: var(--m-bg); }
+:where(.dos) .lc-head, :where(.dos) .lc-foot { flex: none; display: flex; height: 20px; margin: 0 -7px; }
+:where(.dos) .lc-head::before, :where(.dos) .lc-head::after, :where(.dos) .lc-foot::before, :where(.dos) .lc-foot::after { content: ""; flex: none; width: 18px; height: 20px; background-repeat: no-repeat !important; }
+:where(.dos) .lc-head::before { background: linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 16px 1px, linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 13px 1px; }
+:where(.dos) .lc-head::after { background: linear-gradient(var(--d-line), var(--d-line)) 0 7px / 16px 1px, linear-gradient(var(--d-line), var(--d-line)) 0 9px / 13px 1px; }
+:where(.dos) .lc-foot::before { background: linear-gradient(var(--d-line), var(--d-line)) 2px 9px / 16px 1px, linear-gradient(var(--d-line), var(--d-line)) 5px 7px / 13px 1px; }
+:where(.dos) .lc-foot::after { background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 16px 1px, linear-gradient(var(--d-line), var(--d-line)) 0 7px / 13px 1px; }
+.arcadia:where(.dos) .lc-open { flex: 0 1 auto; min-width: 0; display: flex; padding: 0 9px; color: var(--d-ink); text-decoration: none; white-space: nowrap; outline: 0; }
+:where(.dos) .lib-card.active .lc-open { background: var(--d-cur); color: var(--d-cur-ink); }
+.arcadia:where(.dos) .lc-open:is(:hover, :focus-visible) { background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) :is(.lc-emoji, .lc-none) { flex: none; margin-right: 9px; max-width: 20px; overflow: hidden; }
+:where(.dos) .lib-card.iconless .lc-emoji, :where(.dos) .lib-card:not(.iconless) .lc-none { display: none; }
+:where(.dos) .lc-name, :where(.dos) .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) .lc-profile { flex: none; max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) .lc-list { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia:where(.dos) .lc-row { position: relative; display: flex; box-sizing: border-box; height: 20px; margin: 0 2px; padding: 0 9px 0 calc(10px + min(var(--depth, 0) * 18px, 40%)); color: var(--d-ink); text-decoration: none; white-space: nowrap; outline: 0; }
+:where(.dos) .lc-row > .avatar.avatar.avatar { margin: calc(2px - var(--over, 0px)) calc(10px - var(--over, 0px)) calc(0px - var(--over, 0px)) calc(0px - var(--over, 0px)); }
+.arcadia:where(.dos) a.lc-row:is(:hover, :focus-visible) { background: var(--d-hov); color: var(--d-hov-ink); }
+.arcadia:where(.dos) .lc-folder { color: var(--d-strong); }
+.arcadia.dos .lc-sign { position: relative; flex: none; width: 26px; height: 20px; color: var(--d-head); }
+.arcadia.dos .lc-sign.folder-icon > i { position: absolute; inset: 0 auto auto 0; }
+:where(.dos) .lc-folder:not(.open) .is-open, :where(.dos) .lc-folder.open .is-shut { opacity: 0; }
+:where(.dos) .lc-mark { flex: none; width: 14px; margin: 0 4px 0 -18px; overflow: hidden; font-size: 11px; }
+:where(.dos) .lc-row.nested::after {
+  content: ""; position: absolute; top: -10px; left: calc(min(var(--depth, 1) * 18px, 40%) - 6px); width: 15px; height: 20px; pointer-events: none;
+  background: linear-gradient(var(--d-line), var(--d-line)) 0 0 / 2px 20px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 19px / 15px 1px no-repeat;
+}
+:where(.dos) .lc-folder + .lc-row.nested::after { top: 0; height: 10px; background-size: 2px 10px, 15px 1px; background-position: 0 0, 0 9px; }
+:where(.dos) .lc-split > .lc-clear { margin-right: 11px !important; }
+:where(.dos) .lc-move, :where(.dos) .lc-head { cursor: grab; }
+/* A panel moved among the others: it's over them, they make room at once. */
+:where(.dos).m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--drop-shadow); }

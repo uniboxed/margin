@@ -1,0 +1,47 @@
+{
+  "format": 2,
+  "id": "aqua",
+  "name": "Mac OS X",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "Pinstripes and buttons like gel",
+  "description": "The Mac of 2001: pinstripes, gel buttons and a white list with blue stripes.",
+  "licence": "Fonts: BSD 3-clause, see fonts/LICENSE-Go.txt. Icons: Margin’s own.",
+  "modes": [
+    "fullscreen",
+    "windowed",
+    "inpage"
+  ],
+  "fonts": [
+    {
+      "family": "Go",
+      "file": "fonts/go-regular.woff2",
+      "weight": "400"
+    },
+    {
+      "family": "Go",
+      "file": "fonts/go-bold.woff2",
+      "weight": "700"
+    }
+  ],
+  "settings": {
+    "sidebarWidth": {
+      "type": "number",
+      "default": 262,
+      "min": 160,
+      "max": 500,
+      "step": 2,
+      "label": "Sidebar width"
+    }
+  },
+  "layout": {
+    "reveal": "left",
+    "sides": [
+      "left",
+      "right"
+    ],
+    "sidebarMin": 160,
+    "sidebarMax": 500,
+    "sidebarDefault": 262
+  }
+}

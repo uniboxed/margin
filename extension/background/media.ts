@@ -121,6 +121,14 @@ export function createMediaRegistry({ now = () => Date.now() }: { now?: () => nu
     return [...byTab.values()];
   }
 
+  /** A tab in another window now: its source goes with it. The window it was in, null: the same, or none of its. */
+  function moved(tabId: number, windowId: number) {
+    const had = byTab.get(tabId);
+    if (!had || had.windowId === windowId) return null;
+    byTab.set(tabId, { ...had, windowId });
+    return had.windowId;
+  }
+
   const get = (tabId: number) => byTab.get(tabId) ?? null;
   const set = (entry: Entry) => { byTab.set(entry.tabId, entry); };
 
@@ -135,7 +143,7 @@ export function createMediaRegistry({ now = () => Date.now() }: { now?: () => nu
     return at;
   }
 
-  return { report, audible, muted, remove, list, get, set, current, nextExpiry };
+  return { report, audible, muted, remove, moved, list, get, set, current, nextExpiry };
 }
 
 // ---- the artwork ----------------------------------------------------------------------------------
@@ -325,6 +333,15 @@ export function createMediaHub({
       if (!had) return;
       tell(had.windowId);
       schedule();
+    },
+    /** A tab moved to another window (an item's, made anew with its browser's toolbar): told there first, so what plays is
+     * never without its player. */
+    moved(tabId: number, windowId: number | null | undefined) {
+      if (!Number.isInteger(windowId)) return;
+      const was = registry.moved(tabId, windowId as number);
+      if (was == null) return;
+      tell(windowId);
+      tell(was);
     },
     /** Every window with sources told again (the link to Margin.app came back). */
     tellAll() {

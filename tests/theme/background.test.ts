@@ -1,5 +1,5 @@
-// A space's background in the browsers (M2.9, docs/SPACE-BACKGROUNDS.md Part B §2; ui/background.ts), over each of the
-// five built-in themes in WebKit and Chromium, Margin.app's way (the whole document) and in a shadow root:
+// A space's background in the browsers (M2.9, docs/SPACE-BACKGROUNDS.md Part B §2; ui/background.ts), over Arcadia
+// and a theme with a layout of its own in WebKit and Chromium, Margin.app's way (the whole document) and in a shadow root:
 // - none: nothing of Margin's drawn, the root unmarked, the theme's own look;
 // - one: the root marked (m-background, m-appearance), Margin's variables what ui/background-look.ts says, the page
 //   showing through its whole box (the layer cut out of it), the ground on screen the colour Margin computes there, the
@@ -7,18 +7,20 @@
 //   corners told as Margin draws them;
 // - its appearance its own or the system's; each texture; a change of space cross-faded (at once with less motion);
 // - gone again: the theme's own look to the pixel;
-// - a theme without the contract (Neubrutalism with its [m-background] rules taken out): its own look, Margin's layer
+// - a theme without the contract (the kit's example with its [m-background] rules taken out): its own look, Margin's layer
 //   wholly under it.
 // Node's side (the colours, the contrast, the cut's path) is tests/ui-background.test.ts's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, readTheme, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
+import { harnessScript, readTheme, themeForPage, ARCADIA, EXAMPLE, themeDir, themesInScope } from './package.ts';
 import { minifyThemeCss } from '../../scripts/build.ts';
 import { decodePng } from './page-card.ts';
 import { lookOf } from '../../app/shared/ui/background-look.ts';
+import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
 import { backgroundOf } from '../../extension/state/model.ts';
+import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import type { SpaceBackground } from '../../types/margin';
 import { scaled, until } from '../support/wait.ts';
@@ -37,10 +39,9 @@ const script = harnessScript();
 // Margin to draw the background in while it's out (`m-ground="float"`: the same background, its grain too).
 const THEMES = themesInScope([
   ['arcadia', ARCADIA, [], ['.margin-sidebar'], null, '.margin-sidebar'],
-  ['material', MATERIAL, ['Google Sans Flex'], ['.margin-sidebar'], null, '.margin-sidebar'],
-  ['liquid-glass', GLASS, [], [], null, null],
-  ['neubrutalism', NEO, [], ['.space-name'], '.sidebar', null],
-  ['pixel', PIXEL, [], [], null, null],
+  ['my-theme', EXAMPLE, [], [], null, null],
+  // (Mac OS X's sidebar out over the page is a striped window of its own: the space's colors stay on the desktop.)
+  ['aqua', themeDir('aqua'), [], ['.margin-sidebar'], null, null],
 ] as const);
 
 const LIGHT = { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain', amount: 0, appearance: 'light' };
@@ -53,6 +54,7 @@ for (const [engineName, engine] of ENGINES) {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id, dir, fonts, onGround, peekCard, floatGround] of THEMES) {
+        const isLook = Object.hasOwn(ARCADIA_LOOKS, id);
         await t.test(id, async (tt) => {
           const context = await browser.newContext({ viewport: { width: W, height: H } });
           const page = await context.newPage();
@@ -77,11 +79,19 @@ for (const [engineName, engine] of ENGINES) {
           const shot = async () => decodePng(await page.screenshot({ animations: 'disabled' }));
           const layout = async () => (await ev(() => T.rtLayouts())).at(-1)!;
 
+          // A look whose sidebar is a solid window of its own (Mac OS 9's, KDE Plasma's …): the background is the desktop
+          // round it, its words are on the window's own gray (their contrast is theme-audit's). Told by what's drawn.
+          let solid = false;
+          // Liquid Glass has silk under its glass in every space (ui/ground-art.ts): with no background too, in one's colours.
+          const silk = String(id) === 'liquid-glass';
+
           await mount();
           await page.emulateMedia({ colorScheme: 'light', reducedMotion: null, contrast: null });
 
+          const none = [await attrs(), await ev(() => T.rtBackground())] as const;
           await tt.test('none: nothing of Margin\'s drawn, the root unmarked', async () => {
             const drawn = await ev(() => T.rtBackground());
+            if (silk) return void assert.deepEqual([await attrs(), drawn.shown, drawn.sets.map((s) => s.art.length)], [['', 'light'], true, [7]], 'its silk');
             assert.equal(drawn.shown, false);
             assert.deepEqual([drawn.sets.length, drawn.css], [0, '']);
             assert.deepEqual(await attrs(), [null, null]);
@@ -92,7 +102,8 @@ for (const [engineName, engine] of ENGINES) {
           await tt.test('one: the root marked, Margin\'s variables, the page showing through its box, the ground Margin\'s colour', async () => {
             await set(LIGHT);
             assert.deepEqual(await attrs(), ['', 'light']);
-            const want = lookOf(read(LIGHT), 'light', { size: { width: W, height: H } }).vars;
+            const art = silk ? { art: { colors: LIGHT.colors, much: themeGround(id, null, 'light')!.art!.much * (0.4 + 1.2 * LIGHT.intensity) } } : {};
+            const want = lookOf({ ...read(LIGHT), ...art }, 'light', { size: { width: W, height: H } }).vars;
             const vars = await ev((names) => T.rtVars(names), Object.keys(want));
             assert.deepEqual(vars, want, 'the variables on the theme\'s root');
             const drawn = await ev(() => T.rtBackground());
@@ -105,12 +116,45 @@ for (const [engineName, engine] of ENGINES) {
             const l = await layout();
             const px = await shot();
             const r = l.radius + 2;
+            // (Duolingo's page is square under its head, which is the radius said, and round at its foot: not in those two corners.)
+            const foot = String(id) === 'duolingo' ? 16 : 0;
+            const atFoot = (x: number, y: number) => y > H - l.bottom - foot && (x < l.left + foot || x > W - l.right - foot);
             const bad: unknown[] = [];
-            for (let y = l.top + r; y < H - l.bottom - r; y += 23) for (let x = l.left + r; x < W - l.right - r; x += 23) if (!close(px(x, y), PAGE, 0)) bad.push([x, y, px(x, y)]);
+            for (let y = l.top + r; y < H - l.bottom - r; y += 23) for (let x = l.left + r; x < W - l.right - r; x += 23) if (!atFoot(x, y) && !close(px(x, y), PAGE, 0)) bad.push([x, y, px(x, y)]);
             assert.deepEqual(bad.slice(0, 5), [], 'the page shows through its whole box');
-            // The window's corner farthest from the sidebar: the ground there (no texture: amount 0).
-            const at = [W - 2, H - 2];
+            // The window's corner farthest from the sidebar: the ground there (no texture: amount 0). (A look on Arcadia's
+            // window has its own frame there, or the page to its edge: the sidebar's edge, beside its rows.)
+            // (MS-DOS draws its frame's line there: beside it.)
+            const at = isLook ? [String(id) === 'dos' ? 9 : 2, H - 260] : [W - 2, H - 2];
             const ground = await ev(([x, y]) => T.rtBackgroundAt(x, y), at);
+            if (isLook && id !== 'arcadia') {
+              const shows = async (points: number[][]) => {
+                const want = await ev((ps) => ps.map(([x, y]) => T.rtBackgroundAt(x, y)), points);
+                return points.filter(([x, y], i) => want[i] && close(px(x, y), (want[i]!.match(/\d+/g) ?? []).map(Number))).length / points.length;
+              };
+              const bar = (await ev(() => T.rtRect('.margin-sidebar')))!;
+              const grid = (x0: number, y0: number, x1: number, y1: number, d: number) => { const out: number[][] = []; for (let y = y0; y < y1; y += d) for (let x = x0; x < x1; x += d) out.push([Math.round(x), Math.round(y)]); return out; };
+              solid = await shows(grid(bar.left + 2, bar.top + 2, bar.right - 2, bar.bottom - 2, 9)) < 0.2;
+              // (Then it shows round the windows: at the window's rim, or between them.)
+              if (solid) {
+                const out = grid(1, 1, W - 1, H - 1, 4).filter(([x, y]) => x < l.left || x > W - l.right || y < l.top || y > H - l.bottom);
+                // (Or through glass, as Ubuntu's dock: each channel moved the same part of the way from what was there to it.)
+                const grounds = await ev((ps) => ps.map(([x, y]) => T.rtBackgroundAt(x, y)), out);
+                const tinted = out.filter(([x, y], i) => {
+                  const to = (grounds[i]?.match(/\d+/g) ?? []).map(Number), was = before(x, y), now = px(x, y);
+                  const part = to.slice(0, 3).map((c, j) => (now[j] - was[j]) / (c - was[j]));
+                  return part.length === 3 && Math.min(...part) > 0.2 && Math.max(...part) - Math.min(...part) < 0.05;
+                }).length / out.length;
+                // (Or in a soft shadow, as round KDE Plasma's panel: darker by the same part in every channel.)
+                const shaded = out.filter(([x, y], i) => {
+                  const now = px(x, y), part = (grounds[i]?.match(/\d+/g) ?? []).map(Number).slice(0, 3).map((c, j) => now[j] / c);
+                  return part.length === 3 && Math.min(...part) > 0.7 && Math.max(...part) <= 1.01 && Math.max(...part) - Math.min(...part) < 0.015;
+                }).length / out.length;
+                const seen = Math.max(await shows(out), tinted, shaded);
+                assert.ok(seen > 0.02, `the background seen round its windows: ${seen} of what isn't the page`);
+                return;
+              }
+            }
             assert.ok(ground && close(px(at[0], at[1]), (ground.match(/\d+/g) ?? []).map(Number)), `the ground at ${at}: ${px(at[0], at[1])} vs ${ground}`);
           });
 
@@ -138,7 +182,7 @@ for (const [engineName, engine] of ENGINES) {
           });
 
           await tt.test('the text on the ground is Margin\'s', async () => {
-            for (const sel of onGround) {
+            for (const sel of solid ? [] : onGround) {
               const color = await ev((s) => { const el = __rt.target.querySelector(s); return el ? getComputedStyle(el).color : null; }, sel);
               assert.equal(color && hex(color), (await ev(() => T.rtVars(['--m-fg'])))!['--m-fg'], `${sel}: --m-fg`);
             }
@@ -150,9 +194,13 @@ for (const [engineName, engine] of ENGINES) {
             const plain = (await ev(() => T.rtCornerFill()))?.fills ?? [];
             const points = [[l.left + 0.5, l.top + 0.5], [W - l.right - 0.5, l.top + 0.5], [W - l.right - 0.5, H - l.bottom - 0.5], [l.left + 0.5, H - l.bottom - 0.5]];
             const grounds = await ev((ps) => ps.map(([x, y]) => T.rtBackgroundAt(x, y)), points);
-            if (id === 'pixel') assert.deepEqual(fills, plain, 'a square card: its corner points are inside it, as before');
-            else if (id === 'neubrutalism') assert.deepEqual(fills, [grounds[0], grounds[1], 'rgb(29, 27, 22)', grounds[3]], 'the ink shadow at the bottom right, Margin\'s ground elsewhere');
-            else assert.deepEqual(fills, grounds);
+            if (id === 'my-theme') assert.deepEqual(fills, plain, 'a square card: its corner points are inside it, as before');
+            else if (isLook) {
+              // (Square corners, all or some: those points are inside the card, as the example's.)
+              const radii = (await ev(() => T.rtRadii()))!;
+              assert.deepEqual(fills.map((f, i) => (radii[i] > 0 ? f : null)), grounds.map((g, i) => (radii[i] > 0 ? g : null)));
+              assert.deepEqual(fills.map((f, i) => (radii[i] > 0 ? null : f)), plain.map((p, i) => (radii[i] > 0 ? null : p)));
+            } else assert.deepEqual(fills, grounds);
           });
 
           await tt.test('its appearance: its own, or the system\'s (automatic)', async () => {
@@ -217,12 +265,18 @@ for (const [engineName, engine] of ENGINES) {
             await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
             await set(null);
             await set(null, 'work');
-            assert.deepEqual(await attrs(), [null, null]);
             const drawn = await ev(() => T.rtBackground());
-            assert.deepEqual([drawn.shown, drawn.sets.length, drawn.css], [false, 0, '']);
+            if (!silk) assert.deepEqual([drawn.shown, drawn.sets.length, drawn.css], [false, 0, '']);
+            // (Its layer stays in the page once it was needed, hidden: how it's clipped and placed is nothing on screen.)
+            const seen = (d: typeof drawn) => silk ? d : { ...d, clip: '', position: '' };
+            assert.deepEqual([await attrs(), seen(drawn)], none);
             const after = await shot();
             const diff: unknown[] = [];
-            for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) if (!close(after(x, y), before(x, y), 0)) diff.push([x, y]);
+            // (By one of 255: an engine's rounding of a sign that moves, stopped for the picture.)
+            // (A look's own clock, NeXTSTEP's and Windows XP's, has gone on meanwhile.)
+            const clocks = await ev(() => [...document.querySelectorAll('time')].map((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }));
+            const clock = (x: number, y: number) => clocks.some(([l, t, r, b]) => x >= l - 3 && x <= r + 3 && y >= t - 3 && y <= b + 3);
+            for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) if (!clock(x, y) && !close(after(x, y), before(x, y), 1)) diff.push([x, y]);
             assert.deepEqual(diff.slice(0, 5), [], 'as before any background');
           });
 
@@ -250,13 +304,14 @@ for (const [engineName, engine] of ENGINES) {
           }
 
           if (floatGround) {
-            // Tirth, 2026-11-25: a hidden sidebar brought out showed a flat colour, not the space's background and its grain.
+            // 2026-11-25: a hidden sidebar brought out showed a flat colour, not the space's background and its grain.
             await tt.test('the sidebar out over the page: the same background drawn in it, its grain too, lined up with the window\'s', async () => {
               const GRAINY = { ...LIGHT, amount: 0.6 };
               const settled = () => page.waitForFunction((sel) => document.querySelector(sel)!.getAnimations().length === 0, floatGround);
               await mount('document', { sidebarPinnedOpen: false });
               await set(GRAINY);
               const hidden = await ev(() => T.rtBackground());
+              if (solid) return; // (nothing of it in a window with a ground of its own)
               assert.ok(hidden.float, 'drawn in the panel while it\'s hidden (ready as it comes out)');
               assert.equal(await ev((sel) => getComputedStyle(document.querySelector(sel)!.querySelector('margin-background')!).visibility, floatGround), 'hidden', 'hidden with it');
               await ev(() => __rt.runtime!.sidebar.show('toggle'));
@@ -315,13 +370,13 @@ for (const [engineName, engine] of ENGINES) {
         await context.route('**/*', (route) => route.abort());
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
-        const pkg = themeForPage(NEO);
-        // Neubrutalism with every rule that reads m-background taken out (whole lines of its source, as written), then
+        const pkg = themeForPage(EXAMPLE);
+        // The example with every rule that reads m-background taken out (whole lines of its source, as written), then
         // minified as Margin ships it.
-        const source = readTheme(NEO).css;
+        const source = readTheme(EXAMPLE).css;
         const bare = { ...pkg, css: minifyThemeCss(source.split('\n').filter((line) => !line.includes('[m-background]')).join('\n')) };
         assert.ok(source.includes('[m-background]') && pkg.css.includes('[m-background]') && !bare.css.includes('[m-background]'));
-        assert.equal((await page.evaluate((p) => T.loadBuiltin(p, 'neubrutalism', []), bare)).ok, true);
+        assert.equal((await page.evaluate((p) => T.loadBuiltin(p, 'my-theme', []), bare)).ok, true);
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'fullscreen' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         const shoot = async () => decodePng(await page.screenshot({ animations: 'disabled' }));
@@ -333,7 +388,7 @@ for (const [engineName, engine] of ENGINES) {
         // (Every pixel but the page card's rounded corners' edge: there the layer's cut and the theme's spread are each
         // smoothed over part of a pixel, so a little of the background mixes in: the themes README says so.)
         const l = (await page.evaluate(() => T.rtLayouts())).at(-1)!;
-        const r = l.radius + 6; // its outer corner (the 3 px border) and a pixel of smoothing round it
+        const r = l.radius + 6; // its outer corner (its border) and a pixel of smoothing round it
         const nearCorner = (x: number, y: number) => (x < l.left + r || x >= W - l.right - r) && (y < l.top + r || y >= H - l.bottom - r)
           && x > l.left - 8 && x < W - l.right + 8 && y > l.top - 8 && y < H - l.bottom + 8;
         const diff: unknown[] = [];

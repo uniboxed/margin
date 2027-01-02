@@ -1,0 +1,134 @@
+/* The Library: a folder's window under the menu bar, as wide as the panel: seven pictures on top, a double line, a list. */
+.macintosh .library { position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); display: flex; flex-direction: column; box-sizing: border-box; padding: 6px 2px 7px 6px; background: none; color: var(--blk); font: 400 16px/20px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); }
+.arcadia.macintosh:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
+.arcadia.macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+/* (The page's window goes on under it: its edge there.) */
+.arcadia.macintosh.library-wide .library::after { content: ""; position: absolute; right: 0; top: 6px; bottom: 7px; width: 1px; background: var(--blk); }
+.macintosh .library > .window-controls { display: var(--library-buttons, none); }
+.macintosh :is(.lib-head, .lib-main) { box-sizing: border-box; width: calc(var(--library-width) - 8px); border: 1px solid var(--blk); background: var(--wht); box-shadow: 1px 1px 0 var(--blk); }
+.macintosh .lib-head { position: relative; flex: none; border-bottom: 0; }
+/* A picture of 32 and its name, each turned over for the one that's open. */
+.macintosh .lib-rail { display: flex; justify-content: space-between; height: 62px; padding: 7px 5px 0; overflow: hidden; }
+.macintosh .lib-section { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 32px; height: 51px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--blk); }
+.macintosh .lib-symbol { flex: none; display: block; width: 32px; height: 32px; }
+.macintosh .lib-symbol svg { display: block; }
+.macintosh .lib-label { max-width: 100%; padding: 0 2px; overflow: hidden; font: 300 12px/14px var(--k-font); white-space: nowrap; }
+.macintosh .lib-section:hover:not(.active, :active) .lib-label { background: var(--dotted-i); }
+.macintosh .lib-section:is(.active, :active) :is(.lib-symbol, .lib-label) { background: var(--accent); color: var(--on-accent); }
+.macintosh .lib-section:focus-visible { outline: 0; box-shadow: 0 1px 0 var(--wht), 0 2px 0 var(--blk); }
+@media (prefers-reduced-motion: no-preference) { .macintosh .lib-section.active[m-changed] :is(.lib-symbol, .lib-label) { animation: mac-blink 160ms steps(1); } }
+/* What it holds. */
+.macintosh .lib-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; outline: 0; }
+.macintosh .lib-top { flex: none; display: flex; gap: 10px; height: 33px; padding: 6px 8px 0; box-sizing: border-box; }
+.macintosh .lib-search { position: relative; flex: 1; display: flex; min-width: 0; height: 21px; }
+.macintosh .lib-search > input { flex: 1; width: 100%; height: 21px; padding-left: 24px; }
+.arcadia.macintosh .lib-search svg.k-i { position: absolute; left: 4px; top: 3px; width: 16px; height: 16px; pointer-events: none; }
+.macintosh .lib-filter { flex: none; }
+.macintosh .lib-filter:is([aria-expanded="true"], .active) { color: var(--wht); --tri: conic-gradient(from -45deg at 50% 100%, var(--wht) 90deg, transparent 0); background: var(--tri) calc(100% - 9px) 50% / 11px 6px no-repeat, var(--blk); }
+.macintosh .lib-ranges { flex: none; display: flex; padding: 1px 8px 7px; }
+.macintosh .lib-range { flex: 1 1 auto; height: 20px; margin-left: -1px; padding: 0 6px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); font: 700 16px/16px var(--k-font); white-space: nowrap; }
+.macintosh .lib-range:first-child { margin-left: 0; }
+.macintosh .lib-range:hover:not(.active) { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .lib-range:is(.active, :active) { background: var(--blk); color: var(--wht); }
+.macintosh :is(.lib-range, .lib-tool, .lc-edit, .lc-more):focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
+.macintosh .lib-heads { flex: none; display: flex; box-sizing: border-box; height: 22px; padding: 5px 24px 0 31px; border-top: 1px solid var(--blk); border-bottom: 1px solid var(--blk); background: linear-gradient(var(--blk) 0 0) 0 1px / 100% 1px no-repeat; font: 300 12px/14px var(--k-font); }
+.macintosh .lib-heads > :first-child { flex: 1; }
+.macintosh .lib-heads > :last-child { width: 128px; }
+.macintosh .lib-list { flex: 1; min-height: 0; overflow: hidden scroll; overscroll-behavior: contain; }
+.macintosh .lib-day { box-sizing: border-box; height: 20px; margin: 0; padding: 5px 8px 0 31px; overflow: hidden; font: 300 12px/14px var(--k-font); }
+.macintosh .lib-row { position: relative; display: flex; height: 24px; color: var(--blk); }
+.macintosh .lib-link { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 0 0 8px; outline: 0; color: inherit; }
+.macintosh .lib-link > .avatar { flex: none; width: 16px; height: 16px; }
+.macintosh :is(.lib-title, .lib-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .lib-title { flex: 1; min-width: 0; }
+.macintosh .lib-sub { flex: none; box-sizing: border-box; width: 129px; padding-right: 6px; font: 300 12px/14px var(--k-font); }
+.macintosh .lib-row:hover { background: var(--dotted); }
+.macintosh .lib-row:has(> .lib-link:is(:active, :focus-visible)) { background: var(--blk); color: var(--wht); }
+.macintosh .lib-tools { position: absolute; top: 0; right: 0; display: flex; opacity: 0; }
+.macintosh .lib-row:is(:hover, :focus-within) .lib-tools { opacity: 1; }
+.macintosh .lib-row:is(:hover, :focus-within) .lib-sub { width: 129px; padding-right: 52px; }
+.macintosh :is(.lib-tool, .lc-edit, .lc-more) { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
+.arcadia.macintosh :is(.lib-tool, .lc-edit, .lc-more) svg.k-i { width: 16px; height: 16px; pointer-events: none; }
+.macintosh .lib-tool:hover { background: linear-gradient(currentColor 0 0) 50% 3px / 18px 1px no-repeat, linear-gradient(currentColor 0 0) 50% calc(100% - 3px) / 18px 1px no-repeat, linear-gradient(currentColor 0 0) 3px 50% / 1px 18px no-repeat, linear-gradient(currentColor 0 0) calc(100% - 3px) 50% / 1px 18px no-repeat; }
+.macintosh .lib-tool:active { outline: 2px solid currentColor; outline-offset: -5px; }
+.macintosh .lib-note { margin: 9px 12px; font: 300 12px/14px var(--k-font); text-align: center; }
+.macintosh .lib-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px 32px 48px; border-top: 3px double var(--blk); text-align: center; }
+.macintosh .lib-main > .lib-empty:first-child { border-top-width: 1px; border-top-style: solid; }
+.macintosh .lib-empty-title { font: 700 16px/20px var(--k-font); }
+.macintosh .lib-empty-text { max-width: 280px; margin: 0; }
+.arcadia.macintosh .lib-empty svg.lib-x { display: inline-block; width: 16px; height: 16px; margin: 0 1px; vertical-align: -3px; }
+.macintosh .lib-further { margin-top: 10px; }
+
+/* Spaces: their windows on the desktop, the one you're in with the stripes. */
+.arcadia.macintosh.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.arcadia.macintosh.library-wide:not([m-sidebar-fixed]) .library::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--k-strip)) 0 0; clip-path: inset(var(--k-strip) 0 0); background: var(--desk, var(--p-desk)); }
+.arcadia.macintosh[m-background].library-wide:not([m-sidebar-fixed]) .library::before { background: none; }
+.arcadia.macintosh[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library::before { background: var(--m-bg); }
+.arcadia.macintosh[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.macintosh.library-wide .lib-head { border-bottom: 1px solid var(--blk); }
+.arcadia.macintosh.library-wide .lib-main { width: auto; border: 0; background: none; box-shadow: none; }
+.arcadia.macintosh { --lib-step: 250px; --lib-rest: 51px; }
+.macintosh .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 -1px -1px; padding: 1px 16px 2px 1px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.macintosh .lc-new { flex: none; }
+.arcadia.macintosh .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 27px; height: 24px; margin-top: 0px; padding: 0; border-radius: 0; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
+.arcadia.macintosh .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.macintosh .library .lc-add:hover { box-shadow: inset 0 0 0 1px var(--blk), 1px 1px 0 var(--blk); }
+.arcadia.macintosh .library .lc-add:active { background: var(--blk); color: var(--wht); }
+.arcadia.macintosh .library .lc-add:focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
+.macintosh .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 242px; min-height: 168px; max-height: 100%; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
+.macintosh .lc-head { cursor: default; }
+.macintosh .lib-card.active > .lc-head { background: linear-gradient(var(--wht) 0 0) 0 0 / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 100% / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--wht) 0 0) 100% 0 / 1px 100% no-repeat, repeating-linear-gradient(transparent 0 1px, var(--blk) 1px 2px), var(--wht); }
+.macintosh .lc-open { display: flex; gap: 5px; outline: 0; color: inherit; }
+.macintosh .lc-open:is(:hover, :focus-visible) .lc-name { box-shadow: inset 0 -1px 0 currentColor; }
+.macintosh .lc-open:active { background: var(--blk); color: var(--wht); }
+.macintosh .lc-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .lc-emoji { flex: none; min-width: 16px; font: 700 14px/16px var(--k-font); }
+.macintosh .lib-card.iconless .lc-emoji { display: none; }
+.macintosh .lc-facts { flex: none; display: flex; height: 25px; box-sizing: border-box; border-bottom: 3px double var(--blk); background: var(--wht); }
+.macintosh .lc-profile { flex: 1; min-width: 0; padding: 4px 8px 0; overflow: hidden; font: 300 12px/14px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.macintosh :is(.lc-edit, .lc-more) { flex: none; width: 27px; height: 22px; border-left: 1px solid var(--blk); }
+.macintosh :is(.lc-edit, .lc-more):hover { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh :is(.lc-edit, .lc-more):is(:active, [aria-expanded="true"]) { background: var(--blk); color: var(--wht); }
+.macintosh .lc-list { position: relative; flex: 1; min-height: 0; padding: 4px 0; overflow: hidden scroll; background: var(--wht); }
+.macintosh .lc-row { display: flex; align-items: center; gap: 7px; height: 24px; padding: 0 6px 0 calc(8px + round(down, min(var(--depth, 0) * 16px, 40%), 1px)); outline: 0; color: var(--blk); }
+.macintosh .lc-row > .avatar { flex: none; width: 16px; height: 16px; }
+.macintosh .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .lc-folder > .lc-title { font-weight: 700; }
+.arcadia.macintosh .lc-folder .folder-icon i { position: static; display: block; height: auto; transform: none; }
+.arcadia.macintosh .lc-folder .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; opacity: 1; }
+.macintosh .lc-folder:not(.open) .fold-front > svg, .macintosh .lc-folder.open .fold-back > svg { visibility: hidden; }
+.macintosh a.lc-row:hover { background: var(--dotted); }
+.macintosh a.lc-row:is(:active, :focus-visible) { background: var(--blk); color: var(--wht); }
+.macintosh .lc-split { position: relative; height: 17px; background: var(--dot-h) 0 8px / 100% 1px no-repeat; }
+.macintosh .lc-clear { position: absolute; right: 6px; top: -1px; isolation: isolate; height: 20px; padding: 0 7px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 300 12px/14px var(--k-font); }
+.macintosh .lc-clear::before { content: ""; position: absolute; inset: 1px 0 2px; z-index: -1; border: 1px solid var(--blk); background: var(--wht); }
+.macintosh .lc-clear:hover::before { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .lc-clear:active { color: var(--wht); }
+.macintosh .lc-clear:active::before { background: var(--blk); }
+.macintosh .lc-clear:focus-visible { outline: 1px dotted var(--blk); outline-offset: 1px; }
+.macintosh .lc-desk { flex: none; height: 15px; border-top: 1px solid var(--blk); background: var(--desk, var(--p-gray)); }
+.macintosh .lib-card[m-grounded] > .lc-desk { height: 34px; background: none; }
+.macintosh .lib-card[m-grounded] > .lc-list { margin-bottom: 0; }
+/* Moved by its title bar: an outline of it, as a window was, the others making room at once. */
+.macintosh.m-drag-space a.lc-row { pointer-events: none; }
+.macintosh.m-drag-space .lib-card.m-dragging { z-index: 1; border-style: dotted; box-shadow: none; }
+
+/* On the right. While an app is there (the sidebar's own width): the pictures alone. */
+.arcadia.macintosh[data-side="right"] .library { left: auto; right: 0; align-items: flex-end; padding-right: 7px; padding-left: 1px; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.macintosh[data-side="right"].library-wide .lib-main { width: 100%; }
+.arcadia.macintosh[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.arcadia.macintosh[m-sidebar-fixed] .lib-label { display: none; }
+.arcadia.macintosh[m-sidebar-fixed] .lib-rail { height: 47px; }
+.arcadia.macintosh[m-sidebar-fixed] .lib-section { flex-shrink: 1; min-width: 0; height: 36px; }
+.arcadia.macintosh[m-sidebar-fixed] :is(.lib-filter, .lib-heads, .lib-sub) { display: none; }
+.arcadia.macintosh[m-sidebar-fixed] .lib-list { border-top: 3px double var(--blk); }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.macintosh[m-bar-away] .library > .window-controls:not(:empty) { position: absolute; z-index: 1; top: 8px; left: 7px; display: flex; }
+.arcadia.macintosh[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: calc(var(--width) - 79px); }
+.arcadia.macintosh[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.macintosh[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.macintosh[m-bar-away] .library { padding-top: 7px; }
+.arcadia.macintosh[m-bar-away] .library:has(> .window-controls:not(:empty)) .lib-head { padding-top: 20px; background: linear-gradient(var(--blk) 0 0) 0 19px / 100% 1px no-repeat, var(--wht); }

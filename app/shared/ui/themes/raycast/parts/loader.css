@@ -1,0 +1,42 @@
+/* A page or an app on its way: its icon, what it is, and Raycast's thin line under them, a light running along it. */
+.arcadia.raycast .page-loader { background: var(--k-page); color: var(--k-surface-fg); }
+.raycast .opening { position: relative; justify-self: stretch; display: grid; justify-items: center; gap: 14px; }
+.raycast .opening-mark { display: grid; place-items: center; width: 64px; height: 64px; }
+.raycast .opening-mark:not(.with-icon) { display: none; }
+.raycast .opening-icon { width: 60px; height: 60px; object-fit: contain; }
+.raycast .opening-label { max-width: min(420px, 100% - 48px); overflow: hidden; color: var(--k-surface-muted); font: 500 13px/18px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.raycast .opening-line { position: relative; width: 180px; height: 2px; margin-top: 4px; overflow: hidden; border-radius: 1px; background: linear-gradient(90deg, transparent, var(--k-surface-line) 20% 80%, transparent); }
+.raycast .opening-line i { position: absolute; inset: 0 auto 0 0; width: 80px; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+.arcadia.raycast:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.arcadia.raycast:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-line { display: none; }
+.arcadia.raycast:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--k-surface-fg); }
+/* What it says when it stands still is read whole: up to three lines of it. */
+.arcadia.raycast:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
+.raycast > m-page-picture { background: var(--frame); }
+.raycast > m-page-picture > [m-picture-label] { border-radius: 17px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); }
+/* Margin starting: the line alone; held up, what's wrong with two choices. */
+.arcadia.raycast > m-startup { background: var(--k-page); color: var(--k-surface-fg); font: 400 13px/19px var(--k-font); }
+.arcadia.raycast > m-startup > [m-startup-spin] { display: none; }
+.arcadia.raycast > m-startup::before { content: ""; grid-area: 1 / 1; width: 180px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, var(--k-surface-line) 20% 80%, transparent); }
+.arcadia.raycast > m-startup::after { content: ""; grid-area: 1 / 1; width: 70px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+.arcadia.raycast > m-startup:has([m-startup-stuck])::after { content: none; }
+.arcadia.raycast > m-startup:has([m-startup-stuck])::before { width: 44px; height: 44px; border-radius: 12px; background: radial-gradient(2.500px at 50% 31px, #ffffff 90%, transparent), linear-gradient(#ffffff, #ffffff) 50% 12px / 3.500px 14px no-repeat, linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #c9542a; }
+.arcadia.raycast > m-startup [m-startup-action] { height: 34px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--k-surface-fg); color: light-dark(#ffffff, #19191b); font: 500 13px/18px var(--k-font); }
+.arcadia.raycast > m-startup [m-startup-action] ~ [m-startup-action] { background: var(--k-select); color: var(--k-surface-fg); }
+.arcadia.raycast > m-startup [m-startup-action]:active { opacity: .76; }
+.arcadia.raycast > m-startup [m-startup-action]:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4px var(--k-surface-fg); }
+/* One pane of a split. */
+.arcadia.raycast m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 60px "label" auto "line" 2px / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 14px; background: var(--k-page); color: var(--k-surface-muted); font: 500 13px/18px var(--k-font); }
+.arcadia.raycast m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 60px; height: 60px; }
+.arcadia.raycast m-pane > m-pane-loader::before { content: ""; grid-area: line; width: 180px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, var(--k-surface-line) 20% 80%, transparent); }
+.arcadia.raycast m-pane-loader > m-pane-spinner { grid-area: line; width: 70px; height: 2px; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+.arcadia.raycast m-pane-loader:not([m-with-icon]) { grid-template-rows: 0 auto 2px; }
+.arcadia.raycast m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  .raycast .opening-line i { animation: raycast-along 1.100s linear infinite; }
+  .arcadia.raycast > m-startup::after, .arcadia.raycast m-pane-loader > m-pane-spinner { animation: raycast-sweep 1.100s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .raycast .opening-line i { width: 100%; } }
+@media (prefers-contrast: more) { .raycast .opening-label, .arcadia.raycast m-pane > m-pane-loader { color: var(--k-surface-fg); } }
+@keyframes raycast-along { from { transform: translateX(-80px); } to { transform: translateX(180px); } }
+@keyframes raycast-sweep { from { transform: translateX(-55px); opacity: 0; } 18%, 82% { opacity: 1; } to { transform: translateX(55px); opacity: 0; } }

@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 
 declare const T: Harness;
-const themes = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['neubrutalism', NEO], ['pixel', PIXEL], ['material', MATERIAL]] as const;
+const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 const pageScript = buildSync({ entryPoints: ['extension/shared/boosts.ts'], bundle: true, write: false, format: 'iife', globalName: 'Styles' }).outputFiles[0].text;
 
@@ -73,12 +74,15 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
               server.document = structuredClone(payload.document);
               return { revision: ++server.revision, invite: 'https://sharing.example/#easel=test' };
             }
+            // (On the Mac, Media is the folders' pictures and videos, Margin.app's: one video, its thumbnail none.)
+            if (type === 'media') return payload.thumbs ? { thumbs: {} } : { allowed: true, rows: [{ id: 'm1', kind: 'video', title: 'Clip.mov', at: Date.now(), size: 10, folder: 'Downloads', local: true }] };
             if (type === 'history.activity') return { rows: [{ title: 'Sample', at: Date.now(), kind: payload.kind === 'media' ? 'video' : 'request', url: 'https://a.example/' }] };
             if (type === 'downloads') {
               if (payload.choose) file = true;
               if (payload.forget) file = false;
               if (payload.reveal) { (window as any).revealed = payload.reveal; return { ok: true }; }
-              return file ? { folder: 'Files', rows: [{ id: 'opaque', title: 'Photo.jpg', kind: 'image', at: Date.now() }] } : {};
+              if (payload.open) { (window as any).opened = payload.open; return { ok: true }; }
+              return file ? { allowed: true, folder: 'Files', rows: [{ id: 'opaque', title: 'Photo.jpg', kind: 'image', at: Date.now() }] } : { allowed: false, rows: [] };
             }
             if (type === 'easel.picture') {
               const canvas = document.createElement('canvas');
@@ -111,12 +115,53 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         };
         const boost = page.locator('[data-boosts]');
         await openBoost();
+        if (arcadiaBuilt(id)) {
+          const wide = await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth);
+          assert.ok(id === 'arcadia' ? wide === 184 : wide >= 170 && wide <= 280, `the editor's width: ${wide}`); // (a look's own, with its system's letters)
+          for (const name of ['Zap', 'Code']) assert.equal(await boost.getByRole('button', { name, exact: true }).count(), 0, name + ': nothing that does nothing');
+          assert.equal(await boost.locator('button:disabled').count(), 0);
+          assert.equal(await boost.locator('.samples:not(.tones) button').count(), 20);
+          const on = boost.getByRole('button', { name: 'Disable Boost' });
+          await on.click();
+          assert.equal(await on.getAttribute('aria-pressed'), 'true');
+          assert.equal(await on.getAttribute('data-help'), 'Enable Boost');
+          await on.click();
+          assert.equal(await on.getAttribute('aria-pressed'), 'false');
+          assert.equal(await on.getAttribute('data-help'), 'Disable Boost');
+          await boost.getByRole('button', { name: 'Baskerville font' }).click();
+          assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Baskerville');
+          await boost.getByRole('button', { name: 'Cool tone' }).click();
+          await boost.getByRole('button', { name: 'Rounded font' }).click();
+          assert.equal(await boost.getByLabel('Color').inputValue(), 'Cool');
+          assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Rounded');
+          await boost.getByRole('button', { name: 'Reset style' }).click();
+          assert.equal(await boost.getByLabel('Color').inputValue(), 'Original');
+          assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Default');
+        }
         await boost.getByLabel('Color').selectOption('Warm');
         await boost.getByLabel('Typeface').selectOption('Serif');
         await boost.getByLabel('Reduce motion').check();
-        await boost.getByText('Save Boost', { exact: true }).click();
+        await boost.getByLabel('Case').selectOption('UPPERCASE');
+        // Saved as it's made: a click on the page only closes it.
+        const kept = () => page.evaluate(() => ((window as any).__rt.mock.state.settings.siteBoosts ?? []).map((s: string) => JSON.parse(s)));
+        await page.waitForFunction(() => String((window as any).__rt.mock.state.settings.siteBoosts).includes('UPPERCASE'));
+        const [rule] = await kept();
+        assert.deepEqual([rule.tone, rule.font, rule.still, rule.case], ['Warm', 'Serif', true, 'UPPERCASE']);
+        await page.mouse.click(3, 3);
         await boost.waitFor({ state: 'detached' });
         await openBoost();
+        // Revert: as it was when the editor opened, there only once something changed.
+        assert.equal(await boost.getByRole('button', { name: 'Revert' }).isVisible(), false);
+        await boost.getByLabel('Color').selectOption('Cool');
+        await page.waitForFunction(() => String((window as any).__rt.mock.state.settings.siteBoosts).includes('Cool'));
+        for (const b of ['Remove', 'Revert', 'Done']) {
+          const button = boost.getByRole('button', { name: b, exact: true });
+          // (The word itself: a ring round the button that Return presses, Macintosh's, lies outside it and would count as its width.)
+          assert.ok(await button.evaluate(el => { const word = document.createRange(); word.selectNodeContents(el); return word.getBoundingClientRect().width <= el.clientWidth; }), b + ': its whole word');
+        }
+        await boost.getByRole('button', { name: 'Revert' }).click();
+        await page.waitForFunction(() => !String((window as any).__rt.mock.state.settings.siteBoosts).includes('Cool'));
+        assert.deepEqual(await kept(), [rule]);
         assert.equal(await boost.getByLabel('Color').inputValue(), 'Warm');
         assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Serif');
         assert.ok(await boost.getByLabel('Reduce motion').isChecked());
@@ -139,26 +184,25 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await boost.waitFor({ state: 'detached' });
         await page.evaluate(() => T.rtDispatch('activity.media'));
         const activity = page.locator('[data-activity]');
-        await activity.getByText('Video ·', { exact: false }).waitFor();
+        await activity.getByRole('button', { name: 'Clip.mov, video' }).waitFor();
         await activity.getByText('Downloads', { exact: true }).click();
-        await activity.getByText('Download requested ·', { exact: false }).waitFor();
-        await activity.getByText('Choose folder…').click();
+        await activity.getByText('Choose Another Folder…').click();
         await activity.getByText('Photo.jpg').click();
-        assert.equal(await page.evaluate(() => (window as any).revealed), 'opaque');
-        await activity.getByText('Disconnect').click();
+        await activity.getByText('Photo.jpg').click({ modifiers: ['Meta'] });
+        assert.deepEqual(await page.evaluate(() => [(window as any).opened, (window as any).revealed]), ['opaque', 'opaque']);
+        await activity.getByRole('button', { name: 'Pages', exact: true }).click();
+        await activity.getByText('Download requested ·', { exact: false }).waitFor();
+        await activity.getByRole('button', { name: 'Files', exact: true }).click();
+        await activity.getByText('Stop Showing').click();
         await activity.getByText('Photo.jpg').waitFor({state:'detached'});
         await activity.getByText('Done').click();
-        await page.locator('.folder[aria-expanded], .folder-head[aria-expanded]').first().click({ button: 'right' });
-        await page.locator('m-menu button').filter({ hasText: 'Change Icon' }).first().click();
-        await page.locator('m-menu button').filter({ hasText: 'Ideas' }).first().click();
-        assert.deepEqual(await page.evaluate(() => T.rtSent().find(([type]) => type === 'setFolderIcon')),
-          ['setFolderIcon', { folderId: 'personal-f0', emoji: '💡' }]);
+        // (Its icon chosen in the picker: tests/theme/space-editor.test.ts.)
         await page.evaluate(() => {
           const rt = (window as any).__rt as HarnessRt;
           rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map(f => ({ ...f, emoji: '💡' })) };
           rt.host.setState(rt.mock.state);
         });
-        assert.equal(await page.locator('.folder-mark').first().textContent(), '💡');
+        assert.equal(await page.locator('[m-swipe="spaces"] :is(.folder-mark, .folder-emoji)').first().textContent(), '💡');
         await page.evaluate(() => T.rtDispatch('menu.open', 'add'));
         await page.locator('m-menu button').filter({ hasText: 'New Easel' }).first().click();
         const panel = page.locator('[data-easels]');
@@ -183,6 +227,22 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           await page.mouse.up();
         }
         assert.equal(await panel.locator('.stroke').count(), 4);
+        // A drawing goes with its own X or, clicked, with ⌫; a right-click takes nothing away.
+        await click('Oval'); // (its pen put down)
+        const last = panel.locator('.ink').last();
+        const line = (await last.locator('path.stroke').boundingBox())!;
+        await page.mouse.click(line.x + line.width / 2, line.y + 2, { button: 'right' });
+        assert.equal(await panel.locator('.stroke').count(), 4);
+        await page.mouse.click(line.x + line.width / 2, line.y + 2);
+        await page.keyboard.press('Backspace');
+        assert.equal(await panel.locator('.stroke').count(), 3);
+        await click('Undo');
+        const back = panel.locator('.ink').last();
+        await page.mouse.click(line.x + line.width / 2, line.y + 2);
+        await back.getByRole('button', { name: 'Remove drawing' }).click();
+        assert.equal(await panel.locator('.stroke').count(), 3);
+        await click('Undo');
+        assert.equal(await panel.locator('.stroke').count(), 4);
         await click('Image');
         await panel.getByAltText('Easel image').waitFor();
         assert.match(await panel.getByAltText('Easel image').getAttribute('src') ?? '', /^data:image\/jpeg;base64,/);
@@ -192,6 +252,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await panel.getByLabel('Preview link').isDisabled(), true);
         await field.fill('https://example.org/notes');
         for (const format of ['html', 'png']) {
+          if (arcadiaBuilt(id)) await panel.getByLabel('Easel actions').click();
           await panel.getByLabel('Export Easel').selectOption(format);
           await page.waitForFunction(key => !!(window as any)[key], format);
         }
@@ -220,6 +281,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.evaluate(() => T.rtDispatch('preview.close'));
         await page.evaluate(() => T.rtDispatch('easel.open'));
         await click('Field notes');
+        if (arcadiaBuilt(id)) await panel.getByLabel('Easel actions').click();
         await click('Delete');
         await click('Delete Easel?');
         await panel.getByText('Create an Easel', { exact: false }).waitFor();
@@ -273,7 +335,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           const doc = (window as any).server.document;
           return [doc.title, doc.cards[0].text];
         }), ['From another window', 'Two']);
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           const join = async () => {
             await page.evaluate(() => T.rtDispatch('easel.open'));
             await click('Join');

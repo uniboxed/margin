@@ -12,13 +12,16 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { scaled } from '../support/wait.ts';
-import { PIP } from '../../app/shared/ui/pip-motion.ts';
+import { PIP, sizeClass } from '../../app/shared/ui/pip-motion.ts';
+import { themePackage } from '../../scripts/build.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const bundle = buildSync({
   stdin: { contents: `import { createPip } from './pip.ts'; globalThis.createPip = createPip;`, resolveDir: fileURLToPath(new URL('../../app/shared/ui/', import.meta.url)), sourcefile: 'entry.ts', loader: 'ts' },
   bundle: true, format: 'iife', write: false, target: 'es2022',
 }).outputFiles[0].text;
+
+const hostPage = buildSync({ entryPoints: [fileURLToPath(new URL('../../app/shared/host/pip.ts', import.meta.url))], bundle: true, format: 'iife', write: false, target: 'es2022' }).outputFiles[0].text;
 
 // Two displays' visible frames (points from the top left of the main display): the main one under its menu bar and
 // above its Dock, and a second to its right.
@@ -101,7 +104,7 @@ for (const [name, engine] of ENGINES) {
       assert.ok((await page.evaluate(() => (window as any).frames.length)) - before > 12, 'dragged and glided: the panel moved each frame');
       assert.deepEqual((await state()).rest, { corner: 'tl', tucked: null });
 
-      // Dragged to the middle and let go still: it stays exactly where it was left (Tirth: anywhere, not only the four
+      // Dragged to the middle and let go still: it stays exactly where it was left (anywhere, not only the four
       // corners), and that place is kept for the next one.
       await drag({ x: 100, y: 100 }, { x: 500, y: 300 });
       await settled((b) => b.x === PIP.inset + 500 && b.y === MAIN.top + PIP.inset + 300);
@@ -257,7 +260,7 @@ for (const [name, engine] of ENGINES) {
       assert.deepEqual((await page.evaluate(() => (window as any).performed.splice(0))).map((p: any) => p[0]), ['pip.close']);
       await page.waitForFunction(() => !document.querySelector('m-pip') && (window as any).shownSaid.at(-1) === false, null, { timeout: scaled(2000) });
 
-      // The next one opens where the last one rested, on that display, at its width (Arc's `LastPiPPosition`); one left
+      // The next one opens where the last one rested, on that display, at its width; one left
       // somewhere opens there.
       const reopened = await page.evaluate((screens) => {
         const w = window as any;
@@ -276,6 +279,53 @@ for (const [name, engine] of ENGINES) {
     } finally {
       await browser.close();
     }
+  });
+
+  test(`picture in picture in ${name}: a video that can't be shown there: the words clear of the buttons at every size`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      await page.addScriptTag({ content: bundle });
+      await page.evaluate((screens) => {
+        const pip = (window as any).createPip({ doc: document, perform: () => {}, screens: () => screens, moveTo: () => {} });
+        pip.show({ id: 9, title: 'Making of a wooden kayak, part three', host: 'video.example', manual: false, playing: false, time: 12, duration: 300, aspect: 16 / 9, unavailable: 'protected' });
+      }, [MAIN]);
+      for (const [width, size] of [[200, sizeClass(200)], [300, sizeClass(300)], [400, sizeClass(400)], [720, sizeClass(720)]] as const) {
+        await page.setViewportSize({ width, height: Math.round(width * 9 / 16) });
+        const over = await page.evaluate((size) => {
+          const el = document.querySelector('m-pip')!;
+          el.setAttribute('m-size', size);
+          const words = el.querySelector('[m-pip-poster] span')!, range = document.createRange();
+          range.selectNodeContents(words);
+          const w = range.getBoundingClientRect(), shown = [...el.querySelectorAll('button')].map((b) => [b.title || b.getAttribute('aria-label'), b.getBoundingClientRect()] as const).filter(([, r]) => r.width > 0);
+          return { words: [w.x, w.y, w.right, w.bottom].map(Math.round), buttons: shown.length, over: shown.filter(([, r]) => r.x < w.right && r.right > w.x && r.y < w.bottom && r.bottom > w.y).map(([t]) => t), inside: w.x >= 0 && w.right <= innerWidth && w.y >= 0 && w.bottom <= innerHeight };
+        }, size);
+        assert.deepEqual([over.over, over.inside, over.buttons > 0], [[], true, true], `${width} (${size}): ${JSON.stringify(over)}`);
+      }
+    } finally { await browser.close(); }
+  });
+
+  test(`picture in picture's page in ${name}: in the theme's look and its own font, from the package the app answers with`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      // (As Margin.app answers `themePackage`: the package's text, its theme.json text in that.)
+      const pkg = JSON.stringify(themePackage('ubuntu')), family = JSON.parse(JSON.parse(pkg).manifest).fonts[0].family as string;
+      const shade = { paper: '#ffffff', ink: '#111111', muted: '#444444', line: '#cccccc', surface: '#ffffff', key: '#1144aa', onKey: '#ffffff', button: '#eeeeee', onButton: '#111111', main: '#1144aa', onMain: '#ffffff', rim: '#cccccc', buttonRim: '#cccccc' };
+      const look = { theme: 'ubuntu', mode: 'light', r: 12, buttonR: 6, rim: 1, buttonRim: 0, font: [family, 'system-ui'], light: shade, dark: shade };
+      await page.evaluate((text) => {
+        (window as any).asked = [];
+        (window as any).webkit = { messageHandlers: { margin: { postMessage: async (m: any) => { (window as any).asked.push(m.op); return m.op === 'themePackage' && m.id === 'ubuntu' ? text : null; } } } };
+      }, pkg);
+      await page.addScriptTag({ content: hostPage });
+      await page.evaluate((l) => (window as any).marginPip.receive(JSON.stringify({ type: 'pipLook', look: l })), look);
+      await page.waitForFunction((f) => [...document.fonts].some((x) => x.family.replace(/["']/g, '') === f), family, { timeout: scaled(4000) });
+      assert.ok(await page.evaluate((f) => document.fonts.load(`500 13px "${f}"`, 'Back').then((all) => all.length > 0), family), 'the file that has those letters');
+    } finally { await browser.close(); }
   });
 
   test(`picture in picture in ${name}: real H.264 frames from the page's encoder drawn in its canvas, a key frame asked when one is missing`, { skip: absent(engine) }, async (t) => {

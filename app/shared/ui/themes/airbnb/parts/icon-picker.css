@@ -1,0 +1,18 @@
+/* The signs to choose from: a search pill, groups under small headings, the groups' tabs at the foot underlined in black. */
+@layer margin-icon-picker {
+  .ui-window { border-radius: 24px; background: var(--a-raised); box-shadow: var(--a-lift-3); }
+  .ui-bar { gap: 8px; height: auto; min-height: 0; padding: 16px 16px 10px; border-bottom: 0; background: none; }
+  .ui-field { flex: 1; min-width: 0; height: 40px; min-height: 40px; padding: 0 18px; border: 1px solid var(--a-line); border-radius: 20px; background: var(--a-raised); box-shadow: none; font: 500 14px/20px var(--k-font); }
+  .none { height: 40px; min-height: 40px; min-width: 0; padding: 0 8px; border-radius: 8px; background: none; color: var(--a-ink); text-decoration: underline; text-underline-offset: 2px; }
+  .none:enabled:hover { background: var(--k-hover); }
+  .ui-list { background: none; box-shadow: none; }
+  .ui-heading { color: var(--a-ink); font: 600 14px/20px var(--k-font); }
+  .icon { border-radius: 10px; }
+  .icon.on { background: var(--a-soft); box-shadow: inset 0 0 0 2px var(--a-black); }
+  .icon[aria-selected="true"], .list:not([data-keys]) .icon:hover { background: var(--a-fill); }
+  .ui-foot { gap: 0; padding: 0 10px; border-top: 1px solid var(--a-hair); box-shadow: none; }
+  .groups button { position: relative; height: 44px; border-radius: 0; background: none; color: var(--a-gray); }
+  .groups button:hover { background: none; color: var(--a-ink); }
+  .groups button:is([aria-pressed="true"], [aria-selected="true"], .on) { background: none; box-shadow: inset 0 2px 0 var(--a-black); color: var(--a-ink); }
+  .groups svg { width: 20px; height: 20px; }
+}

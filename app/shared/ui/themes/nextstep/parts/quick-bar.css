@@ -1,0 +1,39 @@
+/* A quick window's bar, in the height of the toolbar it covers (47 pt at least): 22 of title bar, the rest its address. */
+.arcadia.nextstep.quick-bar-root { --quick-row: 22; --quick-rows: 9; --quick-menu: 50; position: relative; background: transparent; font: 13px/20px var(--n-font); }
+.nextstep .quick-bar { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--n-face); color: var(--n-fg); box-shadow: inset 0 -1px 0 #000000; }
+.arcadia.nextstep .quick-bar { padding: 0; gap: 0; }
+.nextstep .nx-qbar { position: relative; flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 22px; padding: 0 12px; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; }
+.nextstep.blurred .nx-qbar { background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); }
+.nextstep .nx-qname { flex: 1; min-width: 0; overflow: hidden; font-weight: 700; line-height: 20px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.nextstep button.quick-light { flex: none; width: 15px; height: 15px; border: 0; border-radius: 0; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; color: #000000; opacity: 1; }
+.arcadia.nextstep.blurred button.quick-light:not([m-hover]) { background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); }
+.arcadia.nextstep button.quick-light[m-hover] { background: var(--n-grain-hover); }
+.arcadia.nextstep button.quick-light:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
+.nextstep .nx-qrow { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 1px; padding: 1px 3px 2px; }
+.arcadia.nextstep .quick-field { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: auto; margin-right: 3px; padding: 0 28px 0 7px; border: 0; border-radius: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); font: 13px/20px var(--n-font); text-align: left; outline: none; }
+.nextstep .quick-field[m-hover] .quick-copy { background: var(--n-hot); color: #000000; }
+.nextstep .quick-field:active .quick-copy { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.nextstep .quick-field:focus-visible { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
+:is(.nextstep .quick-host, .nextstep .quick-open span, .nextstep .quick-label, .nextstep .quick-profile) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .quick-host { flex: 0 1 auto; }
+.nextstep .quick-profile { flex: 0 1 auto; order: 1; margin-left: auto; color: var(--n-hint); font-size: 12px; }
+.nextstep .quick-copy { position: absolute; right: 3px; top: 3px; bottom: 2px; width: 22px; background: var(--n-face); box-shadow: var(--n-cell); }
+.arcadia.nextstep .quick-copy svg.k-i { position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; }
+.arcadia.nextstep .quick-field:not(.copied) .quick-copy .k-copied, .arcadia.nextstep .quick-field.copied .quick-copy svg:not(.k-copied) { display: none; }
+.arcadia.nextstep .nx-qrow .nx-key { flex: none; display: flex; align-items: center; gap: 9px; width: auto; height: auto; min-width: 0; min-height: 0; max-width: 45%; padding: 0 10px 1px; }
+.nextstep .nx-qrow .nx-key[m-hover] { background: var(--n-hot); color: #000000; }
+.arcadia.nextstep .nx-qrow .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 13px/20px var(--n-keys); opacity: 1; }
+.arcadia.nextstep .nx-qrow .quick-more { width: 27px; padding: 0; }
+.nextstep .quick-more i { width: 13px; height: 9px; margin: auto; background: var(--p-pop) center / contain no-repeat; }
+/* The other spaces: a list of cells under it, the chosen one white. */
+.arcadia.nextstep .quick-bar-menu { position: absolute; top: 24px; right: 3px; box-sizing: border-box; display: flex; flex-direction: column; gap: 0; width: 232px; max-height: calc(100% - 28px); margin: 0; padding: 0; overflow: hidden; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; color: var(--n-fg); }
+.nextstep .quick-find { flex: none; display: flex; padding: 3px; border-bottom: 1px solid #000000; box-shadow: var(--n-cell); }
+.nextstep .quick-find .nx-field { flex: 1; }
+.nextstep .quick-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.arcadia.nextstep .quick-menu-item { display: flex; align-items: center; gap: 7px; box-sizing: border-box; width: 100%; height: 22px; padding: 0 7px 1px 5px; border: 0; border-bottom: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: var(--n-cell); color: var(--n-fg); font: 13px/20px var(--n-font); text-align: left; }
+.arcadia.nextstep .quick-menu-item:last-child { height: 21px; border-bottom: 0; }
+.arcadia.nextstep .quick-menu-item:is(.chosen, :active, :focus-visible) { background: var(--n-sel); color: var(--n-sel-fg); }
+.nextstep .quick-tile { flex: none; width: 18px; font-size: 13px; line-height: 20px; text-align: center; }
+.nextstep .iconless > .quick-tile { box-sizing: border-box; width: 12px; height: 12px; margin: 0 3px; border: 1px solid #000000; background: var(--row-color, #555577); }
+.nextstep .quick-none { margin: 0; padding: 0 9px; color: var(--n-second); line-height: 30px; }
+@media (max-width: 530px) { .nextstep :is(.quick-open kbd, .quick-profile) { display: none; } }

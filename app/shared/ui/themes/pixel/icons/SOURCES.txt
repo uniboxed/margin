@@ -1,0 +1,5 @@
+Icons (icons.svg), drawn for Margin on 2026-12-27, each on a grid of 12 by 12:
+an ink, and one second color, the look's own or one of the PICO-8's (look.css
+gives it).
+
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

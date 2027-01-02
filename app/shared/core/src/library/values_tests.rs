@@ -49,8 +49,12 @@ fn made() -> LibState {
                 color: s(color),
                 browser: s(browser),
                 profile: profile.map(s),
+                own_browser: false,
+                profiles: Default::default(),
                 theme: theme.map(s),
                 background: None,
+                painted: false,
+                looks: Default::default(),
             })
         };
     let kept: JsObject<Rc<Item>> = [
@@ -80,6 +84,9 @@ fn made() -> LibState {
     .map(|k| (k.id.clone(), Rc::new(k)))
     .collect();
     LibState {
+        theme: None,
+        added: None,
+        made: Default::default(),
         spaces: Rc::new(vec![
             space("b", "B", "✨", "#00b894", "safari", None, Some("Bad")),
             space("a", "A", "", "", "chrome", Some(""), None),
@@ -114,7 +121,7 @@ fn made() -> LibState {
                 title: s("F"),
                 custom_title: None,
                 pos: Some(f64::INFINITY),
-                target: Some(LibTarget::web("firefox", Some(""))),
+                target: Some(LibTarget::web("vivaldi", Some(""))),
             }),
             Rc::new(Favorite {
                 id: s("f2"),

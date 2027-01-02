@@ -1,0 +1,66 @@
+/* The site's panel hangs from its button in the strip: a frame and no tab. What can be done with the page is a row of joined
+   keys; under it a group for the extensions and one for this site, its switches check boxes; a foot with how it's reached. */
+@layer margin-site-panel {
+  :host { width: min(284px, 100vw - 12px); padding: 12px 5px 5px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-frame); color: var(--b-ink); font: 12px/16px var(--k-font); }
+  :host::before, :host::after { content: none; }
+  .ui-bar { display: none; }
+  .site-actions { flex: none; display: flex; gap: 0; margin: 0 12px; }
+  .site-actions + .site-actions { margin-top: 8px; }
+  .site-actions .ui-button { flex: 1; margin-right: -1px; }
+  .site-actions .ui-button:last-child { margin-right: 0; }
+  .site-actions svg { width: 20px; height: 20px; }
+  .ui-button { justify-content: center; height: 30px; min-width: 0; padding: 0; }
+  .s-group { position: relative; flex: none; display: flex; flex-direction: column; margin: 21px 12px 0; padding: 14px 9px 9px; border: 1px solid var(--b-etch); box-shadow: 1px 1px 0 var(--b-etch-lit), inset 1px 1px 0 var(--b-etch-lit); }
+  .s-group:empty { display: none; }
+  .ui-heading { padding: 8px 14px 4px; font: 700 12px/16px var(--k-font); }
+  .s-group:last-child { margin-bottom: 9px; }
+  :host:not(:has(footer)) { padding-bottom: 14px; }
+  :host:not(:has(.site-actions)) { padding-top: 2px; }
+  .s-group > .ui-heading { position: absolute; left: 9px; top: -9px; padding: 0 5px; background: var(--b-panel); line-height: 18px; }
+  .site-tiles { display: flex; flex-wrap: wrap; gap: 6px 0; }
+  .site-tiles > div { position: relative; }
+  .site-tiles .ui-button { width: 42px; margin-right: -1px; }
+  .site-tiles .site-manage { flex: 1; width: auto; margin: 0; }
+  .site-tiles .site-pin { font: 700 13px/20px var(--k-font); }
+  .site-tiles .site-pin m-ext-icon { width: 18px; height: 18px; }
+  .site-tiles [data-tool="pin"] { position: absolute; display: grid; place-items: center; right: 1px; bottom: 1px; width: 13px; height: 13px; min-height: 0; padding: 0; border-radius: 0; background: #ffcb00; box-shadow: inset 0 0 0 1px #8a5f00; color: #000; }
+  .site-tiles [data-tool="pin"]:enabled:hover { background: #ffe680; }
+  .site-tiles [data-tool="pin"]::before { content: ""; position: absolute; inset: -4px -1px -1px -4px; }
+  .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
+  /* All of the browser's extensions: a line each, its pin at the end, pressed in while it's pinned. */
+  .s-group > div:not(.site-tiles) { display: flex; flex-direction: column; gap: 1px; margin: 5px 0 0; padding: 5px 0 0; border-top: 1px solid var(--b-etch); box-shadow: inset 0 1px 0 var(--b-etch-lit); }
+  .s-group > div:not(.site-tiles) > div { display: flex; align-items: center; gap: 0; width: auto; margin: 0; padding: 0; }
+  .s-group > div:not(.site-tiles) > div > button:first-child { flex: 1; display: flex; justify-content: flex-start; gap: 9px; min-width: 0; height: 24px; min-height: 0; padding: 0 10px; border-radius: 0; background: none; box-shadow: none; color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  .s-group > div:not(.site-tiles) > div > button:first-child:enabled:is(:hover, :focus-visible) { background: var(--b-sel); color: var(--b-sel-ink); outline: 0; }
+  .s-group > div:not(.site-tiles) > div > button:first-child:disabled { color: var(--b-off); }
+  .s-group > div:not(.site-tiles) [data-tool="pin"] { flex: none; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; }
+  .s-group > div:not(.site-tiles) [data-tool="pin"][aria-pressed="true"] { background: var(--b-l1); box-shadow: var(--b-down); }
+  .s-group > div:not(.site-tiles) [data-tool="pin"] svg { width: 16px; height: 16px; }
+  .s-group > div:not(.site-tiles) > small { padding: 6px 10px 0; opacity: 1; color: var(--b-dim); font: 11px/14px var(--k-font); white-space: normal; }
+  .ui-row { flex: none; gap: 9px; width: auto; min-height: 26px; height: 26px; padding: 0 10px; border-radius: 0; background: none; color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  .ui-row:enabled:is(:hover, :focus-visible) { background: var(--b-sel); color: var(--b-sel-ink); outline: 0; }
+  .ui-row svg { width: 18px; height: 18px; }
+  /* (The browser's own settings, under the list: a row as the ones over it.) */
+  [data-tool="extensions"] { border-radius: 0; }
+  [data-tool="extensions"]:enabled:is(:hover, :focus-visible) { background: var(--b-sel); color: var(--b-sel-ink); outline: 0; }
+  .ui-row[aria-pressed]::after { content: none; }
+  :host > .ui-row { margin: 0 5px; }
+  :host > .site-actions ~ .ui-row { margin-top: 4px; }
+  button.site-setting { display: flex; gap: 8px; height: 28px; margin: 0 -5px; padding: 0 5px; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting > span { flex: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .site-setting small { flex: 0 1 auto; min-width: 0; margin: 0 0 0 auto; padding: 0; overflow: hidden; opacity: 1; color: var(--b-dim); font: 11px/14px var(--k-font); text-overflow: ellipsis; white-space: nowrap; }
+  .site-setting:enabled:is(:hover, :focus-visible) small { color: inherit; }
+  .site-setting svg { box-sizing: border-box; flex: none; width: 18px; height: 18px; padding: 0; border-radius: 0; background: none; color: inherit; opacity: 1; }
+  .site-setting[aria-pressed] svg { display: none; }
+  .site-setting[aria-pressed]::before { content: ""; flex: none; width: 15px; height: 15px; margin: 0 2px 0 1px; background: var(--b-doc); box-shadow: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 2px 2px 0 var(--b-ctl), inset -2px -2px 0 var(--b-panel); }
+  .site-setting[aria-pressed="true"]::before { background: var(--b-cross), var(--b-doc); }
+  .ui-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 24px; margin: 14px 0 0; padding: 0; border: 0; background: none; box-shadow: inset 0 1px 0 var(--b-l2), inset 0 2px 0 var(--b-hi); font: 400 11px/16px var(--k-font); }
+  .site-host { display: flex; align-items: center; gap: 6px; min-width: 0; height: 22px; padding: 0 9px; border-radius: 0; background: none; }
+  .site-host svg { width: 14px; height: 14px; }
+  .ui-foot > button { justify-content: center; width: 34px; height: 22px; min-height: 0; margin: 2px 0 0; padding: 0; background: none; box-shadow: inset 1px 0 0 var(--b-l2), inset 2px 0 0 var(--b-hi); }
+  .ui-foot > button:enabled:is(:hover, [aria-expanded="true"]) { background: var(--b-face); }
+  .site-origin { padding: 6px 9px 4px; opacity: 1; color: var(--b-dim); font: 11px/14px var(--k-font); white-space: normal; overflow-wrap: anywhere; }
+  hr { height: 2px; margin: 5px 8px; border: 0; border-top: 1px solid var(--b-etch); background: var(--b-etch-lit); }
+  [hidden] { display: none; }
+}

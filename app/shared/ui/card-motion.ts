@@ -1,24 +1,24 @@
-// The preview card growing out of the clicked link and closing back into it (docs/PEEK-SPLIT.md §2), as Arc's Peek
-// does it, measured frame by frame on the real screen (docs/ARC-MOTION.md "The preview card (Arc's Peek)"):
+// The preview card growing out of the clicked link and closing back into it (docs/PEEK-SPLIT.md §2,
+// docs/SIDEBAR.md "The preview card"):
 //
-// - One progress `p` from 0 (the link) to 1 (the card in its place) on a spring, response 0.245 s, damping 0.87 (Arc's,
-//   fitted over 30 frames of three opens to 0.0016 RMS), for the open; the close the same spring the other way.
-// - The card scaled uniformly by the link's width over its own (Arc's WindowExpansionAnimator: one scale, from the
-//   widths), its centre carried from the link's centre to its own, both on `p`.
+// - One progress `p` from 0 (the link) to 1 (the card in its place) on a spring, response 0.245 s, damping 0.87, for the
+//   open; the close the same spring the other way.
+// - The card scaled uniformly by the link's width over its own (one scale, from the widths), its centre carried from
+//   the link's centre to its own, both on `p`.
 // - Its height cropped from the bottom while the link is wider than the card is (the shown part `lerp(link height /
 //   first scale, card height, p)` in the card's own units, never more than the card): the card's top, its bar, always
 //   shown, its first frame the link's own box.
-// - Its opacity `1 - (1 - p)³` (Arc's page crossfading in over the link's picture), so it comes out of the link; the
-//   close is gone once `p` is back to 0.1 (Arc's last frame of it).
+// - Its opacity `1 - (1 - p)³` (the page crossfading in over the link's picture), so it comes out of the link; the
+//   close is gone once `p` is back to 0.1.
 //
 // Played as one Web Animation of sampled keyframes (`transform` with `transform-origin: 0 0`, `opacity`, and the crop
 // as a `clip-path` that keeps the card's rounded bottom corners and its shadow on the other sides), so the theme's own
 // card box is what moves: nothing of the theme is redrawn but the crop.
 import { springAt, springRest } from './spring.ts';
 
-/** Arc's Peek spring (measured): its response and damping ratio. */
+/** The card's spring: its response and damping ratio. */
 export const CARD_SPRING = { response: 0.245, damping: 0.87 } as const;
-/** The close is over (the card gone) once it's this close to the link (Arc's last frame of it, measured). */
+/** The close is over (the card gone) once it's this close to the link. */
 export const CARD_GONE_AT = 0.1;
 /** The open is near enough its place for the card's window to come under it once it's within this of it for good
  *  (0.2%: a point or two on a card; the spring's overshoot after that is the card a little bigger, still over it). */

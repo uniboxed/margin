@@ -55,9 +55,8 @@
 // once its handlers are on: a background that finds the note left (it never
 // got past a constructor, or Safari quit just then) makes no socket for the
 // rest of that Safari session; found again in a later session, for OFF_MS
-// (24 h). Never longer, and the new-tab page's Try again ends it at once
-// (every build is version 0.1.0, so the old "until another version" was
-// never). Each time it turns sockets off it says so in Margin.app's log, and
+// (24 h). Never longer (nor "until another version": builds share one for
+// weeks). Each time it turns sockets off it says so in Margin.app's log, and
 // in the next hello.
 //
 // Margin.app's log gets the link's notes (note): the background starting
@@ -71,11 +70,14 @@
 // which pages ignore. (The data set's sync, data.hello, data.need, data.snapshot, data.changes and data.ack, went in
 // the TS copy's retirement, step f2: the library is margin-core's; the app reads this copy's stored set once, with
 // `importSet`.)
+import { folderBuild } from './upgrade.ts';
 import { browserName, linksApp, capabilities } from '../shared/capabilities.ts';
 import { APP_LINK_KEY } from '../shared/app-link.ts';
 import { navigationFor } from '../shared/shortcuts.ts';
 import { appKeyBindings } from '../shared/app-keys.ts';
 import { switchLog } from './switch-log.ts';
+import type { PrivateGate } from './private-gate.ts';
+import { withOldestApp } from '../shared/oldest-app.ts';
 
 const APP = 'com.unibox.margin';
 const VERSION = 2;
@@ -130,7 +132,7 @@ const OFF_KEY = 'appLinkOff';
 // Sockets off for this Safari session: { at, why } (storage.session).
 const SESSION_OFF_KEY = 'appLinkSessionOff';
 // How many Safari sessions found the opening note left, and when last: { count, at } (storage.local;
-// cleared once a link opens, or by Try again).
+// cleared once a link opens).
 const HUNG_KEY = 'appLinkHung';
 export const OFF_MS = 24 * 3600_000;
 // How the last link here ended, for the next background's start note: { what: 'linked' | 'dropped' |
@@ -149,9 +151,9 @@ export const STATE_KEYS = ['openTabs', 'spaces', 'pins', 'favorites', 'airTraffi
 // none of their requests is the copy's now.
 export const APP_REQUESTS = new Set([
   // A web item's history (margin-core session/navigate.rs; the card's Back and Forward, card.rs).
-  'goBack', 'goForward', 'reload',
+  'goBack', 'goForward', 'reload', 'stop',
   // A window of this profile Margin.app makes (session/hosting.rs). (Margin's own full screen is the app's: its
-  // window's `toggleFullscreen` is never asked of the copy; Chrome's Margin full screen is a page's request.)
+  // window's `toggleFullscreen` is never asked of the copy.)
   'newWindow',
   // Margin's Settings the Mac shell sets on the copy (its theme: ShellThemes.swift), and a theme's own.
   'updateSettings', 'updateThemeSettings',
@@ -165,13 +167,23 @@ export const APP_REQUESTS = new Set([
   // Margin.app's index of the person's imported themes (app/platforms/macos/shell/ShellThemes.swift).
   'userThemes',
   // Margin.app hosting this profile's window in its page area (background/hosted.ts): an item's tab shown, closed, muted, navigated, promoted from Peek.
-  'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
-  // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows).
-  'hostWindows',
+  'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostChatText', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
+  // …the browser's toolbar in an item's window for a moment (not Safari's), and its own page about its site (hosted.ts).
+  'hostUpgrade', 'hostToolbar', 'hostBrowserPage', 'hostOrdinaryWindow',
+  // …and what's on a page held in its place while its window's toolbar comes or goes (hold.ts).
+  'hostHold',
+  // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows),
+  // and its items' tabs tagged again there (hosted.ts retag).
+  'hostWindows', 'hostTags',
   // The preview card (background/peek.ts, hosted.ts): the app's answer to a page's click, the card's page closed.
   'peekAnswer', 'hostCardClose',
   // A link from another app in a quick window (background/quick.ts, margin-core session/quick.rs).
   'hostQuickWindow', 'hostFocusQuick', 'hostPromoteQuick', 'hostQuickClose',
+  // A private window of this profile's browser (background/private.ts, margin-core session/private.rs): made, and forgotten.
+  'hostPrivateWindow',
+  // Margin's own private pages (background/private-pages.ts, margin-core session/private_window.rs): one opened, acted on, the
+  // ones that stay, and whether the person lets this copy into private windows.
+  'privatePage', 'privateAct', 'privatePages', 'privateAccess',
   // The mini player's buttons for an item's page (M2.4, background/hosted.ts media).
   'hostMedia',
   // Picture in picture for an item's page (docs/PICTURE-IN-PICTURE.md, background/hosted.ts pip).
@@ -224,7 +236,8 @@ const showWindow = (m: Said) => {
 export function keyBindings(settings: any, commandKeys = {}) {
   const nav = navigationFor(settings);
   const out: Record<string, string[]> = {};
-  const add = (command: string, combo: string | undefined) => { if (combo && !(out[command] ??= []).includes(combo)) out[command].push(combo); };
+  // (One turned off, '', is named with none: not named, the app would hold its default.)
+  const add = (command: string, combo: string | undefined) => { const its = out[command] ??= []; if (combo && !its.includes(combo)) its.push(combo); };
   const names: Record<string, string> = { nextTab: 'next-tab', prevTab: 'prev-tab', nextSpace: 'next-space', prevSpace: 'prev-space' };
   for (const [name, command] of Object.entries(names)) {
     add(command, nav[name]);
@@ -255,8 +268,11 @@ const webSha256 = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.s
 
 // A message as it came (JSON from Margin.app, or a page's): an object whose fields each use checks.
 export type Said = Record<string, any>;
+// What the link asks of private-gate.ts: whether this copy is let into private windows, which windows are, what may be pushed.
+type Gate = Pick<PrivateGate, 'access' | 'ready' | 'isPrivateWindow' | 'mayPush'>;
+const NO_GATE: Gate = { access: () => false, ready: () => Promise.resolve(), isPrivateWindow: () => false, mayPush: () => true };
 // Where Margin.app listens, as it said (its port), and the link's secret and key.
-type KeptLink = { port: number, token: string, key: string, pid?: number };
+type KeptLink = { port: number, token: string, key: string, pid?: number, browser?: string };
 
 export function createLink({
   api,
@@ -276,10 +292,12 @@ export function createLink({
   // A monotonic clock (ms) for how long the app's been quiet and whether a check ran late.
   now = () => performance.now(),
   timing = {},
+  gate = NO_GATE,
 }: {
   api: MarginBrowserApi,
   isOwner: () => boolean,
   copy: () => { origin: string, since: number },
+  gate?: Gate,
   instanceId?: string | null,
   WebSocket?: any,
   enabled?: () => boolean,
@@ -404,6 +422,9 @@ export function createLink({
   let profileSure = false;
   // The browser's process, as Chrome's and Edge's relay says (none from Safari's handler).
   let browserPid: number | null = null;
+  // The browser this copy runs in, as the connector says it: by the app's own list, so an app older than this copy (the
+  // store updates one before the other) hears a name it knows, and the link goes on as before.
+  let browserSaid: string | null = null;
   const local = () => api.storage.local;
   const session = () => api.storage?.session;
   const listeners = new Set<any>();
@@ -619,6 +640,7 @@ export function createLink({
     const kept = got?.[SESSION_KEY];
     if (!validLink(kept)) return null;
     if (typeof kept.pid === 'number' && Number.isInteger(kept.pid) && kept.pid > 0) browserPid ??= kept.pid; // (kept with the link: a worker started again)
+    if (typeof kept.browser === 'string' && kept.browser) browserSaid ??= kept.browser;
     return kept;
   }
   // One try at a time. Asked for while one is under way, the link is asked for again as soon as
@@ -808,7 +830,7 @@ export function createLink({
   // one never got past opening one (the note was left). The first Safari
   // session to find it: off for the rest of that session. Found again in a
   // later session (the count kept in storage.local): off for OFF_MS. Then
-  // tried again; Try again (retrySockets) ends it at once.
+  // tried again.
   async function noSockets() {
     if (guard && !(guard.off && guard.until != null && Date.now() >= guard.until)) return guard.off;
     const [kept, got] = await Promise.all([
@@ -844,12 +866,12 @@ export function createLink({
         const until = at + T.offFor;
         await Promise.resolve(local().set({ [HUNG_KEY]: hung, [OFF_KEY]: { at, until, count, why } })).catch(() => {});
         guard = { off: true, at, why, until };
-        note(`the socket guard turned the link off: ${why}, in ${count} Safari sessions; no link until ${new Date(until).toISOString()} (Try again on the new-tab page ends it)`);
+        note(`the socket guard turned the link off: ${why}, in ${count} Safari sessions; no link until ${new Date(until).toISOString()}`);
       } else {
         await Promise.resolve(local().set({ [HUNG_KEY]: hung })).catch(() => {});
         await Promise.resolve(session()?.set({ [SESSION_OFF_KEY]: { at, why } })).catch(() => {});
         guard = { off: true, at, why, until: null };
-        note(`the socket guard turned the link off: ${why}; no link for the rest of this Safari session (Try again on the new-tab page ends it)`);
+        note(`the socket guard turned the link off: ${why}; no link for the rest of this Safari session`);
       }
       return true;
     }
@@ -948,12 +970,13 @@ export function createLink({
     lastTheme = '';
     clearTimeout(goneTimer);
     goneTimer = null;
-    void Promise.resolve(session()?.set({ [SESSION_KEY]: { port: at, token, key, ...(browserPid ? { pid: browserPid } : {}) } })).catch(() => {});
+    void Promise.resolve(session()?.set({ [SESSION_KEY]: { port: at, token, key, ...(browserPid ? { pid: browserPid } : {}), ...(browserSaid ? { browser: browserSaid } : {}) } })).catch(() => {});
     setLast('linked', `on port ${at}`);
     const { origin, since } = copy();
+    const letIn = gate.access(); // (not known: not said, and the app asks)
     // The socket guard's sightings, said once to the app and then forgotten: sockets work here.
     const offBefore = hung ? `the socket guard found an unfinished socket in ${hung.count} Safari session${hung.count === 1 ? '' : 's'}, last at ${new Date(hung.at).toISOString()}` : null;
-    send({ k: 'hello', v: VERSION, epoch, profile, browser: browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), instanceId, origin, since, ...(offBefore ? { socketsOff: offBefore } : {}) });
+    send(withOldestApp({ k: 'hello', v: VERSION, epoch, profile, browser: browserSaid ?? browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), ...(folderBuild() ? { build: folderBuild() } : {}), instanceId, origin, since, ...(letIn == null ? {} : { privateAccess: letIn }), ...(offBefore ? { socketsOff: offBefore } : {}) }));
     if (hung) {
       hung = null;
       void Promise.resolve(local().remove(HUNG_KEY)).catch(() => {});
@@ -1032,7 +1055,8 @@ export function createLink({
     heldReqs = []; // (this epoch's: the app decides again what it still wants of a new link)
     holding = false;
     note('dropped:', why);
-    setLast('dropped', why);
+    // stop() writes the final reason itself. Avoid racing it with a transient drop.
+    if (on) setLast('dropped', why);
     if (bye || !on) {
       gone();
       void Promise.resolve(session()?.remove(SESSION_KEY)).catch(() => {});
@@ -1176,12 +1200,13 @@ export function createLink({
     }
   }
   // A request's reply, sent and kept for a repeated id (unless it's over KEPT_REPLY).
-  function answer(id: number, body: Said) {
+  function answer(id: number, body: Said, keep = true) {
     const read = seen.get(id)?.read;
     const text = JSON.stringify({ k: 'reply', id, ...body, ...(read != null ? { took: Date.now() - read } : {}) });
     const entry = seen.get(id) ?? remember(id, { state: 'answered' });
     entry.state = 'answered';
-    entry.reply = text.length <= KEPT_REPLY ? text : null;
+    // An explicit text attachment goes to the waiting panel once. Only remember its request id.
+    entry.reply = keep && text.length <= KEPT_REPLY ? text : null;
     sendText(text);
   }
   async function request(m: Said) {
@@ -1218,20 +1243,23 @@ export function createLink({
     if (window != null && shows.get(window) === id) shows.delete(window);
     if (epoch !== at) return;
     if (entry.stop) return void (entry.state = 'cancelled');
-    answer(id, result && typeof result === 'object' ? result : { ok: true, result: result ?? null });
+    answer(id, result && typeof result === 'object' ? result : { ok: true, result: result ?? null }, type !== 'hostChatText');
   }
   // Whether the app draws over a window (its binding, not whether its overlay is on screen now):
   // false, Margin's keys there go the unlinked way (shared/app-link.ts drawsWindow). Only a change is sent; this
   // epoch's only.
   function drawn(m: Said) {
     if (m.epoch !== epoch || !Number.isInteger(m.windowId) || typeof m.on !== 'boolean') return;
-    if (pageState.drawn?.[m.windowId] === m.on) return;
+    if (gate.isPrivateWindow(m.windowId)) return; // (never kept, not even its number: pages read what's kept)
+    const previous = pageState.drawn[m.windowId];
+    if (previous === m.on) return;
     pageState = { ...pageState, drawn: { ...pageState.drawn, [m.windowId]: m.on } };
     note(`the app ${m.on ? 'draws' : 'draws nothing'} over window ${m.windowId}`);
     writePageState(T.layoutWrite);
-    for (const cb of [...drawnListeners]) cb(m.windowId, m.on);
+    for (const cb of [...drawnListeners]) cb(m.windowId, m.on, previous);
   }
-  const drawnListeners = new Set<any>();
+  type DrawnListener = (windowId: number, on: boolean, previous: boolean | undefined) => void;
+  const drawnListeners = new Set<DrawnListener>();
   // A window gone: what the app said of it goes too.
   function forgetWindows(ids: string[]) {
     const drawnNow = { ...pageState.drawn };
@@ -1294,9 +1322,10 @@ export function createLink({
   }
   // Each window's place, state and focus. Not its tab in front: the app never read it, and asking Safari for it (and
   // for the list on every tab switch, to keep it current) was in the next switch's way (docs/PROTOCOL.md "windows").
+  // Never a private window, whoever opened it (background/private-gate.ts).
   async function windowList() {
     const wins = await Promise.resolve(api.windows?.getAll?.()).catch((): BrowserWindow[] | null => null);
-    return (wins ?? ([] as BrowserWindow[])).filter((w) => w?.id != null).map((w) => known({
+    return (wins ?? ([] as BrowserWindow[])).filter((w) => w?.id != null && w.incognito !== true).map((w) => known({
       windowId: w.id, left: w.left ?? 0, top: w.top ?? 0, width: w.width ?? 0, height: w.height ?? 0,
       state: w.state ?? 'normal', focused: !!w.focused,
       ...(focusedAt.has(w.id) ? { focusedAt: focusedAt.get(w.id) } : {}),
@@ -1401,8 +1430,9 @@ export function createLink({
   // The handler's answer: Safari's id for the profile kept; an answer with none (a handler that
   // gives none) means none will come, so nothing waits for one.
   async function heardFrom(reply: Said) {
-    // Chrome's and Edge's relay: the browser's process, for hello.
+    // The connector's (every browser's but Safari): the browser's process and its name, for hello.
     if (Number.isInteger(reply?.pid) && reply.pid > 0) browserPid = reply.pid;
+    if (typeof reply?.browser === 'string' && reply.browser) browserSaid = reply.browser;
     if (reply && typeof reply === 'object' && !('profile' in reply)) profileSure = true;
     await takeProfile(reply?.profile);
   }
@@ -1419,10 +1449,12 @@ export function createLink({
     const before = got?.[APP_LINK_KEY];
     const was = before && typeof before === 'object' ? String(before.state ?? '?') + (before.why ? ` (${before.why})` : '') : 'none';
     if (before && typeof before === 'object') {
-      const wins = await Promise.resolve(api.windows?.getAll?.()).catch(() => null);
+      const off = before.state === 'off';
+      // Only a stored per-window drawing needs to be matched against live IDs.
+      const check = !off && before.drawn && typeof before.drawn === 'object' && Object.keys(before.drawn).length > 0;
+      const wins = check ? await Promise.resolve(api.windows?.getAll?.()).catch(() => null) : null;
       const ids = Array.isArray(wins) ? new Set(wins.map((w) => String(w?.id))) : null;
       const listed = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id]) => !ids || ids.has(id)));
-      const off = before.state === 'off';
       pageState = { state: off ? 'off' : 'reconnecting', epoch: null, at: Date.now(), drawn: off ? {} : listed(before.drawn), ...(!off && before.ownKeys === true ? { ownKeys: true } : {}), ...(!off && before.hosts === true ? { hosts: true } : {}) };
     }
     if (pageState.state !== 'off') writePageState(0);
@@ -1439,14 +1471,18 @@ export function createLink({
     settingsNow = options.settings ?? null;
     if (on || !enabled() || !isOwner()) return;
     on = true;
-    await readMeta();
-    const before = await readPageState();
+    const [, before] = await Promise.all([readMeta(), readPageState(), gate.ready()]); // (its hello says whether it's let into private windows)
+    if (!on || !isOwner()) return;
     ensurePort();
+    // A preceding background may still be writing its final session record.
     const [kept, last] = await Promise.all([keptLink(), Promise.resolve(session()?.get(LAST_KEY)).then((g) => g?.[LAST_KEY], () => null)]);
+    if (!on || !isOwner()) return;
     note(`background started (kept link: ${kept ? 'yes' : 'no'}, page state before: ${before}, last stop: ${lastStop(last)})`);
     pingTimer = setInterval(() => { ping(); watch(); }, T.ping);
     ping();
     await link();
+    // Give the app the list of restored windows before the background repairs their tabs.
+    if (snapshotting) await snapshotting.catch(() => {});
   }
   function stop(why = 'turned off') {
     if (!on) return;
@@ -1525,9 +1561,13 @@ export function createLink({
       }
       if (pending) flushSoon();
     },
-    // Something for one window's UI (no windowId: every window's).
+    // Something for one window's UI (no windowId: every window's). Never of a private window or its tab.
     push(windowId: number | null | undefined, msg: Record<string, any>) {
-      return !!ws && send({ k: 'push', epoch, windowId: windowId ?? null, msg });
+      return !!ws && gate.mayPush(windowId, msg) && send({ k: 'push', epoch, windowId: windowId ?? null, msg });
+    },
+    // What private-pages.ts alone says, of the private pages Margin opened itself.
+    pushPrivate(windowId: number | null, msg: Record<string, any>) {
+      return !!ws && send({ k: 'push', epoch, windowId, msg });
     },
     // An extension event heard (tabs.onUpdated, a page's runtime message: background.ts; the windows and tabs events
     // below call it too): the link's waits past their time run now (§2 rule 5), as Safari's events come on time while a
@@ -1579,10 +1619,10 @@ export function createLink({
     // What the app said of each window this epoch: whether it draws it.
     view: () => ({ epoch: pageState.epoch, drawn: { ...pageState.drawn } }),
     // Whether the app said it draws over the window (true, false), or hasn't said (undefined).
-    drawn: (windowId: number | null | undefined) => (windowId == null ? undefined : pageState.drawn?.[windowId]),
+    drawn: (windowId: number | null | undefined) => (windowId == null ? undefined : gate.isPrivateWindow(windowId) ? false : pageState.drawn?.[windowId]),
     // Whether the app draws Margin around the window: linked or reconnecting, and not said
-    // otherwise for it (shared/app-link.ts drawsWindow).
-    drawsWindow: (windowId: number | null | undefined) => pageState.state !== 'off' && (windowId == null || pageState.drawn?.[windowId] !== false),
+    // otherwise for it (shared/app-link.ts drawsWindow). Never a private one: nothing of Margin's is in its pages.
+    drawsWindow: (windowId: number | null | undefined) => pageState.state !== 'off' && !gate.isPrivateWindow(windowId) && (windowId == null || pageState.drawn?.[windowId] !== false),
     // Whether the app hosts this copy's windows (`hosts`: above), and its word that it does (a hosted request of its).
     hosts: () => pageState.state !== 'off' && pageState.hosts === true,
     hosting() {
@@ -1592,7 +1632,7 @@ export function createLink({
       writePageState(0);
     },
     onPageState(cb: (state: string) => void) { listeners.add(cb); return () => listeners.delete(cb); },
-    onDrawn(cb: (windowId: number, on: boolean) => void) { drawnListeners.add(cb); return () => drawnListeners.delete(cb); },
+    onDrawn(cb: DrawnListener) { drawnListeners.add(cb); return () => drawnListeners.delete(cb); },
     profile: () => profile,
   };
 }

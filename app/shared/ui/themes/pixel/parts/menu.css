@@ -1,0 +1,44 @@
+/* Menus: the action menu of a role-playing game. A window of rows, a ▶ beside the one under the pointer or the keys. */
+.pixel m-menu { --m-exit: 0; color: var(--k-surface-fg); font: 15px/20px var(--k-font); }
+.pixel m-menu[m-closing] { --m-exit: 1; }
+.pixel .menu-slot:focus { outline: none; }
+.pixel .tab-menu { box-sizing: border-box; min-width: min(220px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 8px 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--k-surface); box-shadow: var(--box), var(--lift); color: var(--k-surface-fg); -webkit-font-smoothing: antialiased; }
+.pixel .tab-menu.child { position: absolute; width: max-content; }
+.pixel m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .pixel m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.pixel m-menu[m-stacked] { visibility: hidden; }
+.pixel m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.pixel .tab-menu .menu-item { position: relative; display: flex; align-items: center; width: 100%; height: 28px; padding: 0 10px 0 22px; border-radius: 0; color: inherit; font: inherit; text-align: left; white-space: nowrap; outline: none; }
+.pixel .tab-menu .menu-item > * { pointer-events: none; }
+.pixel .tab-menu .menu-item::before { content: ""; position: absolute; left: 8px; top: 7px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
+.pixel .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pixel .tab-menu .menu-icon { flex: none; display: flex; width: 26px; }
+.pixel .tab-menu .menu-icon:empty { display: none; }
+.pixel .tab-menu .menu-icon svg { width: 18px; height: 18px; }
+.pixel .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 10px; margin: 0 0 0 14px; background: currentColor; clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 4px 6px, 4px 8px, 2px 8px, 2px 10px, 0 10px); }
+.pixel .tab-menu .menu-keys { flex: none; margin-left: 16px; color: var(--k-surface-muted); }
+.pixel m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .pixel m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .pixel m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-select); }
+.pixel m-menu .menu-item[aria-expanded=true]:not([m-hover-away])::before, .pixel m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert)::before, .pixel m-menu[m-keyboard] .tab-menu .menu-item:focus::before { visibility: inherit; }
+.pixel m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--accent) 24%, var(--k-select)); }
+.pixel .tab-menu .menu-item.danger { color: light-dark(#b0133a, #ff8fa8); }
+.pixel .tab-menu .menu-item.danger::before { background: currentColor; }
+.pixel .tab-menu .menu-item.inert { opacity: .5; }
+.pixel .tab-menu .menu-item.confirming { background: light-dark(#b0133a, #ff8fa8); color: light-dark(#ffffff, #1d0b1a); }
+.pixel .menu-separator { height: 2px; margin: 6px 8px; background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 4px, transparent 4px 8px); }
+/* What + makes: the same menu, pointing at its button. */
+.pixel m-menu[m-creation] .tab-menu { position: relative; width: 220px; min-width: 0; max-height: none; overflow: visible; }
+.pixel m-menu[m-creation] .menu-item { height: 32px; }
+.pixel m-menu[m-creation] .menu-item::before { top: 9px; }
+.pixel m-menu[m-creation] .tab-menu::before, .pixel m-menu[m-creation] .tab-menu::after { content: ""; position: absolute; right: 8px; bottom: -10px; width: 16px; height: 8px; background: var(--float-ink); clip-path: polygon(0 0, 100% 0, 100% 2px, 14px 2px, 14px 4px, 12px 4px, 12px 6px, 10px 6px, 10px 8px, 6px 8px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
+.pixel m-menu[m-creation] .tab-menu::after { bottom: -6px; background: var(--k-surface); }
+.pixel m-menu[m-creation][m-below] .tab-menu::before { top: -10px; bottom: auto; transform: scaleY(-1); }
+.pixel m-menu[m-creation][m-below] .tab-menu::after { top: -6px; bottom: auto; transform: scaleY(-1); }
+@media (max-height: 365px) {
+  .pixel m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; }
+  .pixel m-menu[m-creation] .tab-menu::after, .pixel m-menu[m-creation] .tab-menu::before { display: none; }
+}
+@media (prefers-contrast: more) { .pixel .tab-menu .menu-keys { color: inherit; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pixel m-menu .tab-menu { transform-origin: 50% 0; animation: pixel-open 80ms steps(3, start); }
+  .pixel m-menu[m-creation] .tab-menu { transform-origin: 50% 100%; }
+  .pixel m-menu[m-closing] .tab-menu { animation: pixel-hide 60ms steps(2) both; }
+}

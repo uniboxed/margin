@@ -1,0 +1,8 @@
+      <!-- The space's name, then the others' (metro/look.html), as a pivot's: the names pressed switch. The arrow after the
+           name folds its pins; its menu is the app bar's "…", in a narrow sidebar here. -->
+      <div class="space-title" m-class:iconless="{{space.iconless}}">
+        <span class="title" m-rename="space">{{space.name}}</span>
+        <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><!-- icon: chevron-down --><svg class="line-icon title-chevron-icon"></svg></button>
+        <!-- look: space -->
+        <button class="title-more" aria-haspopup="menu" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space"><!-- icon: more --><svg class="fill-icon title-more-icon"></svg></button>
+      </div>

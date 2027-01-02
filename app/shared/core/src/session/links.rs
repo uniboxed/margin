@@ -1,4 +1,4 @@
-//! Links from other apps (docs/LINK-ROUTING.md; Tirth's "air traffic control", 2026-11-30): with Margin the Mac's
+//! Links from other apps (docs/LINK-ROUTING.md; 2026-11-30): with Margin the Mac's
 //! default browser, every link clicked in another app reaches Margin, and its Link Rules (the library's `airTraffic`)
 //! decide where it lands, as for a new tab opened in Margin.
 //!
@@ -20,6 +20,7 @@
 use serde_json::{Value, json};
 
 use super::{Core, object};
+use crate::browsers;
 use crate::json;
 
 /// The longest address taken from another app.
@@ -75,8 +76,8 @@ impl LinkFrom {
     }
 }
 
-/// How a link from another app opens (Tirth, 2026-12-05: "quick window should work when someone clicks on a link from
-/// outside of Margin, but if an app is open inside Margin, we should just show peek instead").
+/// How a link from another app opens (2026-12-05): in a quick window when it's clicked outside Margin, in the preview
+/// card when it comes from an app open inside Margin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LinkWay {
     /// The preview card over what Margin's window shows: the person is in Margin.
@@ -98,6 +99,28 @@ pub fn link_way(from: LinkFrom, card: bool, quick: bool) -> LinkWay {
 }
 
 impl Core {
+    fn route_for_link(&self, url: &str) -> super::Performed {
+        self.perform("routeUrl", object(json!({ "url": url })))
+    }
+
+    /// Link Rules asks the same question as a real link. No page, window or profile is started.
+    pub(crate) fn where_opens(&self, raw: &str, window: Option<i64>, here: Option<&str>) -> Option<Value> {
+        let url = link_address(raw)?;
+        let route = self.route_for_link(&url);
+        let rule = route.ok.then_some(&route.result).filter(|r| r["spaceId"].is_string());
+        let space = rule
+            .and_then(|r| r["spaceId"].as_str())
+            .or(here)
+            .map(str::to_owned)
+            .or_else(|| self.normal_window(window).and_then(|w| self.space_of_window(w)))?;
+        let own = self.library.item("spaces", &space)?;
+        let target = rule.map(|r| &r["target"]).unwrap_or(&own);
+        Some(json!({
+            "space":space, "name":self.space_name(&space), "browser":target["browser"], "profile":target["profile"],
+            "why":if rule.is_some() { "rule" } else { "space" }, "rule":rule.map(|r| &r["pattern"])
+        }))
+    }
+
     /// A link another app handed over, where the person was (`from`) and the display area they're on (`area`: the
     /// platform makes quick windows; None: it doesn't): the card, a quick window, or an item in a Margin window (None:
     /// the front one). Its way, said back to the platform (`card`, `quick`, `item`; `kept` with no Margin window yet,
@@ -116,8 +139,8 @@ impl Core {
         };
         // (The space its rules choose, else the front window's, and that space's profile: the card's and the quick
         // window's, as an item there would have.)
-        let w = self.ports.window(window);
-        let route = self.perform("routeUrl", object(json!({ "url": url })));
+        let w = self.normal_window(window);
+        let route = self.route_for_link(&url);
         let ruled = route.ok.then(|| json::string(route.result.get("spaceId")).map(str::to_string)).flatten();
         // (A card: over the item Margin's hosting window shows, never the launcher, another card or Quick Tab's field.)
         let main = w.filter(|w| Some(*w) == self.hosting()).and_then(|w| {
@@ -130,18 +153,17 @@ impl Core {
         let space = ruled
             .or_else(|| w.and_then(|w| self.space_of_window(w)))
             .or_else(|| main.as_deref().and_then(|m| self.space_of_item(m)));
-        let of_space = space
-            .as_deref()
-            .and_then(|s| self.library.item("spaces", s))
-            .and_then(|v| v.get("profile")?.as_str().map(str::to_string))
-            .filter(|p| !p.is_empty());
-        let profile = self.resolve(of_space.as_deref());
+        // (Not known: its browser isn't started yet. An item, which starts it under its own loader.)
+        let profile = self.space_profile_now(space.as_deref());
+        let main = main.filter(|_| profile.is_some());
+        let profile = profile.unwrap_or_default();
         let browser = self.browser_of(&profile);
         // (A quick window: the platform makes them (it said the area), they're on (Settings), the space's browser is
         // Safari and its copy is linked.)
         let quick = area.is_some()
             && super::quick::quick_windows_on(&self.ports.settings())
-            && browser == "safari"
+            && browsers::tabbed(&browser)
+            && !profile.is_empty()
             && self.ports.link_epoch(&profile).is_some();
         match link_way(from, main.is_some(), quick) {
             LinkWay::Card => {
@@ -156,7 +178,7 @@ impl Core {
                     return ("quick", Some(placed), Some(id));
                 }
                 self.open_link(&url, window);
-                (if self.ports.window(window).is_some() { "item" } else { "kept" }, None, None)
+                (if self.normal_window(window).is_some() { "item" } else { "kept" }, None, None)
             }
             LinkWay::Item => {
                 self.open_link(&url, window);
@@ -165,25 +187,29 @@ impl Core {
         }
     }
 
-    /// A link another app handed over, opened in a Margin window (None: the front one).
+    /// A link another app handed over, opened in a Margin window (None: the front one; a private one: normal_window).
     pub(crate) fn open_link(&self, raw: &str, window: Option<i64>) {
         let Some(url) = link_address(raw) else {
             return self.note(format!("link: refused (not an http(s) address, {} characters)", raw.chars().count()));
         };
-        let Some(w) = self.ports.window(window) else { return self.keep_link(url) };
+        // (Never in a private window: the normal one used last, in front for it; none open, as with no window at all.)
+        let Some(w) = self.normal_window(window) else { return self.keep_link(url) };
+        self.before_private(w);
         let here = self.space_of_window(w);
-        let route = self.perform("routeUrl", object(json!({ "url": url })));
+        let route = self.route_for_link(&url);
         let rule = route.ok.then_some(&route.result).and_then(Value::as_object).and_then(|r| {
             Some((
                 json::string(r.get("spaceId"))?.to_string(),
                 json::string(r.get("pattern")).unwrap_or("").to_string(),
             ))
         });
+        let before = self.shown_in(w);
         let out = self.perform("newTab", object(json!({ "windowId": w, "url": url })));
         let item = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };
         let Some(item) = item else {
             return self.note(format!("link: no item made ({})", out.error.as_deref().unwrap_or("?")));
         };
+        self.before_link.replace(before.filter(|id| id != &item).map(|id| (w, id)));
         let moved = match (&rule, &here) {
             (Some((space, _)), Some(here)) => space != here,
             _ => false,
@@ -246,15 +272,27 @@ impl Core {
     }
 
     /// Asked once whether Margin should be the default browser (the settings say whether it is, and whether it was
-    /// asked): the `default-browser` notice in a Margin window (None: the front one).
+    /// asked): the `default-browser` notice in a Margin window (None: the front one). Never before something of the
+    /// person's has been shown in this run: at a first start the space being named was asked over.
     pub(crate) fn ask_default_browser(&self, window: Option<i64>) {
+        if self.read(|s| s.shown.is_empty()) {
+            return;
+        }
         let settings = self.ports.settings();
+        if let Some(mark) = settings.get("firstStart")
+            && mark["is"] != "before"
+            && (mark["is"] == "open"
+                || mark["is"] == "waiting"
+                || mark["at"].as_f64().is_some_and(|at| self.ports.wall() * 1000. - at < 86_400_000.))
+        {
+            return;
+        }
         let is_default = settings.get("defaultBrowser").and_then(Value::as_bool);
         let asked = settings.get("defaultBrowserAsked").and_then(Value::as_bool) == Some(true);
         if !should_ask_default_browser(is_default, asked, self.browser_asked.get()) {
             return;
         }
-        let Some(w) = self.ports.window(window) else { return };
+        let Some(w) = self.normal_window(window) else { return };
         self.browser_asked.set(true);
         self.note("link: asked whether Margin should open links from other apps (the default browser)".into());
         self.ports.push(w, &json!({ "type": "hostNote", "kind": "default-browser" }).to_string());

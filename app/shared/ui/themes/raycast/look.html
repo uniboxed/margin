@@ -1,0 +1,11 @@
+<!-- part: ground -->
+<div class="rc-ground" aria-hidden="true"><span class="rc-panel"></span></div>
+<!-- part: controls -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="lamp lamp-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.9 3.9 8.1 8.1M8.1 3.9 3.9 8.1"/></svg></button>
+  <button class="lamp lamp-small" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 6h5"/></svg></button>
+  <button class="lamp lamp-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.6 3.6H8.4V5.4M5.4 8.4H3.6V6.600"/><path class="shrink" d="M8.700 5.200H6.800V3.300M3.300 6.800H5.200V8.700"/></svg></button>
+</m-window-controls>
+<!-- part: own -->
+<!-- (The theme store as Raycast's window: back and the search on top with what it's for, the action bar at the foot with the page's name.) -->
+<template m-part="own-theme-store"><div class="rc-head"><m-piece of="back"></m-piece><m-piece of="find"></m-piece><m-piece of="space"></m-piece></div><m-piece of="groups"></m-piece><m-piece of="body"></m-piece><div class="rc-foot"><m-piece of="title"></m-piece><i class="rc-gap"></i><m-piece of="sort"></m-piece><m-piece of="modes"></m-piece><m-piece of="done"></m-piece></div></template>

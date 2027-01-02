@@ -1,0 +1,37 @@
+/* A prompt: ❯ in the palette's cyan, the site, the hollow cursor of a terminal that's waiting. Its box only under the pointer. */
+:where(.omarchy) .margin-sidebar .address-bar { position: relative; flex: none; height: 30px; margin: 4px 0 2px; }
+:where(.omarchy) .margin-sidebar .address { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 12px; background: none; color: var(--o-fg); font-size: 13px; font-weight: 400; text-align: left; }
+:where(.omarchy) .margin-sidebar .address::before { content: ""; position: absolute; inset: 0 4px; border: 1px solid transparent; }
+:where(.omarchy) .margin-sidebar .address > * { position: relative; }
+:where(.omarchy) .margin-sidebar .address-bar:is(:hover, :focus-within) .address::before { border-color: var(--o-line); background: var(--o-fill); }
+:where(.omarchy) .margin-sidebar .address-bar.typing .address::before { border-color: var(--o-fg); }
+:where(.omarchy) .margin-sidebar .address:active::before { background: var(--o-hover); }
+.arcadia.omarchy .margin-sidebar .address:focus-visible { outline: none; }
+:where(.omarchy) .margin-sidebar .address:focus-visible::before { border-color: var(--o-fg); }
+:where(.omarchy) .ps { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--o-cyan); stroke-width: 2; stroke-linecap: square; }
+:where(.omarchy) .margin-sidebar .address .host { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .margin-sidebar .address .hint { color: var(--o-muted); }
+:where(.omarchy) .caret { flex: none; width: 8px; height: 17px; margin-left: -6px; border: 1px solid var(--o-muted); }
+:where(.omarchy) .caret:has(+ .hint) { margin: 0 -1px 0 0; }
+:where(.omarchy) .address-bar.typing .caret { border-color: var(--o-fg); background: var(--o-fg); }
+/* The tools at its end: a square of 24 each, their room kept while they show. */
+:where(.omarchy) .margin-sidebar .address-tools { position: absolute; top: 3px; right: 8px; display: flex; visibility: hidden; }
+:where(.omarchy) .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
+:where(.omarchy) .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: 60px; }
+:where(.omarchy) .margin-sidebar .address-tool, .arcadia:where(.omarchy) .address-bar m-site-tools button { position: relative; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; color: var(--o-fg); transition: none; }
+:where(.omarchy) .margin-sidebar .address-tool svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
+:where(.omarchy) .margin-sidebar .address-tool .copy-check, :where(.omarchy) .margin-sidebar .address-tool .k-copied { opacity: 0; }
+:where(.omarchy) .margin-sidebar .address-tool:not(.inert):hover, .arcadia:where(.omarchy) .address-bar m-site-tools button:enabled:hover { background: var(--o-cur); }
+:where(.omarchy) .margin-sidebar .address-tool:active, .arcadia:where(.omarchy) .address-bar m-site-tools button:enabled:is(:active, [aria-expanded="true"], [aria-busy="true"]) { background: var(--o-press); }
+.arcadia:where(.omarchy) .address-bar m-site-tools { right: 8px; gap: 0; }
+.arcadia:where(.omarchy) .address-bar m-site-tools svg { width: 16px; height: 16px; opacity: 1; }
+.arcadia:where(.omarchy) .address-bar m-site-tools button:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
+.arcadia:where(.omarchy)[m-site-tools] .address-bar { --tools-width: 24px; }
+.arcadia:where(.omarchy)[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 48px; }
+.arcadia:where(.omarchy)[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 72px; }
+.arcadia:where(.omarchy)[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 12px); }
+.arcadia:where(.omarchy)[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 36px); }
+.arcadia:where(.omarchy)[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 8px); }
+.arcadia:where(.omarchy)[m-site-tools] .address-bar .address-tool.site { display: none; }
+@media (prefers-reduced-motion: reduce) { :where(.omarchy) .margin-sidebar .address-tool svg { animation: none; } }
+.arcadia:where(.omarchy).creating .margin-sidebar .address-bar { display: none; }

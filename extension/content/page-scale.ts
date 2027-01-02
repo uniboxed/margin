@@ -29,7 +29,7 @@ export function startPageScale({ on, send, win = globalThis }: { on: () => boole
   win.document?.addEventListener('visibilitychange', check);
   check();
 
-  // Margin.app laying a narrowed Safari tile out again after a drag (HostEngine `relayNarrowed`, background handlers
+  // Margin.app laying a narrowed Safari tile out again after a drag (one that hosts in full screen; background handlers
   // `hostPageLayout`): the page's own word on its layout, so the screen is held still exactly until the page is drawn
   // at its width, never for a guessed time. Asked with nothing to wait for: answered now. `whole`: once Safari draws it
   // whole (scale at least SHRUNK_BELOW); `below`: once it's whole and laid out narrower than that (its next layout, a

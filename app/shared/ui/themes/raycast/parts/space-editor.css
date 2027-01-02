@@ -1,0 +1,28 @@
+/* A space's own form, in its title's place, as Raycast's forms: fields with a line round them, white with the caret in, the
+   buttons at the foot. */
+.raycast :is(.margin-sidebar, .lib-card) .editor { flex: none; display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; padding: 9px; border-radius: 14px; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-fg); font: 500 13px/18px var(--k-font); }
+.raycast .lib-card .editor { margin: 0 0 8px; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .row { display: flex; align-items: center; gap: 7px; }
+.raycast :is(.margin-sidebar, .lib-card) .editor :is(input, .theme-choice) { box-sizing: border-box; min-width: 0; height: 32px; padding: 0 10px; border: 0; border-radius: 9px; outline: none; background: none; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--k-fg); caret-color: var(--accent); font: 500 13px/18px var(--k-font); }
+.raycast :is(.margin-sidebar, .lib-card) .editor input::placeholder { color: var(--k-muted); }
+.raycast :is(.margin-sidebar, .lib-card) .editor :is(input:focus, .theme-choice:focus-visible) { outline: 0; box-shadow: inset 0 0 0 1.500px var(--k-fg); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 32px; padding: 0; text-align: center; font-size: 16px; caret-color: transparent; cursor: default; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .emoji::placeholder { font-size: 11px; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .swatches { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .theme-choice { overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .theme-choice[aria-haspopup] { padding-right: 28px; background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNicgaGVpZ2h0PScxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjOGU4ZTk2JyBzdHJva2Utd2lkdGg9JzEuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdtNC41IDYuNSAzLjUgMy41IDMuNS0zLjUnLz48L3N2Zz4=) right 7px center / 16px 16px no-repeat; }
+.raycast :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .emoji):hover { background-color: var(--k-hover); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions { flex-wrap: wrap; gap: 6px; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions button { flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--k-active); color: var(--k-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions button:enabled:hover { background: var(--k-press); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions .primary { background: light-dark(#19191b, #f4f4f6); color: light-dark(#ffffff, #19191b); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions .primary:enabled:hover { background: light-dark(#38383b, #d8d8db); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete:enabled:hover { background: color-mix(in srgb, var(--danger) 18%, transparent); color: color-mix(in srgb, var(--danger) 86%, var(--k-fg)); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming, .raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming:enabled:hover { flex-basis: 100%; background: #c8222b; color: #ffffff; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .delete:disabled { background: var(--k-behind); color: var(--k-muted); opacity: .6; }
+.raycast :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .actions button):active { opacity: .74; }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions button:focus-visible { outline: 0; box-shadow: var(--focus); }
+@media (prefers-reduced-motion: no-preference) { .raycast :is(.margin-sidebar, .lib-card) .editor { animation: raycast-pop 130ms cubic-bezier(.2, .8, .3, 1); } }

@@ -1,0 +1,70 @@
+@import "./fonts.css";
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+*{box-sizing:border-box}html,body{margin:0;overflow-x:clip}html{background:#030407}
+body{--g:#030407;--ui:#fff;color:var(--ui);font:500 21px/1.35 "Alegreya Sans",system-ui,sans-serif}
+header,.words,.alone{color:var(--ui);--shade:color-mix(in srgb,var(--g) 78%,transparent)}
+h1,h2,h3,p,ul{margin:0;padding:0;list-style:none}a{color:inherit;text-decoration:none}
+h1,h2,h3{font-weight:500;line-height:1.04}h1,h2,h3,h4{text-wrap:balance}h3{font-weight:700}
+:focus-visible{outline:3px solid #6fb0ff;outline-offset:3px;border-radius:6px}
+#sky{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;display:block;background:var(--g);opacity:0;transition:opacity .5s}#sky.on{opacity:1}
+header{isolation:isolate;position:fixed;z-index:3;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:20px 44px;font-size:17px;transition:opacity .25s,visibility .25s;text-shadow:0 0 12px var(--g),0 0 4px var(--g)}header:before{content:"";position:absolute;z-index:-1;inset:0 0 -26px;background:linear-gradient(var(--g) 62%,transparent);opacity:0;transition:opacity .35s}header.over:before{opacity:1}header.off{opacity:0;visibility:hidden}header .logo{position:relative;display:block}.logo img{display:block;height:30px;width:auto}nav{display:flex;align-items:center;gap:28px}header nav a{text-underline-offset:6px}header nav a:hover,header nav a[aria-current]{text-decoration:underline 1.5px}.gh{padding:10px;margin:-10px;filter:drop-shadow(0 0 3px var(--g));transition:opacity .2s}.gh:hover{opacity:.8}.gh svg{display:block}
+main{position:relative;z-index:2;pointer-events:none}main a,main button,main label,.win{pointer-events:auto}
+.go{display:inline-block;background:var(--ui);color:var(--g);font-weight:700;padding:13px 26px;border-radius:14px;white-space:nowrap;text-shadow:none;transition:background .2s,scale .2s}.go:hover{background:color-mix(in srgb,var(--ui) 86%,var(--g))}.go:active{scale:.97}
+.win{position:relative;border-radius:16px;box-shadow:0 0 0 1px #0004,0 34px 80px -22px #000d;color:#15181d;text-shadow:none}
+
+/* The first part: the screen stays while the window comes together (scripts/home.js, which also says how high the two are). */
+@property --light{syntax:"<color>";inherits:false;initial-value:#fff}
+@property --lit{syntax:"<number>";inherits:false;initial-value:0}
+.film{position:relative;height:175vh;overflow-anchor:none}.film>i{position:absolute}.pin{position:sticky;top:0;height:100vh;overflow:hidden;isolation:isolate}
+.words{position:absolute;z-index:-1;left:0;right:0;width:fit-content;max-width:calc(100% - 88px);margin:auto;top:0;translate:0 max(87px,16.5vh + 29px - 50%);text-align:center;text-shadow:0 0 18px var(--g),0 0 5px var(--g)}.words:before{content:"";position:absolute;z-index:-1;inset:-60px -110px;background:radial-gradient(closest-side,var(--shade) 35%,transparent);opacity:.85}
+h1{font-size:clamp(42px,3.2vw,68px)}.sub{font-size:clamp(18px,1.35vw,24px);line-height:1.4;margin:10px auto 0;max-width:29em;text-wrap:balance}.get{display:grid;justify-items:center;gap:10px;margin-top:18px}.get small{font-size:17px;text-wrap:balance}
+body:has(:target:not(#top)) .words{opacity:0}.wait header,.wait .words{visibility:hidden}header,.words{animation:arrive .3s backwards}@keyframes arrive{from{opacity:.01}}.wait :is(header,.words){animation:none}
+#big{position:absolute;left:50%;top:0;width:1240px;height:800px;margin-left:-620px;transform-origin:50% 0}#big.moving,.moving :is(.plate,.over){will-change:transform}
+/* It's nowhere until the page knows where it stands: the first thing one sees is the first thing there is. */
+html:not(.here) #big{visibility:hidden}html.mid:not(.here) .words{visibility:hidden}
+/* Full Page (scripts/home.js): it fills the browser's window, over all else, and what's behind it stays as it is. */
+.whole{overflow:hidden}.whole main{z-index:4}.whole .film{z-index:1}.whole .pin{overflow:visible}.whole #big{z-index:6}
+/* New, and it may get things wrong: beside the name of what is. */
+.beta{display:inline-block;margin-left:.5em;padding:.1em .5em .16em;border:1.5px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:7px;font-size:14px;line-height:1.2;font-weight:700;vertical-align:.12em}
+/* The sky's light on the browser: a bright upper edge, a glow behind it and a wash over its top. Colors fade in steps too small to see: every one makes the page work the browser out again. */
+#big{transition:--light 1.2s steps(14);box-shadow:none}
+@property --whole{syntax:"<number>";inherits:true;initial-value:0}
+.plate:before,#big:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;--lit:inherit;--light:inherit;opacity:var(--lit)}.plate:before{box-shadow:0 -30px 80px -26px var(--light,#fff),0 -7px 20px -8px var(--light,#fff)}#big:after{z-index:4;opacity:calc(var(--lit)*var(--whole));background:radial-gradient(75% 46% at 50% 0,color-mix(in srgb,var(--light,#fff) 20%,transparent),transparent);box-shadow:inset 0 1.5px 0 color-mix(in srgb,var(--light,#fff) 85%,#fff);mask:linear-gradient(#000,transparent 60%)}
+/* What it's made of, one over the other (scripts/layers.js). .over: Margin's part once more, over the page and the app, as it is when the window is whole. */
+.plate{position:absolute;inset:0;border-radius:16px;box-shadow:0 0 0 1px #0004,0 34px 80px -22px #000d}.plate img{opacity:0}.plate img.on{opacity:1}.over{opacity:0}
+.plate:after{content:"";position:absolute;z-index:2;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px #ffffff70;opacity:calc(1 - var(--whole))}
+.sheets{position:absolute;inset:0;z-index:auto;pointer-events:none}.drop{position:absolute;background:#04061299;box-shadow:0 0 34px 6px #04061299}
+.tags{position:absolute;inset:0;pointer-events:none;opacity:0;font-size:17px;line-height:1.3;text-shadow:0 0 14px var(--g),0 0 5px var(--g),0 0 2px var(--g)}.tags>*{opacity:0;transition:opacity .5s}.tags.here>*{opacity:1}.tags p{position:absolute;left:0;top:0;white-space:nowrap}.tags b,.tags span{display:block}.tags b{font-size:20px;line-height:1.2}.tags.side p:not(:nth-of-type(2)){text-align:right}
+.grip{position:absolute;pointer-events:none;cursor:grab;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.grip.held{cursor:grabbing}
+.tags svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.tags path{stroke:#fff;stroke-width:1.5;fill:none}.tags path:first-child{stroke:#000;stroke-width:3;opacity:.3}/* (a line under the line, no shadow: Safari's engine draws one of those over the whole screen again at every step) */.tags circle{fill:#fff;stroke:#0b0e16;stroke-width:1.5}
+/* What stands in the whole window: the film, then Margin itself (scripts/show.js). */
+#big :is(picture,img,video,iframe){position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:inherit;display:block}#big :is(img,.over){border-radius:16px}#big video{opacity:0}#big video.on{opacity:1}
+.live{z-index:2;opacity:0;pointer-events:none;color-scheme:light}.live.on{opacity:1;transition:opacity .3s}.live.fades{transition:opacity .25s}
+/* With the Tab key: a way into the window, which is passed by otherwise. */
+.enter{position:absolute;z-index:5;left:0;right:0;bottom:24px;width:fit-content;margin:auto;opacity:0;pointer-events:none}.enter:focus-within{opacity:1;pointer-events:auto}.enter button{all:unset;cursor:pointer;background:#fff;color:#030407;font-size:17px;font-weight:700;padding:12px 22px;border-radius:12px;box-shadow:0 6px 24px #0008}.enter button:focus-visible{outline:3px solid #6fb0ff;outline-offset:3px}
+
+/* The sky on its own: see scripts/alone.js. */
+#sky{user-select:none;-webkit-user-select:none}.free #sky{cursor:grab;touch-action:none}.free #sky:active{cursor:grabbing}
+.alone{position:fixed;z-index:3;left:0;right:0;bottom:28px;width:fit-content;margin:auto;opacity:0;pointer-events:none;transition:opacity .4s}.alone button{all:unset;cursor:pointer;background:var(--ui);color:var(--g);font-size:17px;font-weight:700;padding:12px 22px;border-radius:12px}.alone button:focus-visible{outline:3px solid #6fb0ff;outline-offset:2px}
+/* Back is there for fingers, and for the Tab key. With a mouse, scrolling down or Escape goes back. */
+.free .alone:focus-within{opacity:1;pointer-events:auto}@media (pointer:coarse){.free .alone{opacity:1;pointer-events:auto}}
+
+main .words:not(.on) *{pointer-events:none}
+/* Without any script, or on a machine that can't draw the sky, it's a plain page: the words, a picture of the window, and the rest under it. */
+html:not(.js) .film,html:not(.js) .pin{height:auto}html:not(.js) .pin{position:relative;display:grid;justify-items:center;gap:56px;padding:130px 44px 0}html:not(.js) .words{position:relative;translate:none;margin:0}html:not(.js) .pin>:is(.win,.tags,.grip,.enter,.said,.hints,.dial){display:none}html:not(.js) .pin>noscript{order:1;display:contents}html:not(.js) .plain{order:1;display:block;width:min(960px,100%);height:auto;border-radius:16px}html:not(.js) header{position:absolute}
+
+/* On a page that begins at the screen's edge it does too: that page sets its max-width to none. */
+footer{position:relative;z-index:2;color:#eef1f6;padding:150px 44px 40px;display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:48px 40px;max-width:1328px;margin:auto;font-size:18px}footer:before{content:"";position:absolute;z-index:-1;inset:0 -100vw;background:linear-gradient(transparent,#030407 90px)}
+footer img{display:block;height:36px;width:auto}footer img+p{max-width:19em;margin-top:16px;color:#c3c9d4}footer nav{display:block}footer h2{font-size:18px;font-weight:700;margin-bottom:9px}footer li{margin-top:4px}footer li a{display:inline-block;padding:5px 0;color:#c3c9d4}footer a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}footer .legal{grid-column:1/-1;font-size:16px;color:#a5adba;border-top:1px solid #ffffff24;padding:22px max(0px,calc(100% - 1240px)) 0 0;max-width:none}
+footer :focus-visible{outline-color:#8fc4ff}
+
+@media (max-width:1000px){footer{grid-template-columns:repeat(3,1fr)}footer>div{grid-column:1/-1}}
+@media (max-width:960px){header nav{gap:18px}}
+@media (max-width:760px){
+  .tags{font-size:15px}.tags b{font-size:18px}.tags.phone span{width:min-content;min-width:7em;white-space:normal;text-wrap:balance}
+  footer{padding:120px 20px 32px;grid-template-columns:1fr 1fr}
+  body{font-size:19px}header{padding:16px 20px}header nav a:not(.gh,.keep){display:none}h1{font-size:36px}
+  .get{gap:8px;margin-top:14px}.words{max-width:calc(100% - 40px)}.sub{font-size:17px;margin-top:10px}
+  header:before{bottom:-6px}.logo img{height:26px}
+  #big{width:620px;height:900px;margin-left:-310px}
+}

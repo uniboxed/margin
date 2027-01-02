@@ -63,7 +63,7 @@ fn a_host_revealed_mid_show_takes_its_name_off_the_page_card_and_nothing_else() 
     assert!(named(&acts(&world), "setShowing").is_empty());
 }
 
-// The person's own open of an app Margin hosts, its window parked (Tirth, 2026-12-07; outside.rs `bring_forward`).
+// The person's own open of an app Margin hosts, its window parked (2026-12-07; outside.rs `bring_forward`).
 #[test]
 fn the_persons_own_open_of_a_parked_app_shows_its_item_in_the_window_of_its_space_and_brings_that_window_in_front() {
     let (s, world, lib) = session();
@@ -179,30 +179,6 @@ fn the_engines_notices_go_to_the_window_hosting_or_being_prepared_or_in_front() 
     assert_eq!(notice(&s, "hosted")["refreshPanes"], json!(false), "only the minimum's");
 }
 
-#[test]
-fn a_hosted_apps_notes_named_as_margins_app_list_has_it_to_its_window() {
-    let (s, world, _lib) = session();
-    world.names.borrow_mut().insert("com.apple.Maps".into(), "Maps".into());
-    set(&s, json!({ "hostingWindow": { "put": [[1]] } }));
-    acts(&world);
-    let note = |kind: &str, host: &str, route: Option<&str>| {
-        let out = s.input(&json!({ "type": "hostNote", "kind": kind, "host": host, "route": route }));
-        pump(&s, &world, out, &mut usual);
-        named(&acts(&world), "push")
-            .into_iter()
-            .map(|p| (p[1].clone(), serde_json::from_str::<Value>(p[2].as_str().unwrap_or("")).unwrap_or_default()))
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(
-        note("route-simpler", "app:com.apple.Maps", Some("window")),
-        [(json!(1), json!({ "type": "hostNote", "kind": "route-simpler", "app": "Maps", "route": "window" }))]
-    );
-    assert_eq!(note("route-simpler", "safari:p", Some("covered"))[0].1["app"], json!("Safari"), "a web item's: Safari");
-    assert_eq!(note("route-simpler", "app:com.x", None)[0].1["app"], json!("com.x"), "not in the list: its bundle id");
-    assert!(note("app-asking", "app:com.apple.Maps", None).is_empty(), "gone: a close reveals its window instead");
-    assert!(note("nonsense", "app:com.apple.Maps", None).is_empty(), "no such note: nothing said");
-}
-
 fn keys(s: &Session, host: Option<&str>, keys: Option<&[&str]>) -> Value {
     let out = s.input(&json!({ "type": "keysHeld", "host": host, "bundle": "com.apple.Music", "keys": keys }));
     out.reply.unwrap_or(Value::Null)
@@ -300,6 +276,39 @@ fn a_hosting_window_that_loses_its_page_area_parks_and_hosts_its_item_again_once
     // Back again with nothing kept: nothing.
     let again = s.input(&json!({ "type": "pageAreaBack", "window": 1 }));
     assert!(pump(&s, &world, again, &mut usual).is_empty());
+}
+
+/// A shown host taken apart from Margin's Space by macOS (a divider's drag, the real Mac 2026-12-20): the item its hosting window shows, shown again at once, so its windows are taken back in. Nothing
+/// for a host of no open item, or with nothing shown.
+#[test]
+fn a_host_taken_apart_from_margins_space_has_its_item_shown_again() {
+    let (s, world, lib) = session();
+    super::requests_tests::item(
+        &lib,
+        "a",
+        json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" }, "title": "X" }),
+    );
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.x", null]] } }),
+    );
+    acts(&world);
+    // A host no open item has: nothing.
+    let stray = s.input(&json!({ "type": "hostEvent", "kind": "dissolved", "host": "app:com.y" }));
+    assert!(pump(&s, &world, stray, &mut usual).is_empty());
+    // Its own: shown again, in the queue; its item still shown.
+    let out = s.input(&json!({ "type": "hostEvent", "kind": "dissolved", "host": "app:com.x" }));
+    let seen = pump(&s, &world, out, &mut usual);
+    assert!(kinds(&seen).iter().any(|k| k == "engine open" || k == "engine show"), "{:?}", kinds(&seen));
+    assert!(
+        s.done().iter().any(|l| l == "Margin's window 1: app:com.x taken apart from its Space by macOS: a shown again")
+    );
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a"));
+    // Nothing shown in the hosting window: nothing.
+    set(&s, json!({ "shown": { "del": [1] } }));
+    acts(&world);
+    let none = s.input(&json!({ "type": "hostEvent", "kind": "dissolved", "host": "app:com.x" }));
+    assert!(pump(&s, &world, none, &mut usual).is_empty());
 }
 
 #[test]

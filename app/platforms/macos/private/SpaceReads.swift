@@ -1,6 +1,5 @@
 // What macOS says about Spaces, for the host (HostSystem.swift): each window's Spaces and every display's Spaces
-// (the full-screen ones, the Desktops, the one showing), and the private Spaces and bridge the host parks and moves
-// hosted windows with.
+// (the full-screen ones, the Desktops, the one showing).
 //
 // - The Spaces come from SkyLight's private reads (PrivateCalls.swift; docs/PRIVATE-APIS.md), behind SkyLight's
 //   wrappers. Each read is optional: nil is "unknown" (a call refused, a nil Copy result, a shape that isn't the one
@@ -8,11 +7,9 @@
 //   Space (parked, or gone).
 // - A window's Spaces are read one window at a time: SLSCopySpacesForWindows
 //   answers the union of the windows it's given.
-// - Mask 7 (every kind, as every lab read them) doesn't list a private Space:
-//   that's how a parked window reads as "in no user Space".
+// - Mask 7 (every kind, as every lab read them) doesn't list a private Space.
 // - Space types: 0 a Desktop (a user Space), 4 a full-screen Space.
-// - SkyLightSpaces refuses under MARGIN_APP_TESTS (every read nil, every
-//   bridge call false), as SkyLight's own wrappers do.
+// - SkyLightSpaces refuses under MARGIN_APP_TESTS (every read nil), as SkyLight's own wrappers do.
 // - Nothing here logs a title or an address: there are only numbers.
 
 import Foundation
@@ -30,7 +27,6 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
     let current: UInt64? // "Current Space"
     let spaces: [ManagedSpace]
 
-    var desktops: [UInt64] { spaces.filter { $0.type == ManagedSpace.desktopType }.map(\.id) }
     var fullScreen: [UInt64] { spaces.filter { $0.type == ManagedSpace.fullScreenType }.map(\.id) }
 
     // SLSCopyManagedDisplaySpaces' answer, as macOS 27.2 gives it. Any entry that isn't a display
@@ -51,9 +47,8 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
     }
 }
 
-// SkyLight's reads and bridge, behind its wrappers (which already fill in only what the launch
-// check passed). Made only by Shell.checkPrivateCalls, from the real resolver. True or an id means
-// the call was made; whether it landed is the host's to verify.
+// SkyLight's Space reads, behind its wrappers (which already fill in only what the launch check
+// passed). Made only by Shell.checkPrivateCalls, from the real resolver.
 final class SkyLightSpaces {
     private let sky: SkyLight
     private let availability: PrivateCalls.Availability
@@ -67,8 +62,6 @@ final class SkyLightSpaces {
         refuses = refusing
     }
 
-    var canPark: Bool { !refuses && availability.park } // the launch check passed parking, and nothing refuses
-
     // One window's Spaces, mask 7. []: in no user Space. nil: unknown.
     func spaces(of window: Int) -> [UInt64]? {
         guard !refuses, let n = UInt32(exactly: window), n > 0 else { return nil }
@@ -79,14 +72,5 @@ final class SkyLightSpaces {
     func displays() -> [DisplaySpaces]? {
         guard !refuses, let raw = sky.managedDisplaySpaces() else { return nil }
         return DisplaySpaces.parse(raw)
-    }
-
-    func createSpace() -> UInt64? { canPark ? sky.createSpace() : nil } // SLSSpaceCreate(cid, 1, nil); nil when it answered 0
-    func destroySpace(_ space: UInt64) -> Bool { canPark && sky.destroySpace(space) } // SLSSpaceDestroy
-
-    // The add/remove op, options 7: into `space`, out of every other.
-    func add(_ window: Int, to space: UInt64) -> Bool {
-        guard canPark, let n = UInt32(exactly: window), n > 0 else { return false }
-        return sky.bridgeAdd(windows: [n], toSpace: space, options: 7)
     }
 }

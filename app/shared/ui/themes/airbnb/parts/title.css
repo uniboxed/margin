@@ -1,0 +1,21 @@
+/* The space's name: a section's heading, a small round button right after it (it folds the pinned tabs), its menu at the end. */
+.airbnb .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: clamp(4px, var(--width) - 156px, 8px); box-sizing: border-box; height: 32px; margin: 4px 0 0; padding: 0; border-radius: 0; color: var(--a-ink); }
+.airbnb .margin-sidebar .space-title .emoji { display: none; }
+.airbnb .margin-sidebar .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 18px; font-weight: 600; line-height: 1.333; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .margin-sidebar .space-title > .title.m-renaming { flex: 1; }
+.airbnb .margin-sidebar .space-title > :is(.title-more, .title-chevron) { position: relative; flex: none; display: grid; place-items: center; padding: 0; border-radius: 50%; color: var(--a-ink); opacity: 1; visibility: inherit; }
+.airbnb .margin-sidebar .space-title > .title-chevron { width: 20px; height: 20px; background: var(--a-fill); }
+.airbnb .margin-sidebar .space-title > .title-more { width: 28px; height: 28px; margin: 0 -4px 0 auto; background: none; }
+.arcadia.airbnb .margin-sidebar .space-title .title-chevron svg.k-i { width: 12px; height: 12px; stroke-width: 2.6; pointer-events: none; }
+.arcadia.airbnb .margin-sidebar .space-title .title-more svg.k-i { width: 18px; height: 18px; pointer-events: none; }
+.airbnb .margin-sidebar .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.airbnb .margin-sidebar .space-title > button:hover { background: var(--a-fill-over); }
+.airbnb .margin-sidebar .space-title > button:active { background: var(--a-fill-press); transform: scale(.94); }
+.airbnb .margin-sidebar .space-title > button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 1px; }
+.airbnb .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.title-more, .title-chevron) { visibility: hidden; }
+.arcadia.airbnb[m-starting] .space-title .title { width: 96px; height: 20px; border-radius: 6px; background: var(--a-fill); }
+.arcadia.airbnb[m-starting] .space-title > button { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .airbnb .margin-sidebar .title-chevron svg { transition: transform 260ms var(--a-move); }
+  .airbnb .margin-sidebar .space-title > button { transition: transform 180ms var(--a-move); }
+}

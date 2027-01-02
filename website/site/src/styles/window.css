@@ -1,0 +1,28 @@
+/* What Margin.app gives its page (app/shared/host/overlay.html), plus the hand that shows the tour. */
+@import "./fonts.css";
+html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;height:100%;touch-action:pan-y}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+html[m-theme-motion]::view-transition-old(root){animation:m-theme-keep var(--m-theme-ms) linear both}
+html[m-theme-motion]::view-transition-new(root){animation:m-theme-reveal var(--m-theme-ms) var(--m-theme-ease) both}
+html[m-theme-motion]::view-transition-image-pair(root){clip-path:var(--m-theme-cut,none)}
+html[m-theme-motion]::view-transition-group(m-theme-card),html[m-theme-motion]::view-transition-new(m-theme-card){animation:none}
+html[m-theme-motion]::view-transition-old(m-theme-card){animation:none;opacity:0}
+html[m-theme-motion]:has(#m-theme-card) m-page-toolbar{view-transition-name:m-theme-toolbar}
+html[m-theme-motion]::view-transition-group(m-theme-toolbar),html[m-theme-motion]::view-transition-new(m-theme-toolbar){animation:none}
+html[m-theme-motion]::view-transition-old(m-theme-toolbar){animation:none;opacity:0}
+@keyframes m-theme-reveal{from{clip-path:circle(var(--m-theme-r0) at var(--m-theme-x) var(--m-theme-y))}to{clip-path:circle(var(--m-theme-r1) at var(--m-theme-x) var(--m-theme-y))}}
+@keyframes m-theme-keep{from{opacity:1}to{opacity:1}}
+#m-theme-card{position:fixed;box-sizing:border-box;margin:0;padding:0;background:none;pointer-events:none;z-index:2147483646;contain:layout style;view-transition-name:m-theme-card}
+/* Pages that wait for their turn, out of sight (scripts/window.js). */
+#ahead,#ahead-dark{position:fixed;inset:0;z-index:-2;visibility:hidden;contain:strict}
+/* Up and down over Margin's own lists scrolls the page around this window once a list has nothing more to show. */
+[m-scroll]{overscroll-behavior-y:auto!important}
+/* What Margin paints outside a pane's round corners, cut to just the corners: this window is shown smaller, and at a fraction of a pixel WebKit draws a fine line down a pane that's cut in half. */
+m-pane[style*="--m-pane-clip: inset(0 0 0 round"]::before,m-pane[style*="--m-pane-clip:inset(0 0 0 round"]::before{clip-path:polygon(calc(100% - 40px) 0,100% 0,100% 100%,calc(100% - 40px) 100%,100% calc(100% - 40px),100% 40px)}
+m-pane[style*="--m-pane-clip: inset(0 round"]::before,m-pane[style*="--m-pane-clip:inset(0 round"]::before{clip-path:polygon(40px 0,0 0,0 100%,40px 100%,0 calc(100% - 40px),0 40px)}
+m-pane[style*="--m-pane-clip: inset(round"]::before,m-pane[style*="--m-pane-clip:inset(round"]::before{clip-path:polygon(0 calc(100% - 40px),0 100%,100% 100%,100% calc(100% - 40px),calc(100% - 40px) 100%,40px 100%)}
+m-pane[style*="--m-pane-clip: inset(0 0 round"]::before,m-pane[style*="--m-pane-clip:inset(0 0 round"]::before{clip-path:polygon(0 40px,0 0,100% 0,100% 40px,calc(100% - 40px) 0,40px 0)}
+/* Behind panes that stay while the next layout is on its way (live/app.js). */
+.kept>#pages{position:fixed;inset:0;color-scheme:var(--turned,light);background:var(--base,light-dark(#dfe4ec,#191b28))}
+#base{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--base,transparent)}.whole,.whole body{touch-action:none}
+#hand{position:fixed;z-index:2147483645;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .25s;filter:drop-shadow(0 2px 4px #0006)}#hand.on{opacity:1}

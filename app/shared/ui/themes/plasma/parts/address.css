@@ -1,0 +1,36 @@
+.arcadia.plasma .margin-sidebar .address-bar { position: relative; flex: none; height: 34px; container-type: inline-size; --tools: 62px; border-radius: 5px; background: light-dark(var(--btn), var(--view)); box-shadow: inset 0 0 0 1px var(--edge); }
+.plasma .margin-sidebar .address { display: flex; align-items: center; width: calc(100% - var(--tools)); height: 100%; padding: 0 4px 0 6px; overflow: hidden; border-radius: 5px; background: none; font-size: 13px; text-align: left; outline: none; }
+.plasma .margin-sidebar .address-bar:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .margin-sidebar .address-bar:has(.address:focus-visible) { box-shadow: inset 0 0 0 2px var(--accent); }
+.plasma .margin-sidebar .address .hint { padding-left: 4px; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
+.plasma .crumbs { display: flex; min-width: 0; flex: 1; overflow: hidden; }
+.plasma .crumb { flex: 0 1 auto; display: flex; align-items: center; min-width: 20px; white-space: nowrap; }
+.plasma .crumb:not(.last, :first-child) { flex-shrink: 9; }
+.plasma .crumb.last { flex-shrink: 3; min-width: 40px; }
+.plasma .crumb-name { min-width: 0; overflow: hidden; padding: 0 4px; line-height: 20px; text-overflow: ellipsis; }
+.plasma .crumb.last .crumb-name { font-weight: 700; }
+.arcadia.plasma .margin-sidebar .crumb svg.k-i { flex: none; width: 16px; height: 16px; }
+/* The tools at its right end, in room of their own: Copy URL comes with the pointer, the site's settings stand there. */
+.plasma .address-tools { position: absolute; z-index: 1; top: 3px; right: 3px; display: flex; gap: 2px; opacity: 0; }
+.plasma .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; }
+.arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button) { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 5px; color: var(--k-fg); outline: none; }
+.arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button):is(:hover, [aria-expanded="true"]) { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+.arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button):is(:active, [aria-expanded="true"], [aria-busy="true"]) { background: var(--prs); }
+.arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button) svg { width: 22px; height: 22px; }
+.arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button) svg:not(.k-copied) { opacity: 1; }
+.arcadia.plasma .margin-sidebar .address-tool svg { width: 20px; height: 20px; }
+.arcadia.plasma[m-site-tools] .margin-sidebar .address-bar { --tools: calc(var(--tools-width) + 34px); }
+.arcadia.plasma[m-site-tools] .address-tools { right: calc(var(--tools-width) + 5px); }
+.arcadia.plasma[m-site-tools] .address-bar .address-tool.site { display: none; }
+.arcadia.plasma .margin-sidebar m-site-tools { right: 3px; }
+/* Too little room for a path: the site and the page, then the site. */
+@container (max-width: 380px) { .plasma .crumb:not(.last, :first-child) { display: none; } }
+@container (max-width: 260px) { .plasma .crumb:not(:first-child) { display: none; } .plasma .crumb .crumb-name { font-weight: 700; } }
+@container (max-width: 130px) { .arcadia.plasma .margin-sidebar .crumb svg.k-i { display: none; } }
+/* Out over the page: the site alone, with all the room until the pointer's there. */
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar:not(:hover, :focus-within) { --tools: 0px; }
+.arcadia.plasma[m-site-tools]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar:not(:hover, :focus-within) { --tools: var(--tools-width); }
+.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .crumb:not(:first-child) { display: none; }
+.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .crumb .crumb-name { font-weight: 700; }
+.arcadia.plasma.creating .margin-sidebar .address-bar { visibility: hidden; }

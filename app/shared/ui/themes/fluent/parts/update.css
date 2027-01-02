@@ -1,0 +1,19 @@
+/* A new version: an info bar at the pane's foot. */
+.fluent .release-slot { position: relative; z-index: 5; flex: none; height: 40px; margin: 0 0 6px; }
+.fluent .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; padding: 0 12px; border-radius: 4px; background: var(--w-card); box-shadow: inset 0 0 0 1px var(--w-stroke-flyout); color: var(--w-ink); font: 600 13px/18px var(--k-font); }
+.fluent .release-title { position: relative; padding-left: 24px; line-height: 40px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent .release-title::before { content: ""; position: absolute; left: 0; top: 12px; width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(var(--on-accent), var(--on-accent)) 50% 4px / 2px 2px no-repeat, linear-gradient(var(--on-accent), var(--on-accent)) 50% 7px / 2px 5px no-repeat, var(--accent); }
+.fluent .release-controls { display: none; gap: 6px; padding: 0 0 12px; }
+.fluent .release-card:is(:hover, :focus-within) { box-shadow: var(--w-float); background: var(--w-flyout); border-radius: 8px; }
+.fluent .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.fluent .release-card:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+.fluent .release-controls .w-button { width: 100%; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.fluent .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.fluent .release-controls .notes { width: 32px; min-width: 0; padding: 0; }
+.fluent .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 4px; }
+.fluent .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.fluent .release-close:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.fluent .release-close:active { background: color-mix(in srgb, currentColor 5%, transparent); }
+.fluent .release-close:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -1px; }
+@media (prefers-reduced-motion: no-preference) { .fluent .release-controls { animation: fluent-in 83ms linear; } }

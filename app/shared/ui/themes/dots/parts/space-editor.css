@@ -1,0 +1,34 @@
+/* A space edited: a widget where its list was, or on its own in the Library's Spaces. Its colors are dots, the chosen one ringed. */
+.dots :is(.margin-sidebar, .lib-card) .editor { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; padding: 8px; border-radius: 26px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); font: 450 14px/20px var(--k-font); }
+.dots .lib-card .editor { padding: 0; border-radius: 0; box-shadow: none; }
+.dots :is(.margin-sidebar, .lib-card) .editor .row { display: flex; align-items: center; gap: 6px; }
+.dots :is(.margin-sidebar, .lib-card) .editor input { min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); caret-color: var(--lit); font: inherit; font-size: 15px; font-weight: 550; outline: none; }
+.dots :is(.margin-sidebar, .lib-card) .editor input:is(:focus, :focus-visible) { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+.dots :is(.margin-sidebar, .lib-card) .editor input::placeholder { color: var(--k-muted); opacity: 1; }
+.dots :is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 40px; padding: 0; text-align: center; font-size: 17px; cursor: default; caret-color: transparent; }
+.dots :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: var(--k-active); }
+.dots :is(.margin-sidebar, .lib-card) .editor .emoji::selection { background: none; color: inherit; }
+.dots :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
+.dots :is(.margin-sidebar, .lib-card) .swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px 0; padding: 2px 0; }
+.dots :is(.margin-sidebar, .lib-card) .swatch { position: relative; display: grid; place-items: center; width: auto; height: 26px; padding: 0; border-radius: 13px; background: none; }
+.dots :is(.margin-sidebar, .lib-card) .swatch::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--chip-color); }
+.dots :is(.margin-sidebar, .lib-card) .swatch:hover::before { width: 20px; height: 20px; }
+.dots :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"]::after { content: ""; position: absolute; left: calc(50% - 12px); top: 1px; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--k-fg); border-radius: 50%; }
+.dots :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"]::before { width: 14px; height: 14px; }
+.dots :is(.margin-sidebar, .lib-card) .theme-choice { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 12px; border-radius: 18px; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); font: inherit; font-weight: 500; text-align: left; }
+.dots :is(.margin-sidebar, .lib-card) .theme-choice > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dots :is(.margin-sidebar, .lib-card) .theme-choice svg.k-i { flex: none; width: 18px; height: 18px; opacity: 1; }
+.dots :is(.margin-sidebar, .lib-card) .theme-choice:hover { background: var(--k-active); }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions button { order: 1; height: 36px; padding: 0 6px; overflow: hidden; border-radius: 18px; background: none; box-shadow: inset 0 0 0 1.5px var(--k-fg); color: var(--k-fg); font: inherit; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--k-hover); }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--turned); color: var(--on-turned); }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions .primary:active { background: color-mix(in srgb, var(--turned) 80%, var(--on-turned)); color: var(--on-turned); }
+.dots :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .actions button):active { background: var(--k-active); color: var(--k-fg); }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions .delete { order: 2; grid-column: 1 / -1; height: 32px; box-shadow: none; color: var(--red-ink); }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming { background: var(--red); color: #fff; }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions .delete:disabled { background: none; color: var(--k-muted); opacity: .7; }
+.dots :is(.margin-sidebar, .lib-card) .editor button:focus-visible { outline: var(--focus); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) { .dots .margin-sidebar .editor { animation: dots-pop 160ms var(--d-out); } }

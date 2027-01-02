@@ -1,0 +1,21 @@
+/* A new version: a card over the foot, its name on top and its button under it. */
+.duolingo .release-slot { flex: none; margin: 2px 0 calc(var(--lip) + 8px); }
+.duolingo .release-card { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; padding: 11px 10px 12px; border-radius: 14px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 var(--lip) 0 var(--swan); color: var(--k-fg); outline: none; }
+.duolingo .release-card:focus-visible { outline: 3px solid var(--key); outline-offset: 1px; }
+.duolingo .release-title { padding: 0 4px; font: 800 15px/20px var(--k-font); text-align: center; text-wrap: balance; }
+.duolingo .release-controls { display: flex; flex-direction: column-reverse; gap: 6px; }
+.duolingo .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 11px; background: none; color: var(--k-muted); font: 700 14px/18px var(--k-font); }
+.duolingo .release-controls .restart { min-height: 38px; font: 800 13px/17px var(--k-font); text-transform: uppercase; }
+.duolingo .release-controls .restart { margin-bottom: var(--lip); background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); }
+.duolingo .release-controls .restart:hover { background: color-mix(in srgb, var(--btn) 88%, #ffffff); }
+.duolingo .release-controls .restart:active { transform: translateY(var(--lip)); box-shadow: none; }
+.duolingo .release-controls button:focus-visible { outline: 3px solid var(--key); outline-offset: 1px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.duolingo .release-card { position: relative; }
+.duolingo .release-controls .notes { flex: none; width: 40px; min-height: 38px; margin-bottom: var(--lip); padding: 0; box-shadow: inset 0 0 0 2px var(--swan), 0 var(--lip) 0 var(--swan); }
+.duolingo .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 9px; right: 9px; width: 24px; height: 24px; border-radius: 9px; color: var(--k-muted); }
+.duolingo .release-controls .notes:hover, .duolingo .release-close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.duolingo .release-controls .notes:active, .duolingo .release-close:active { background: color-mix(in srgb, currentColor 22%, transparent); }
+.duolingo .release-close:focus-visible { outline: 3px solid var(--key); outline-offset: 0; }
+.duolingo .release-controls { flex-direction: row; }
+.duolingo .release-controls .restart { flex: 1; }

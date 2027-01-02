@@ -1,0 +1,33 @@
+/* Media, Downloads and the pages visited: in the Library its pane; by themselves a window of their own. */
+@layer margin-activity {
+  .ui-window { font: 12px/16px var(--k-font); }
+  .ui-bar { flex-wrap: wrap; gap: 7px; height: auto; min-height: 0; padding: 8px 10px; background: var(--o-face); box-shadow: var(--o-soft); }
+  .ui-title { flex: 1; padding: 0; background: none; }
+  .ui-bar .ui-button { margin: 0; }
+  .ui-list { margin: 0; padding: 0 10px 10px; background: var(--o-pane); }
+  .ui-heading { padding: 9px 0 5px; }
+  .ui-card { box-sizing: border-box; padding: 2px; border: 1px solid #000000; background: #ffffff; box-shadow: 2px 2px 0 rgb(0 0 0 / 20%); }
+  .ui-card:is(:hover, :focus-visible) { background: var(--o-a2); outline: 0; }
+  .ui-row { border-radius: 0; }
+  .ui-row:is(:hover, :focus-visible) { background: var(--o-hover); outline: 0; }
+  .ui-row strong { font: 12px/16px var(--k-font); }
+  b { border-radius: 0; background: none; box-shadow: none; color: var(--o-ink); }
+  .bar { box-sizing: border-box; height: 12px; border: 1px solid #000000; border-radius: 0; background: var(--o-trk); }
+  .bar i { border-radius: 0; background: var(--o-bar); }
+  /* (In the Library the archive's list again: one line to each, its size and time beside its name.) */
+  .docked .ui-window { padding: 0; border: 0; background: var(--o-pane); box-shadow: none; }
+  .docked .ui-list { padding: 0; background: var(--o-list); }
+  .docked .ui-heading { height: 24px; margin: 0; padding: 1px 8px 1px 7px; border-bottom: 1px solid var(--o-rule); font: 12px/16px var(--o-bold); }
+  .docked .ui-list:not(:has(.grid)) .ui-heading::before { content: ""; width: 11px; height: 7px; margin-right: 7px; background: linear-gradient(var(--o-ink) 1px, var(--o-a1) 1px, var(--o-a3) 5px, var(--o-ink) 5px); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .docked .ui-list:has(.grid) .ui-heading { padding-left: 12px; border: 0; }
+  .docked .grid { padding: 2px 12px 8px; }
+  .docked .row { border-bottom: 1px solid var(--o-rule); }
+  .docked .ui-row { gap: 7px; min-height: 23px; padding: 0 8px 0 25px; font: 12px/16px var(--k-font); }
+  .docked .ui-row b { width: 16px; height: 16px; background: none; }
+  .docked .ui-row b svg { width: 16px; height: 16px; }
+  .docked .ui-row > span { display: flex; flex-wrap: wrap; align-items: baseline; }
+  .docked .ui-row strong { flex: 1 1 0; min-width: 0; padding-right: 10px; }
+  .docked .ui-row small { flex: none; margin: 0; }
+  .docked .ui-row .bar { flex: 0 0 100%; margin: 0 0 4px; }
+  .ui-foot { gap: 6px; padding: 9px 10px; background: linear-gradient(#000000 1px, var(--o-hi) 1px 2px, var(--o-face) 2px); }
+}

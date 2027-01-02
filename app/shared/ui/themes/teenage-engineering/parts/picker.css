@@ -1,0 +1,52 @@
+/* A space's color, mixed on a machine of its own: the field on the display, the ready colors rubber caps, how much a fader in its
+   slot, light or dark a row of keys. */
+.teenage-engineering .pick { display: flex; flex-direction: column; box-sizing: border-box; width: min(276px, 100vw - 8px); max-height: calc(100vh - 12px); padding: 0 10px 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 8px; background: var(--face); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam), 0 12px 34px light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 60%)); color: var(--k-fg); font: 420 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.teenage-engineering .pick > * { flex: none; }
+.teenage-engineering .pick-glass { order: -1; margin: 0 -10px 9px; padding: 9px 12px 12px; background: var(--glass); box-shadow: var(--glass-edge); }
+.teenage-engineering .pick-title { display: flex; align-items: baseline; gap: 6px; margin: 0 0 8px; color: var(--glass-ink); }
+.teenage-engineering .pick-title h2 { margin: 0; font: 300 19px/24px var(--k-font); }
+.teenage-engineering .pick .pick-own { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: inherit; font: 500 13px/24px var(--k-font); white-space: nowrap; }
+.teenage-engineering .pick .pick-own:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+.teenage-engineering .pick .pick-own:disabled { opacity: .4; }
+.teenage-engineering .pick-field { height: 136px; min-height: 0; border-radius: 3px; overflow: hidden; }
+.teenage-engineering .pick-field [m-knob] { border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0b0b0c; }
+.teenage-engineering .pick-field [m-picker-empty] { inset: auto 6px 6px; padding: 5px 10px; border-radius: 2px; background: var(--glass); color: var(--glass-ink); place-items: center; text-align: center; }
+.teenage-engineering .pick-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.teenage-engineering .pick button { color: inherit; }
+.teenage-engineering .pick :is(.pick-tile, .pick-step) { position: relative; display: grid; place-items: center; height: 32px; padding: 0; border-radius: 4px; }
+.teenage-engineering .pick-tile::before { content: ""; width: 21px; height: 21px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 40%), 0 1px 1px var(--lo); }
+.teenage-engineering .pick-tile:hover::before { box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 40%), 0 0 0 2px color-mix(in srgb, var(--k-fg) 25%, transparent); }
+.teenage-engineering .pick-tile:active::before { transform: translateY(1px); box-shadow: inset 0 1px 2px rgb(0 0 0 / 50%); }
+.teenage-engineering .pick-tile.on::after { content: ""; position: absolute; left: calc(50% - 15px); top: 1px; box-sizing: border-box; width: 30px; height: 30px; border: 1.5px solid var(--k-fg); border-radius: 50%; }
+.teenage-engineering .pick-step { grid-column: 5; }
+.teenage-engineering .pick-step + .pick-step { grid-column: 6; }
+.teenage-engineering .pick :is(.pick-step, .pick-round, .pick-box, .pick-pivot button) { background: var(--key); box-shadow: var(--up); }
+.teenage-engineering .pick :is(.pick-step, .pick-round, .pick-box, .pick-pivot button):hover { background: var(--key-hover); }
+.teenage-engineering .pick :is(.pick-step, .pick-round, .pick-box, .pick-pivot button):active { background: var(--k-press); box-shadow: var(--down); color: var(--k-fg); }
+.teenage-engineering .pick .pick-step { height: 28px; margin: 2px; }
+.teenage-engineering .pick svg.k-i { width: 18px; height: 18px; }
+.teenage-engineering .pick button:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.teenage-engineering .pick-row { display: flex; align-items: center; gap: 6px; margin-top: 9px; }
+.teenage-engineering .pick-words { flex: 1; min-width: 0; padding-left: 2px; }
+.teenage-engineering .pick-round { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 15px; }
+.teenage-engineering .pick-round:disabled { opacity: .4; pointer-events: none; }
+.teenage-engineering .pick-box { flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 13px; overflow: hidden; border-radius: 4px; font: inherit; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .pick-set { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: center; margin: 9px -10px 0; padding: 9px 12px 0; box-shadow: 0 -1px 0 var(--k-line); }
+.teenage-engineering .pick-label { color: var(--k-muted); }
+.teenage-engineering .pick-value { padding: 0 6px; border-radius: 2px; background: var(--glass); color: var(--glass-ink); font: 500 12px/18px var(--tech); }
+/* (A fader: a slot with its scale, a dark cap with a white line.) */
+.teenage-engineering .pick-slider { grid-column: 1 / -1; flex: 1; height: 30px; min-width: 0; background: repeating-linear-gradient(90deg, var(--k-muted) 0 1px, transparent 1px 10%) 50% 100% / calc(100% - 22px) 5px no-repeat; }
+.teenage-engineering .pick-slider [m-track] { height: 5px; border-radius: 3px; background: light-dark(#8f8d88, #000); box-shadow: inset 0 1px 2px rgb(0 0 0 / 55%), 0 1px 0 var(--hi); }
+.teenage-engineering .pick-slider [m-fill] { border-radius: 3px; background: var(--on); }
+.teenage-engineering .pick-slider [m-thumb] { width: 22px; height: 16px; border-radius: 3px; background: linear-gradient(90deg, transparent 10px, #fff 10px 12px, transparent 12px), var(--pad-key); box-shadow: var(--pad-up), 0 0 0 .5px #000; }
+.teenage-engineering .pick-pivot { display: flex; gap: 5px; margin-top: 9px; }
+.teenage-engineering .pick-pivot button { flex: 1 1 auto; height: 28px; padding: 0 6px; border-radius: 4px; font: inherit; }
+.teenage-engineering .pick .pick-pivot button.on { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
+.teenage-engineering .pick-picture .pick-box { flex: 1; }
+.teenage-engineering .pick-picture.dropping { border-radius: 4px; outline: 2px dashed var(--k-fg); outline-offset: 2px; }
+.teenage-engineering .pick-note { margin: 7px 2px 0; color: var(--k-muted); font-size: 12.5px; }
+.teenage-engineering .pick-end { justify-content: space-between; margin: 11px -10px 0; padding: 10px 10px 0; box-shadow: 0 -1px 0 var(--k-line); }
+.teenage-engineering .pick button.pick-done { flex: none; min-width: 76px; background: var(--on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 40%), 0 1px 1px var(--lo); color: var(--on-ink); }
+.teenage-engineering .pick button.pick-done:hover { background: color-mix(in srgb, var(--on) 88%, #fff); }
+@media (prefers-contrast: more) { .teenage-engineering .pick { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
+@media (prefers-reduced-motion: no-preference) { .teenage-engineering .pick { animation: teenage-engineering-in 90ms linear; } }

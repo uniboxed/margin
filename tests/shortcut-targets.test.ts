@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plainState, type PlainTab } from './ui/plain-state.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { numberedAction, numberedRows, pinToggle, togglePin } from '../app/shared/ui/shortcut-targets.ts';
+import { frontRow, numberedAction, numberedRows, pinToggle, togglePin } from '../app/shared/ui/shortcut-targets.ts';
 import type { State } from '../types/margin';
 
 // A tab of Personal in window 1 at `index` (its id), titled its address.
@@ -89,11 +89,12 @@ test('⌘D: the toast comes after the request, and says what came back', async (
   await Promise.resolve();
   resolve(undefined);
   await un2;
-  assert.equal(toasts.at(-1), 'Unpinned Tab');
+  assert.equal(toasts.length, 2, 'the library says it, with its Undo (ui/behaviors/undo.ts)');
+  assert.equal(order.at(-1), 'tab.unpin:p-in');
   // An action the runtime refused: nothing.
   const refused = { dispatch: () => false, showToast: (t: string) => toasts.push(t) };
   assert.equal(await togglePin(buildViewModel({ state: s, ui: { windowId: 1, tabId: 3 } }), refused), 'none');
-  assert.equal(toasts.length, 3);
+  assert.equal(toasts.length, 2);
 });
 
 test('⌘1–9: favorites, then the pins as the sidebar shows them (folders included), then today', () => {
@@ -108,4 +109,28 @@ test('⌘1–9: favorites, then the pins as the sidebar shows them (folders incl
   const closed = shut(s, 'f');
   const vmClosed = buildViewModel({ state: closed, ui: { windowId: 1, tabId: 2 } });
   assert.deepEqual(numberedRows(vmClosed).map((r) => `${r.kind}:${r.id}`), ['favorite:fav', 'pin:p-loose', 'pin:p-in', 'tab:3']);
+  // The pinned area folded away: the one in front alone, as the sidebar shows it.
+  const folded = buildViewModel({ state: s, ui: { windowId: 1, tabId: 2, foldedPins: ['personal'] } });
+  assert.deepEqual(numberedRows(folded).map((r) => `${r.kind}:${r.id}`), ['favorite:fav', 'pin:p-in', 'tab:3']);
+});
+
+test('⌘1–9: a split is the one row it is, its pane with the focus the one shown', () => {
+  const s = state([tab(6, 'https://six.example/', { mid: 't-6' }), tab(7, 'https://seven.example/', { mid: 't-7' }), tab(8, 'https://eight.example/')]);
+  const split = { ...s, splits: [{ id: 'spv', spaceId: 'personal', axis: 'horizontal', panes: ['t-6', 't-7'], ratios: [0.5, 0.5] }] } as unknown as State;
+  const vm = buildViewModel({ state: split, ui: { windowId: 1, tabId: 2, foldedPins: ['personal'] } });
+  assert.deepEqual(numberedRows(vm).map((r) => `${r.kind}:${r.id}`), ['favorite:fav', 'pin:p-in', 'tab:8', 'pane:6', 'tab:3'], 'as the list draws them');
+  assert.deepEqual(numberedAction(vm, 4), { name: 'split.focus', arg: 6 }, 'none with the focus: its first');
+  assert.deepEqual(numberedAction(vm, 5), { name: 'tab.activate', arg: 3 });
+  const inside = { ...split, tabs: { ...split.tabs, 2: { ...split.tabs[2], active: false }, 7: { ...split.tabs[7], active: true } } } as State;
+  assert.deepEqual(numberedAction(buildViewModel({ state: inside, ui: { windowId: 1, tabId: 7, foldedPins: ['personal'] } }), 3), { name: 'split.focus', arg: 7 });
+});
+
+test('the row in front, whose menu a theme\'s own button opens: the tab, its pin (in a closed folder too), a favorite', () => {
+  const s = state(), vm = (st: State, tabId: number) => buildViewModel({ state: st, ui: { windowId: 1, tabId } });
+  assert.deepEqual(frontRow(vm(s, 2)), { kind: 'pin', id: 'p-in' });
+  assert.deepEqual(frontRow(vm(shut(s, 'f'), 2)), { kind: 'pin', id: 'p-in' });
+  assert.deepEqual(frontRow(vm(s, 3)), { kind: 'tab', id: 3 });
+  assert.equal(frontRow(null), null);
+  const model = vm(s, 3), favorites = { ...model.favorites, items: model.favorites.items.map((f) => ({ ...f, active: true })) };
+  assert.deepEqual(frontRow({ ...model, favorites }), { kind: 'favorite', id: 'fav' });
 });

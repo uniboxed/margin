@@ -1,0 +1,44 @@
+/* The site's card: a small window with its caption, its tools a toolbar, its settings a list of check boxes; the extensions a menu. */
+@layer margin-site-panel {
+  :host { width: min(270px, 100vw - 12px); padding: 3px 3px 9px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--frame-up); color: var(--words); font: 12px/16px var(--k-font); animation: none; }
+  :host::before, :host::after { content: none; }
+  :host > :not(header) { margin-inline: 8px; }
+  .ui-bar { margin-bottom: 8px; }
+  .ui-title { padding: 0; opacity: 1; }
+  .ui-heading { display: flex; align-items: center; gap: 7px; padding: 9px 0 6px; font: 400 12px/16px var(--k-font); }
+  .ui-heading::after { content: ""; flex: 1; height: 2px; background: var(--etched); }
+  .ui-button { justify-content: center; width: auto; height: 30px; padding: 0; }
+  .ui-button:enabled:is(:active, [aria-expanded="true"]) { box-shadow: var(--pressed); }
+  section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .site-actions { grid-auto-flow: column; }
+  .site-actions + .site-actions { margin-top: 4px; }
+  .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .site-tiles > div { position: relative; }
+  .site-tiles .site-pin { width: 100%; }
+  .site-manage { grid-column: 1 / -1; }
+  .site-actions svg { width: 18px; height: 18px; }
+  .site-tiles .site-pin { font-size: 14px; }
+  .site-tiles .site-pin m-ext-icon { width: 18px; height: 18px; }
+  .site-tiles [data-tool="pin"] { position: absolute; align-items: flex-end; justify-content: flex-end; padding: 0 1px 1px 0; right: 2px; bottom: 2px; width: 20px; height: 20px; background: linear-gradient(var(--navy), var(--navy)) no-repeat 100% 100% / 13px 13px; box-shadow: none; color: var(--navy-words); }
+  .site-tiles [data-tool="pin"]:hover { background: linear-gradient(var(--pin), var(--pin)) no-repeat 100% 100% / 13px 13px; --pin: color-mix(in srgb, var(--navy) 76%, light-dark(#ffffff, #000000)); }
+  .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
+  .ui-row { width: auto; color: var(--words); font: 400 12px/15px var(--k-font); }
+  .ui-row:enabled:is(:hover, :focus-visible) { --paper: transparent; background: var(--navy); outline: 0; &, small, svg { color: var(--navy-words); } }
+  button.site-setting { gap: 8px; height: 38px; padding: 0 4px; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting small { padding: 0; font: 11px/14px var(--k-font); }
+  .site-setting svg { box-sizing: border-box; width: 26px; height: 26px; padding: 4px; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
+  /* (Its icon stays on its own button, in a row that's marked too.) */
+  .site-setting:enabled:is(:hover, :focus-visible) svg { --paper: initial; color: var(--words); }
+  .site-setting[aria-pressed="true"] svg { background: var(--dither); box-shadow: var(--pressed); }
+  .site-setting[aria-pressed]::after { content: none; }
+  .ui-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding-top: 10px; font: 400 12px/16px var(--k-font); }
+  .site-host { display: flex; align-items: center; gap: 6px; min-width: 0; height: 25px; padding: 0 9px 0 6px; border-radius: 0; background: none; box-shadow: var(--thin-down); }
+  .site-host svg { width: 14px; height: 14px; }
+  footer > button { justify-content: center; width: 34px; height: 25px; padding: 0; }
+  .site-origin { padding: 8px 2px 2px; white-space: normal; overflow-wrap: anywhere; }
+  [hidden] { display: none; }
+  hr { margin: 5px 8px; height: 2px; background: var(--etched); }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: var(--dither); box-shadow: var(--pressed); color: var(--words); }
+}

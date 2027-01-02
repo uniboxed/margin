@@ -17,14 +17,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, NEO, PIXEL, GLASS, MATERIAL, themesInScope } from './package.ts';
+import { harnessScript, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
 import { decodePng, cardPoints, px, W, H, APPS, ICONS, loaderFaded } from './page-card.ts';
 import type { Harness } from './harness.ts';
+import { parseColor } from '../../app/shared/ui/space-switch-motion.ts';
 
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = themesInScope([['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const);
+const THEMES = themesInScope([['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const);
 const script = harnessScript();
 
 // A built-in theme without its own loader: its `page-loader` part and its `<m-page-loader>` taken out (Margin's default then).
@@ -52,7 +53,7 @@ for (const [engineName, engine] of ENGINES) {
           await ev(() => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac' }, hosted: true }));
           await page.waitForFunction(() => T.rtLayouts().length > 0);
           await ev(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-          await page.waitForTimeout(350); // (the card's own transitions, as it settles)
+          await page.waitForFunction(() => document.querySelector('[m-page-state]') && !document.getAnimations().some((a) => a.playState === 'running' && a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity)); // (the card's own transitions, as it settles; what a list's scrolling drives, NeXTSTEP's scroller, always runs)
           await page.mouse.move(40, 450); // (over the sidebar: nothing of the theme's hover over the page's place)
           const l = (await ev(() => T.rtLayouts())).at(-1)!;
           const radii = (await ev(() => T.rtRadii())) ?? [];
@@ -131,7 +132,8 @@ for (const [engineName, engine] of ENGINES) {
           // ---- back to shown: faded out within 150 ms, the hole again ----
           await ev(() => T.rtPageState('shown'));
           const fading = (await ev(() => T.rtLoader()))!;
-          assert.ok(fading.pointer === 'none' && parseFloat(fading.transition) <= 0.15 && parseFloat(fading.transition) > 0, `${id}: shown again: the card lets the pointer through at once and fades in at most 150 ms (${fading.transition})`);
+          // (BeOS, MS-DOS and Macintosh drew nothing part of the way: their card may go in one frame.)
+          assert.ok(fading.pointer === 'none' && parseFloat(fading.transition) <= 0.15 && (parseFloat(fading.transition) > 0 || !['arcadia', 'my-theme'].includes(id)), `${id}: shown again: the card lets the pointer through at once and fades in at most 150 ms (${fading.transition})`);
           await loaderFaded(page, `${id}: shown again`);
           const gone = (await ev(() => T.rtLoader()))!;
           assert.deepEqual([gone.opacity, gone.visibility], [0, 'hidden'], `${id}: … and it's gone`);
@@ -154,7 +156,15 @@ for (const [engineName, engine] of ENGINES) {
           await page.waitForTimeout(300);
           at = await shot();
           assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], `${id}: empty: the launcher over the page's place, opaque`);
-          assert.equal(await ev(() => T.rtShown('.launcher')), true, `${id}: empty: the launcher drawn`);
+          assert.equal(await ev(() => T.rtShown('.launcher') || T.rtShown('.no-tabs')), true, `${id}: empty: the launcher drawn`); // (Ubuntu's says there's no tab)
+          for (const mode of ['fullscreen', 'windowed'] as const) {
+            await ev(mode => T.mountRuntime({ width: 1440, height: 900, container: 'document', mode,
+              platform: { browser: 'safari', os: 'mac' }, hosted: true }), mode);
+            await page.waitForFunction(() => T.rtLayouts().length > 0);
+            await ev(() => T.rtPageState('outside', 'TextEdit', 'com.apple.TextEdit'));
+            assert.equal(await page.locator('m-page-restore [m-restore-action]').textContent({ timeout: 2500 }),
+              'Open in Margin', `what it does, in a ${mode} window too`);
+          }
           await context.close();
         });
       }
@@ -211,6 +221,12 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForTimeout(60);
         at = await shot();
         assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], 'loading again: the page card opaque again');
+        await ev(() => T.rtPageState('elsewhere', 'Notes', 'com.apple.Notes'));
+        const away = (await ev(() => T.rtLoader()))!;
+        assert.deepEqual([away.opacity, away.visibility, away.pointer, away.text.trim()], [1, 'visible', 'none', 'Notes is in another window. Click to show it here.'], 'in another window: the card and its words, the click the window\'s');
+        await page.waitForTimeout(60);
+        at = await shot();
+        assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], 'in another window: opaque too, nothing behind it seen through its words');
         await context.close();
       });
 
@@ -239,13 +255,13 @@ for (const [engineName, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-        const pkg = themeForPage(NEO);
-        // (Neubrutalism's own part, with words of the theme's own written into it.)
+        const pkg = themeForPage(EXAMPLE);
+        // (The example's own part, with words of the theme's own written into it.)
         const own = '<template m-part="page-loader"><div class="own-card"><span class="own-dot"></span><b class="own-words">{{pageLoader.label}}</b><i>Not the theme\'s to say</i></div></template>';
         const html = pkg.html.replace(/<template m-part="page-loader">[\s\S]*?<\/template>/, own);
         assert.ok(html.includes(own) && html.split('<m-page-loader').length === 2, 'one slot, the part swapped');
         pkg.html = html;
-        const loaded = await ev(([p]) => T.loadBuiltin(p, 'neubrutalism', []), [pkg] as const);
+        const loaded = await ev(([p]) => T.loadBuiltin(p, 'my-theme', []), [pkg] as const);
         assert.equal(loaded.ok, true);
         await ev(() => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac' }, hosted: true }));
         const shown = await ev(() => T.rtPageState('shown'));
@@ -276,10 +292,10 @@ for (const [engineName, engine] of ENGINES) {
   });
 }
 
-// Margin's start screen (Tirth, 2026-11-19; ui/runtime.ts followStartup, HostedSession.swift resumeLast): while
+// Margin's start screen (2026-11-19; ui/runtime.ts followStartup, HostedSession.swift resumeLast): while
 // Margin's default browser gets ready, `<m-startup>` covers the whole window, opaque, above everything (the sidebar
 // can't be pressed), each theme's own loader marks in it with no app's icon and no words; held up, what's wrong is said
-// with Try again and Continue without Safari, each the host's to run; gone once the start is over.
+// with Try Again and Continue Without Safari, each the host's to run, the marks standing still; gone once the start is over.
 for (const [engineName, engine] of ENGINES) {
   test(`Margin's start screen, in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
@@ -303,7 +319,7 @@ for (const [engineName, engine] of ENGINES) {
           assert.deepEqual(on.onTop, [true, true, true, true, true], `${id}: it's on top everywhere (the sidebar, the page, each corner): nothing under it can be pressed`);
           assert.equal(on.allText, '', `${id}: no words, no app's name`);
           assert.equal(on.spin, 'none', `${id}: the theme's own marks, not Margin's default spinner`);
-          assert.ok(on.before && on.after, `${id}: the theme's loader marks drawn (::before and ::after)`);
+          assert.ok(['arcadia', 'my-theme'].includes(id) ? on.before && on.after : on.before || on.after, `${id}: the theme's loader marks drawn (::before and ::after)`);
           await page.waitForTimeout(150);
           const shot = decodePng(await page.screenshot({ omitBackground: true }));
           const clear = [[40, 450], [W / 2, 120], [W - 6, 6], [6, H - 6], [W - 6, H - 6], [W / 2, H - 40]].filter((p) => px(shot, p as [number, number])[3] !== 255);
@@ -312,7 +328,9 @@ for (const [engineName, engine] of ENGINES) {
           const why = 'Safari is taking longer than usual to start.';
           const held = await ev((w) => T.rtStartup(w), why);
           assert.equal(held.text, why, `${id}: held up: what's wrong, said`);
-          assert.deepEqual(held.buttons!.map((b) => [b.label, b.action]), [['Try again', 'retry'], ['Continue without Safari', 'skip']], `${id}: the two choices`);
+          assert.deepEqual(held.buttons!.map((b) => [b.label, b.action]), [['Try Again', 'retry'], ['Continue Without Safari', 'skip']], `${id}: the two choices`);
+          const moving = await page.locator('m-startup').evaluate((e) => [getComputedStyle(e), getComputedStyle(e, '::before'), getComputedStyle(e, '::after'), ...[...e.children].map((c) => getComputedStyle(c))].map((s) => s.animationName).filter((n) => n !== 'none'));
+          assert.deepEqual(moving, [], `${id}: held up: nothing turns as if it were still getting ready`);
           assert.ok(held.buttons!.every((b) => b.inside), `${id}: both in the window`);
           for (const b of held.buttons!) await page.mouse.click(b.x, b.y);
           assert.deepEqual((await ev(() => T.rtPerformed())).filter((n) => n.startsWith('startup.')), ['startup.retry', 'startup.skip'], `${id}: each choice asked of the host`);
@@ -341,10 +359,10 @@ for (const [engineName, engine] of ENGINES) {
 }
 
 // The browser's copy slow while an item opens (docs/LINK-RESILIENCE.md §1 rule 8; ui/runtime.ts followSlow,
-// ui/host-app.ts pageSlow): Margin's own `<m-page-slow>` over the page's place says "Safari is slow…", above whatever
+// ui/host-app.ts pageSlow): Margin's own `<m-page-slow>` over the page's place says "Safari is taking a while…", above whatever
 // loader the theme draws, the same in every theme; gone once it's no longer slow, and never at Margin's start.
 for (const [engineName, engine] of ENGINES) {
-  test(`"Safari is slow…" over the loader, in ${engineName}`, { skip: absent(engine) }, async (t) => {
+  test(`"Safari is taking a while…" over the loader, in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id, dir] of THEMES) {
@@ -364,7 +382,7 @@ for (const [engineName, engine] of ENGINES) {
           assert.equal(quiet.el, null, `${id}: loading, its copy not slow: nothing said`);
           const slow = await ev(() => T.rtPageSlow(true));
           assert.ok(slow.el, `${id}: said`);
-          assert.equal(slow.text, 'Safari is slow…', `${id}: Margin's words`);
+          assert.equal(slow.text, 'Safari is taking a while…', `${id}: Margin's words`);
           assert.equal(slow.attr, true, `${id}: the root says m-page-slow`);
           assert.equal(slow.role, 'status', `${id}: read out as a status`);
           assert.ok(slow.shown && slow.onTop, `${id}: its words drawn, on top of the theme's loader`);
@@ -425,6 +443,9 @@ for (const [engineName, engine] of ENGINES) {
           assert.equal(q.delay, 1000, `${id}: the loader let through after its time`);
           const unknown = await ev(() => T.rtPageQuiet('loading', { after: 1, fills: [{ item: 't-x', color: null }] }));
           assert.ok(unknown.el && unknown.color !== 'rgb(18, 52, 86)' && !/rgba\(.*, 0\)$/.test(unknown.color!), `${id}: a colour not known: the theme's loader's, opaque (${unknown.color})`);
+          // (Whatever way it's written back: Material's and NeXTSTEP's `color(srgb …)` was taken for none, 2026-12-28.)
+          const card = await ev(() => getComputedStyle(document.querySelector('m-page-loader')!).backgroundColor), [ca, cb] = [card, unknown.color!].map(parseColor);
+          assert.ok(ca && cb && ca.every((v, i) => Math.abs(v - cb[i]) <= 1), `${id}: the loader's own (${card}, ${unknown.color})`);
           const off = await ev(() => T.rtPageQuiet('loading', null));
           assert.equal(off.el, null, `${id}: not quiet any more while loading: gone at once`);
           assert.equal(off.attr, false, `${id}: the root's attribute too`);

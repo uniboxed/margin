@@ -1,0 +1,55 @@
+/* The options: each group between two heavy lines, its name in the narrow field at the left, its rows a table in the wide one. A
+   switch is two cells: a block stands in the left one, gray, or in the right one, red. */
+.blocks .settings-form { color: var(--k-fg); font: 600 14px/20px var(--k-font); }
+.blocks .setting-group { display: grid; grid-template-columns: 156px minmax(0, 1fr); margin: 0; border: 0 solid var(--line); border-bottom-width: var(--l3); }
+.blocks .group-label { margin: 0; padding: 15px 14px 15px 24px; color: var(--k-fg); font: 400 14px/18px var(--display); overflow-wrap: anywhere; }
+.blocks .setting-rows { grid-column: 2; box-sizing: border-box; min-width: 0; padding: 0; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: var(--paper); }
+.blocks .setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; box-sizing: border-box; min-height: 50px; margin: 0; padding: 9px 18px; border: 0; }
+.blocks .setting + .setting:not(.joined) { border-top: var(--l1) solid var(--line); }
+.blocks .setting.joined { padding-top: 0; }
+.blocks .setting.stacked { flex-direction: column; align-items: stretch; gap: 10px; }
+.blocks .setting.disabled .label, .blocks .setting.disabled > :not(.words) { opacity: .5; }
+.blocks .setting.info { justify-content: flex-start; gap: 10px; color: var(--k-muted); font-weight: 500; }
+.blocks .setting.info.ready { color: var(--k-fg); }
+.blocks .setting.info .ready-mark { flex: none; box-sizing: border-box; width: 24px; height: 24px; padding: 4px; border: 2px solid var(--line); background: var(--blue); color: #ffffff; }
+.blocks .setting.theme-own .label::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 2px 0; background: var(--red); }
+.blocks .words { flex: 1; display: flex; flex-direction: column; min-width: min(100%, 130px); }
+.blocks .words .label { overflow-wrap: anywhere; }
+.blocks .settings-form .help { max-width: 460px; color: var(--k-muted); font-size: 13px; font-weight: 500; line-height: 18px; text-wrap: pretty; }
+.blocks .settings-form .help.error { color: var(--red-ink); }
+.blocks .settings-form :is(select, input:not(.toggle, .color), textarea) { flex: none; box-sizing: border-box; height: 34px; margin: 0; padding: 0 10px; border: 2px solid var(--line); border-radius: 0; background-color: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); outline: none; }
+.blocks .settings-form .setting select { appearance: none; max-width: min(340px, 62%); padding: 0 38px 0 10px; overflow: hidden; text-overflow: ellipsis; background: var(--arrow), var(--paper); cursor: default; }
+.blocks .settings-form .setting select:hover { background: var(--arrow), var(--k-hover); }
+.blocks .settings-form .setting :is(select, input, textarea):focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+.blocks .settings-form input.number { width: 84px; }
+.blocks .settings-form textarea { height: auto; min-height: 84px; padding: 9px 10px; resize: vertical; }
+.blocks .settings-form :is(input, textarea)::placeholder { color: var(--k-muted); opacity: 1; }
+.blocks .settings-form input.color { flex: none; box-sizing: border-box; width: 58px; height: 30px; padding: 0; border: 2px solid var(--line); border-radius: 0; background: none; cursor: default; }
+.blocks .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.blocks .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 0; }
+.blocks .settings-form input.shortcut { width: 140px; text-align: center; font-weight: 700; cursor: default; }
+.blocks .settings-form input.shortcut.recording { background: var(--yellow); color: #0c0c0e; }
+.blocks .settings-form input.toggle { flex: none; appearance: none; position: relative; box-sizing: border-box; width: 62px; height: 30px; margin: 0; padding: 0; border: 2px solid var(--line); border-radius: 0; background: linear-gradient(var(--line), var(--line)) 28px 0 / 2px 100% no-repeat, var(--paper); cursor: default; transition: none; }
+.blocks .settings-form input.toggle::before { content: ""; position: absolute; left: 0; top: 0; width: 28px; height: 26px; border-radius: 0; background: light-dark(#9a9ea8, #6b6e78); box-shadow: none; transform: none; transition: none; }
+.blocks .settings-form input.toggle::after { content: none; }
+.blocks .settings-form input.toggle:checked { background: linear-gradient(var(--line), var(--line)) 28px 0 / 2px 100% no-repeat, var(--paper); }
+.blocks .settings-form label.setting:hover input.toggle:not(:disabled) { background: linear-gradient(var(--line), var(--line)) 28px 0 / 2px 100% no-repeat, var(--k-hover); }
+.blocks .settings-form input.toggle:checked::before { left: 0; background: var(--red); transform: translateX(30px); }
+.blocks .setting-button { flex: none; box-sizing: border-box; max-width: min(300px, 60%); min-height: 34px; padding: 5px 14px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 14px/20px var(--k-font); }
+.blocks .setting-button:hover { background: var(--k-hover); }
+.blocks .setting-button:active { background: var(--yellow); color: #0c0c0e; }
+.blocks .setting-button:disabled { background: var(--gray); color: var(--k-muted); }
+.blocks .setting-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) { .blocks .settings-form input.toggle::before { transition: transform 90ms steps(3); } }
+/* A narrow place: a group's name over its rows. */
+@container (max-width: 760px) {
+  .blocks .setting-group { grid-template-columns: minmax(0, 1fr); }
+  .blocks .group-label { padding: 14px 18px 8px; }
+  .blocks .setting-rows { grid-column: 1; border-width: 0; }
+  .blocks .group-label + .setting-rows { border-top-width: var(--l1); }
+}
+@container (max-width: 380px) {
+  .blocks .setting { padding: 9px 14px; gap: 12px; }
+  .blocks .setting:has(> :is(select, .setting-button, .shortcut)) { flex-direction: column; align-items: stretch; gap: 8px; }
+  .blocks .settings-form .setting select, .blocks .setting-button { max-width: 100%; width: 100%; }
+}

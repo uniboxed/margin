@@ -1,0 +1,15 @@
+Bundled fonts, from Microsoft's release of Selawik (an open font with Segoe UI's
+measures), fetched once on 2026-12-26. Margin never fetches them at run time:
+the runtime makes FontFace objects from these bytes.
+
+https://github.com/microsoft/Selawik/releases/download/1.01/Selawik_Release.zip
+
+selawik-light.woff2       selawkl.woff2
+selawik-regular.woff2     selawk.woff2
+selawik-semibold.woff2    selawksb.woff2
+
+Its … is left to the next font (theme.json's unicodeRange): this release draws it as
+one dot of three.
+
+Licence (SIL Open Font License 1.1), from the same repository:
+OFL-Selawik.txt   https://raw.githubusercontent.com/microsoft/Selawik/master/LICENSE.txt

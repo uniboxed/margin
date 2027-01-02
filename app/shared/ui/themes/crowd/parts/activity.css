@@ -1,0 +1,54 @@
+/* Media, Downloads and what was visited: the departures board again, in the Library or a board of its own. */
+@layer margin-activity {
+  dialog { background: rgb(20 23 27 / 42%); font: 500 14px/20px var(--k-font); }
+  .ui-bar { flex-wrap: wrap; }
+  .ui-tab { min-height: 28px; }
+  .ui-heading { height: 32px; margin: 0; padding: 7px 10px 0; box-sizing: border-box; }
+  .ui-list { padding: 0 12px 12px; }
+  .row, .visit { border-radius: 0; box-shadow: inset 0 -1px #2f353d; }
+  .ui-row { gap: 12px; min-height: 44px; padding: 0 10px 0 8px; font: 600 15px/20px var(--k-font); }
+  .row > .ui-row, .visit > .ui-row { gap: 12px; padding: 0 10px 0 8px; }
+  .row:is(:hover, :focus-within) > .ui-row:not(:last-child), .visit:is(:hover, :focus-within) > .ui-row { background: #2a2f36; }
+  .visit:is(:hover, :focus-within) > .ui-row { padding-right: 44px; }
+  .ui-row b { width: 28px; height: 28px; border-radius: 50%; background: #ffffff; color: #14171b; font: 700 14px/28px var(--k-font); }
+  .ui-row b img { width: 18px; height: 18px; border-radius: 2px; }
+  .ui-row > span { display: flex; align-items: baseline; gap: 14px; }
+  .ui-row strong { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+  .ui-row small { flex: none; margin: 0; color: #ffc94a; font-weight: 500; }
+  /* What's coming: its line under it. */
+  .row[data-coming] > .ui-row > span { position: relative; height: 44px; align-items: center; }
+  .row[data-coming] .bar { position: absolute; left: 0; right: 0; bottom: 3px; height: 5px; margin: 0; border-radius: 0; background: #3a4049; }
+  .row[data-coming] .bar i { border-radius: 0; background: var(--accent); }
+  .ui-tool { justify-content: center; width: 28px; height: 28px; min-height: 28px; padding: 0; }
+  .ui-tool:hover { background: #ffffff; color: #14171b; }
+  .visit > .remove { right: 6px; }
+  .visit:is(:hover, :focus-within) > .remove { opacity: 1; }
+  /* Media: posters, a white edge round the one pointed at. */
+  .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; padding: 4px 3px 10px; }
+  .ui-card { aspect-ratio: 4 / 3; border: 0; border-radius: 3px; background: #2a2f36; box-shadow: none; }
+  .ui-card:is(:hover, :focus-visible) { outline: 3px solid #ffffff; outline-offset: 0; }
+  .ui-card em { color: #ffffff; font-size: 15px; opacity: 1; }
+  .ui-card i { right: 0; bottom: 0; border-radius: 0; background: #14171b; color: #ffffff; }
+  nav { padding: 8px 12px; border-color: #3a4049; background: none; box-shadow: none; }
+  .ui-foot { padding: 8px 12px; border-top: 1px solid #3a4049; }
+  .empty svg { box-sizing: border-box; width: 40px; height: 40px; margin: 0 0 14px; padding: 9px; border-radius: 4px; background: #ffffff; color: #14171b; stroke-width: 2; opacity: 1; }
+  .empty strong { margin-bottom: 8px; font: 600 22px/28px var(--k-font); white-space: normal; }
+  .empty small { max-width: 320px; margin-inline: auto; color: #d3d7dc; font-size: 15px; line-height: 22px; white-space: normal; text-wrap: balance; }
+  .note { border: 0; border-radius: 4px; background: #2a2f36; }
+
+  /* In the Library: its pane only; the board's head has its name. */
+  dialog.docked { padding: 0; background: none; }
+  .docked .ui-window { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .docked .ui-list { padding: 0 12px; }
+  .docked .row > .ui-row { gap: 12px; min-height: 36px; padding: 0 10px 0 8px; font: 600 15px/20px var(--k-font); }
+  .docked .ui-row b { width: 24px; height: 24px; border-radius: 50%; background: #ffffff; font: 700 13px/24px var(--k-font); }
+  .docked .ui-row strong { font-weight: 600; }
+  .docked .ui-row small { margin: 0; }
+  /* (One line for each: its size is what a name has room for before.) */
+  .docked .ui-row small i { display: none; }
+  .docked .grid { padding: 4px 0 10px; }
+  .docked .ui-foot { gap: 4px; padding: 8px 12px; }
+  .docked .ui-foot .ui-tab, .docked nav .ui-button { min-height: 28px; padding: 0 10px; font-size: 13px; }
+  .docked .ui-foot .ui-tab.ui-on { background: #ffffff; color: #14171b; }
+  .docked nav { gap: 6px; padding: 8px 12px; border-top: 1px solid #3a4049; }
+}

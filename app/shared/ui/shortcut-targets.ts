@@ -5,8 +5,8 @@
 //   to another tab), which would only be a second pin of the same page. The toast says what happened, once the
 //   request has come back.
 // - ⌘1–9 (item-index): the favorites, then the pins in the order the sidebar shows them (in open folders, and the
-//   one shown in a closed folder), then today's rows.
-import type { FavoriteRow, FolderRow, PinRow, TabRow, ViewModel } from './view-model.ts';
+//   one shown in a closed folder, or in the pinned area folded away), then the list's rows, a split one row.
+import type { FavoriteRow, FolderRow, PinRow, ViewModel } from './view-model.ts';
 
 type Vm = Pick<ViewModel, 'tab' | 'space' | 'favorites'> | null | undefined;
 
@@ -58,12 +58,13 @@ export async function togglePin(vm: Vm, runner: Runner, failed: () => boolean = 
   if (res === false) return 'none';
   const value = await res;
   if (failed()) return 'none';
-  if (what.kind === 'unpin') runner.showToast('Unpinned Tab');
-  else runner.showToast(typeof value === 'string' && value ? 'Pinned Tab' : 'Already Pinned');
+  // (Unpinned: the library's own word, with its Undo: ui/behaviors/undo.ts.)
+  if (what.kind === 'pin') runner.showToast(typeof value === 'string' && value ? 'Pinned Tab' : 'Already Pinned');
   return what.kind;
 }
 
-export type NumberedRow = { kind: 'favorite', id: string } | { kind: 'pin', id: string } | { kind: 'tab', id: number | string };
+/** A split's: its pane with the focus, else its first. */
+export type NumberedRow = { kind: 'favorite', id: string } | { kind: 'pin', id: string } | { kind: 'tab' | 'pane', id: number | string };
 
 /** ⌘1–9's rows, in the sidebar's order. */
 export function numberedRows(vm: Vm): NumberedRow[] {
@@ -71,14 +72,26 @@ export function numberedRows(vm: Vm): NumberedRow[] {
   return [
     ...(vm.favorites?.items ?? []).map((f: FavoriteRow) => ({ kind: 'favorite' as const, id: f.id })),
     ...(vm.space.pinnedFlat ?? []).filter((g): g is PinRow => !g.isFolder).map((p) => ({ kind: 'pin' as const, id: p.id })),
-    ...(vm.space.today ?? []).map((t: TabRow) => ({ kind: 'tab' as const, id: t.id })),
+    ...(vm.space.rows ?? []).map((r) => (r.kind === 'split'
+      ? { kind: 'pane' as const, id: (r.panes.find((p) => p.active) ?? r.panes[0]).tabId }
+      : { kind: 'tab' as const, id: r.id })),
   ];
 }
 
+/** The row in front as the sidebar draws it, whose menu a theme's own button can open: a favorite, a pin or a tab. */
+export function frontRow(vm: Vm): NumberedRow | null {
+  if (!vm) return null;
+  const id = frontRowId(vm);
+  const favorite = vm.favorites?.items.find((f) => f.active);
+  if (favorite) return { kind: 'favorite', id: favorite.id };
+  const pin = allPins(vm).find((p) => (id != null && p.tabId === id) || (p.active && !p.away));
+  return pin ? { kind: 'pin', id: pin.id } : id != null ? { kind: 'tab', id } : null;
+}
+
 /** The action for ⌘`n` (1–9), or null: nothing there. */
-export function numberedAction(vm: Vm, n: number): { name: 'favorite.open' | 'pin.open' | 'tab.activate', arg: string | number } | null {
+export function numberedAction(vm: Vm, n: number): { name: 'favorite.open' | 'pin.open' | 'split.focus' | 'tab.activate', arg: string | number } | null {
   if (!Number.isInteger(n) || n < 1) return null;
   const row = numberedRows(vm)[n - 1];
   if (!row) return null;
-  return { name: row.kind === 'favorite' ? 'favorite.open' : row.kind === 'pin' ? 'pin.open' : 'tab.activate', arg: row.id };
+  return { name: row.kind === 'favorite' ? 'favorite.open' : row.kind === 'pin' ? 'pin.open' : row.kind === 'pane' ? 'split.focus' : 'tab.activate', arg: row.id };
 }

@@ -1,17 +1,18 @@
-// Installed apps in the palette (Margin.app with `MarginHosted` on: docs/MARGIN-APP.md, phase 4): what the app
+// Installed apps in the palette (Margin.app's: docs/MARGIN-APP.md, phase 4): what the app
 // sends checked (shared/apps.ts), their rows ranked among Margin's own (shared/search.ts), drawn (ui/view-model.ts),
 // what picking one asks for (ui/actions.ts: `app.open`, the app's), and the app host taking the list and passing
 // the ask on. The app's catalog is tested in Swift against fake bundles (app/platforms/macos/shell/tests/apps-tests.swift).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appsOf, MAX_APPS, type InstalledApp } from '../extension/shared/apps.ts';
-import { rankPalette } from '../extension/shared/search.ts';
+import { appAddress, appsOf, MAX_APPS, type InstalledApp } from '../extension/shared/apps.ts';
+import { rankPalette, resolveInput } from '../extension/shared/search.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
+import { MAC } from './support/app-platform.ts';
 
 const ICON = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==';
 const APPS: InstalledApp[] = [
@@ -25,6 +26,71 @@ const APPS: InstalledApp[] = [
 const ctx = { windowId: W, tabId: 13, inNewTab: false, canToggleSidebar: true, canFullscreen: false };
 const withApps = (apps: InstalledApp[] | null = APPS) => ({ ...smallState(), apps }) as unknown as State;
 const kinds = (rows: { kind: string }[]) => rows.map((r) => r.kind);
+
+test('local addresses round trip through the installed catalogue, including Unicode and bundle ids', () => {
+  const apps = [...APPS, { bundleId: 'com.example.music', name: 'Mu\u0301sica & 音楽', icon: null },
+    { bundleId: 'com.example.symbol', name: '📐', icon: null }];
+  const state = withApps(apps);
+  assert.equal(appAddress(apps, 'COM.APPLE.NOTES'), 'app://notes');
+  assert.equal(appAddress(apps, 'com.microsoft.VSCode'), 'app://visual-studio-code');
+  assert.equal(appAddress(apps, 'com.example.music'), 'app://música-音楽');
+  for (const app of apps) {
+    const url = appAddress(apps, app.bundleId);
+    for (const input of [url, url.toUpperCase() + '/', 'app://' + app.bundleId]) {
+      const rows = rankPalette(state, input, ctx);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].detail, url);
+      assert.deepEqual(rows[0].action, { perform: 'app.open', arg: { bundleId: app.bundleId, name: app.name } });
+    }
+  }
+});
+
+test("the page toolbar's address while something opens: a page's own, never the browser it opens in; an app's at once", () => {
+  const state = withApps([...APPS, { bundleId: 'com.google.Chrome', name: 'Google Chrome', icon: null }]);
+  const opening = (name: string, bundleId: string | null) => buildViewModel({
+    state, ui: { windowId: W, appWindow: true, pageOpening: { name, bundleId } }, platform: { browser: 'safari', os: 'mac' },
+  });
+  const page = opening('GitHub', 'com.google.Chrome');
+  assert.match(page.tab?.url ?? '', /^https:/, 'a page in front');
+  assert.equal(page.localAddress, '', "a page: the web address its toolbar shows, not the browser's");
+  assert.ok(page.pageLoader, 'its loader as it was');
+  const app = Object.values(state.tabs).find((t) => t.windowId === W && t.active)!;
+  Object.assign(app, { url: 'app://com.apple.Notes', title: 'Notes', target: { kind: 'app', bundleId: 'com.apple.Notes', name: 'Notes' } });
+  assert.equal(opening('Notes', 'com.apple.Notes').localAddress, 'app://notes', 'an app');
+  assert.equal(opening('Code', 'com.microsoft.VSCode').localAddress, 'app://visual-studio-code', 'an app opened from another');
+});
+
+test('duplicate app names require a choice, and their full addresses survive reordering and removal', () => {
+  const other = { bundleId: 'org.test.Notes', name: 'Notes!', icon: null };
+  const apps = [...APPS, other];
+  const state = withApps(apps);
+  const palette = buildViewModel({ state, ui: { windowId: W, palette: { open: true, query: 'app://notes' } } }, null).palette;
+  assert.equal(palette.selected, null);
+  assert.deepEqual(palette.rows.map(r => r.subtitle), ['app://notes/com.apple.notes', 'app://notes/org.test.notes']);
+  assert.deepEqual(rankPalette(state, 'notes', ctx).filter(r => r.kind === 'app').map(r => r.detail).sort(),
+    ['app://notes/com.apple.notes', 'app://notes/org.test.notes']);
+  for (const app of [other, APPS[4]]) {
+    const url = appAddress(apps, app.bundleId);
+    for (const list of [[app], [...apps].reverse()]) {
+      const [row] = rankPalette(withApps(list), url, ctx);
+      assert.equal(row.action.arg.bundleId, app.bundleId);
+    }
+    assert.deepEqual(rankPalette(withApps(apps.filter(a => a !== app)), url, ctx), []);
+  }
+});
+
+test('local routes never become browser navigations or searches', () => {
+  for (const input of ['app://not-installed', 'app://notes/com.apple.mail', 'app://notes?open=file', 'app://notes/../mail',
+    'app://user@notes', 'app://notes#fragment', 'margin://unknown', 'margin://settings?query=bad']) {
+    assert.equal(resolveInput(input), null);
+    assert.deepEqual(rankPalette(withApps(), input, ctx), []);
+  }
+  assert.deepEqual(rankPalette(withApps(null), 'app://notes', ctx), []);
+  const other = withApps([{ bundleId: 'org.notespro', name: 'Notes Pro', icon: null }]);
+  assert.equal(rankPalette(other, 'app://notes', ctx)[0].requiresChoice, true);
+  assert.deepEqual(rankPalette(withApps(), 'margin://newtab', ctx)[0].action, { type: 'openLauncher', windowId: W });
+  assert.equal(rankPalette(withApps(), 'margin://newspace', ctx)[0].action.run[0].name, 'newSpace.open');
+});
 
 test('appsOf: the app\'s list checked: bad bundle ids, empty names and odd icons left out, one per bundle id, capped', () => {
   assert.equal(appsOf(null), null);
@@ -118,7 +184,7 @@ test('the app host: the apps from the hello and as they change, the state\'s app
   const posts: Record<string, any>[] = [];
   const post = async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return null; };
   const stored = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true });
-  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored, windows: [], theme: null };
   assert.equal(createAppHost({ hello, post }).getState()!.apps, undefined, 'none sent (hosting off): none');
   assert.equal(createAppHost({ hello: { ...hello, apps: null }, post }).getState()!.apps, undefined);
   const host = createAppHost({ hello: { ...hello, apps: APPS }, post });

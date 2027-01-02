@@ -1,0 +1,14 @@
+/* (Over the favorites' line, which hangs half a row into what follows them.) */
+.dos .editor { position: relative; z-index: 4; --b-x: 0px; flex: none; display: flex; flex-direction: column; margin: 0; padding: 0 16px 40px; box-shadow: none; white-space: nowrap; }
+:where(.dos) .editor > .row { display: flex; gap: 9px; margin-top: 20px; }
+:where(.dos) .editor .emoji { flex: none; width: 45px; font-size: 14px; text-align: center; cursor: default; caret-color: transparent; }
+:where(.dos) .editor .emoji::selection { background: transparent; color: inherit; }
+:where(.dos) .editor .name { flex: 1; }
+:where(.dos) .editor > .swatches { margin-top: 20px; }
+.arcadia.dos .editor > .theme-choice { align-self: flex-start; max-width: calc(100% - 9px); margin-top: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+:where(.dos) .editor > .hair { margin: 20px -9px 0; }
+:where(.dos) .editor > .actions { flex-flow: row wrap; gap: 20px 18px; margin: 0 8px 0 0; }
+:where(.dos) .editor > .actions > .btn { padding: 0 9px; }
+:where(.dos) .editor > .actions > .spacer { flex: 1 1 0; margin: 0 -18px; }
+:where(.dos) .lib-card .editor { --b-line: #000000; }
+.arcadia.dos .editor .btn.delete:not(:hover, :focus) { background: #aa0000; color: #ffffff; }

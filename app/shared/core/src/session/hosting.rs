@@ -6,17 +6,51 @@
 //! The flows Swift calls (an engine's ask, a Swift flow's call of `show`, `close`, `profileFallback`; the palette's
 //! `openApp`) start at once (`call_flow`) and answer their caller with a `Reply`.
 
+use super::engine_op::EngineOp;
+use super::failed::why;
+use super::outside::theirs;
+use std::collections::BTreeMap;
+use std::pin::Pin;
+use std::task::Poll;
+
 use serde_json::{Value, json};
 
 use super::state::role_name;
 use super::target::Target;
 use super::{Command, Core, Field, host_id, object, swift_int};
+use crate::browsers;
 use crate::geometry::Rect;
 use crate::hosted_browser::{Ask, Role, State};
 use crate::json;
 use crate::protocol::{SpaceWindowAnswer, WindowCallAnswer};
 
 use crate::data::profiles::DEFAULT_PROFILE;
+
+/// How long a window asked for ahead waits for its copy's link to come back (seconds).
+const LINK_BACK_WITHIN: f64 = 15.0;
+
+/// What became of the copy a page of a browser with a window per item opens in (`Core::browser_copy`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BrowserCopy {
+    /// Its profile.
+    Linked(String),
+    /// Its browser is open outside Margin, the person's own.
+    Outside,
+    /// Not linked nor started: why, for the page's card or its pane's box (failed.rs).
+    Unlinked(&'static str),
+    /// No longer waited for.
+    Ended(Ended),
+}
+
+/// Why a page's show in a Margin window stops waiting for its browser's copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ended {
+    /// For good: another item picked there (its show decides what the window has), the window or the page closed, or
+    /// Margin quits.
+    Overtaken,
+    /// Another Margin window in use hosts: the page's card, until its own window is in front again.
+    Elsewhere,
+}
 
 /// What's hosted (Host.swift `HostTarget`): an app by its bundle id, a Safari profile's window in a role, or a Chrome or
 /// Edge profile's (its browser, its profile, its role: on a platform that hosts them, `Options::browsers`).
@@ -25,8 +59,10 @@ pub enum HostTarget {
     App(String),
     Safari(String, Role),
     Browser(String, String, Role),
-    /// A Chrome or Edge web item's own window (its browser, profile and item: `Options::item_windows`).
+    /// A Chrome, Edge or Firefox web item's own window (its browser, profile and item: `Options::item_windows`).
     BrowserItem(String, String, String),
+    /// A browser's private window, by the number Margin gave it (private.rs).
+    Private(String, u64),
 }
 
 impl HostTarget {
@@ -39,6 +75,7 @@ impl HostTarget {
             HostTarget::Browser(b, p, Role::Main) => format!("{b}:{p}"),
             HostTarget::Browser(b, p, role) => format!("{b}:{p}#{}", role_name(*role)),
             HostTarget::BrowserItem(b, p, item) => format!("{b}:{p}@{item}"),
+            HostTarget::Private(b, n) => format!("private:{b}#{n}"),
         }
     }
 
@@ -50,16 +87,8 @@ impl HostTarget {
             HostTarget::Safari(p, role) => json!({ "kind": "safari", "profile": p, "role": role_name(*role) }),
             HostTarget::Browser(b, p, role) => json!({ "kind": b, "profile": p, "role": role_name(*role) }),
             HostTarget::BrowserItem(b, p, item) => json!({ "kind": b, "profile": p, "role": "main", "item": item }),
+            HostTarget::Private(b, n) => json!({ "kind": "private", "browser": b, "number": n }),
         }
-    }
-}
-
-/// A browser's name as its loader and the log say it.
-pub fn browser_name(browser: &str) -> &'static str {
-    match browser {
-        "chrome" => "Chrome",
-        "edge" => "Edge",
-        _ => "Safari",
     }
 }
 
@@ -147,7 +176,7 @@ impl Core {
 
     /// A profile's browser: Chrome's or Edge's as its items said it, else Safari.
     pub(crate) fn browser_of(&self, p: &str) -> String {
-        self.read(|s| s.web_browsers.get(p).cloned()).unwrap_or_else(|| "safari".into())
+        self.read(|s| s.web_browsers.get(p).cloned()).unwrap_or_else(|| browsers::DEFAULT.into())
     }
 
     /// Whether a profile's web items each have a window of their own (its browser's: `Options::item_windows`).
@@ -158,15 +187,17 @@ impl Core {
 
     /// A profile's window in a role, as hosted.
     pub(crate) fn web_target(&self, p: &str, role: Role) -> HostTarget {
-        match self.browser_of(p).as_str() {
-            "safari" => HostTarget::Safari(p.to_string(), role),
-            b => HostTarget::Browser(b.to_string(), p.to_string(), role),
+        let browser = self.browser_of(p);
+        if browsers::tabbed(&browser) {
+            HostTarget::Safari(p.to_string(), role)
+        } else {
+            HostTarget::Browser(browser, p.to_string(), role)
         }
     }
 
-    /// The app its loader shows the icon of (Safari's; Chrome's and Edge's: none yet).
+    /// The app its loader shows the icon of: its browser's.
     pub(crate) fn browser_app_of(&self, p: &str) -> Option<&'static str> {
-        (self.browser_of(p) == "safari").then_some(super::SAFARI_BUNDLE)
+        browsers::mac_bundle(&self.browser_of(p))
     }
 
     /// A web item's Safari profile (choice.rs `resolve`, over the copies linked now).
@@ -196,7 +227,7 @@ impl Core {
         self.read(|s| {
             let (host, item) = s.showing.iter().find(|(h, _)| {
                 h.strip_prefix("safari:") == Some(p)
-                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if b != "safari" && q == p)
+                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if !browsers::tabbed(b) && q == p)
             })?;
             let others: Vec<String> =
                 s.requested.iter().filter(|(_, r)| *r != item).map(|(w, r)| format!("{r} in Margin's window {w}")).collect();
@@ -215,7 +246,7 @@ impl Core {
         self.read(|s| {
             let main = s.showing.iter().find(|(h, _)| {
                 h.strip_prefix("safari:") == Some(p)
-                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if b != "safari" && q == p)
+                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if !browsers::tabbed(b) && q == p)
             });
             let Some((_, item)) = main else { return true };
             s.requested.values().all(|r| r == item)
@@ -237,35 +268,41 @@ impl Core {
     /// The engine's open (the first time) or show, into `w`'s page area, for `item`; Margin's window made ready first.
     /// False: not shown.
     pub(crate) async fn host(&self, target: &HostTarget, w: i64, item: &str) -> bool {
-        // (A Safari the person opened: asked first whether Margin restarts it with its hosting arguments, restart.rs.)
-        if matches!(target, HostTarget::Safari(..)) && !self.safari_restart_gate(w, item).await {
+        // (A Safari the person opened: left alone, its card saying so: outside.rs.)
+        if matches!(target, HostTarget::Safari(..)) && theirs(self.ports.safari_run()) {
+            self.note("Safari was opened outside Margin: its windows aren't Margin's".into());
+            self.browser_outside(w, item).await;
             return false;
         }
         self.hosts_asked.set(self.hosts_asked.get() + 1);
-        self.clear_minimized(w);
-        self.clear_outside(w);
+        self.clear_cards(w);
         let Some((placement, token, space)) = self.prepare(w, target).await else {
             self.settle_hosting();
             return false;
         };
+        self.takes(w, &[item.to_string()], &[target.id()]).await;
         let placement = super::page_area::placement_json(&placement, token);
         // (A new app's open that's waiting for its window is given up as soon as another item is picked in this
         // window, or its window closed: the engine asks `open_wanted`. An app's: the person's own window it finds is
         // left where it is, asked first by its card, unless that card's Open in Margin asked for this open: outside.rs.)
         let mut args =
             json!({ "target": target.json(), "placement": placement, "space": space, "window": w, "item": item });
-        if matches!(target, HostTarget::App(..)) && self.open_asks_first(w, item) {
-            args["asksFirst"] = json!(true);
+        if matches!(target, HostTarget::App(..)) {
+            let action = if self.open_asks_first(w, item) { "asksFirst" } else { "takeOutside" };
+            args[action] = json!(true);
+        }
+        if self.comes_over.borrow_mut().take_if(|i| i == item).is_some() {
+            args["inPlace"] = json!(true);
         }
         let hosts = [target.id()];
         self.opening(&hosts, Some(w));
-        let result = self.engine("open", args).await;
+        let result = self.engine(EngineOp::Open, args).await;
         self.opening(&hosts, None);
         if let Some(id) = result.get("shown").and_then(Value::as_str) {
             if self.ports.window(Some(w)).is_none() {
                 // (Shown into a window closed while it opened: parked at once, nothing of it left where it was.)
                 self.note(format!("{}: shown as Margin's window {w} closed: parked", host_id::logged(id)));
-                self.engine("parkShown", json!({ "why": "its Margin window closed" })).await;
+                self.engine(EngineOp::ParkShown, json!({ "why": "its Margin window closed" })).await;
                 if self.hosting() == Some(w) {
                     self.set_hosting(None);
                 }
@@ -289,10 +326,12 @@ impl Core {
             // (Its loading bar goes with its show; Margin's window keeps hosting and its loader for the item since.)
             let since = self.requested_in(w).unwrap_or_else(|| "?".into());
             self.note(format!("{target_id}: its open given up for the item picked since ({since})"));
+            self.failing(w, item, None);
             return false;
         }
         let why = result.get("why").and_then(Value::as_str).unwrap_or("");
         self.note(format!("{target_id}: {step} failed: {why}"));
+        self.failing_step(w, item, step);
         // (Its app has only minimized windows: not a failure the person is left with: the card says so, with a way back
         // when its window can be restored: minimized.rs.)
         if step == "minimized" {
@@ -302,11 +341,21 @@ impl Core {
         }
         // (Its app open outside Margin with a window of the person's: nothing taken; the card says so, with Open in
         // Margin: outside.rs. The one shown before stays parked, as for the minimized card.)
-        if step == "outside" {
+        if step == "outside" && !matches!(target, HostTarget::Private(..)) {
             self.show_outside(item, w);
         }
         self.settle_hosting();
         false
+    }
+
+    /// The profile a web item opens in, asked before its show: `profile_fallback`'s. With `ready_ahead` one not linked
+    /// yet isn't waited for here: its window's open waits for it under the item's loader (nothing was seen of a pick for
+    /// as long as its profile took to wake, 2026-12-23).
+    pub(crate) async fn profile_opened(&self, p: &str, space: Option<&str>) -> String {
+        if self.options.borrow().ready_ahead && !self.ports.unopenable(p) {
+            return p.to_string();
+        }
+        self.profile_fallback(p, space).await
     }
 
     /// The profile a web item of `space` opens in: `p` when it's linked or can be woken; else the default one, said in
@@ -331,41 +380,169 @@ impl Core {
         let near = self.read(|s| s.hosting_window.or(s.preparing_window));
         // (Its 60 Characters counted as Unicode scalars, as step 1's caps.)
         let space: String = name.unwrap_or_default().chars().take(60).collect();
-        if let Some(w) = self.ports.window(near).or_else(|| self.ports.window(None)) {
+        if let Some(w) = self.normal_window(near).or_else(|| self.normal_window(None)) {
             let note = json!({ "type": "hostNote", "kind": "safari-profile", "space": space });
             self.ports.push(w, &note.to_string());
         }
         DEFAULT_PROFILE.into()
     }
 
-    /// Chrome's or Edge's profile `p` linked: its copy linked already, or its browser started by the platform in that
-    /// profile's folder (`ensureLinked { profile, browser }`, the folder learned by launch evidence: `browser_start`).
-    /// Not: the person told why in Margin's window (`browser-profile`: the browser runs and Margin can't tell its
-    /// folder; `browser-start`: it didn't start or link), and false.
-    pub(crate) async fn browser_linked(&self, p: &str, browser: &str, space: Option<&str>) -> bool {
-        if self.ports.profiles(browser).iter().any(|l| l == p) {
-            return true;
-        }
-        let answer = self.waker("ensureLinked", json!({ "profile": p, "browser": browser })).await;
+    /// The copy a page of a browser with a window per item opens in: its profile's (`named`), else, none named (empty:
+    /// `Options::any_browser_profile`), its browser's one for those (`Ports::first_profile`). Linked already, or its
+    /// browser started by the platform (`ensureLinked { profile, browser }`: a named profile's folder learned by launch
+    /// evidence, `browser_start`; with none named its answer's `profile`).
+    ///
+    /// Waited for outside the session's turn: that browser can take many seconds to start, or never link, and a pick
+    /// elsewhere went nowhere meanwhile (a start of Margin with its page shown last, 2026-12-28). Given up as soon as
+    /// `wanted` says so: another item picked, the window closed, Margin quitting.
+    ///
+    /// Not linked: why, which the page's card or its pane's box says (failed.rs), as it does of the person's own browser open
+    /// outside Margin (outside.rs).
+    pub(crate) async fn browser_copy(
+        &self,
+        browser: &str,
+        named: &str,
+        ended: &dyn Fn() -> Option<Ended>,
+    ) -> BrowserCopy {
+        let answer = loop {
+            let there = if named.is_empty() {
+                self.ports.first_profile(browser)
+            } else {
+                self.ports.profiles(browser).into_iter().find(|p| p == named)
+            };
+            if let Some(p) = there {
+                return BrowserCopy::Linked(p);
+            }
+            let args = object(json!({ "profile": named, "browser": browser }));
+            let left = self.exec.leave_turn();
+            let mut answer = self.exec.command(Command::Waker { op: "ensureLinked".into(), args });
+            let mut changed = self.exec.changed();
+            let answer = std::future::poll_fn(|cx| {
+                while Pin::new(&mut changed).poll(cx).is_ready() {
+                    if let Some(why) = ended() {
+                        return Poll::Ready(Err(why));
+                    }
+                }
+                Pin::new(&mut answer).poll(cx).map(Ok)
+            })
+            .await;
+            if left {
+                self.exec.rejoin().await;
+            }
+            // (Asked again in turn: a pick made while the turn was waited for counts too. One picked over it is for good:
+            // its show is over by the time the turn comes, with nothing asked for there any more. 2026-12-28: read then
+            // alone, the page given up drew its card over the app picked instead.)
+            let now = ended();
+            let over = answer == Err(Ended::Overtaken) || now == Some(Ended::Overtaken);
+            if over {
+                self.note(format!("{browser}: its start for a page no longer waited for (another item picked, the window or the page closed, or Margin quits)"));
+                return BrowserCopy::Ended(Ended::Overtaken);
+            }
+            if now.is_some() {
+                self.note(format!(
+                    "{browser}: its start for a page no longer waited for (another Margin window hosts)"
+                ));
+                return BrowserCopy::Ended(Ended::Elsewhere);
+            }
+            // (Given up for another window, and the page's own in front again since: waited for on.)
+            if let Ok(answer) = answer {
+                break answer;
+            }
+        };
         if answer.get("linked").and_then(Value::as_bool) == Some(true) {
-            return true;
+            let its = answer.get("profile").and_then(Value::as_str).unwrap_or("");
+            let p = if named.is_empty() { its } else { named };
+            if !p.is_empty() {
+                return BrowserCopy::Linked(p.to_string());
+            }
         }
-        let why = answer.get("why").and_then(Value::as_str).unwrap_or("");
-        let kind = if why == "profile" { "browser-profile" } else { "browser-start" };
-        self.note(format!("{browser}: a space's profile not linked nor started: {kind} said"));
-        let name = space.and_then(|id| {
-            self.spaces()
-                .into_iter()
-                .find(|(s, _)| s == id)
-                .and_then(|(_, v)| v.get("name")?.as_str().map(str::to_string))
-        });
-        let near = self.read(|s| s.hosting_window.or(s.preparing_window));
-        let space: String = name.unwrap_or_default().chars().take(60).collect();
-        if let Some(w) = self.ports.window(near).or_else(|| self.ports.window(None)) {
-            let note = json!({ "type": "hostNote", "kind": kind, "browser": browser_name(browser), "space": space });
-            self.ports.push(w, &note.to_string());
+        let why = match answer.get("why").and_then(Value::as_str) {
+            Some("outside") => return BrowserCopy::Outside,
+            Some("profile") => why::PROFILE,
+            Some("missing") => why::MISSING,
+            Some("off") => why::OFF,
+            Some("silent") => why::SILENT,
+            Some("accessibility") => why::ACCESSIBILITY,
+            Some("protection") => why::PROTECTION,
+            _ => why::START,
+        };
+        self.note(format!("{browser}: a space's profile not linked nor started: {why}"));
+        BrowserCopy::Unlinked(why)
+    }
+
+    /// The profile a Chrome, Edge or Firefox web item opens in as far as it's known now: the one it names, else (where any does,
+    /// `Options::any_browser_profile`) the one its own window is in, else its browser's one for those (as
+    /// `browser_copy` takes it). None: not known until its browser is linked.
+    pub(crate) fn browser_profile_now(&self, item: &str, browser: &str, profile: Option<String>) -> Option<String> {
+        if let Some(p) = profile.filter(|p| !p.is_empty()) {
+            return Some(p);
         }
-        false
+        if !self.options.borrow().any_browser_profile {
+            return None;
+        }
+        let linked = self.ports.profiles(browser);
+        self.read(|s| s.item_windows.get(item).map(|(p, _)| p.clone()))
+            .filter(|p| linked.contains(p))
+            .or_else(|| self.ports.first_profile(browser))
+    }
+
+    /// The profile a page opened in `space` opens in as far as it's known now (the preview card's, a link's from another
+    /// app): the one the space names, else its browser's as a web item's there with none is (`browser_profile_now`; Safari
+    /// was started for a space of another browser's, 2026-12-27). None: not known until that browser is linked.
+    pub(crate) fn space_profile_now(&self, space: Option<&str>) -> Option<String> {
+        let of = space.and_then(|s| self.library.item("spaces", s));
+        let text = |k: &str| of.as_ref()?.get(k)?.as_str().filter(|t| !t.is_empty()).map(str::to_string);
+        let named = text("profile");
+        let own = text("browser").filter(|b| !browsers::tabbed(b) && self.hosts_browser(b));
+        let Some(browser) = own.filter(|_| self.options.borrow().any_browser_profile) else {
+            return Some(self.resolve(named.as_deref()));
+        };
+        let p = self.browser_profile_now("", &browser, named)?;
+        if self.browser_of(&p) != browser {
+            self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser));
+        }
+        Some(p)
+    }
+
+    /// The pages among `items` whose browser isn't linked and couldn't be (started for them first, once for all of a
+    /// browser's), or is the person's own open outside Margin, each with why (its pane's box says it): where any profile does
+    /// (`Options::any_browser_profile`), a split's panes ask before their windows, as one page's show does. Elsewhere none.
+    /// An error: no longer waited for (`ended`).
+    pub(crate) async fn unlinked_browser_items(
+        &self,
+        items: &[String],
+        ended: &dyn Fn() -> Option<Ended>,
+    ) -> Result<Vec<(String, &'static str)>, Ended> {
+        let mut out = Vec::new();
+        if !self.options.borrow().any_browser_profile {
+            return Ok(out);
+        }
+        let mut asked: BTreeMap<(String, String), Option<&'static str>> = BTreeMap::new();
+        for id in items {
+            let Some(Target::Web { browser, profile }) = self.target_of(id) else { continue };
+            if !self.hosts_browser(&browser) {
+                continue;
+            }
+            // (Safari's are tabs of one window: one Safari, whatever their profiles.)
+            let safari = browsers::tabbed(&browser);
+            let named = profile.filter(|_| !safari).unwrap_or_default();
+            let known = asked.get(&(browser.clone(), named.clone())).copied();
+            let unlinked = match known {
+                Some(why) => why,
+                None if safari => theirs(self.ports.safari_run()).then(|| self.outside_why(&browser)),
+                None => match self.browser_copy(&browser, &named, ended).await {
+                    BrowserCopy::Linked(_) => None,
+                    BrowserCopy::Outside => Some(self.outside_why(&browser)),
+                    BrowserCopy::Unlinked(why) => Some(why),
+                    BrowserCopy::Ended(why) => return Err(why),
+                },
+            };
+            asked.insert((browser, named), unlinked);
+            if let Some(why) = unlinked {
+                out.push((id.clone(), why));
+            }
+        }
+        Ok(out)
     }
 
     /// A profile's copy linked, woken through Safari's menu if it has no window (the Mac's SafariWaker).
@@ -400,14 +577,16 @@ impl Core {
 
     async fn request_window_in(&self, p: &str, role: Role, item: Option<&str>, background: bool) -> Option<MadeWindow> {
         let browser = self.browser_of(p);
-        let safari = browser == "safari";
-        let name = browser_name(&browser);
+        let safari = browsers::tabbed(&browser);
+        let name = browsers::name(&browser);
         // (The window asked for now is Margin's own: never parked as a woken one.)
         if safari && self.ports.woken_by_menu(p) {
             self.ports.stop_hiding_woken(super::SAFARI_BUNDLE);
         }
-        // (A card's or a pane's window in full screen from the start, in a Space of its own; one made ready out of
-        // sight a blank page.)
+        // (A card's or a pane's window: Safari's (the Mac, from macOS 27) a normal window, as it's hosted (window mode:
+        // only main joins Margin's full-screen group), never asked into full screen only to be taken out of it again
+        // (about 400 ms each first open: decisions/2026-12-18-route27-panes.md); another browser's in full screen from
+        // the start, in a Space of its own. One made ready out of sight: a blank page.)
         let preparing = self.read(|s| s.preparing_profile.as_deref() == Some(p));
         let mut payload = if preparing {
             // (Made ready at the start for the web item a Margin window waits on (`resume_last`'s gate): at that item's
@@ -417,7 +596,7 @@ impl Core {
             let url = self.waited_item_url(p, role).unwrap_or_else(|| "about:blank".into());
             object(json!({ "fullscreen": false, "url": url }))
         } else {
-            object(json!({ "fullscreen": role != Role::Main }))
+            object(json!({ "fullscreen": role != Role::Main && !safari }))
         };
         // (The preview card's window opened at the card's page; a split's pane's at its pane's: never Safari's empty
         // new-tab page, whose address field keeps Safari's toolbar down over the page.)
@@ -439,6 +618,7 @@ impl Core {
                 payload.insert("url".into(), json!(url));
             }
         }
+        // (A window of a Margin window's own, on another Desktop than the profile's main one, the same: desks.rs.)
         if let Role::Pane(_) = role {
             let key = (p.to_string(), role);
             let (address, item) = {
@@ -453,6 +633,11 @@ impl Core {
             if let Some(item) = item {
                 payload.insert("itemId".into(), json!(item));
             }
+        }
+        // (Made before its page is asked for, or for one whose address isn't known: a blank page.)
+        let ahead = safari && self.options.borrow().ready_ahead;
+        if ahead && !payload.contains_key("url") {
+            payload.insert("url".into(), json!("about:blank"));
         }
         // (Chrome's and Edge's: a window of the app's, its new-tab page titled with a mark the engine finds it by.)
         let mark = if safari { None } else { crate::hosted_browser::new_mark() };
@@ -488,7 +673,8 @@ impl Core {
         }
         // (The link the ask went on: one replaced while it was answered counts as back.)
         let mut asked_epoch = self.ports.link_epoch(p);
-        let mut answer = self.ask_held(p, "newWindow", payload.clone(), || self.link_wanted(p)).await;
+        let wanted = || ahead || self.link_wanted(p);
+        let mut answer = self.ask_held(p, "newWindow", payload.clone(), wanted).await;
         let made = |a: &super::Asked| {
             a.result
                 .as_ref()
@@ -515,7 +701,14 @@ impl Core {
                 if now.is_some() && now != epoch {
                     break;
                 }
-                if !self.link_wanted(p) {
+                if !wanted() {
+                    break;
+                }
+                // (Nothing else ends an ask made ahead: Safari gone, or no link back, and the page was opening for good.)
+                if ahead
+                    && (self.ports.app_runs(super::SAFARI_BUNDLE) == Some(false)
+                        || self.ports.now() - t0 > LINK_BACK_WITHIN)
+                {
                     break;
                 }
                 let (say_every, every) = {
@@ -532,7 +725,7 @@ impl Core {
             match self.ports.link_epoch(p) {
                 Some(back) if Some(&back) != epoch.as_ref() => {
                     asked_epoch = Some(back);
-                    answer = self.ask_held(p, "newWindow", payload.clone(), || self.link_wanted(p)).await;
+                    answer = self.ask_held(p, "newWindow", payload.clone(), wanted).await;
                 }
                 _ => break,
             }
@@ -572,13 +765,76 @@ impl Core {
             .and_then(Value::as_str)
             .filter(|t| made_popup && !t.is_empty())
             .map(|t| t.chars().take(512).collect());
-        Some(MadeWindow { id: m.window_id, bounds: m.bounds, mark, popup: made_popup, title })
+        let there = result.and_then(|r| r.get("there")).and_then(Value::as_bool) == Some(true);
+        Some(MadeWindow { id: m.window_id, bounds: m.bounds, mark, popup: made_popup, title, there })
+    }
+
+    /// The browser's own toolbar in a Chrome or Edge item's window for a moment, or out of it again (`hostToolbar`): its
+    /// copy makes a window of the other kind around the item's tab, the item's own from then on. `on` None: only asked how
+    /// it is. Its id and bounds, and as the copy says them its page's size there, its colour and whether another tab is
+    /// in front of it there; None: no window of its own, or the copy
+    /// or its browser refused.
+    async fn item_toolbar(
+        &self,
+        profile: Option<&str>,
+        item: &str,
+        on: Option<bool>,
+        bounds: Option<Rect>,
+        background: bool,
+    ) -> Option<(i64, Option<Rect>, [Value; 3])> {
+        let p = self.resolve(profile);
+        let was = self.read(|s| s.item_windows.get(item).filter(|(q, _)| *q == p).map(|(_, id)| *id))?;
+        let mut ask = object(json!({ "itemId": item }));
+        if let Some(on) = on {
+            ask.insert("on".into(), json!(on));
+        }
+        if background {
+            ask.insert("background".into(), json!(true));
+        }
+        if let Some(b) = bounds {
+            let at = json!({ "left": b.x, "top": b.y, "width": b.width, "height": b.height });
+            ask.insert("bounds".into(), at);
+        }
+        let there = || self.read(|s| s.item_windows.contains_key(item));
+        let answer = self.ask_held(&p, "hostToolbar", ask, there).await;
+        let Some(m) = answer.result.as_ref().and_then(SpaceWindowAnswer::from_result) else {
+            let why = answer.error.as_deref().unwrap_or("refused");
+            self.note(format!("window {was} of {p}: not made again {} its toolbar ({why})", with(on == Some(true))));
+            return None;
+        };
+        if m.window_id != was {
+            self.edit(Field::SafariWindows, |s| {
+                if s.item_windows.contains_key(item) {
+                    s.item_windows.insert(item.to_string(), (p.clone(), m.window_id));
+                }
+            });
+            self.edit(Field::Made, |s| s.made.insert(m.window_id));
+            self.note(format!(
+                "window {was} of {p}: made again {} its toolbar: {}",
+                with(on == Some(true)),
+                m.window_id
+            ));
+        }
+        let said = |key: &str| answer.result.as_ref().and_then(|r| r.get(key)).cloned().unwrap_or(Value::Null);
+        Some((m.window_id, m.bounds, ["page", "color", "behind"].map(said)))
+    }
+
+    /// What's on the page of a window Margin hosts held in its place on the screen while the browser's toolbar comes in
+    /// over it, or goes (`hostHold`, told before each). True: its page heard it. `on` None: it's drawn in that window, one just made.
+    async fn hold_page(&self, profile: Option<&str>, window_id: i64, on: Option<bool>) -> bool {
+        let p = self.resolve(profile);
+        let mut ask = object(json!({ "windowId": self.id_now(&p, window_id) }));
+        if let Some(on) = on {
+            ask.insert("on".into(), json!(on));
+        }
+        let answer = self.ask_held(&p, "hostHold", ask, || self.link_wanted(&p)).await;
+        answer.result.as_ref().and_then(|r| json::flag(r.get("held"))) == Some(true)
     }
 
     /// The address of the web item of profile `p` that the Margin window being made ready waits on at the start (its
     /// requested item while the start waits for the browser): Safari's main window only, http(s) addresses only.
     fn waited_item_url(&self, p: &str, role: Role) -> Option<String> {
-        if role != Role::Main || self.browser_of(p) != "safari" || !self.start(|st| st.waiting) {
+        if role != Role::Main || !browsers::tabbed(&self.browser_of(p)) || !self.start(|st| st.waiting) {
             return None;
         }
         let item = self.read(|s| s.preparing_window).and_then(|w| self.requested_in(w))?;
@@ -589,10 +845,25 @@ impl Core {
         self.item_url(&item).filter(|u| u.to_lowercase().starts_with("http"))
     }
 
+    /// The id the engine asks a profile's window by (its copy's, as it was when the engine was told it), as its copy has it
+    /// now (`window_now`): Safari gives every window a new id when the copy's background starts again (relearn.rs), and
+    /// the engine keeps the one it was told, so its asks by the old one were refused (`Window not found`: the real
+    /// screen, 2026-12-20, a pane's front asked by an id three renames old). Said when it's another.
+    fn id_now(&self, p: &str, window_id: i64) -> i64 {
+        let now = self.window_now(p, window_id);
+        if now != window_id {
+            self.note(format!(
+                "Safari window {window_id} of {p}: asked by its id from before its copy started again: {now}"
+            ));
+        }
+        now
+    }
+
     /// A window a profile's copy made for Margin, closed by that copy (by the copy's id). True: the copy asked Safari,
     /// and its own list confirms it's gone.
     pub(crate) async fn close_window(&self, profile: Option<&str>, window_id: i64) -> bool {
         let p = self.resolve(profile);
+        let window_id = self.id_now(&p, window_id);
         self.edit(Field::SafariWindows, |s| s.safari_windows.retain(|(k, _), id| !(k == &p && *id == window_id)));
         let answer = self.ask_held(&p, "closeWindow", object(json!({ "windowId": window_id })), || true).await;
         let called = answer.result.as_ref().is_some_and(|r| WindowCallAnswer::from_result(r).called());
@@ -612,16 +883,16 @@ impl Core {
     /// A window a profile's copy made for Margin, into full screen (focused) or out of it, by that copy
     /// (`setWindowState`). True: Safari was asked. Into full screen it's never given up for a pick that moved on: a window
     /// once on its way finishes in its own full-screen Space, out of sight, and is kept for the profile's next show (its
-    /// open given up half-way left it on the Desktop, then closed and opened again: windows seen moving, Tirth,
-    /// 2026-12-10); it still ends on the link's evidence and at Margin's quit (`ask_held`). Out of it, as before.
+    /// open given up half-way left it on the Desktop, then closed and opened again: windows seen moving, 2026-12-10);
+    /// it still ends on the link's evidence and at Margin's quit (`ask_held`). Out of it, as before.
     pub(crate) async fn safari_full_screen(&self, profile: Option<&str>, window_id: i64, on: bool) -> bool {
         let p = self.resolve(profile);
+        let window_id = self.id_now(&p, window_id);
         let request = Ask::SetWindowState {
             window_id,
             state: if on { State::Fullscreen } else { State::Normal },
             focused: on,
-            // (Into full screen with no `notAfter`: read late by a slow copy it's still done, the engine watching for its
-            // Space as long as it's unanswered (HostEngine `copyFullScreenMax`). Refused as 966 ms late, the window was
+            // (Into full screen with no `notAfter`: read late by a slow copy it's still done. Refused as 966 ms late, the window was
             // closed and opened again: seen moving twice, 2026-12-10. Out of it, never past 2 s.)
             not_after: if on { None } else { Some((self.ports.wall() + 2.0) * 1000.0) },
             land: false,
@@ -644,6 +915,7 @@ impl Core {
     /// A Safari window Margin hosts brought in front of its app's others by its copy (`hostFocusWindow`). True: done.
     pub(crate) async fn safari_focus(&self, profile: Option<&str>, window_id: i64) -> bool {
         let p = self.resolve(profile);
+        let window_id = self.id_now(&p, window_id);
         let not_after = (self.ports.wall() + 2.0) * 1000.0;
         let answer = self
             .ask_held(&p, "hostFocusWindow", object(json!({ "windowId": window_id, "notAfter": not_after })), || {
@@ -655,10 +927,10 @@ impl Core {
         answer.result.as_ref().and_then(|r| json::flag(r.get("focused"))) == Some(true)
     }
 
-    /// Margin.app laying a narrowed Safari tile out again after a drag (HostEngine `relayNarrowed`): how Safari lays out
-    /// the shown page of a window it hosts (`hostPageLayout`, content/page-scale.ts `layout`): now, or once it's drawn
-    /// `whole` / laid out `below` a width, by `within` seconds at the latest (the page's own cap). Its
-    /// `{ tabId, scale, inner, met }`, or null (no shown page, no answer).
+    /// Margin.app laying a narrowed Safari tile out again after a drag (the Mac's, while its tiles were in full
+    /// screen): how Safari lays out the shown page of a window it hosts (`hostPageLayout`, content/page-scale.ts
+    /// `layout`): now, or once it's drawn `whole` / laid out `below` a width, by `within` seconds at the latest (the
+    /// page's own cap). Its `{ tabId, scale, inner, met }`, or null (no shown page, no answer).
     pub(crate) async fn safari_page_layout(
         &self,
         profile: Option<&str>,
@@ -668,6 +940,8 @@ impl Core {
         within: f64,
     ) -> Value {
         let p = self.resolve(profile);
+        // (Asked as often as a drag lays a tile out: its id as its copy has it now, unsaid.)
+        let window_id = self.window_now(&p, window_id);
         let not_after = (self.ports.wall() + within.max(0.0)) * 1000.0;
         let payload = object(json!({ "windowId": window_id, "whole": whole, "below": below, "notAfter": not_after }));
         let answer = self.ask_held(&p, "hostPageLayout", payload, || self.link_wanted(&p)).await;
@@ -693,7 +967,7 @@ impl Core {
             .into_iter()
             .filter(|item| match self.target_of(item) {
                 Some(Target::Web { browser, profile }) => {
-                    browser == "safari" && self.resolve(profile.as_deref()) != DEFAULT_PROFILE
+                    browsers::tabbed(&browser) && self.resolve(profile.as_deref()) != DEFAULT_PROFILE
                 }
                 _ => false,
             })
@@ -734,6 +1008,10 @@ impl Core {
             "openLink",
             "askDefaultBrowser",
             "requestWindow",
+            "itemToolbar",
+            "holdPage",
+            "privateWindow",
+            "strayWindow",
             "closeWindow",
             "safariFullScreen",
             "safariFocus",
@@ -741,6 +1019,7 @@ impl Core {
             "applyLayout",
             "prepareBrowser",
             "openLauncher",
+            "profileAhead",
         ];
         if !FLOWS.contains(&flow) {
             return self.refused("call", &format!("no flow {flow:?}"));
@@ -767,12 +1046,18 @@ impl Core {
                     let p = s("profile").unwrap_or_default();
                     json!(c.profile_fallback(&p, s("space").as_deref()).await)
                 }
-                "openApp" => {
-                    if let Some(bundle) = s("bundle") {
-                        c.open_app(&bundle, window).await;
+                // (`late`: an app's window come by itself, long after its row was left to rest. Whether it's shown.)
+                "openApp" => match s("bundle") {
+                    Some(bundle) => {
+                        let late = args.get("late").and_then(Value::as_bool) == Some(true);
+                        let shown = !late || c.page_left_by(&bundle, window);
+                        if shown {
+                            c.open_app(&bundle, window).await;
+                        }
+                        json!(shown)
                     }
-                    Value::Null
-                }
+                    None => json!(false),
+                },
                 // (A link another app handed over, and the question whether Margin should be the default browser:
                 // links.rs.)
                 "openLink" => match s("url") {
@@ -811,11 +1096,48 @@ impl Core {
                             if let Some(t) = made.title {
                                 v["title"] = json!(t);
                             }
+                            if made.there {
+                                v["there"] = json!(true);
+                            }
                             v
                         }
                         None => Value::Null,
                     }
                 }
+                "itemToolbar" => {
+                    let at = json::object(args.get("bounds")).and_then(|b| {
+                        let n = |k: &str| json::num(b.get(k)).filter(|v| v.is_finite());
+                        Some(Rect::new(n("x")?, n("y")?, n("width")?, n("height")?))
+                    });
+                    let on = args.get("on").and_then(Value::as_bool);
+                    let background = args.get("background").and_then(Value::as_bool) == Some(true);
+                    match s("item") {
+                        Some(item) => match c.item_toolbar(s("profile").as_deref(), &item, on, at, background).await {
+                            Some((id, b, [page, color, behind])) => {
+                                let b = b.map(|b| json!({ "x": b.x, "y": b.y, "width": b.width, "height": b.height }));
+                                json!({ "id": id, "bounds": b, "page": page, "color": color, "behind": behind })
+                            }
+                            None => Value::Null,
+                        },
+                        None => Value::Null,
+                    }
+                }
+                // (A private window asked for, and one that nobody asked for: private.rs.)
+                "privateWindow" => {
+                    let at = Core::private_bounds(args.get("bounds"));
+                    c.private_window(&s("host").unwrap_or_default(), at).await.unwrap_or(Value::Null)
+                }
+                "strayWindow" => match (s("browser"), Core::private_bounds(args.get("bounds"))) {
+                    (Some(browser), Some(at)) => json!(c.stray_window(&browser, at).await),
+                    _ => Value::Null,
+                },
+                "holdPage" => match swift_int(args.get("windowId")) {
+                    Some(n) => {
+                        let on = args.get("on").and_then(Value::as_bool);
+                        json!(c.hold_page(s("profile").as_deref(), n, on).await)
+                    }
+                    None => json!(false),
+                },
                 "closeWindow" => match swift_int(args.get("windowId")) {
                     Some(n) => json!(c.close_window(s("profile").as_deref(), n).await),
                     None => json!(false),
@@ -852,6 +1174,14 @@ impl Core {
                     c.prepare_browser(s("setting")).await;
                     Value::Null
                 }
+                // (The Safari profile a Margin window's space opens its pages in: its window made ready ahead.)
+                "profileAhead" => {
+                    let space = window.and_then(|w| c.space_of_window(w));
+                    let named = c.spaces().into_iter().find(|(id, _)| Some(id) == space.as_ref()).and_then(|(_, v)| {
+                        v.get("profile").and_then(Value::as_str).filter(|p| !p.is_empty()).map(str::to_string)
+                    });
+                    json!(c.resolve(named.as_deref()))
+                }
                 "openLauncher" => {
                     c.open_launcher(window, args.get("settings").and_then(Value::as_bool) == Some(true)).await;
                     Value::Null
@@ -865,6 +1195,10 @@ impl Core {
     }
 }
 
+fn with(on: bool) -> &'static str {
+    if on { "with" } else { "without" }
+}
+
 /// A window a profile's copy made for Margin (`request_window`): its id and bounds as the browser gave them, the mark
 /// it was asked with (Chrome's and Edge's), and for an item's popup (`Options::item_popups`) that it is one and its
 /// tab's title then (the platform's evidence for a window whose title isn't the mark).
@@ -874,6 +1208,8 @@ pub(crate) struct MadeWindow {
     pub mark: Option<String>,
     pub popup: bool,
     pub title: Option<String>,
+    /// Open before it was asked for: made as its page opened it.
+    pub there: bool,
 }
 
 #[cfg(test)]

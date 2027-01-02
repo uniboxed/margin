@@ -4,50 +4,39 @@
 //! Two kinds of call:
 //! - `margin_host_call`: one request, JSON in, its answer JSON out (host/api.rs `Request`), on a core made by
 //!   `margin_host_new`. The answer's bytes are the caller's to free with `margin_buffer_free`.
-//! - `margin_layout_*`: the layout's typed calls, no JSON and no allocation (the hot path: every frame of a drag).
+//! - the typed calls (`margin_page_*`, `margin_session_*` and the rest): no JSON where a frame of a drag waits for them.
 //!
 //! Every function is safe to call with null or bad input (it answers nothing or an error), never unwinds into the
 //! caller (a panic aborts, as `panic = "abort"`), and keeps no global state: each core is its own.
 
 mod backgrounds;
-mod budget;
-mod close;
+mod brief_ai;
+mod bring;
+mod chat;
 mod collation;
 mod data;
+mod features;
 mod keys;
 mod link;
-mod live;
-mod model;
-mod order;
 mod page;
-mod panes;
 mod profiles;
 mod session;
 mod session_rules;
 mod theme_store;
 mod themes;
-mod visible;
-mod watch;
-pub use budget::*;
-pub use close::*;
+mod updates;
 pub use data::*;
 pub use keys::*;
 pub use link::*;
-pub use live::*;
-pub use model::*;
-pub use order::*;
 pub use page::*;
-pub use panes::*;
 pub use profiles::*;
 pub use session::*;
 pub use session_rules::*;
 pub use themes::*;
-pub use visible::*;
-pub use watch::*;
 
 use margin_core::geometry::Rect;
 use margin_core::host::api::HostCore;
-use margin_core::host::layout::{self, Placement, Size};
+use margin_core::host::layout::Placement;
 
 /// A rectangle in points, top-left origin.
 #[repr(C)]
@@ -59,16 +48,6 @@ pub struct MarginRect {
     pub height: f64,
 }
 
-/// A full-screen Space's edges.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MarginEdges {
-    pub left: f64,
-    pub right: f64,
-    pub top: f64,
-    pub bottom: f64,
-}
-
 /// Where a hosted window goes (host/layout.rs `Placement`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -76,25 +55,6 @@ pub struct MarginPlacement {
     pub page: MarginRect,
     pub area: MarginRect,
     pub display: MarginRect,
-}
-
-/// A size in points (a window's minimum).
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MarginSize {
-    pub width: f64,
-    pub height: f64,
-}
-
-impl From<MarginSize> for Size {
-    fn from(s: MarginSize) -> Self {
-        Size::new(s.width, s.height)
-    }
-}
-impl From<Size> for MarginSize {
-    fn from(s: Size) -> Self {
-        MarginSize { width: s.width, height: s.height }
-    }
 }
 
 impl From<MarginRect> for Rect {
@@ -167,203 +127,6 @@ pub unsafe extern "C" fn margin_buffer_free(ptr: *mut u8, len: usize) {
     }
 }
 
-/// The edges that make a full-screen window the page area (host/layout.rs `plan`). False: none.
-///
-/// # Safety
-/// `p` readable, `out` writable (either null: false).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_layout_plan(p: *const MarginPlacement, out: *mut MarginEdges) -> bool {
-    if p.is_null() || out.is_null() {
-        return false;
-    }
-    // SAFETY: the contract above.
-    let p: Placement = unsafe { *p }.into();
-    match layout::plan(&p) {
-        Some(e) => {
-            // SAFETY: out writable.
-            unsafe { *out = MarginEdges { left: e.left, right: e.right, top: e.top, bottom: e.bottom } };
-            true
-        }
-        None => false,
-    }
-}
-
-/// A hosted window's tile rect in Margin's Space (host/layout.rs `tile`). False: none.
-///
-/// # Safety
-/// `p` readable, `out` writable (either null: false).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_layout_tile(p: *const MarginPlacement, home: MarginRect, out: *mut MarginRect) -> bool {
-    if p.is_null() || out.is_null() {
-        return false;
-    }
-    // SAFETY: the contract above.
-    let p: Placement = unsafe { *p }.into();
-    match layout::tile(&p, &home.into()) {
-        Some(r) => {
-            // SAFETY: out writable.
-            unsafe { *out = r.into() };
-            true
-        }
-        None => false,
-    }
-}
-
-/// Where a window that can't be smaller than `min_width`×`min_height` goes (host/layout.rs `fit`); a minimum of
-/// zero (or less) on both sides: none.
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_layout_fit(page: MarginRect, min_width: f64, min_height: f64, area: MarginRect) -> MarginRect {
-    let min = (min_width > 0.0 || min_height > 0.0).then_some(Size::new(min_width.max(0.0), min_height.max(0.0)));
-    layout::fit(&page.into(), min, &area.into()).into()
-}
-
-/// A split pane's window frame (host/layout.rs `cut`): at its minimum, at its start or end along each axis (`end_x`,
-/// `end_y`: 0 its start, 1 its end, anything else away from the other panes of `page`, the split's page area); a
-/// minimum of zero (or less) on both sides: none (the pane).
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_layout_cut(
-    pane: MarginRect,
-    min_width: f64,
-    min_height: f64,
-    area: MarginRect,
-    page: MarginRect,
-    end_x: i8,
-    end_y: i8,
-) -> MarginRect {
-    let min = (min_width > 0.0 || min_height > 0.0).then_some(Size::new(min_width.max(0.0), min_height.max(0.0)));
-    let end = |v: i8| match v {
-        0 => Some(false),
-        1 => Some(true),
-        _ => None,
-    };
-    layout::cut(&pane.into(), min, &area.into(), &page.into(), end(end_x), end(end_y)).into()
-}
-
-/// A frame held within the area, moved, never resized (host/layout.rs `within`).
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_layout_within(frame: MarginRect, area: MarginRect) -> MarginRect {
-    layout::within(&frame.into(), &area.into()).into()
-}
-
-/// Margin's own tile (host/layout.rs `home`). False: the display isn't known.
-///
-/// # Safety
-/// `p` readable, `out` writable (either null: false).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_layout_home(p: *const MarginPlacement, out: *mut MarginRect) -> bool {
-    if p.is_null() || out.is_null() {
-        return false;
-    }
-    // SAFETY: the contract above.
-    let p: Placement = unsafe { *p }.into();
-    match layout::home(&p) {
-        Some(r) => {
-            // SAFETY: out writable.
-            unsafe { *out = r.into() };
-            true
-        }
-        None => false,
-    }
-}
-
-/// Whether a window of these bounds is a full-screen window's strip for this placement (host/kinds.rs `is_strip`).
-///
-/// # Safety
-/// `p` readable (null: false).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_kinds_is_strip(bounds: MarginRect, p: *const MarginPlacement) -> bool {
-    if p.is_null() {
-        return false;
-    }
-    // SAFETY: the contract above.
-    let p: Placement = unsafe { *p }.into();
-    margin_core::host::kinds::is_strip(&bounds.into(), &p)
-}
-
-/// Each of x, y, width and height within `within` points, the edge included (host/layout.rs `near`).
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_layout_near(a: MarginRect, b: MarginRect, within: f64) -> bool {
-    layout::near(&a.into(), &b.into(), within)
-}
-
-/// A full-screen window's room above it for its own toolbar window, in points (host/layout.rs `TOOLBAR_ROOM`).
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_layout_toolbar_room() -> f64 {
-    layout::TOOLBAR_ROOM
-}
-
-/// Whether a window of these bounds is a full-screen window's own toolbar strip at its top edge (`window`: its
-/// bounds), its height not asked (host/kinds.rs `toolbar_of`).
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_kinds_toolbar_of(bounds: MarginRect, window: MarginRect) -> bool {
-    margin_core::host::kinds::toolbar_of(&bounds.into(), &window.into())
-}
-
-/// Whether a window at `bounds` covers at least `share` of Margin's sidebar for this placement (host/front.rs
-/// `covers_sidebar`).
-///
-/// # Safety
-/// `p` readable (null: false).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_front_covers_sidebar(
-    bounds: MarginRect,
-    p: *const MarginPlacement,
-    share: f64,
-) -> bool {
-    if p.is_null() {
-        return false;
-    }
-    // SAFETY: the contract above.
-    let p: Placement = unsafe { *p }.into();
-    margin_core::host::front::covers_sidebar(&bounds.into(), &p, share)
-}
-
-/// Whether something heard asks for a look now (host/schedule.rs `wake_due`); `last` minus infinity: none yet.
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_schedule_wake_due(now: f64, last: f64, live_on: bool) -> bool {
-    margin_core::host::schedule::wake_due(now, last, live_on)
-}
-
-/// Whether an open asks the person before taking the window it found: their own app's, no reopen of Margin's made it
-/// (host/acquire.rs `asks_first`).
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_acquire_asks_first(asks: bool, personal: bool, reopened: u32) -> bool {
-    margin_core::host::acquire::asks_first(asks, personal, reopened)
-}
-
-/// Whether the person's own open of an app Margin hosts takes them to Margin, to its item (host/gone.rs `to_margin`).
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_host_to_margin(
-    is_app: bool,
-    was_parked: bool,
-    parked: bool,
-    front: bool,
-    visible: bool,
-    outside: bool,
-) -> bool {
-    margin_core::host::gone::to_margin(is_app, was_parked, parked, front, visible, outside)
-}
-
-/// Whether the poll reads Safari's own chrome by Accessibility now (host/schedule.rs `chrome_look_due`); `last` and
-/// `moved` minus infinity: none yet.
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_schedule_chrome_look_due(now: f64, last: f64, wanted: bool, moved: f64) -> bool {
-    margin_core::host::schedule::chrome_look_due(now, last, wanted, moved)
-}
-
-/// Seconds until the engine's next look (host/schedule.rs `next_poll`); `active_for` NaN: no activity yet. Less than
-/// zero: none until an event.
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_schedule_next_poll(hosting: bool, links: bool, pending: bool, active_for: f64) -> f64 {
-    let facts = margin_core::host::schedule::PollFacts {
-        hosting,
-        links,
-        pending,
-        active_for: (!active_for.is_nan()).then_some(active_for),
-    };
-    margin_core::host::schedule::next_poll(&facts).unwrap_or(-1.0)
-}
-
 /// Whether a running app (launched at `now`) is the launch known (`then`): host/exits.rs `same_launch`; NaN on
 /// either side: not known (the same).
 #[unsafe(no_mangle)]
@@ -377,37 +140,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_typed_rules() {
-        let page = MarginRect { x: 248.0, y: 41.0, width: 1256.0, height: 933.0 };
-        let off = |d: f64| MarginRect { x: 248.0 + d, ..page };
-        assert!(margin_layout_near(page, off(1.0), 1.0) && !margin_layout_near(page, off(1.01), 1.0));
-        assert!(margin_layout_near(page, off(4.0), 4.0) && !margin_layout_near(page, off(-4.5), 4.0));
-        assert_eq!(margin_layout_toolbar_room(), 52.0);
-        let win = MarginRect { x: 260.0, y: 41.0, width: 1244.0, height: 933.0 };
-        let resting = MarginRect { x: 260.0, y: -11.0, width: 1244.0, height: 52.0 };
-        assert!(margin_kinds_toolbar_of(resting, win));
-        assert!(!margin_kinds_toolbar_of(MarginRect { x: 0.0, y: 0.0, width: 1512.0, height: 88.0 }, win));
-        let p = MarginPlacement {
-            page: MarginRect { x: 260.0, y: 0.0, width: 1252.0, height: 982.0 },
-            area: MarginRect { x: 0.0, y: 0.0, width: 1512.0, height: 982.0 },
-            display: MarginRect::default(),
-        };
-        let over = |w: f64| MarginRect { x: 0.0, y: 0.0, width: w, height: 982.0 };
-        unsafe {
-            assert!(margin_front_covers_sidebar(over(65.0), &p, 0.25));
-            assert!(!margin_front_covers_sidebar(over(64.99), &p, 0.25));
-            assert!(!margin_front_covers_sidebar(over(1512.0), std::ptr::null(), 0.25));
-        }
-        assert!(margin_schedule_wake_due(1.0, f64::NEG_INFINITY, false));
-        assert!(!margin_schedule_wake_due(1.0, f64::NEG_INFINITY, true));
-        assert!(!margin_schedule_wake_due(1.05, 1.0, false));
-        // The cadence as the JSON call answered it (host/api.rs `nextPoll`), none as less than zero.
-        assert_eq!(margin_schedule_next_poll(true, false, false, 0.3), 0.1);
-        assert_eq!(margin_schedule_next_poll(true, false, false, f64::NAN), 1.5);
-        assert_eq!(margin_schedule_next_poll(true, false, true, 5.0), 0.25);
-        assert_eq!(margin_schedule_next_poll(false, true, false, f64::NAN), 2.0);
-        assert!(margin_schedule_next_poll(false, false, false, f64::NAN) < 0.0);
-        assert!(margin_schedule_next_poll(false, false, false, 0.3) < 0.0);
+    fn the_same_launch() {
         assert!(margin_exits_same_launch(1000.0, 1001.99) && !margin_exits_same_launch(1000.0, 1002.0));
         assert!(margin_exits_same_launch(f64::NAN, 1000.0) && margin_exits_same_launch(1000.0, f64::NAN));
     }
@@ -426,8 +159,8 @@ mod tests {
     #[test]
     fn a_core_answers_and_frees() {
         let core = margin_host_new();
-        let answer = call(core, r#"{"type":"react","now":0,"host":"h","key":"k"}"#);
-        assert_eq!(answer, r#"{"verdict":"go"}"#);
+        let answer = call(core, r#"{"type":"constants"}"#);
+        assert!(answer.starts_with(r#"{"waits":{"#), "{answer}");
         assert!(call(core, "not json").contains("error"));
         assert!(call(core, "").contains("error"));
         let mut len = 0usize;
@@ -453,51 +186,5 @@ mod tests {
             margin_buffer_free(ptr, len);
             margin_host_free(core);
         }
-    }
-
-    #[test]
-    fn the_layout_calls() {
-        let p = MarginPlacement {
-            page: MarginRect { x: 248.0, y: 41.0, width: 1256.0, height: 933.0 },
-            area: MarginRect { x: 0.0, y: 33.0, width: 1512.0, height: 949.0 },
-            display: MarginRect { x: 0.0, y: 0.0, width: 1512.0, height: 982.0 },
-        };
-        let (mut edges, mut home, mut tile) = (MarginEdges::default(), MarginRect::default(), MarginRect::default());
-        unsafe {
-            assert!(margin_layout_plan(&p, &mut edges));
-            assert!(margin_layout_home(&p, &mut home));
-            assert!(margin_layout_tile(&p, home, &mut tile));
-            assert!(!margin_layout_plan(std::ptr::null(), &mut edges));
-        }
-        assert_eq!(edges, MarginEdges { left: 248.0, right: 8.0, top: 8.0, bottom: 8.0 });
-        assert_eq!(tile, MarginRect { x: 248.0, y: 8.0, width: 1256.0, height: 966.0 });
-        let page = MarginRect { x: 504.0, y: 41.0, width: 1000.0, height: 933.0 };
-        assert_eq!(margin_layout_fit(page, 0.0, 0.0, p.area), page);
-        let strip = MarginRect { x: 0.0, y: 33.0, width: 1512.0, height: 88.0 };
-        unsafe {
-            assert!(margin_kinds_is_strip(strip, &p));
-            assert!(!margin_kinds_is_strip(page, &p));
-            assert!(!margin_kinds_is_strip(strip, std::ptr::null()));
-        }
-        assert_eq!(
-            margin_layout_fit(page, 1048.0, 640.0, p.area),
-            MarginRect { x: 456.0, y: 41.0, width: 1048.0, height: 933.0 }
-        );
-        let right = MarginRect { x: 876.0, y: 41.0, width: 628.0, height: 933.0 };
-        let page = MarginRect { x: 240.0, y: 41.0, width: 1264.0, height: 933.0 };
-        assert_eq!(margin_layout_cut(right, 0.0, 0.0, p.area, page, -1, -1), right);
-        assert_eq!(
-            margin_layout_cut(right, 701.0, 53.0, p.area, page, 1, 0),
-            MarginRect { x: 803.0, y: 41.0, width: 701.0, height: 933.0 }
-        );
-        assert_eq!(
-            margin_layout_cut(right, 701.0, 53.0, p.area, page, -1, -1),
-            MarginRect { x: 876.0, y: 41.0, width: 701.0, height: 933.0 },
-            "not asked: past the page's end, the display's edge"
-        );
-        assert_eq!(
-            margin_layout_within(MarginRect { x: 876.0, y: 41.0, width: 701.0, height: 933.0 }, p.area),
-            MarginRect { x: 811.0, y: 41.0, width: 701.0, height: 933.0 }
-        );
     }
 }

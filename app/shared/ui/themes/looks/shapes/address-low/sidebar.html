@@ -1,0 +1,20 @@
+<!-- The sidebar's parts in another order: the spaces at its top, the space's name over the favorites, the address at its bottom. -->
+<aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <!-- part: top -->
+  <!-- part: bottom -->
+  <!-- (Out of the space's list, but its own: it slides with it.) -->
+  <div class="swipes">
+    <!-- part: title -->
+    <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+  </div>
+  <!-- part: favorites -->
+  <!-- part: create-space -->
+  <div class="space-pane">
+    <!-- part: rows -->
+  </div>
+  <!-- part: player -->
+  <!-- part: update -->
+  <div class="downloads-slot"></div>
+  <!-- part: address -->
+  <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+</aside>

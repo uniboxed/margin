@@ -43,28 +43,29 @@ function activeSpaceId(state: State, windowId: number | null | undefined) {
 // What the sidebar shows for one window. `currentTabId` is the tab the
 // sidebar is drawn in: the page being looked at is by definition the active
 // tab of its window, so it wins over a possibly stale `active` flag.
-// Tabs newest first (Arc), below the pins and the "+ New Tab" row: the
+// Tabs newest first, below the pins and the "+ New Tab" row: the
 // saved Margin places, reversed (a new tab takes the last place). "+ New Tab" is
 // highlighted while a new tab is being chosen (`newTabPending`: the palette
 // opened by ⌘T or the row), the tab being shown then only softly (`behind`:
 // its page is still on screen, under the palette); or when the tab being
 // shown is a new-tab page (then it's that row instead of a row of its own).
 // `switchingTo`: a tab being switched to (shared/switching.ts), highlighted
-// already (the shown one plain, as Arc) until the switch lands; it wins over
+// already (the shown one plain) until the switch lands; it wins over
 // `newTabPending` (the palette chose a tab).
 // The space shown is the window's, except: while switching to a tab of
-// another space (the palette), that tab's, at once (Arc); and, for a page
+// another space (the palette), that tab's, at once; and, for a page
 // just shown (`justShown`, from content/core.ts), its own tab's while the
 // state doesn't say yet that it's in front (the background records an
 // activation a moment after the browser shows the tab: until then the
 // window's space can still be the one the page before showed).
 // `opening`: a new tab the palette is opening (its Enter: ui/runtime.ts), while
 // the tab in front is still the one it was opened from (`from`): its row at the
-// top of the list, highlighted, at once (Arc), titled with what was asked for
+// top of the list, highlighted, at once, titled with what was asked for
 // (`title`, `url`); the tab in front plain, "+ New Tab" not lit (seen
 // 2026-11-08: it only lit partly until the page had loaded).
 // `pinning`: a pin with no tab being opened (ui/intents.ts), highlighted at once and whole, as a switch's tab is.
-function sidebar(state: State, windowId: number | null, currentTabId: number | null = null, { newTabPending = false, switchingTo = null, justShown = false, opening = null, pinning = null }: { newTabPending?: boolean, switchingTo?: number | string | null, justShown?: boolean, opening?: { title?: string, url?: string, from?: number | null } | null, pinning?: string | null } = {}) {
+// `favoring`: a favorite, the same.
+function sidebar(state: State, windowId: number | null, currentTabId: number | null = null, { newTabPending = false, switchingTo = null, justShown = false, opening = null, pinning = null, favoring = null }: { newTabPending?: boolean, switchingTo?: number | string | null, justShown?: boolean, opening?: { title?: string, url?: string, from?: number | null } | null, pinning?: string | null, favoring?: string | null } = {}) {
   if (typeof switchingTo === 'string') switchingTo = liveTabId(state, switchingTo) ?? switchingTo;
   const has = (id: string) => id != null && state.spaces.some((s) => s.id === id);
   const own = currentTabId != null ? state.tabs?.[currentTabId] : null;
@@ -88,20 +89,24 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
     });
   const target = goingKept ? switchingTo : switchingTo != null && shown.some((t) => t.id === switchingTo && !t.active) ? switchingTo : null;
   const pinFirst = target == null && pinning != null && state.pins?.some((p) => p.id === pinning && p.spaceId === spaceId) ? pinning : null;
+  const favScope = favoriteScopeOf(state, spaceId);
+  const favFirst = target == null && pinFirst == null && favoring != null && state.favorites?.some((f) => f.id === favoring && (f.scope || 'global') === favScope) ? favoring : null;
+  const rowFirst = pinFirst != null || favFirst != null;
   const front = shown.find((t) => t.active);
-  const openingRow = opening && target == null && pinFirst == null && (front == null || front.id === opening.from)
+  const openingRow = opening && target == null && !rowFirst && (front == null || front.id === opening.from)
     ? { id: OPENING_ID, windowId, title: String(opening.title ?? ''), url: String(opening.url ?? ''), favIconUrl: '', active: true, opening: true, status: 'loading', order: Infinity, index: Infinity, lastActive: Date.now() }
     : null;
   const shownNewTab = openingRow ? undefined : shown.find((t) => t.active && isPlaceholderPage(t.url));
-  const windowTabs = shown
+  // The tabs as highlighted now.
+  const lit = shown
     .map((t) => {
-      if (openingRow || pinFirst != null) return t.active ? { ...t, active: false } : t;
-      // Switching: the highlight moves at once and whole (Arc), the tab still
+      if (openingRow || rowFirst) return t.active ? { ...t, active: false } : t;
+      // Switching: the highlight moves at once and whole, the tab still
       // on screen plain; the new page's sidebar then looks the same.
       if (target != null) return t.id === target ? { ...t, active: true } : t.active ? { ...t, active: false } : t;
       return newTabPending && t.active ? { ...t, active: false, behind: true } : t;
-    })
-    .sort(byPlace);
+    });
+  const windowTabs = [...lit].sort(byPlace);
   const spaceTabs = windowTabs.filter((t) => state.tabSpace[t.id] === spaceId);
   if (openingRow) spaceTabs.push((openingRow as any));
   // The space's Margin tabs with no browser tab (state/model.ts keptTabs):
@@ -123,8 +128,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
   };
   // Favorites in the active scope (global across Spaces by default, or scoped per profile):
   // bound to live tabs via `favoriteId` first (surviving sub-navigation), else URL match.
-  const favScope = favoriteScopeOf(state, spaceId);
-  const allOpenTabs = shown;
+  const allOpenTabs = lit;
   const allKeptTabs = Object.values(state.keptTabs ?? {});
   type ShownFavorite = Favorite & {
     pos: number, tabId: number | null, active: boolean, behind: boolean, away: boolean,
@@ -159,8 +163,9 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
         url: tab?.url || f.url,
         pos: posOf(f, i),
         tabId: tab?.id ?? null,
-        active: !!tab?.active || !!(goingKept && (goingKept.favoriteId === f.id || normalizeUrl(goingKept.url) === key)),
-        behind: !!tab?.behind,
+        // (Lit as before while a new tab is being chosen: the themes draw no softer look for one.)
+        active: favFirst != null ? f.id === favFirst : !!(tab?.active || tab?.behind) || !!(goingKept && (goingKept.favoriteId === f.id || normalizeUrl(goingKept.url) === key)),
+        behind: false,
         away: !!tab?.away,
         drifted,
         rootUrl: f.url,
@@ -251,7 +256,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
         if (visible) out.push(row);
         flatten(n.children, visible && n.open, out);
         if (visible && !n.open && n.peek.length) {
-          for (const p of n.peek) out.push({ kind: 'pin', depth: n.depth + 1, ...p });
+          for (const p of n.peek) out.push({ ...p, kind: 'pin', depth: n.depth + 1 }); // (one step in, however deep its own folder is)
         }
       } else if (visible) {
         out.push(n);
@@ -259,13 +264,13 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
     }
   };
   flatten(tree, true, pinnedFlat);
-  // Top-level `pinned` stays compatible with card-grouped themes (liquid-glass, neubrutalism, pixel),
+  // Top-level `pinned` stays compatible with card-grouped themes (an imported one's own layout),
   // with `shownFlat` exposing each top-level folder's visible descendants (subfolders and pins).
   const pinned: (ShownFolder | ShownPinItem)[] = tree.map((item) => {
     if (item.kind !== 'folder') return item;
     const sub: (ShownFolder | ShownPinItem)[] = [];
     if (item.open) flatten(item.children, true, sub);
-    else for (const p of item.peek) sub.push({ kind: 'pin', depth: item.depth + 1, ...p });
+    else for (const p of item.peek) sub.push({ ...p, kind: 'pin', depth: item.depth + 1 });
     return { kind: 'folder' as const, id: item.id, name: item.name, emoji: item.emoji, open: item.open, pos: item.pos, parentFolderId: item.parentFolderId, depth: item.depth, pins: item.allPins, peek: item.peek, shownFlat: sub };
   });
   // Every pin of the space, flat, in the order shown.
@@ -276,12 +281,14 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
   return {
     spaceId,
     spaces: state.spaces,
+    // The page highlighted: the one being switched to, else the one in front (null: a row with no page yet).
+    front: target ?? (openingRow || rowFirst ? null : front?.id ?? null),
     favorites,
     pins,
     pinned,
     pinnedFlat,
     // The new-tab page being shown is this row: softly while switching away.
-    newTab: { active: targetIsNewTab || (target == null && pinFirst == null && !openingRow && (newTabPending || !!shownNewTab)), behind: false }, // behind: never now (kept for the row's class)
+    newTab: { active: targetIsNewTab || (target == null && !rowFirst && !openingRow && (newTabPending || !!shownNewTab)), behind: false }, // behind: never now (kept for the row's class)
     // Reversed here, not sorted that way above: a pin binds to the oldest tab
     // with its URL (unless another is shown or being switched to). Open and
     // not open, in their places (sticky-bound tabs stay attached to their pin/favorite even after navigating away).
@@ -361,7 +368,7 @@ function revealZone({ outerWidth, outerHeight, screenWidth, screenHeight }: { ou
   return fullScreen ? FULLSCREEN_EDGE_PX : EDGE_PX;
 }
 
-// The tab list with the space's splits in it (Arc's): each split one row, in the place of its newest pane in the list
+// The tab list with the space's splits in it: each split one row, in the place of its newest pane in the list
 // (tabs newest first: a tab opened after a split is above it), its panes no rows of their own. A split none of whose
 // panes is in the list (each bound to a pin, say) comes first, in its own order, as all of them did before.
 function withSplits<T, S>(tabs: readonly T[], keyOf: (t: T) => string, splits: readonly S[], membersOf: (s: S) => readonly string[]): (T | S)[] {
@@ -389,20 +396,39 @@ function withSplits<T, S>(tabs: readonly T[], keyOf: (t: T) => string, splits: r
   return rows;
 }
 
-// ⌘⌥↓ / ⌘⌥↑: the next/previous row in the order the sidebar shows them (open/saved pinned tabs in the rows shown,
-// then the space's other open and saved tabs with its splits among them, each split one row: withSplits), wrapping
-// around. A split is one stop:
-// from any of its panes the next row is the one after the split, and landing on it goes to its pane used last (Arc's).
-// From a tab that isn't in the list, ↓ goes to the first and ↑ to the last. null if there's nowhere to go.
-function cycleTab(state: State, windowId: number, currentTabId: number | string | null, dir: number) {
-  const resolved = currentTabId == null ? null : liveTabId(state, currentTabId) ?? currentTabId;
-  const v = sidebar(state, windowId, typeof resolved === 'number' ? resolved : null, { switchingTo: typeof resolved === 'string' ? resolved : null });
-  currentTabId = resolved;
-  // The rows shown: a closed folder's pins only while one is the tab shown.
-  const rows = v.pinned.flatMap((item) => (item.kind !== 'folder' ? [item] : item.open ? item.pins : item.peek));
-  // The actual rows, including saved tabs: only the chosen missing tab is reopened.
-  const keptByUrl = new Map(Object.values(state.keptTabs ?? {}).filter((k) => k.spaceId === v.spaceId).map((k) => [normalizeUrl(k.url), k.id]));
-  const pins = rows.map((p) => p.tabId ?? keptByUrl.get(normalizeUrl(p.url))).filter((id): id is number | string => id != null);
+/** Windows in the session only. The sidebar and its keys see the same rows in the same order. */
+export function privateWindows(state: State, spaceId: string) {
+  type WindowRow = { id: string, name?: unknown, browser?: unknown, app?: unknown, spaceId?: unknown, active?: unknown, private?: unknown };
+  const all = (state as { private?: WindowRow[] }).private;
+  return Array.isArray(all) ? all.filter((p) => p && typeof p.id === 'string' && p.spaceId === spaceId) : [];
+}
+
+// ⌘⌥↓ / ⌘⌥↑: the next/previous-tab keys' line, every row the sidebar has for the space shown, from its top to its
+// bottom: the favorites as their grid reads, the pins as they're drawn (a folder's own where the folder stands, one in it
+// the same, a closed one's too: the one stood on shows under it, `item.peek`), then the private windows and the tabs with their splits
+// (withSplits). A row whose page isn't open is a stop as well: landing on it opens it, as a click on it does.
+/** A row of the line. */
+export type Stop = {
+  /** What it is, and what its click takes (favorite.open, pin.open, tab.activate, private.show): a split's, its pane used last. */
+  kind: 'favorite' | 'pin' | 'tab' | 'private', id: string | number,
+  /** The same row before and after its page opens. */
+  key: string,
+  /** The pages it stands for (a split: its panes), open ones by their tab, the others by their kept tab. */
+  tabs: readonly (string | number)[],
+  /** Its page (a split: all of them) is open: going to it is only a switch. */
+  open: boolean,
+  /** Not drawn now (the pinned area folded away): never landed on, gone on from in its place. */
+  hidden: boolean,
+};
+function tabLine(state: State, windowId: number, currentTabId: number | string | null, { pinsFolded = false }: { pinsFolded?: boolean } = {}): Stop[] {
+  const at = currentTabId == null ? null : liveTabId(state, currentTabId) ?? currentTabId;
+  const v = sidebar(state, windowId, typeof at === 'number' ? at : null, { switchingTo: typeof at === 'string' ? at : null });
+  // A favorite's or pin's page: its open tab, else its kept one (its own, else one at its address no other has).
+  const kept = Object.values(state.keptTabs ?? {});
+  const pages = (tabId: number | null, own: (k: typeof kept[number]) => boolean, url: string) => {
+    const page = tabId ?? (kept.find(own) ?? kept.find((k) => k.spaceId === v.spaceId && !k.pinnedBy && !k.favoriteId && normalizeUrl(k.url) === normalizeUrl(url)))?.id;
+    return page == null ? [] : [page];
+  };
   // The space's splits (the sidebar's rows of them, in its order): each pane by its tab (open: its id; saved: its own),
   // a split of fewer than two found not one (the sidebar draws none).
   // (Its pane used last: the one in front in this window, else the latest `lastActive`; a tab left gets the same time
@@ -411,20 +437,55 @@ function cycleTab(state: State, windowId: number, currentTabId: number | string 
     if (typeof id === 'number') { const t = state.tabs[id]; return t?.active && t.windowId === windowId ? Infinity : Number(t?.lastActive) || 0; }
     return Number(state.keptTabs?.[id]?.lastActive) || 0;
   };
-  const splits = (state.splits ?? []).filter((g) => g.spaceId === v.spaceId && Array.isArray(g.panes)).map((g) => g.panes
-    .map((key) => (/^\d+$/.test(String(key)) && state.tabs[Number(key)] ? Number(key) : liveTabId(state, key) ?? (state.keptTabs?.[key] ? key : null)))
-    .filter((id): id is number | string => id != null)).filter((panes) => panes.length >= 2);
-  // Each row: the ids it stands for, and where a press lands (a split: its pane used last).
-  const order: { ids: (number | string)[], to: number | string }[] = [
-    ...pins.map((id) => ({ ids: [id], to: id })),
-    ...withSplits(v.tabs, (t) => String(t.id), splits, (panes) => panes.map(String))
-      .map((r) => (Array.isArray(r) ? { ids: r, to: r.reduce((a, b) => (used(b) > used(a) ? b : a)) } : { ids: [r.id], to: r.id })),
+  const splits = (state.splits ?? []).filter((g) => g.spaceId === v.spaceId && Array.isArray(g.panes)).map((g) => ({
+    id: g.id,
+    panes: g.panes
+      .map((key) => (/^\d+$/.test(String(key)) && state.tabs[Number(key)] ? Number(key) : liveTabId(state, key) ?? (state.keptTabs?.[key] ? key : null)))
+      .filter((id): id is number | string => id != null),
+  })).filter((g) => g.panes.length >= 2);
+  return [
+    ...v.favorites.map((f): Stop => ({ kind: 'favorite', id: f.id, key: `favorite:${f.id}`, tabs: pages(f.tabId, (k) => k.favoriteId === f.id, f.rootUrl), open: f.tabId != null, hidden: false })),
+    ...v.pins.map((p): Stop => ({ kind: 'pin', id: p.id, key: `pin:${p.id}`, tabs: pages(p.tabId, (k) => k.pinnedBy === p.id && k.spaceId === v.spaceId, p.rootUrl), open: p.tabId != null, hidden: pinsFolded })),
+    // Private windows are open rows in this space only. Their ids never enter the library.
+    ...privateWindows(state, v.spaceId)
+      .map((p): Stop => ({ kind: 'private', id: p.id, key: `private:${p.id}`, tabs: [p.id], open: true, hidden: false })),
+    ...withSplits(v.tabs, (t) => String(t.id), splits, (g) => g.panes.map(String)).map((r): Stop => ('panes' in r
+      ? { kind: 'tab', id: r.panes.reduce((a, b) => (used(b) > used(a) ? b : a)), key: `split:${r.id}`, tabs: r.panes, open: r.panes.every((id) => typeof id === 'number'), hidden: false }
+      : { kind: 'tab', id: r.id, key: `tab:${('mid' in r && r.mid) || r.id}`, tabs: [r.id], open: typeof r.id === 'number', hidden: false })),
   ];
-  if (!order.length) return null;
-  const at = order.findIndex((r) => r.ids.includes(currentTabId as number | string)); // (no tab: -1)
-  if (at < 0) return dir > 0 ? order[0].to : order[order.length - 1].to;
-  const next = order[(at + dir + order.length) % order.length];
-  return next === order[at] ? null : next.to;
+}
+
+// Where a page is in the line, -1: not in it (Settings, New Tab, a page of another space).
+// (A page that's both a pin's or favorite's and a split's pane: the split's row, what's shown. Taken as the pin's, the
+// press went on to the split and landed on that same pane, the split never left (a pinned tab in a split, 2026-12-20).
+// The keys themselves know which of the two they landed on: ui/behaviors/tab-keys.ts.)
+function stopAt(line: readonly Stop[], tabId: number | string | null | undefined) {
+  if (tabId == null) return -1;
+  const split = line.findIndex((r) => r.tabs.length > 1 && r.tabs.includes(tabId));
+  return split >= 0 ? split : line.findIndex((r) => r.tabs.includes(tabId));
+}
+
+// The row `steps` on from the one at `at` (down; up below zero), over either end; from no row of the line, down goes to
+// the first and up to the last. null: nowhere to go.
+function stepLine(line: readonly Stop[], at: number, steps: number): Stop | null {
+  const dir = steps < 0 ? -1 : 1, n = line.length;
+  // The next row that shows something else: never one of the rows that stand for what's shown (a pin of one of its
+  // panes, the split of a pin's tab), which would land back on it.
+  const next = (from: number) => {
+    const here = new Set(line[from]?.tabs);
+    for (let i = 1; i <= n; i++) {
+      const to = from < 0 ? (dir > 0 ? i - 1 : n - i) : (((from + dir * i) % n) + n) % n;
+      if (to !== from && !line[to].hidden && !line[to].tabs.some((id) => here.has(id))) return to;
+    }
+    return -1;
+  };
+  let to = at;
+  for (let i = 0; i < Math.abs(steps); i++) {
+    const on = next(to);
+    if (on < 0) break;
+    to = on;
+  }
+  return to === at || to < 0 ? null : line[to];
 }
 
 function liveTabId(state: State, id: number | string) {
@@ -491,10 +552,17 @@ function pickIconHref(links: { rel: string; href: string; sizes?: string; type?:
 // one (Chrome does), else the icon Margin fetched for that site.
 // Margin's own Settings page (Margin.app's Settings tab, margin://settings): a gear, as macOS's System Settings.
 const SETTINGS_ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNy41IiBmaWxsPSIjOGU4ZTkzIi8+PHBvbHlnb24gcG9pbnRzPSIxMy4xMCw3LjU4IDEzLjc5LDQuNjEgMTguMjEsNC42MSAxOC45MCw3LjU4IDE5LjkwLDguMDAgMjIuNDksNi4zOCAyNS42Miw5LjUxIDI0LjAwLDEyLjEwIDI0LjQyLDEzLjEwIDI3LjM5LDEzLjc5IDI3LjM5LDE4LjIxIDI0LjQyLDE4LjkwIDI0LjAwLDE5LjkwIDI1LjYyLDIyLjQ5IDIyLjQ5LDI1LjYyIDE5LjkwLDI0LjAwIDE4LjkwLDI0LjQyIDE4LjIxLDI3LjM5IDEzLjc5LDI3LjM5IDEzLjEwLDI0LjQyIDEyLjEwLDI0LjAwIDkuNTEsMjUuNjIgNi4zOCwyMi40OSA4LjAwLDE5LjkwIDcuNTgsMTguOTAgNC42MSwxOC4yMSA0LjYxLDEzLjc5IDcuNTgsMTMuMTAgOC4wMCwxMi4xMCA2LjM4LDkuNTEgOS41MSw2LjM4IDEyLjEwLDguMDAiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIzLjQiIGZpbGw9IiM4ZThlOTMiLz48L3N2Zz4=';
+// Its Brief (margin://brief): the sun coming up over lines of text.
+const BRIEF_ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNy41IiBmaWxsPSIjZTI4MDNhIi8+PHBhdGggZD0iTTkuNiAxOC4yYTYuNCA2LjQgMCAwIDEgMTIuOCAwWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik02LjQgMjEuOWgxOS4yTTEwIDI1LjRoMTJNMTYgNi40djIuNE04IDkuN2wxLjcgMS43TTI0IDkuN2wtMS43IDEuNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+';
+// Its theme store (margin://themes): two of Margin's windows, one over the other.
+const THEMES_ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNy41IiBmaWxsPSIjNmE1NmM4Ii8+PHJlY3QgeD0iNi41IiB5PSI3IiB3aWR0aD0iMTIuNSIgaGVpZ2h0PSI5LjUiIHJ4PSIyLjIiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii41NSIvPjxyZWN0IHg9IjExLjUiIHk9IjEzIiB3aWR0aD0iMTQiIGhlaWdodD0iMTIiIHJ4PSIyLjQiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTYuNSAxM3YxMiIgc3Ryb2tlPSIjNmE1NmM4IiBzdHJva2Utd2lkdGg9IjEuNyIvPjwvc3ZnPg==';
 const isSettingsPage = (url: unknown) => typeof url === 'string' && /^margin:\/\/settings\/?$/i.test(url);
 
 function iconFor(state: State, item: { url?: string, favIconUrl?: string, target?: unknown } | null | undefined) {
   if (isSettingsPage(item?.url)) return SETTINGS_ICON;
+  if (/^margin:\/\/start\/?$/i.test(item?.url ?? '')) return 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzY1NTFkMCIvPjxyZWN0IHg9IjUiIHk9IjYiIHdpZHRoPSIyMiIgaGVpZ2h0PSIyMCIgcng9IjQiIGZpbGw9IndoaXRlIi8+PHBhdGggc3Ryb2tlPSIjNjU1MWQwIiBzdHJva2Utd2lkdGg9IjIiIGQ9Ik0xMiA2VjI2Ii8+PC9zdmc+';
+  if (/^margin:\/\/brief\/?$/i.test(item?.url ?? '')) return BRIEF_ICON;
+  if (/^margin:\/\/themes\/?$/i.test(item?.url ?? '')) return THEMES_ICON;
   const app = appOfItem(item);
   if (app) return appIcon((state as { apps?: InstalledApp[] | null } | null)?.apps, app) ?? '';
   if (/^(https?|data):/.test(item?.favIconUrl ?? '')) return item!.favIconUrl!; // (an icon matched: it's there)
@@ -512,11 +580,22 @@ function hue(text: string) {
   for (const ch of text) h = (h * 31 + ch.codePointAt(0)!) % 360;
   return h;
 }
+// How light that color may be for its white letter to read on it (4.5:1): a yellow or a green is darker than a blue.
+function letterLight(h: number) {
+  const channel = (n: number, l: number) => {
+    const k = (n + h / 30) % 12, v = l - 0.55 * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  let l = 48;
+  while (l > 20 && 1.05 / (0.05 + 0.2126 * channel(0, l / 100) + 0.7152 * channel(8, l / 100) + 0.0722 * channel(4, l / 100)) < 4.5) l--;
+  return l;
+}
 // (Each label's worked out once, shared/per-text.ts: the same object, frozen, for the same label.)
 const letterAvatar = perText((label: string): { letter: string, color: string } => {
   const text = label || '?';
-  return { letter: text.charAt(0).toUpperCase(), color: `hsl(${hue(text)} 55% 48%)` };
+  const h = hue(text);
+  return { letter: text.charAt(0).toUpperCase(), color: `hsl(${h} 55% ${letterLight(h)}%)` };
 });
 
 
-export { normalizeUrl, activeSpaceId, sidebar, withSplits, pinTabId, favoriteTabId, isNewTabPage, isLauncherPage, isPlaceholderPage, liveTabId, guessWindow, revealZone, cycleTab, cycleSpace, originOf, pickIconHref, iconFor, hue, letterAvatar };
+export { normalizeUrl, activeSpaceId, sidebar, withSplits, pinTabId, favoriteTabId, isNewTabPage, isLauncherPage, isPlaceholderPage, liveTabId, guessWindow, revealZone, tabLine, stopAt, stepLine, cycleSpace, originOf, pickIconHref, iconFor, hue, letterAvatar };

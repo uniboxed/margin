@@ -12,7 +12,7 @@ type AnyState = (Partial<State> & Record<string, any>) | null | undefined;
 export type RowId = number | string;
 export type PaneLeast = { width: number, height: number };
 
-const said = (state: AnyState, key: 'spaces' | 'afterClose' | 'splitWith'): Record<string, unknown> | null => {
+const said = (state: AnyState, key: 'spaces' | 'afterClear' | 'afterClose' | 'splitWith'): Record<string, unknown> | null => {
   const map = state?.picks?.[key];
   return map && typeof map === 'object' ? map : null;
 };
@@ -37,11 +37,37 @@ export function spaceFrontRow(state: AnyState, spaceId: string, windowId: number
   return id ? rowOfItem(state, id, windowId) : null;
 }
 
+/** Which of Margin's own pages a row is, by its address (margin://settings, the Brief, the theme store); null: an app's
+ *  window or a web page's. (A row that isn't open, a tab since a restart, is one too: its page went from under it before it
+ *  was covered, a dark one straight to white, 2026-12-28.) */
+export type OwnPage = 'settings' | 'brief' | 'themes' | 'start';
+export function ownPageOf(state: AnyState, row: RowId | null | undefined): OwnPage | null {
+  const url = typeof row === 'number' ? state?.tabs?.[row]?.url
+    : row == null ? null : (state?.keptTabs?.[row] ?? state?.pins?.find((p) => p?.id === row) ?? state?.favorites?.find((f) => f?.id === row))?.url;
+  const page = /^margin:\/\/([a-z]+)\/?$/.exec(String(url ?? ''))?.[1];
+  return page === 'settings' || page === 'brief' || page === 'themes' || page === 'start' ? page : null;
+}
+
+/** Whether a switch to `spaceId` lays out a split: the item it shows is one of a split's panes (each named by its item,
+ *  or by its open row's number). */
+export function spaceShowsSplit(state: AnyState, spaceId: string): boolean {
+  const id = item(said(state, 'spaces')?.[spaceId]);
+  return !!id && !!state?.splits?.some((g) => Array.isArray(g?.panes) && g.panes.length > 1
+    && g.panes.some((p) => p === id || (/^\d+$/.test(String(p)) && itemOfRow(state, Number(p)) === id)));
+}
+
 /** The row shown after `row` closes (the core's `closeTab`: its split's next pane, else its space's used last); null:
  *  none said, or the row is of no item. */
 export function afterCloseRow(state: AnyState, row: RowId, windowId: number | null): RowId | null {
   const of = itemOfRow(state, row);
   const id = of ? item(said(state, 'afterClose')?.[of]) : null;
+  return id ? rowOfItem(state, id, windowId) : null;
+}
+
+/** The row shown once space `spaceId`'s tabs are cleared (the core's `clearToday`: a pin's or favorite's page, used last
+ *  of those that stay); null: none. */
+export function afterClearRow(state: AnyState, spaceId: string, windowId: number | null): RowId | null {
+  const id = item(said(state, 'afterClear')?.[spaceId]);
   return id ? rowOfItem(state, id, windowId) : null;
 }
 

@@ -79,14 +79,16 @@ final class PageCore {
     // An op's route (`Said`): what the window's mechanism does with it; the Page's own (its layout, the theme's hits,
     // the pointer's wants) kept in the core already.
     enum Said {
-        case none, ready, want, fullScreen
+        case none, ready, fullScreen
+        case want(over: Bool) // the positions its page wants (kept by the core); something of Margin's is open over the page
         case haptic(level: Bool)
         case layout(taken: Bool, panesChanged: Bool)
-        case peekRect(CGRect?)
+        // Its corners' radius, as the theme's card draws them, and how much of Margin's own is right above it.
+        case peekRect(CGRect?, radius: CGFloat, above: CGFloat)
         case hits([CGRect], all: Bool)
         case chrome(controls: CGRect?, drags: [CGRect])
         case focus(Bool, was: Bool) // a field of Margin's wants the keys (kept by the core), and whether one did before
-        case counts(spaces: Int, items: Int)
+        case counts(spaces: Int, items: Int, toolbar: Bool?) // toolbar: whether it's shown (nil: none to show or hide)
         case resizing(on: Bool, divider: Bool, keep: CGSize?) // keep: the size its follow keeps (a theme switch's card motion)
         case ask(String, JSONObject)
         case log(warn: Bool, String)
@@ -114,12 +116,12 @@ final class PageCore {
         case 2:
             if out.flag { layoutRev += 1 }
             return .layout(taken: out.flag, panesChanged: out.flag2)
-        case 3: return .peekRect(rect)
+        case 3: return .peekRect(rect, radius: CGFloat(out.a) / 100, above: out.b < 0 ? .infinity : CGFloat(out.b) / 100)
         case 4: return .hits(listed(), all: out.flag)
         case 5: return .chrome(controls: rect, drags: listed())
         case 6: return .focus(out.flag, was: out.flag2)
-        case 7: return .counts(spaces: Int(out.a), items: Int(out.b))
-        case 8: return .want
+        case 7: return .counts(spaces: Int(out.a), items: Int(out.b), toolbar: out.flag ? out.flag2 : nil)
+        case 8: return .want(over: out.flag)
         case 9: return .fullScreen
         case 10: return .resizing(on: out.flag, divider: out.flag2, keep: rect?.size)
         case 11: return .haptic(level: out.flag)
@@ -169,7 +171,7 @@ final class PageCore {
         defer { margin_buffer_free(p, len) }
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
-    // The windows list as its page is told it (`windows_list`: its id, full screen or not, whether it has the keys).
+    // The windows list as its page is told it (`windows_list`: its id, full screen or not, whether it's the one in front).
     static func windowsList(window: Int, fullScreen: Bool, focused: Bool) -> String {
         var len = 0
         guard let p = margin_page_windows_list(Int64(window), fullScreen, focused, &len) else { return "[]" }
@@ -189,7 +191,9 @@ final class PageCore {
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
 
-    func hello(windowId: Int, pageMinimum: CGFloat?, texts: [String?]) -> String {
+    // (`takesIn`: an app the person has open is taken in where Margin's window is, its card's words Open in Margin; else it's
+    // shown on its own Desktop. `windowLook`: it can be a window too, not always over the display.)
+    func hello(windowId: Int, singleSpace: Bool, takesIn: Bool = false, windowLook: Bool = false, texts: [String?]) -> String {
         var all: [UInt8] = [0]
         var spans: [(Int, Int)?] = []
         for t in texts {
@@ -202,10 +206,13 @@ final class PageCore {
                 guard i < spans.count, let (at, n) = spans[i], let p = base.baseAddress else { return MarginBytes(ptr: nil, len: 0) }
                 return MarginBytes(ptr: p + at, len: n)
             }
-            var f = MarginHelloFacts(window_id: Int64(windowId), page_minimum: pageMinimum.map(Double.init) ?? .nan,
+            var f = MarginHelloFacts(window_id: Int64(windowId), page_minimum: .nan,
                                      browser: b(0), mode: b(1), state: b(2), windows: b(3), themes: b(4), apps: b(5), margin_page: b(6),
                                      pane_min: b(7), app_min: b(8), pane_loading: b(9), picture: b(10),
-                                     hosted_frame: b(11), hosted_frames: b(12), theme: b(13), pane_unopened: b(14))
+                                     hosted_frame: b(11), hosted_frames: b(12), theme: b(13), pane_unopened: b(14),
+                                     outside_activates: !singleSpace && !takesIn && HostDestination.hostsAppsHere,
+                                     pane_tiles: singleSpace, covers_title: HostDestination.hostsAppsHere && AppColorFill.available,
+                                     window_look: windowLook)
             var len = 0
             guard let p = margin_page_hello(page, &f, &len) else { return "null" }
             defer { margin_buffer_free(p, len) }
@@ -246,6 +253,8 @@ final class PageCore {
         }
     }
 
+    func setHostsWindowed(_ on: Bool) { margin_page_set_hosts_windowed(page, on) }
+
     func hostedPlacement(content: CGRect, display: CGRect?) -> HostPlacement? {
         var out = MarginPlacement()
         let ok = if var d = display?.raw { margin_page_hosted_placement(page, content.raw, &d, &out) } else { margin_page_hosted_placement(page, content.raw, nil, &out) }
@@ -284,8 +293,6 @@ final class PageCore {
         let bits = margin_page_set_hosting(page, on)
         return bits & 1 == 0 ? nil : bits & 2 != 0
     }
-    // The hosted window in a tile of Margin's Space (it can be placed past the window's edge), the engine's word.
-    func setHostedTile(_ on: Bool) { margin_page_set_hosted_tile(page, on) }
     // Whether the page area may pass the window's edge, when it changed since the page was told: nil, no change.
     func slidesChange() -> Bool? {
         switch margin_page_slides_change(page) { case 1: return false; case 2: return true; default: return nil }
@@ -302,12 +309,14 @@ final class PageCore {
     func setMinimized(_ label: String?, app: String?, restorable: Bool) -> Bool {
         withText(label) { l, ln, lh in withText(app) { a, an, ah in margin_page_set_minimized(page, l, ln, lh, a, an, ah, restorable) } }
     }
-    func setOutside(_ label: String?, app: String?) -> Bool {
-        withText(label) { l, ln, lh in withText(app) { a, an, ah in margin_page_set_outside(page, l, ln, lh, a, an, ah) } }
+    func setOutside(_ label: String?, app: String?, why: String?) -> Bool {
+        withText(label) { l, ln, lh in withText(app) { a, an, ah in withText(why) { w, wn, wh in margin_page_set_outside(page, l, ln, lh, a, an, ah, w, wn, wh) } } }
+    }
+    func setFailed(_ label: String?, app: String?, why: String?) -> Bool {
+        withText(label) { l, ln, lh in withText(app) { a, an, ah in withText(why) { w, wn, wh in margin_page_set_failed(page, l, ln, lh, a, an, ah, w, wn, wh) } } }
     }
     func setStuck(_ why: String?) -> Bool { withText(why) { margin_page_set_stuck(page, $0, $1, $2) } }
     func setCopySlow(_ on: Bool) -> Bool { margin_page_set_copy_slow(page, on) }
-    var copySlow: Bool { margin_page_copy_slow(page) }
     // A field of Margin's wants the keys (its page's `focus`, kept as it's read), and whether a press on Margin's UI
     // leaves the keyboard where it is now (an app shown, no field of Margin's: core/page/press.rs).
     var fieldKeys: Bool { margin_page_field_keys(page) }
@@ -454,29 +463,11 @@ final class PageCore {
 
     func setYielding(_ number: Int?) -> Bool { margin_page_set_yielding(page, number != nil, Int64(number ?? 0)) }
     func setCovering(_ number: Int?) -> Bool { margin_page_set_covering(page, number != nil, Int64(number ?? 0)) }
-    func spaceChanged(now: Double) { margin_page_space_changed(page, now) }
 
-    // The caller's clock for the length of a call, read where the core reads it.
-    private struct Clock { let now: () -> Double }
-    private static let tick: MarginClock = { ctx in ctx?.assumingMemoryBound(to: Clock.self).pointee.now() ?? 0 }
-
-    func keepFront(level: Int, now: () -> Double) -> MarginKeepFront {
+    func keepFront(level: Int) -> MarginKeepFront {
         var out = MarginKeepFront()
-        withoutActuallyEscaping(now) { now in
-            var clock = Clock(now: now)
-            withUnsafeMutablePointer(to: &clock) { margin_page_keep_front(page, Int64(level), $0, Self.tick, &out) }
-        }
+        margin_page_keep_front(page, Int64(level), &out)
         return out
-    }
-    func frontReads(_ hosted: Int) -> Bool { margin_page_front_reads(page, Int64(hosted)) }
-    func frontRead(hosted: Int, layer: Int, above: Bool, level: Int, now: () -> Double) -> [MarginFrontOp] {
-        var out = MarginFrontOps()
-        withoutActuallyEscaping(now) { now in
-            var clock = Clock(now: now)
-            withUnsafeMutablePointer(to: &clock) { margin_page_front_read(page, Int64(hosted), Int64(layer), above, Int64(level), $0, Self.tick, &out) }
-        }
-        let all = [out.ops.0, out.ops.1, out.ops.2, out.ops.3, out.ops.4, out.ops.5, out.ops.6, out.ops.7]
-        return Array(all.prefix(Int(out.len)))
     }
 
     // ---- its pointer ----
@@ -496,8 +487,6 @@ final class PageCore {
         margin_page_set_buttons(page, &c, fullScreen)
     }
 
-    func setWant(_ want: PointerWant) { margin_page_set_want(page, want.code, want.bits, Double(want.zone)) }
-
     // What a pointer event decided: its way (`pass`: the panel lets it through), whether it's over the content, the
     // position its page is told.
     struct Moved {
@@ -505,13 +494,26 @@ final class PageCore {
         var pass: Bool
         var inside: Bool
         var push: Push?
+        init(_ out: MarginPointer) {
+            (pass, inside) = (out.pass, out.inside)
+            push = out.push == 1 ? .at(out.x, out.y) : out.push == 2 ? .left(out.x, out.y) : nil
+        }
     }
     func moved(_ at: CGPoint, content: CGRect, buttonsDown: Bool, now: TimeInterval) -> Moved {
         var out = MarginPointer()
         margin_page_pointer(page, at.margin, content.raw, buttonsDown, now, &out)
-        let push: Moved.Push? = out.push == 1 ? .at(out.x, out.y) : out.push == 2 ? .left(out.x, out.y) : nil
-        return Moved(pass: out.pass, inside: out.inside, push: push)
+        return Moved(out)
     }
+    // With no event of its own: told whenever it isn't where the page was last told (core/passthrough.rs `look`).
+    func look(_ at: CGPoint, content: CGRect, buttonsDown: Bool, now: TimeInterval) -> Moved {
+        var out = MarginPointer()
+        margin_page_pointer_look(page, at.margin, content.raw, buttonsDown, now, &out)
+        return Moved(out)
+    }
+    // Over the window no more, wherever it is: whether its page is told so.
+    func gone() -> Bool { margin_page_pointer_gone(page) }
+    // A sidebar is out over its page: the pointer is followed everywhere.
+    var follows: Bool { margin_page_pointer_follows(page) }
     func again(_ at: CGPoint, content: CGRect) -> Bool { margin_page_pointer_again(page, at.margin, content.raw) }
     func gets(_ at: CGPoint) -> Bool { margin_page_gets(page, at.margin) }
     // Where a press goes (the core's: page/press.rs `press_route`), and whether it tells the page it was outside.

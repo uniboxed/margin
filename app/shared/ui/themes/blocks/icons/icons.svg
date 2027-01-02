@@ -1,0 +1,106 @@
+<!-- Drawn for Margin (SOURCES.txt). One icon a line, by Margin's names for them (scripts/build.ts withIcons). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+<g id="sidebar"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM1 12h14v2h-14zM1 4h2v8h-2zM13 4h2v8h-2zM1 2h5v12h-5z"/></g>
+<g id="back"><path fill="currentColor" stroke="none" d="M2 7h12v2h-12zM4 5h2v6h-2zM6 3h2v10h-2z"/></g>
+<g id="forward"><path fill="currentColor" stroke="none" d="M2 7h12v2h-12zM10 5h2v6h-2zM8 3h2v10h-2z"/></g>
+<g id="reload"><path fill="currentColor" stroke="none" d="M2 3h2v11h-2zM2 12h12v2h-12zM12 7h2v7h-2zM2 3h7v2h-7zM8 0h2v8h-2zM10 2h2v4h-2z"/></g>
+<g id="close"><path fill="currentColor" stroke="none" d="M2 2h4v4h-4zM10 2h4v4h-4zM5 5h6v6h-6zM2 10h4v4h-4zM10 10h4v4h-4z"/></g>
+<g id="link"><path fill="currentColor" stroke="none" d="M0 5h9v2h-9zM0 9h9v2h-9zM0 7h2v2h-2zM7 7h2v2h-2zM7 5h9v2h-9zM7 9h9v2h-9zM7 7h2v2h-2zM14 7h2v2h-2z"/></g>
+<g id="check"><path fill="currentColor" stroke="none" d="M1 7h3v3h-3zM3 9h3v3h-3zM5 10h3v3h-3zM7 8h3v3h-3zM9 6h3v3h-3zM11 3h3v4h-3z"/></g>
+<g id="boost"><path fill="currentColor" stroke="none" d="M1 1h11v5h-11zM12 2h3v2h-3zM13 2h2v6h-2zM6 6.4h9v2h-9zM6 8h2v7h-2z"/></g>
+<g id="plus"><path fill="currentColor" stroke="none" d="M7 2h2v12h-2zM2 7h12v2h-12z"/></g>
+<g id="minus"><path fill="currentColor" stroke="none" d="M2 7h12v2h-12z"/></g>
+<g id="profile"><path fill="currentColor" stroke="none" d="M5 1h6v6h-6zM2 9h12v6h-12z"/></g>
+<g id="chevron-down"><path fill="currentColor" stroke="none" d="M2 5h12v3h-12zM4 8h8v2h-8zM6 10h4v2h-4z"/></g>
+<g id="chevron-left"><path fill="currentColor" stroke="none" d="M8 2h3v12h-3zM6 4h2v8h-2zM4 6h2v4h-2z"/></g>
+<g id="chevron-right"><path fill="currentColor" stroke="none" d="M5 2h3v12h-3zM8 4h2v8h-2zM10 6h2v4h-2z"/></g>
+<g id="info"><path fill="currentColor" stroke="none" d="M1 1h14v2h-14zM1 13h14v2h-14zM1 3h2v10h-2zM13 3h2v10h-2zM7 4h2v2h-2zM7 7h2v5h-2z"/></g>
+<g id="edit"><path fill="currentColor" stroke="none" d="M1 3h5v2h-5zM1 5h2v10h-2zM3 13h10v2h-10zM11 10h2v3h-2zM12 0h4v4h-4zM10 2h4v4h-4zM8 4h4v4h-4zM6 6h4v4h-4z"/></g>
+<g id="more"><path fill="currentColor" stroke="none" d="M1 6.5h3v3h-3zM6.5 6.5h3v3h-3zM12 6.5h3v3h-3z"/></g>
+<g id="up"><path fill="currentColor" stroke="none" d="M7 2h2v12h-2zM5 4h6v2h-6zM3 6h10v2h-10z"/></g>
+<g id="down"><path fill="currentColor" stroke="none" d="M7 2h2v12h-2zM5 10h6v2h-6zM3 8h10v2h-10z"/></g>
+<g id="folder"><path fill="currentColor" stroke="none" d="M1 2h6v3h-6zM1 4h14v10h-14z"/></g>
+<g id="folder-open"><path fill="currentColor" stroke="none" d="M1 2h6v3h-6zM1 4h14v2h-14zM1 12h14v2h-14zM1 6h2v6h-2zM13 6h2v6h-2zM1 9h14v5h-14z"/></g>
+<g id="folder-new"><path fill="currentColor" stroke="none" d="M1 2h6v3h-6zM1 4h14v2h-14zM1 12h14v2h-14zM1 6h2v6h-2zM13 6h2v6h-2zM7 6h2v6h-2zM5 8h6v2h-6z"/></g>
+<g id="sound"><path fill="currentColor" stroke="none" d="M1 5h3v6h-3zM4 4h2v8h-2zM6 2h2v12h-2zM10 5h2v6h-2zM13 3h2v10h-2z"/></g>
+<g id="mute"><path fill="currentColor" stroke="none" d="M1 5h3v6h-3zM4 4h2v8h-2zM6 2h2v12h-2zM10 7h5v2h-5z"/></g>
+<g id="swap"><path fill="currentColor" stroke="none" d="M1 4h10v2h-10zM9 1h2v8h-2zM11 3h2v4h-2zM13 4h2v2h-2zM5 11h10v2h-10zM5 8h2v8h-2zM3 10h2v4h-2zM1 11h2v2h-2z"/></g>
+<g id="prev"><path fill="currentColor" stroke="none" d="M2 3h2v10h-2zM5 7h3v2h-3zM8 5h3v6h-3zM11 3h3v10h-3z"/></g>
+<g id="play"><path fill="currentColor" stroke="none" d="M4 2h3v12h-3zM7 4h3v8h-3zM10 6h3v4h-3z"/></g>
+<g id="pause"><path fill="currentColor" stroke="none" d="M3 2h4v12h-4zM9 2h4v12h-4z"/></g>
+<g id="next"><path fill="currentColor" stroke="none" d="M12 3h2v10h-2zM8 7h3v2h-3zM5 5h3v6h-3zM2 3h3v10h-3z"/></g>
+<g id="stop"><path fill="currentColor" stroke="none" d="M3 3h10v10h-10z"/></g>
+<g id="library"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M5 4h3v10h-3zM12 6h3v8h-3z"/><path fill="currentColor" stroke="none" d="M1 2h3v12h-3zM9 2h2v12h-2z"/></g>
+<g id="easel"><path fill="currentColor" stroke="none" d="M2 1h12v2h-12zM2 8h12v2h-12zM2 3h2v5h-2zM12 3h2v5h-2zM4 3h4v5h-4zM7 10h2v5h-2zM3 12h10v2h-10z"/></g>
+<g id="route"><path fill="currentColor" stroke="none" d="M1 7h6v2h-6zM6 3h2v10h-2zM6 3h6v2h-6zM6 11h6v2h-6zM11 1h4v5h-4zM11 10h4v5h-4z"/></g>
+<g id="media"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM1 12h14v2h-14zM1 4h2v8h-2zM13 4h2v8h-2zM6 5h2v6h-2zM8 6h2v4h-2z"/></g>
+<g id="downloads"><path fill="currentColor" stroke="none" d="M7 1h2v8h-2zM4 5h8v2h-8zM6 7h4v3h-4zM1 12h14v3h-14zM1 9h2v6h-2zM13 9h2v6h-2z"/></g>
+<g id="spaces"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M11 1h4v8h-4zM1 11h8v4h-8z"/><path fill="currentColor" stroke="none" d="M1 1h8v8h-8zM11 11h4v4h-4z"/></g>
+<g id="archive"><path fill="currentColor" stroke="none" d="M1 2h14v4h-14zM2 5h12v2h-12zM2 12h12v2h-12zM2 7h2v5h-2zM12 7h2v5h-2zM6 8h4v2h-4z"/></g>
+<g id="gift"><path fill="currentColor" stroke="none" d="M1 4h14v2h-14zM1 7h14v2h-14zM1 6h2v1h-2zM13 6h2v1h-2zM2 7h12v2h-12zM2 13h12v2h-12zM2 9h2v4h-2zM12 9h2v4h-2zM7 4h2v11h-2zM4 1h3v3h-3zM9 1h3v3h-3z"/></g>
+<g id="search"><path fill="currentColor" stroke="none" d="M1 1h10v2h-10zM1 9h10v2h-10zM1 3h2v6h-2zM9 3h2v6h-2zM10 10h3v3h-3zM12 12h3v3h-3z"/></g>
+<g id="filter"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM3 7h10v2h-10zM6 12h4v2h-4z"/></g>
+<g id="restore"><path fill="currentColor" stroke="none" d="M2 2h12v2h-12zM2 12h12v2h-12zM2 4h2v8h-2zM12 4h2v8h-2zM7 4h2v5h-2zM7 7h4v2h-4zM0 6h4v2h-4z"/></g>
+<g id="move-all"><path fill="currentColor" stroke="none" d="M1 2h5v5h-5zM1 9h5v5h-5zM7 7h5v2h-5zM10 4h2v8h-2zM12 5h2v6h-2zM14 7h1.5v2h-1.5z"/></g>
+<g id="globe"><path fill="currentColor" stroke="none" d="M1 1h14v2h-14zM1 13h14v2h-14zM1 3h2v10h-2zM13 3h2v10h-2zM7 1h2v14h-2zM1 7h14v2h-14z"/></g>
+<g id="appearance"><path fill="currentColor" stroke="none" d="M1 1h14v2h-14zM1 13h14v2h-14zM1 3h2v10h-2zM13 3h2v10h-2zM8 1h7v14h-7z"/></g>
+<g id="palette"><path fill="currentColor" stroke="none" d="M1 1h14v2h-14zM1 13h14v2h-14zM1 3h2v10h-2zM13 3h2v10h-2zM4 4h3v3h-3zM9 4h3v3h-3zM4 9h3v3h-3z"/></g>
+<g id="tabs"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M1 7h14v3h-14zM1 11h14v3h-14z"/><path fill="currentColor" stroke="none" d="M1 1h14v5h-14z"/></g>
+<g id="apps"><path fill="currentColor" stroke="none" d="M1 1h6v6h-6zM9 1h6v6h-6zM1 9h6v6h-6zM9 9h6v2h-6zM9 13h6v2h-6zM9 11h2v2h-2zM13 11h2v2h-2z"/></g>
+<g id="window"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM1 12h14v2h-14zM1 4h2v8h-2zM13 4h2v8h-2zM1 2h14v4h-14z"/></g>
+<g id="keyboard"><path fill="currentColor" stroke="none" d="M1 3h14v2h-14zM1 11h14v2h-14zM1 5h2v6h-2zM13 5h2v6h-2zM4 6h2v2h-2zM7 6h2v2h-2zM10 6h2v2h-2zM5 9h6v2h-6z"/></g>
+<g id="copy"><path fill="currentColor" stroke="none" d="M1 1h9v2h-9zM1 8h9v2h-9zM1 3h2v5h-2zM8 3h2v5h-2zM6 6h9v9h-9z"/></g>
+<g id="markdown"><path fill="currentColor" stroke="none" d="M0 3h16v2h-16zM0 11h16v2h-16zM0 5h2v6h-2zM14 5h2v6h-2zM3 6h6v1.5h-6zM3 6h1.5v4h-1.5zM5.25 6h1.5v4h-1.5zM7.5 6h1.5v4h-1.5zM11 6h1.5v4h-1.5zM10 8.5h3.5v1.5h-3.5z"/></g>
+<g id="pin"><path fill="currentColor" stroke="none" d="M4 1h8v2h-8zM5 3h6v5h-6zM3 8h10v2h-10zM7 10h2v5h-2z"/></g>
+<g id="unpin"><path fill="currentColor" stroke="none" d="M4 1h8v2h-8zM5 3h2v5h-2zM9 3h2v5h-2zM3 8h10v2h-10zM7 12h2v3h-2z"/></g>
+<g id="settings"><path fill="currentColor" stroke="none" d="M1 3h14v2h-14zM9 1h3v6h-3zM1 11h14v2h-14zM4 9h3v6h-3z"/></g>
+<g id="layout"><path fill="currentColor" stroke="none" d="M1 1h14v2h-14zM1 13h14v2h-14zM1 3h2v10h-2zM13 3h2v10h-2zM5 1h2v14h-2zM5 7h10v2h-10z"/></g>
+<g id="controls"><path fill="currentColor" stroke="none" d="M3 1h2v14h-2zM1 4h6v3h-6zM11 1h2v14h-2zM9 9h6v3h-6z"/></g>
+<g id="warning"><path fill="currentColor" stroke="none" d="M1 1h14v2h-14zM1 13h14v2h-14zM1 3h2v10h-2zM13 3h2v10h-2zM7 4h2v5h-2zM7 10h2v2h-2z"/></g>
+<g id="camera"><path fill="currentColor" stroke="none" d="M1 4h14v2h-14zM1 12h14v2h-14zM1 6h2v6h-2zM13 6h2v6h-2zM5 2h6v3h-6zM6 7h4v4h-4z"/></g>
+<g id="extensions"><path fill="currentColor" stroke="none" d="M1 5h10v10h-10zM4 2h4v3h-4zM11 8h3v4h-3z"/></g>
+<g id="developer"><path fill="currentColor" stroke="none" d="M5 3h2.4v2.4h-2.4zM3 5h2.4v2.4h-2.4zM1 7h2.4v2.4h-2.4zM3 9h2.4v2.4h-2.4zM5 11h2.4v2.4h-2.4zM8.6 3h2.4v2.4h-2.4zM10.6 5h2.4v2.4h-2.4zM12.6 7h2.4v2.4h-2.4zM10.6 9h2.4v2.4h-2.4zM8.6 11h2.4v2.4h-2.4z"/></g>
+<g id="inspector"><path fill="currentColor" stroke="none" d="M1 1h11v2h-11zM1 10h11v2h-11zM1 3h2v7h-2zM10 3h2v7h-2zM7 7h8v3h-8zM7 7h3v8h-3z"/></g>
+<g id="console"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM1 12h14v2h-14zM1 4h2v8h-2zM13 4h2v8h-2zM4 5h2.4v2.4h-2.4zM6 7h2.4v2.4h-2.4zM4 9h2.4v2.4h-2.4zM9 9h3v2h-3z"/></g>
+<g id="top"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M1 9h14v5h-14z"/><path fill="currentColor" stroke="none" d="M1 2h14v5h-14z"/></g>
+<g id="lock"><path fill="currentColor" stroke="none" d="M2 7h12v8h-12zM4 1h2v6h-2zM10 1h2v6h-2zM4 1h8v2h-8z"/></g>
+<g id="share"><path fill="currentColor" stroke="none" d="M7 1h2v9h-2zM5 3h6v2h-6zM2 7h2v8h-2zM2 13h12v2h-12zM12 7h2v8h-2z"/></g>
+<g id="scan"><path fill="currentColor" stroke="none" d="M1 1h5v2h-5zM1 1h2v5h-2zM10 1h5v2h-5zM13 1h2v5h-2zM1 13h5v2h-5zM1 10h2v5h-2zM10 13h5v2h-5zM13 10h2v5h-2zM5 5h6v6h-6z"/></g>
+<g id="space-new"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M11 1h4v6h-4zM1 11h6v4h-6z"/><path fill="currentColor" stroke="none" d="M1 1h8v8h-8zM11 9h2v7h-2zM8.5 11.5h7v2h-7z"/></g>
+<g id="split"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM1 12h14v2h-14zM1 4h2v8h-2zM13 4h2v8h-2zM7 2h2v12h-2z"/></g>
+<g id="move"><path fill="currentColor" stroke="none" d="M7 1h2v14h-2zM1 7h14v2h-14zM5 2h6v2h-6zM5 12h6v2h-6zM2 5h2v6h-2zM12 5h2v6h-2z"/></g>
+<g id="duplicate"><path fill="currentColor" stroke="none" d="M1 1h9v9h-9zM6 6h9v2h-9zM6 13h9v2h-9zM6 8h2v5h-2zM13 8h2v5h-2z"/></g>
+<g id="tab-new"><path fill="currentColor" stroke="none" d="M1 1h14v5h-14zM7 7h2v8h-2zM4 10h8v2h-8z"/></g>
+<g id="rename"><path fill="currentColor" stroke="none" d="M0 5h10v2h-10zM0 9h10v2h-10zM0 7h2v2h-2zM8 7h2v2h-2zM12 2h2v12h-2zM10 1h6v2h-6zM10 13h6v2h-6z"/></g>
+<g id="trash"><path fill="currentColor" stroke="none" d="M1 3h14v2h-14zM5 1h6v2h-6zM3 6h10v9h-10z"/></g>
+<g id="star"><path fill="currentColor" stroke="none" d="M6 1h4v4h-4zM1 5h14v3h-14zM3 8h10v3h-10zM3 11h3v4h-3zM10 11h3v4h-3z"/></g>
+<g id="star-off"><path fill="currentColor" stroke="none" d="M6 1h4v2h-4zM6 1h1.6v5h-1.6zM8.4 1h1.6v5h-1.6zM1 5h6v2h-6zM9 5h6v2h-6zM3 7h2v8h-2zM11 7h2v8h-2zM5 10h6v2h-6z"/></g>
+<g id="preview"><path fill="currentColor" stroke="none" d="M3 3h10v2h-10zM1 5h2v6h-2zM13 5h2v6h-2zM3 11h10v2h-10zM6 6h4v4h-4z"/></g>
+<g id="private"><path fill="currentColor" stroke="none" d="M2 2h2v1h-2zM2 3h2v1h-2zM6 3h7v1h-7zM4 4h2v1h-2zM8 4h5v1h-5zM1 5h1v1h-1zM4 5h2v1h-2zM13 5h2v1h-2zM1 6h2v1h-2zM6 6h2v1h-2zM13 6h2v1h-2zM1 7h2v1h-2zM6 7h2v1h-2zM13 7h2v1h-2zM1 8h2v1h-2zM8 8h2v1h-2zM13 8h2v1h-2zM1 9h2v1h-2zM8 9h2v1h-2zM13 9h2v1h-2zM1 10h2v1h-2zM10 10h2v1h-2zM14 10h1v1h-1zM3 11h5v1h-5zM10 11h2v1h-2zM3 12h7v1h-7zM12 12h2v1h-2zM12 13h2v1h-2z"/></g>
+<g id="sleep"><path fill="currentColor" stroke="none" d="M1 1h9v2h-9zM6 3h3v2h-3zM3 5h3v2h-3zM1 7h9v2h-9zM9 10h6v2h-6zM11 12h2v1.4h-2zM9 13h6v2h-6z"/></g>
+<g id="reset"><path fill="currentColor" stroke="none" d="M12 3h2v11h-2zM2 12h12v2h-12zM2 7h2v7h-2zM7 3h7v2h-7zM6 0h2v8h-2zM4 2h2v4h-2z"/></g>
+<g id="open"><path fill="currentColor" stroke="none" d="M1 5h2v10h-2zM1 5h5v2h-5zM1 13h10v2h-10zM9 10h2v5h-2zM7 1h8v2h-8zM13 1h2v8h-2zM11 3h2v2h-2zM9 5h2v2h-2zM7 7h2v2h-2z"/></g>
+<g id="grid"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M9 1h6v6h-6zM1 9h6v6h-6z"/><path fill="currentColor" stroke="none" d="M1 1h6v6h-6zM9 9h6v6h-6z"/></g>
+<g id="columns"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M9 1h6v14h-6z"/><path fill="currentColor" stroke="none" d="M1 1h6v14h-6z"/></g>
+<g id="rows"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M1 9h14v6h-14z"/><path fill="currentColor" stroke="none" d="M1 1h14v6h-14z"/></g>
+<g id="main"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M11 1h4v6h-4zM11 9h4v6h-4z"/><path fill="currentColor" stroke="none" d="M1 1h8v14h-8z"/></g>
+<g id="stacked"><path class="k-2" fill="currentColor" stroke="none" fill-opacity=".45" d="M1 11h6v4h-6zM9 11h6v4h-6z"/><path fill="currentColor" stroke="none" d="M1 1h14v8h-14z"/></g>
+<g id="detach"><path fill="currentColor" stroke="none" d="M1 2h5v12h-5zM8 7h4v2h-4zM11 4h2v8h-2zM13 6h2v4h-2z"/></g>
+<g id="collapse"><path fill="currentColor" stroke="none" d="M7 1h2v4h-2zM5 3h6v2h-6zM1 7h14v2h-14zM7 11h2v4h-2zM5 11h6v2h-6z"/></g>
+<g id="expand"><path fill="currentColor" stroke="none" d="M7 1h2v14h-2zM5 3h6v2h-6zM5 11h6v2h-6zM3 5h10v1.4h-10zM3 9.6h10v1.4h-10z"/></g>
+<g id="close-pane"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM1 12h14v2h-14zM1 4h2v8h-2zM13 4h2v8h-2zM4 7h5v2h-5zM11 2h4v12h-4z"/></g>
+<g id="pip"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM1 12h14v2h-14zM1 4h2v8h-2zM13 4h2v8h-2zM8 8h5v4h-5z"/></g>
+<g id="quick-tab"><path fill="currentColor" stroke="none" d="M1 1h14v2h-14zM1 13h14v2h-14zM1 3h2v10h-2zM13 3h2v10h-2zM4 5h8v6h-8z"/></g>
+<g id="zap"><path fill="currentColor" stroke="none" d="M8 0h4v4h-4zM6 3h4v4h-4zM3 7h10v2h-10zM6 9h4v4h-4zM4 12h4v4h-4z"/></g>
+<g id="code"><path fill="currentColor" stroke="none" d="M1 2h2v12h-2zM1 2h4v2h-4zM1 12h4v2h-4zM13 2h2v12h-2zM11 2h4v2h-4zM11 12h4v2h-4zM6 7h4v2h-4z"/></g>
+<g id="power"><path fill="currentColor" stroke="none" d="M2 4h3v2h-3zM2 4h2v11h-2zM2 13h12v2h-12zM12 4h2v11h-2zM11 4h3v2h-3zM7 1h2v8h-2z"/></g>
+<g id="bulb"><path fill="currentColor" stroke="none" d="M3 1h10v7h-10zM5 8h6v2h-6zM5 11h6v1.6h-6zM6 13.4h4v1.6h-4z"/></g>
+<g id="photo"><path fill="currentColor" stroke="none" d="M1 2h14v2h-14zM1 12h14v2h-14zM1 4h2v8h-2zM13 4h2v8h-2zM3 9h5v3h-5zM8 7h5v5h-5zM10 4h2v2h-2z"/></g>
+<g id="box"><path fill="currentColor" stroke="none" d="M2 2h12v2h-12zM2 12h12v2h-12zM2 4h2v8h-2zM12 4h2v8h-2z"/></g>
+<g id="oval"><path fill="currentColor" stroke="none" d="M5 2h6v2h-6zM3 3h3v2h-3zM10 3h3v2h-3zM1 5h2v6h-2zM13 5h2v6h-2zM3 11h3v2h-3zM10 11h3v2h-3zM5 12h6v2h-6z"/></g>
+<g id="arrow"><path fill="currentColor" stroke="none" d="M7 2h7v3h-7zM11 2h3v7h-3zM8 5h3v3h-3zM6 7h3v3h-3zM4 9h3v3h-3zM2 11h3v3h-3z"/></g>
+<g id="note"><path fill="currentColor" stroke="none" d="M2 1h12v2h-12zM2 13h12v2h-12zM2 3h2v10h-2zM12 3h2v10h-2zM5 4h6v2h-6zM5 8h6v2h-6z"/></g>
+<g id="draw"><path fill="currentColor" stroke="none" d="M11 0h4v4h-4zM9 2h4v4h-4zM7 4h4v4h-4zM5 6h4v4h-4zM3 8h4v3h-4zM1 13h14v2h-14z"/></g>
+<g id="undo"><path fill="currentColor" stroke="none" d="M1 5h11v2h-11zM3 3h2v6h-2zM5 1h2v10h-2zM11 5h2v9h-2zM5 12h8v2h-8z"/></g>
+<g id="redo"><path fill="currentColor" stroke="none" d="M4 5h11v2h-11zM11 3h2v6h-2zM9 1h2v10h-2zM3 5h2v9h-2zM3 12h8v2h-8z"/></g>
+</svg>

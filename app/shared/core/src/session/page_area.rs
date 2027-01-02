@@ -8,6 +8,7 @@
 //! - A placing never drops the item: a window that didn't leave full screen stays shown at its frame; one that left
 //!   and didn't come back in is shown again once, `refitRetryAfter` later, behind the loader.
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::{Core, Field, host_id, layout};
@@ -58,6 +59,19 @@ pub(crate) fn rect_json(r: &Rect) -> Value {
 }
 
 /// A placement as the Mac's commands carry it, with the caller's token for it (-1: none).
+/// How long what was just placed in a window keeps the one placing queued behind it that would send the same from being
+/// sent (seconds; `place_again`): the queue's own turn, a pick's show's end, never a later change back to it.
+pub(crate) const PLACED_FOR: f64 = 2.0;
+
+/// What a placing sends for page area `p` and `rects`, its token aside: two the same move nothing.
+pub(crate) fn placed_key(p: &Placement, rects: &HostRects) -> Value {
+    let mut v = json!({ "placement": placement_json(p, -1) });
+    if !rects.is_empty() {
+        v["rects"] = rects.rows();
+    }
+    v
+}
+
 pub(crate) fn placement_json(p: &Placement, token: i64) -> Value {
     let mut v = json!({ "page": rect_json(&p.page), "area": rect_json(&p.area), "display": rect_json(&p.display) });
     if token >= 0 {
@@ -124,7 +138,7 @@ impl HostRects {
         (0..self.n).any(|i| is(self.host(i))) || self.spill.iter().any(|(h, _)| is(h))
     }
 
-    fn push(&mut self, host: &str, rect: Rect) {
+    pub(super) fn push(&mut self, host: &str, rect: Rect) {
         let b = host.as_bytes();
         if self.n < 5 && self.used + b.len() <= self.text.len() {
             self.text[self.used..self.used + b.len()].copy_from_slice(b);
@@ -303,6 +317,10 @@ impl Core {
             && hosting == Some(w)
             && let Some(p) = frame.placement(self, w)
         {
+            // A live placement can move windows away from the last committed
+            // layout. A reversal back to that exact layout still needs the
+            // release call, even inside the duplicate-placement interval.
+            self.placed.borrow_mut().remove(&w);
             let p = kept(p, self.keeping.get(), frame.strip());
             let mut rects = HostRects::default();
             self.pane_host_rects(w, frame, &mut rects);
@@ -310,13 +328,12 @@ impl Core {
             rects.with(|l| self.ports.follow(&p, l));
             return PageRect::Followed;
         }
-        // (The engine's one shown read after the drag's hold: a read, the same answer either way.)
         if hosting != Some(w) || self.resizing.get() == Some(w) || self.placing.get() {
             return PageRect::Nothing;
         }
-        if self.ports.engine_shown().is_none() {
-            return PageRect::Nothing;
-        }
+        // (Nothing shown yet: an app or a page on its way in, which was asked for with the page area as it was then. Its turn
+        // comes after that show's, and finds nothing to do if nothing came: `place_again`. Dropped here until 2026-12-23, it
+        // stayed at the old place, under a sidebar shown meanwhile or beside bare ground.)
         self.placing.set(true);
         let Some(c) = self.rc() else { return PageRect::Nothing };
         self.exec.enqueue(async move {
@@ -328,6 +345,15 @@ impl Core {
             c.place_again(w).await;
         });
         PageRect::Queued
+    }
+
+    /// A pick's show over in `w` (screen.rs `after_pick`): a placing queued meanwhile (its page laid out again as the
+    /// layout ended: a strip said, a pane's floor) placed now, before the pick's hold is let go, so the windows move
+    /// under it, not after it; the queued one then finds it placed (`place_again`).
+    pub(crate) async fn place_queued(&self, w: i64) {
+        if self.placing.get() && self.hosting() == Some(w) && self.resizing.get() != Some(w) {
+            self.place_again(w).await;
+        }
     }
 
     /// The hosted window placed for the page area as it is now. Never at the cost of the item: the engine keeps a
@@ -345,6 +371,15 @@ impl Core {
         let mut rects = HostRects::default();
         self.pane_host_rects(w, &Frame::Ports, &mut rects);
         self.card_host_rect(w, &Frame::Ports, &mut rects);
+        // (The same page area and rects as just placed there (a split's layout, a placing merged into a pick's hold):
+        // nothing to move, never the windows placed again after the hold for nothing.)
+        let key = placed_key(&placement, &rects);
+        let now = self.ports.now();
+        let just = self.placed.borrow_mut().remove(&w).is_some_and(|(k, at)| k == key && now - at < PLACED_FOR);
+        if just {
+            self.note("page area changed: as just placed: not placed again".to_string());
+            return;
+        }
         // (The card placed there: its rect kept, its own <m-preview-page> report then changes nothing.)
         if let Some(mut c) = self.open_card_in(w)
             && let Some(r) = rects.get(&format!("safari:{}#card", c.profile))
@@ -372,7 +407,10 @@ impl Core {
         if !rects.is_empty() {
             args["rects"] = rects.rows();
         }
-        let placed = json::flag(self.engine("pageRectChanged", args).await.get("placed")) == Some(true);
+        let placed = json::flag(self.engine(EngineOp::PageRectChanged, args).await.get("placed")) == Some(true);
+        if placed {
+            self.placed.borrow_mut().insert(w, (key, now));
+        }
         self.ports.hosted_moved(w);
         let kept = !placed && self.ports.engine_shown().as_deref() == Some(id.as_str());
         let page = crate::geometry::cg::standard(&placement.page);
@@ -405,7 +443,7 @@ impl Core {
         {
             return;
         }
-        let result = self.engine("show", json!({ "host": id })).await;
+        let result = self.engine(EngineOp::Show, json!({ "host": id })).await;
         let logged = host_id::logged(id);
         match result.get("failed").and_then(Value::as_str) {
             Some(step) => {
@@ -475,7 +513,8 @@ impl Core {
             self.ports.dragging(false);
             self.ports.follows_page(w, false);
         }
-        if self.hosting() != Some(w) || self.ports.engine_shown().is_none() {
+        // (One still on its way in: placed once it's there, as `page_rect_changed` does.)
+        if self.hosting() != Some(w) {
             return;
         }
         let Some(c) = self.rc() else { return };

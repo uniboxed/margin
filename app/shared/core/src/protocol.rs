@@ -8,8 +8,10 @@
 //! over 1 MB ([`MAX_APP_MESSAGE`]: Chrome closes a native port on a bigger message from the host):
 //! [`AppMessage::encode`] refuses it rather than send it.
 
+use crate::browsers;
 use crate::geometry::Rect;
 use crate::json::{self, Object};
+use crate::updates::Version;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -295,10 +297,11 @@ pub struct Hello {
     pub epoch: String,
     /// The browser profile this copy runs in (one link per profile).
     pub profile: String,
-    /// "safari", "chrome" or "edge".
+    /// "safari", "chrome", "edge" or "firefox".
     pub browser: String,
     /// The extension's version.
     pub ext: Option<String>,
+    pub build: Option<i64>,
     /// The copy in charge of the state in its profile.
     pub owner: bool,
     pub instance_id: Option<String>,
@@ -310,6 +313,11 @@ pub struct Hello {
     /// What the copy says of a time its link was off (its socket guard, background/link.ts), for the log: at most
     /// 200 characters.
     pub sockets_off: Option<String>,
+    /// Whether the person lets this copy into the browser's private windows (None: a copy that doesn't say).
+    pub private_access: Option<bool>,
+    /// The oldest Margin.app this copy works with, when it needs a newer one than 0.2.0 (`needsApp`; None: it doesn't
+    /// say, or not as a version: it works with this one). updates/mod.rs `Event::Met`.
+    pub needs_app: Option<String>,
 }
 
 impl Hello {
@@ -340,12 +348,21 @@ impl Hello {
         o.insert("profile".into(), self.profile.clone().into());
         o.insert("browser".into(), self.browser.clone().into());
         o.insert("ext".into(), text(&self.ext));
+        if let Some(build) = self.build {
+            o.insert("build".into(), build.into());
+        }
         o.insert("owner".into(), self.owner.into());
         o.insert("instanceId".into(), text(&self.instance_id));
         o.insert("origin".into(), text(&self.origin));
         o.insert("since".into(), self.since.and_then(number).unwrap_or(Value::Null));
         o.insert("pid".into(), self.pid.map_or(Value::Null, Value::from));
         o.insert("socketsOff".into(), text(&self.sockets_off));
+        if let Some(access) = self.private_access {
+            o.insert("privateAccess".into(), access.into());
+        }
+        if let Some(needs) = &self.needs_app {
+            o.insert("needsApp".into(), needs.clone().into());
+        }
         o
     }
 }
@@ -355,9 +372,6 @@ pub fn is_profile_id(s: &str) -> bool {
     (1..=64).contains(&s.len())
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b'-'))
 }
-
-/// The browsers a hello may name.
-pub const BROWSERS: [&str; 3] = ["safari", "chrome", "edge"];
 
 /// `LinkMessage.Change`: a stored key in a delta: its new value, or gone.
 #[derive(Clone, Debug, PartialEq)]
@@ -438,6 +452,15 @@ pub enum LinkMessage {
     Other(String),
 }
 
+/// A `hello` of another version of this link ([`VERSION`]), which [`LinkMessage::decode`] doesn't take: its browser and
+/// its version. None: not one.
+pub fn other_hello(text: &str) -> Option<(String, i64)> {
+    let value: Value = serde_json::from_str(text).ok()?;
+    let m = value.as_object().filter(|m| json::string(m.get("k")) == Some("hello"))?;
+    let browser = json::string(m.get("browser")).filter(|b| browsers::known(b))?;
+    json::int(m.get("v")).filter(|v| *v != VERSION).map(|v| (browser.to_owned(), v))
+}
+
 impl LinkMessage {
     /// `decode`: `None` if it's not a message (not JSON, or what its kind needs is missing).
     pub fn decode(text: &str) -> Option<Self> {
@@ -458,13 +481,14 @@ impl LinkMessage {
                 }
                 let epoch = epoch.filter(|e| !e.is_empty())?;
                 let profile = json::string(m.get("profile")).filter(|p| is_profile_id(p))?;
-                let browser = json::string(m.get("browser")).filter(|b| BROWSERS.contains(b))?;
+                let browser = json::string(m.get("browser")).filter(|b| browsers::known(b))?;
                 let text = |key: &str| json::string(m.get(key)).map(str::to_owned);
                 Some(Self::Hello(Hello {
                     epoch,
                     profile: profile.to_owned(),
                     browser: browser.to_owned(),
                     ext: text("ext"),
+                    build: json::int(m.get("build")).filter(|n| *n > 0),
                     // (Read as Swift's `as? Bool` read it: 1 and 0 too.)
                     owner: json::flag(m.get("owner")).unwrap_or(false),
                     instance_id: text("instanceId"),
@@ -472,6 +496,8 @@ impl LinkMessage {
                     since: json::num(m.get("since")),
                     pid: json::int(m.get("pid")),
                     sockets_off: json::string(m.get("socketsOff")).map(|s| s.chars().take(200).collect()),
+                    private_access: json::flag(m.get("privateAccess")),
+                    needs_app: text("needsApp").filter(|v| Version::read(v).is_some()),
                 }))
             }
             "snapshot" => {
@@ -1212,7 +1238,7 @@ mod tests {
     #[test]
     fn hello() {
         let m = decode(
-            json!({"k":"hello","v":2,"epoch":"e1","profile":"P-1","browser":"safari","origin":"safari-web-extension://A","since":1761800000000_i64,"ext":"2.0","owner":true,"instanceId":"i"}),
+            json!({"k":"hello","v":2,"epoch":"e1","profile":"P-1","browser":"safari","origin":"safari-web-extension://A","since":1761800000000_i64,"ext":"2.0","build":560,"owner":true,"instanceId":"i"}),
         );
         let Some(LinkMessage::Hello(h)) = m else { panic!("hello decodes") };
         assert_eq!(h.epoch, "e1");
@@ -1220,6 +1246,7 @@ mod tests {
         assert_eq!(h.origin.as_deref(), Some("safari-web-extension://A"));
         assert_eq!(h.since, Some(1761800000000.0));
         assert_eq!(h.ext.as_deref(), Some("2.0"));
+        assert_eq!(h.object()["build"], 560);
         assert!(h.owner);
         assert_eq!(h.instance_id.as_deref(), Some("i"));
         assert_eq!(h.pid, None);
@@ -1240,6 +1267,21 @@ mod tests {
     }
 
     #[test]
+    fn private_access_is_said_or_not_known() {
+        let access = |v: Value| match decode(v) {
+            Some(LinkMessage::Hello(h)) => (h.private_access, h.object().get("privateAccess").cloned()),
+            _ => panic!("a hello"),
+        };
+        let hello = json!({"k":"hello","v":2,"epoch":"e","profile":"p","browser":"safari"});
+        assert_eq!(access(hello.clone()), (None, None), "an older copy's");
+        for said in [true, false] {
+            let mut h = hello.clone();
+            h["privateAccess"] = said.into();
+            assert_eq!(access(h), (Some(said), Some(json!(said))));
+        }
+    }
+
+    #[test]
     fn owner_reads_as_swift_read_it() {
         let owner = |v: Value| match decode(
             json!({"k":"hello","v":2,"epoch":"e","profile":"p","browser":"safari","owner":v}),
@@ -1255,6 +1297,7 @@ mod tests {
     fn messages_as_their_wire_form_again() {
         for v in [
             json!({"k":"hello","v":2,"epoch":"e1","profile":"P","browser":"chrome","pid":4,"owner":1,"since":5}),
+            json!({"k":"hello","v":2,"epoch":"e1","profile":"P","browser":"chrome","privateAccess":false}),
             json!({"k":"snapshot","epoch":"e","seq":1,"state":{"a":[1]},"windows":[{"windowId":3}]}),
             json!({"k":"delta","epoch":"e","seq":2,"changes":{"pins":{"newValue":[]},"folders":{},"x":{"newValue":null}},"favicons":{"set":{"u":{"icon":"i"}},"del":["v"]}}),
             json!({"k":"delta","epoch":"e","seq":2,"changes":{}}),

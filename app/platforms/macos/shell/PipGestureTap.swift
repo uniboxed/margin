@@ -82,7 +82,7 @@ nonisolated final class PipGestureTap: @unchecked Sendable {
     }
 
     /// Accessibility granted: a tap that takes events can be made.
-    static var allowed: Bool { AXIsProcessTrusted() }
+    static var allowed: Bool { SafariAX.trusted }
     static let mask = CGEventMask(1) << CGEventMask(PipGesture.gestureType)
 
     func start() {

@@ -13,7 +13,8 @@ use crate::geometry::Rect;
 impl Page {
     /// The page card's state for its page (MarginWindowController `pageStateJSON`): its state, the loader's words
     /// (null: none), the loader's app (`bundleId`, only with one), `starting` while Margin starts, what's wrong at the
-    /// start (`stuck`, only while starting), and `slow` while the browser's copy is slow.
+    /// start (`stuck`, only while starting), `slow` while the browser's copy is slow, and `why` on the outside and the
+    /// failed card.
     pub fn state_message(&self) -> String {
         let starting = self.starting();
         let mut o = String::with_capacity(128);
@@ -40,6 +41,10 @@ impl Page {
         }
         if self.minimized_restorable() {
             o.push_str(",\"restorable\":true");
+        }
+        if let Some(why) = self.card_why() {
+            o.push_str(",\"why\":");
+            ns_string(&mut o, why);
         }
         o.push('}');
         o
@@ -123,25 +128,26 @@ pub fn minimums_json(minimums: &std::collections::BTreeMap<String, (f64, f64)>) 
 
 /// A split's panes' minimums and floors as its page reads them (`paneMin`'s `items`, the hello's `paneMin`): a pane's
 /// window's minimum `[w,h]` (the arrow that opens its pane to fit), its floor `[w,h,1]` (docs/PEEK-SPLIT.md §4c: a
-/// window-mode window's own size, its pane never laid out below it), a floor over a minimum of the same pane. In key
-/// order, whole points.
+/// window-mode window's own size, its pane never laid out below it), both `[w,h,floor w,floor h]`. In key order, whole
+/// points.
 pub fn pane_minimums_json(
     minimums: &std::collections::BTreeMap<String, (f64, f64)>,
     floors: &std::collections::BTreeMap<String, (f64, f64)>,
 ) -> String {
-    let mut all: std::collections::BTreeMap<&String, ((f64, f64), bool)> =
-        minimums.iter().map(|(k, m)| (k, (*m, false))).collect();
-    for (k, f) in floors {
-        all.insert(k, (*f, true));
-    }
+    let all: std::collections::BTreeSet<&String> = minimums.keys().chain(floors.keys()).collect();
     let mut o = String::with_capacity(2 + all.len() * 26);
     o.push('{');
-    for (i, (k, ((w, h), floor))) in all.iter().enumerate() {
+    for (i, k) in all.into_iter().enumerate() {
         if i > 0 {
             o.push(',');
         }
         ns_string(&mut o, k);
-        o.push_str(&format!(":[{},{}{}]", *w as i64, *h as i64, if *floor { ",1" } else { "" }));
+        let whole = |(w, h): &(f64, f64)| format!("{},{}", *w as i64, *h as i64);
+        o.push_str(&match (minimums.get(k), floors.get(k)) {
+            (Some(m), Some(f)) => format!(":[{},{}]", whole(m), whole(f)),
+            (Some(m), None) => format!(":[{}]", whole(m)),
+            (None, f) => format!(":[{},1]", whole(f.unwrap_or(&(0.0, 0.0)))),
+        });
     }
     o.push('}');
     o
@@ -188,11 +194,18 @@ pub fn page_slides(on: bool) -> String {
 }
 
 /// Where the pointer is, in the page's coordinates, while the page wants it (l.1133), and where it left (l.1134).
-pub fn pointer(x: f64, y: f64) -> String {
-    format!("{{\"type\":\"pointer\",\"x\":{},\"y\":{}}}", swift_double(x), swift_double(y))
+/// `held`: a button is down (said only then).
+pub fn pointer(x: f64, y: f64, held: bool) -> String {
+    let held = if held { ",\"held\":true" } else { "" };
+    format!("{{\"type\":\"pointer\",\"x\":{},\"y\":{}{held}}}", swift_double(x), swift_double(y))
 }
-pub fn pointer_left(x: f64, y: f64) -> String {
-    format!("{{\"type\":\"pointerLeft\",\"x\":{},\"y\":{}}}", swift_double(x), swift_double(y))
+/// (NaN: it isn't over the window any more, wherever it is.)
+pub fn pointer_left(x: f64, y: f64, held: bool) -> String {
+    if x.is_nan() {
+        return "{\"type\":\"pointerLeft\",\"gone\":true}".into();
+    }
+    let held = if held { ",\"held\":true" } else { "" };
+    format!("{{\"type\":\"pointerLeft\",\"x\":{},\"y\":{}{held}}}", swift_double(x), swift_double(y))
 }
 
 /// Where the pointer hovers over what's under the page (l.1176), None: nowhere any more (l.1180).
@@ -290,11 +303,20 @@ mod tests {
 
         // (Its app open outside Margin: `outside`, its name and app, never `restorable`.)
         let mut p = Page::new(0.12, START);
-        assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes")));
+        assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes"), None));
         p.settle(1.0);
         assert_eq!(
             p.state_message(),
             r#"{"type":"pageState","state":"outside","label":"Notes","bundleId":"com.apple.Notes"}"#
+        );
+
+        // (Couldn't be shown: `failed`, its name and app, and why, a code the page has the words for.)
+        let mut p = Page::new(0.12, START);
+        assert!(p.set_failed(Some("Notes"), Some("com.apple.Notes"), Some("window")));
+        p.settle(1.0);
+        assert_eq!(
+            p.state_message(),
+            r#"{"type":"pageState","state":"failed","label":"Notes","bundleId":"com.apple.Notes","why":"window"}"#
         );
     }
 
@@ -359,8 +381,11 @@ mod tests {
     fn the_pointer_and_page_pushes_as_the_swift_writes_them() {
         assert_eq!(page_hosted(true), r#"{"type":"pageHosted","on":true}"#);
         assert_eq!(page_slides(false), r#"{"type":"pageSlides","on":false}"#);
-        assert_eq!(pointer(10.0, 467.5), r#"{"type":"pointer","x":10.0,"y":467.5}"#);
-        assert_eq!(pointer_left(-1.0, 0.0), r#"{"type":"pointerLeft","x":-1.0,"y":0.0}"#);
+        assert_eq!(pointer(10.0, 467.5, false), r#"{"type":"pointer","x":10.0,"y":467.5}"#);
+        assert_eq!(pointer(10.0, 467.5, true), r#"{"type":"pointer","x":10.0,"y":467.5,"held":true}"#);
+        assert_eq!(pointer_left(f64::NAN, 0.0, false), r#"{"type":"pointerLeft","gone":true}"#);
+        assert_eq!(pointer_left(-1.0, 0.0, false), r#"{"type":"pointerLeft","x":-1.0,"y":0.0}"#);
+        assert_eq!(pointer_left(-1.0, 0.0, true), r#"{"type":"pointerLeft","x":-1.0,"y":0.0,"held":true}"#);
         assert_eq!(hover_at(Some((3.0, 4.25))), r#"{"type":"hoverAt","x":3.0,"y":4.25}"#);
         assert_eq!(hover_at(None), r#"{"type":"hoverAt"}"#);
         assert_eq!(press_outside(), r#"{"type":"pressOutside"}"#);
@@ -439,8 +464,8 @@ mod minimums_tests {
         let f = BTreeMap::from([("b".to_string(), (857.0, 553.0)), ("c".to_string(), (640.0, 0.0))]);
         assert_eq!(
             pane_minimums_json(&m, &f),
-            r#"{"a\/\"x":[500,400],"b":[857,553,1],"c":[640,0,1]}"#,
-            "a floor over a minimum of the same pane"
+            r#"{"a\/\"x":[500,400],"b":[221,300,857,553],"c":[640,0,1]}"#,
+            "a minimum and a floor of the same pane"
         );
         assert_eq!(pane_minimums_json(&m, &BTreeMap::new()), minimums_json(&m));
     }

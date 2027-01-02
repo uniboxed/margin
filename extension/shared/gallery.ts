@@ -1,6 +1,6 @@
 // Publishing never includes the target hostname, markup, authors, URLs or free-form style rules.
 import { tones, fonts, sizes, type Boost } from './boosts.ts';
-export type Look = Omit<Boost, 'enabled' | 'site'>;
+export type Look = Omit<Boost, 'enabled' | 'site' | 'case'>;
 
 export function look(value: unknown): Look | null {
   if (!value || typeof value !== 'object') return null;

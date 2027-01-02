@@ -1,0 +1,51 @@
+/* The sidebar's box: from the window's edge to the page's gap, the bar over it, its tiles in it one gap from the edges. */
+:where(.omarchy) .margin-sidebar {
+  position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%;
+  display: flex; flex-direction: column;
+  padding: calc(var(--k-strip) + var(--frame-inset)) 0 var(--frame-inset) var(--frame-inset);
+  color: var(--o-fg);
+}
+.arcadia:where(.omarchy)[data-side="right"] .margin-sidebar { left: auto; right: 0; padding-left: 0; padding-right: var(--frame-inset); }
+.arcadia.omarchy.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: calc(var(--k-strip) + var(--frame-inset)); }
+.arcadia.omarchy[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { color: var(--o-fg); }
+:where(.omarchy) .side-tile { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 2px solid var(--o-idle); background: var(--o-bg); background-clip: padding-box; box-shadow: var(--o-edge); transition: border-color 500ms cubic-bezier(0.23, 1, 0.32, 1); }
+/* (Not for a name edited in place: nothing comes round that.) */
+:where(.omarchy) .margin-sidebar:has(:focus-visible:not(.m-renaming)) > .side-tile { border-color: var(--o-accent); }
+:where(.omarchy) .head { flex: none; display: flex; height: 26px; }
+/* (Back, Forward and Reload stand over the head's end: nothing that moves the window lies under them.) */
+:where(.omarchy) .head-drag { flex: 1; align-self: stretch; margin-right: 82px; }
+.arcadia:where(.omarchy)[m-page-toolbar] .head-drag { margin-right: 0; }
+:where(.omarchy) .list { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+:where(.omarchy) .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--o-bg); }
+:where(.omarchy) .margin-sidebar .m-swipe-ghost { background: var(--o-bg); }
+:where(.omarchy) .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+:where(.omarchy) .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.omarchy.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar.m-swiping { clip-path: none; }
+:where(.omarchy) .downloads-slot { flex: none; }
+
+/* Hidden, and out over the page: a floating tile, the bar's buttons its first row. */
+.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  z-index: 1; top: calc(var(--panel-top) - var(--o-out)); left: calc(var(--panel-x) - var(--o-out)); width: calc(var(--width) - var(--frame-inset)); height: calc(100% - var(--panel-top) - var(--panel-bottom) + 2 * var(--o-out));
+  padding: var(--k-strip) 0 0; border: 2px solid var(--o-accent); background: var(--o-bg); outline: none; box-shadow: var(--panel-shade, var(--o-edge));
+  transform: translateX(calc(-100% - var(--panel-x) - 8px)); visibility: hidden;
+  transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
+}
+.arcadia:where(.omarchy)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: calc(var(--panel-x) - var(--o-out)); transform: translateX(calc(100% + var(--panel-x) + 8px)); }
+.arcadia.omarchy[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
+.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .side-tile { border: 0; box-shadow: none; }
+.arcadia:where(.omarchy).m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :where(.omarchy) .margin-sidebar, :where(.omarchy) .side-tile { transition: none !important; } }
+
+/* The gap between the sidebar's tile and the page's is the handle: a 2 pt line of the accent in it under the pointer. */
+:where(.omarchy) .resizer { position: absolute; z-index: 2; top: calc(var(--k-strip) + var(--frame-inset)); bottom: var(--frame-inset); right: calc(-1 * max(var(--frame-inset), 8px)); width: max(var(--frame-inset), 8px); cursor: col-resize; touch-action: none; }
+.arcadia.omarchy.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { top: calc(var(--k-strip) + var(--frame-inset)); height: auto; }
+:where(.omarchy) .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--o-accent); opacity: 0; }
+:where(.omarchy) .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.arcadia:where(.omarchy)[data-side="right"] .resizer { right: auto; left: calc(-1 * max(var(--frame-inset), 8px)); }
+.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.arcadia:where(.omarchy):not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+
+/* The Library comes in as the tile beside the page: the sidebar's tiles fade, the bar over them stays (looks/across.css). */
+.arcadia:where(.omarchy).library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { visibility: hidden; }
+/* A space being made: its form (create-space.css) in the list's place. */
+.arcadia:where(.omarchy).creating .margin-sidebar :is(.space-pane, .head) { display: none; }

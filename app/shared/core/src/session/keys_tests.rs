@@ -51,7 +51,13 @@ fn margins_keys_go_to_the_window_hosting_else_in_front_never_while_starting() {
     let r = run(&s, "next-tab", false);
     assert_eq!(r["window"], json!(2));
     assert!(s.core().read(|x| x.cycled_at.contains_key(&2)), "the tab keys' picks a cycle's");
-    assert_eq!(run(&s, "new-window", false), json!({ "newWindow": true }));
+    assert_eq!(run(&s, "new-window", false), json!({ "newWindow": true, "window": 2 }), "from the window hosting");
+    // (Another Margin window on the Space shown, the one hosting not: that one's, the person looking at it.)
+    s.input(&json!({ "type": "presence", "front": "margin", "shown": [1] }));
+    assert_eq!(run(&s, "palette", false)["window"], json!(1), "the window on the Space shown");
+    assert_eq!(run(&s, "new-window", false), json!({ "newWindow": true, "window": 1 }));
+    s.input(&json!({ "type": "presence", "front": "margin", "shown": [2] }));
+    assert_eq!(run(&s, "palette", false)["window"], json!(2), "the one hosting, shown");
     assert_eq!(run(&s, "nonsense", false)["refused"], json!("no such key"));
     s.core().edit(Field::Start, |x| x.start.shown = true);
     assert_eq!(run(&s, "palette", false)["refused"], json!("the start screen is up"));
@@ -72,14 +78,29 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
         app(&s, AppKey::Minimize, json!({ "kind": "other", "number": 77 })),
         json!({ "do": "minimizeOther", "number": 77 })
     );
+    // ⌘M over the page: Margin put away with it, never the page's window alone out of Margin.
+    assert_eq!(app(&s, AppKey::Minimize, hosted("app:com.x")), json!({ "do": "minimize", "window": 1 }));
+    // ⌃⌘F over the page: Margin's own full page and back, never the page's window full screen by itself; nothing over the
+    // preview card or in a window of the app's outside.
+    assert_eq!(app(&s, AppKey::FullScreen, hosted("app:com.x")), json!({ "do": "fullPage", "window": 1 }));
+    for at in [hosted("safari:p#card"), json!({ "kind": "other", "number": 5 })] {
+        assert!(app(&s, AppKey::FullScreen, at)["done"].is_string());
+    }
     assert_eq!(
-        app(&s, AppKey::Minimize, hosted("app:com.x"))["done"],
+        app(&s, AppKey::Hide, hosted("app:com.x"))["done"],
         json!("in the window Margin hosts: nothing (it would take it out of Margin)")
     );
     assert_eq!(
         app(&s, AppKey::Hide, json!({ "kind": "other", "number": 5 }))["done"],
         json!("in its window 5: nothing (it would take it out of Margin)")
     );
+    // ⇧⌘W: that Margin window closed, the only one too; nothing in a window of the app's outside.
+    assert_eq!(app(&s, AppKey::CloseWindow, hosted("app:com.x")), json!({ "do": "closeWindow", "window": 1 }));
+    let was = world.windows.borrow().clone();
+    world.windows.borrow_mut().push(9);
+    assert_eq!(app(&s, AppKey::CloseWindow, hosted("app:com.x")), json!({ "do": "closeWindow", "window": 1 }));
+    assert!(app(&s, AppKey::CloseWindow, json!({ "kind": "other", "number": 5 }))["done"].is_string());
+    *world.windows.borrow_mut() = was;
     assert_eq!(app(&s, AppKey::CloseTab, json!(null))["done"], json!("the window with its keys unread: nothing"));
     // The preview card's window has the keys: the card, never the item under it (no card open here: nothing).
     assert_eq!(
@@ -90,6 +111,8 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
     world.windows.borrow_mut().clear();
     set(&s, json!({ "hostingWindow": { "del": [null] } }));
     assert_eq!(app(&s, AppKey::CloseTab, hosted("app:com.x"))["done"], json!("no Margin window: nothing"));
+    assert!(app(&s, AppKey::Minimize, hosted("app:com.x"))["done"].is_string());
+    assert!(app(&s, AppKey::FullScreen, hosted("app:com.x"))["done"].is_string());
     assert_eq!(
         KeyWindow::read(Some(&json!({ "kind": "hosted" }))),
         KeyWindow::Unread,
@@ -106,7 +129,9 @@ fn input(s: &Session, world: &World, v: Value, focused: bool) -> Vec<Command> {
 }
 
 fn engine_ops(seen: &[Command]) -> Vec<String> {
-    seen.iter().filter_map(|c| if let Command::Engine { op, .. } = c { Some(op.clone()) } else { None }).collect()
+    seen.iter()
+        .filter_map(|c| if let Command::Engine { op, .. } = c { Some(op.name().to_string()) } else { None })
+        .collect()
 }
 
 #[test]
@@ -162,19 +187,4 @@ fn a_press_around_the_card_closes_it_and_nothing_without_one() {
     set(&s2, json!({ "hostingWindow": { "put": [[1]] } }));
     input(&s2, &world2, json!({ "type": "caughtPress", "window": 1 }), true);
     assert!(s2.done().iter().all(|l| !l.contains("around the card")));
-}
-
-#[test]
-fn a_hosted_safari_windows_print_and_save_keys_are_always_passed_on() {
-    let (s, _world, _lib) = session();
-    let hosted = |h: &str| json!({ "kind": "hosted", "host": h });
-    for key in [AppKey::Print, AppKey::Save] {
-        assert_eq!(app(&s, key, hosted("safari:s-default")), json!({ "do": "sheetKey", "host": "safari:s-default" }));
-        assert_eq!(
-            app(&s, key, json!({ "kind": "other", "number": 77 })),
-            json!({ "do": "passKey" }),
-            "Safari's Settings: its own"
-        );
-        assert_eq!(app(&s, key, json!(null)), json!({ "do": "passKey" }), "unread: never swallowed");
-    }
 }

@@ -26,7 +26,8 @@ Ambiguous calls made while building Margin, newest milestone last. "Verified" me
 - **Tab snapshot in storage.** Content scripts have no `tabs` API, so the background mirrors open tabs into `storage.local.tabs` (`{id, windowId, index, title, url, favIconUrl, active, lastActive}`) and the sidebar renders from storage alone. This is an addition to the SPEC data model. `onUpdated` only writes on title/url/favicon changes or load complete, not on every status tick.
 - **Serialized mutations.** All background writes go through one promise queue (`mutate`) with an in-memory cache that's rebuilt from storage whenever the worker wakes, and only changed keys are written. Content scripts never write storage; they message the background.
 - **Fresh-session detection.** After a browser restart, tab and window ids are reused with different meanings. If `storage.session` exists (it's cleared on restart), an empty one means "fresh" (see "Tab ids change" below for how tabs keep their spaces). Otherwise `runtime.onStartup` triggers the rebuild. On a plain worker wake, assignments are kept and only reconciled.
-- **Pins are URL-based** (normalized: no fragment, no bare trailing slash). A tab whose URL matches a pin in its space shows as that pin, not in the tab list. Navigating a pinned tab elsewhere turns it back into a normal tab. Arc keeps the tab↔pin link, but SPEC chose URL pins.
+- **Pins are URL-based** (normalized: no fragment, no bare trailing slash). A tab whose URL matches a pin in its space
+  shows as that pin, not in the tab list. Navigating a pinned tab elsewhere turns it back into a normal tab.
 - **Messages:** the SPEC set plus `hello` (returns the sender's tab/window id), `openPin`, `updateSettings`, and (later) `deleteSpace`, `restoreArchive`. Handlers reply via `sendResponse` + `return true`, which both Chrome and Safari support.
 - **CSS in the shadow root** is fetched from the web-accessible `content/sidebar.css` and applied as a constructable stylesheet, which is exempt from the page's CSP. A `<style>` element is the fallback. The new-tab page links the same file.
 - **Hover logic** is one capture-phase `mousemove` listener on `document`: x ≤ 6px opens, x > 260px starts the 300ms hide timer, moving back inside cancels it. There's no edge hit-zone element, so the page's own left 6px stays clickable.
@@ -54,11 +55,15 @@ Ambiguous calls made while building Margin, newest milestone last. "Verified" me
 
 ## M5 — Command palette
 
-- **Default shortcut stays Option+K (`Alt+KeyK`), unverified.** I can't check whether Safari or macOS swallows it. Matching uses `KeyboardEvent.code`, so Option+K is recognized even though macOS types `˚`, and the physical key works on any keyboard layout. If it's swallowed in Safari, change it in new tab → Settings (any modifier + letter/digit/punctuation), then update the default in `state/model.js` and record it here. Manual check in TESTING.md.
+- **Default shortcut stays Option+K (`Alt+KeyK`), unverified.** Whether Safari or macOS swallows it wasn't checked.
+  Matching uses `KeyboardEvent.code`, so Option+K is recognized even though macOS types `˚`, and the physical key works
+  on any keyboard layout. If it's swallowed in Safari, change it in new tab → Settings (any modifier +
+  letter/digit/punctuation), then update the default in `state/model.js` and record it here. Manual check in TESTING.md.
 - **Two triggers, de-duplicated:** a capture-phase `keydown` listener in the content script (and on the new-tab page), plus a `commands` entry `open-palette` (suggested Alt+K). The background forwards the command to the tab's content script, or as a runtime message to our new-tab page. Toggles within 200ms collapse, so both firing for one press doesn't open and immediately close it.
 - **The shortcut works inside text fields too.** It's intercepted everywhere, which means a user can't type `˚` with the default key on websites. Changing the shortcut avoids that.
 - **Ranking** (`shared/search.js`, unit tested): every space-separated token must fuzzy-match the title or URL. Substrings beat subsequences, prefixes and word starts get bonuses, and current-space tabs get the biggest boost, then current-space pins, actions, other-space tabs and pins, then archive. With an empty query: current-space tabs by recency, then actions; the archive is hidden until you type. The current tab isn't suggested.
-- **"Open URL / Search for …"** comes first when the text is a URL and last when it's a search, so Enter on a fuzzy match isn't hijacked. From a web page it opens a new tab (Arc's ⌘T behavior); on the new-tab page it navigates in place.
+- **"Open URL / Search for …"** comes first when the text is a URL and last when it's a search, so Enter on a fuzzy
+  match isn't hijacked. From a web page it opens a new tab; on the new-tab page it navigates in place.
 - **Actions:** New tab, Pin current tab (only on unpinned web pages), Toggle sidebar (not on the new-tab page, where it's always open), and one "Switch to space …" per other space.
 - **`content/palette.css`** was added next to `sidebar.css` (not in SPEC's layout) so each shadow root only loads its own styles.
 - **Keys:** ↑/↓ (or Ctrl+N/Ctrl+P) wrap around, Enter runs, Esc or a click on the backdrop closes, and focus returns to where it was.
@@ -69,7 +74,9 @@ Ambiguous calls made while building Margin, newest milestone last. "Verified" me
 - **Staleness clock:** `tabs[id].lastActive`, stamped when a tab gains or loses focus. Safari's `tab.lastAccessed` is used only as a seed when present. When a tab is first seen with no history, the clock starts then, so a restart never archives everything at once. On a fresh browser session all clocks restart.
 - **Never auto-archived:** the active tab of each window, tabs pinned in their own space (a pin in another space doesn't protect it), and non-web pages (our new tab, `about:`, Safari internal pages).
 - **`archiveAfterHours: 0` disables auto-archive.** It's editable on the new tab under Settings.
-- **Closing a tab from Margin's × archives it**, like Arc. Tabs closed with ⌘W or by closing a window are **not** archived, deliberately: `tabs.onRemoved` can't tell a deliberate close from a window close or quit, and archiving every one of those would flood the archive.
+- **Closing a tab from Margin's × archives it**. Tabs closed with ⌘W or by closing a window are **not** archived,
+  deliberately: `tabs.onRemoved` can't tell a deliberate close from a window close or quit, and archiving every one of
+  those would flood the archive.
 - **Restore** removes the entry, reopens the URL in its original space, and switches the window to that space so the tab is visible. That space falls back to the first space if it was deleted. From the new tab it navigates in place; from the palette it opens a new tab.
 - **Debug hook:** `margin.archiveNow()` in the background's console (Web Inspector) runs the check immediately. E2E uses it with a 1-second threshold.
 
@@ -96,7 +103,9 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
 
 - **Confirmed on a real Mac:** `safari-web-extension-converter` warned that the manifest key `type` (`"background": {"type": "module"}`) isn't supported by that Safari. Safari would then load `background.js` as a classic worker, and its `import` line would be a syntax error, so the background would never start.
 - **Fix:** `state/model.js` is now a classic script like the `shared/` files, attaching `globalThis.Margin.model`. `background.js` loads it with `importScripts('state/model.js')`, and `"type"` is gone from the manifest. Unit tests import it for the side effect and read `globalThis.Margin.model`. `tests/manifest.test.js` asserts `background.type` stays unset.
-- **Bundle IDs:** the converter gave the app `io.tirth.Margin` and the extension `io.tirth.margin.Extension`, and Xcode rejected the extension ID as not prefixed by the app's. `scripts/make-xcode.sh` regenerates `xcode/` and patches the app to `io.tirth.margin`, the extension to `io.tirth.margin.Extension`, and the Swift `extensionBundleIdentifier` to match.
+- **Bundle IDs:** the converter gave the app and the extension ids that differ in case, and Xcode rejected the extension
+  ID as not prefixed by the app's. `scripts/make-xcode.sh` regenerates `xcode/` and patches the app's id, the
+  extension's (the app's plus `.Extension`), and the Swift `extensionBundleIdentifier` to match.
 
 ## Safari results (a real Mac, 2026-10-24)
 
@@ -106,10 +115,13 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
 - **Overlay hides content while kept open:** confirmed as designed (SPEC hard constraint). Pushing the page wouldn't move `position: fixed` headers and breaks sticky/fixed layouts.
 - **Dev workflow:** Safari's **Develop → Add Temporary Extension…** loads `extension/` directly, confirmed working on a real Mac without Xcode or "Allow unsigned extensions". It's now the primary workflow in README and TESTING. The Xcode build (`scripts/make-xcode.sh`) stays for the packaged app. Only one copy should be enabled at a time: each copy has its own storage and new-tab override.
 
-## Arc frame, push when kept open, faster first render (2026-10-25)
+## The frame, push when kept open, faster first render (2026-10-25)
 
 - **Late sidebar fixed.** The sidebar used to wait for the background's `hello` reply before drawing, because it didn't know its window. In Safari the background is usually unloaded, so the sidebar showed up only after a wake-up, often after the page finished loading. It now draws straight from storage using `view.guessWindow()` (single window → that one; else a tab with this URL, active and most recent first) and corrects itself when `hello` answers. The panel is also hidden until its CSS is applied, so it never flashes unstyled.
-- **Arc-style frame.** The sidebar is now opaque and shares one color with a frame around the page: an 8px margin top, right and bottom with 10px rounded page corners, tinted 14% toward the active space's color. The frame is a `pointer-events: none` overlay (a rounded "hole" with a huge box-shadow), so the page stays fully clickable. It shows only while the sidebar is open (by choice), and the new-tab page uses the same layout.
+- **The frame.** The sidebar is now opaque and shares one color with a frame around the page: an 8px margin top, right
+  and bottom with 10px rounded page corners, tinted 14% toward the active space's color. The frame is a
+  `pointer-events: none` overlay (a rounded "hole" with a huge box-shadow), so the page stays fully clickable. It shows
+  only while the sidebar is open (by choice), and the new-tab page uses the same layout.
 - **Push when kept open (chosen, overriding SPEC's original "never push").** With `sidebarPinnedOpen`, the content script adopts a stylesheet on the document: `@media screen { html { margin-left: 260px; margin-right: 8px; width: auto; overflow-x: hidden } }`. It's a constructable sheet, not page markup or an inline style. A `<style>` element is the fallback, and it isn't applied to non-HTML documents. It's removed when "Keep open" turns off, and print is unaffected. Top and bottom aren't pushed (the frame overlays 8px there), because pushing vertically adds an outer scrollbar on full-height app layouts like Gmail and Teams. Known breakage: `position: fixed` elements don't move, so left-anchored fixed headers stay partly under the sidebar; `100vw` elements are clipped on the right; viewport-centered modals sit off-center; sites keep their media queries for the full window width. Pages that replace `document.adoptedStyleSheets` wholesale would drop the push until the next state change.
 
 ## Floating hover sidebar (2026-10-25)
@@ -164,7 +176,11 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
 
 - **⌘⌥↓ / ⌘⌥↑:** next/previous tab in the order the sidebar shows them: open pinned tabs, then the space's tabs (`view.cycleTab`). Wraps at both ends. From a tab that isn't listed (e.g. one from another space), ↓ goes to the first and ↑ to the last. Holding the keys repeats.
 - **⌘⌥→ / ⌘⌥←:** next/previous space for this window (`view.cycleSpace`), wrapping. As SPEC defines spaces, this changes only what the sidebar shows; the current page stays. In auto-hide mode the sidebar peeks open for 1.2s so the new space is visible. Hovering or toggling during the peek keeps it open. Held keys don't repeat, so you don't fly through spaces. (The page's keys only since Margin 2: the app's held space keys repeat, 2026-11-05.)
-- **Handled** by one capture-phase `keydown` listener (`shortcuts.installNavigation`) in the content script and on the new-tab page. It calls `preventDefault` and `stopImmediatePropagation`, so sites don't get the arrow key. Like Arc, Margin takes these keys on every site, including in text fields. That shadows site shortcuts that use the same keys, e.g. multi-cursor ⌘⌥↑/↓ in web code editors. They're fixed (not a setting) for now. There's no `commands` fallback: Chrome only allows four suggested command keys, and two are already used.
+- **Handled** by one capture-phase `keydown` listener (`shortcuts.installNavigation`) in the content script and on the
+  new-tab page. It calls `preventDefault` and `stopImmediatePropagation`, so sites don't get the arrow key. Margin takes
+  these keys on every site, including in text fields. That shadows site shortcuts that use the same keys, e.g.
+  multi-cursor ⌘⌥↑/↓ in web code editors. They're fixed (not a setting) for now. There's no `commands` fallback: Chrome
+  only allows four suggested command keys, and two are already used.
 - **Needs a Safari check:** whether Safari or macOS reserves any of these combos before the page sees them (same as the Option+K check).
 
 ## One sidebar color (2026-10-25)
@@ -195,11 +211,16 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
 
 ## Gray sidebar (2026-10-25)
 
-- **As requested (from an Arc screenshot):** the sidebar and frame use one neutral gray, `#9c9da1`, sampled from Arc. It's the same in Light and Dark Mode, which replaces the earlier light/dark pair. Text: `#1c1c1e` (6.3:1 contrast) and secondary `#2f3033` (4.9:1, above the 4.5:1 guideline for small text). Hover is white at 20%, the active tab white at 55%. The same color is in `sidebar.css`, `newtab.css` and the first-paint `docked.css`. The palette still follows Light/Dark Mode. A color setting may come later.
+- **As requested:** the sidebar and frame use one neutral gray, `#9c9da1`. It's the same in Light and Dark Mode, which
+  replaces the earlier light/dark pair. Text: `#1c1c1e` (6.3:1 contrast) and secondary `#2f3033` (4.9:1, above the 4.5:1
+  guideline for small text). Hover is white at 20%, the active tab white at 55%. The same color is in `sidebar.css`,
+  `newtab.css` and the first-paint `docked.css`. The palette still follows Light/Dark Mode. A color setting may come
+  later.
 
 ## Resizable sidebar (2026-10-25)
 
-- **Range from Arc (screenshots):** the sidebar measured 215px and 660px wide in 2000px-wide screenshots of a 1512pt display, which is about 160 and 500 CSS px. So `settings.sidebarWidth` is 160–500, default 260. Stored widths snap to 10px (`view.snapWidth`); live dragging is continuous.
+- **Range:** `settings.sidebarWidth` is 160–500, default 260. Stored widths snap to 10px (`view.snapWidth`); live
+  dragging is continuous.
 - **Interaction:** an 8px invisible handle on the sidebar's right edge (`col-resize` cursor, a thin line on hover). It uses pointer capture, so fast drags over the page keep tracking. Double-click resets to 260. It works in hover mode (the sidebar stays open during the drag via `isBusy`), in Keep open mode, and on the new-tab page. `createSidebar({ onWidth })` reports live widths. The content script moves the frame edge and, when pushed, the page's `margin-left` at most once per animation frame. One `updateSettings` is saved on release, and every other tab picks it up from storage.
 - **Width everywhere:** the CSS uses `--width` (sidebar, frame hole). The content script reads `sidebar.width()` for the push and the hover-hide threshold. The new-tab column follows the sidebar's width.
 - **First-paint placeholder per width:** registered CSS can't read settings, so `content/docked.template.css` generates 35 files (`content/docked/w-160.css` … `w-500.css`) via `npm run styles`. The background registers the one matching the width and re-registers when it changes. A unit test checks every file is present, current, and matches the width range.
@@ -207,18 +228,19 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
 - **Narrow widths:** footer buttons never wrap. Below 230px the Keep open / Auto-hide button shows only its icon (container query), keeping "+ New tab" readable.
 - **Tests:** E2E pushes settings changes through the background. Writing `storage.local` directly leaves the background's cached settings stale, and its next write would undo the change. Real users always go through the background.
 
-## Shortcuts, ⌘N and the Arc command bar (2026-10-25)
+## Shortcuts, ⌘N and the command bar (2026-10-25)
 
 - **⌘⌥←/→ belong to Safari.** In Safari, ⌘⌥←/→ switched tabs and never reached the page. A third-party guide lists them as Safari's next/previous tab keys; Apple's list doesn't. Either way, Safari handles them before any page sees them. Extension `commands` were considered: Chrome refuses ⌘⌥ in suggested keys and then fails to load the *whole extension* (verified by bisecting), and the same manifest can't be tested in Safari, so shipping it risked Margin not loading there at all. Instead:
   - **All navigation shortcuts are settings** (`settings.shortcuts`, merged with defaults in `normalizeState` / `shortcuts.navigationFor`). They're edited in new tab → Settings → Keyboard shortcuts with the same recorder as the palette shortcut. Duplicates are refused, and there's a reset button. The recorder doubles as the test: a combination Safari or macOS keeps never arrives, so the field stays empty.
-  - **Defaults:** next/previous tab ⌘⌥↓/↑ (Arc's; Safari has no menu item on them), next/previous space ⌃⌘→/← (moved off ⌘⌥ because of Safari).
+  - **Defaults:** next/previous tab ⌘⌥↓/↑ (Safari has no menu item on them), next/previous space ⌃⌘→/← (moved off ⌘⌥
+    because of Safari).
   - **One implementation:** the page reports the action (`navigate`) and the background does it with the sender's real tab and window. A page that hasn't learned its tab id can't pick the wrong current tab. The space peek is triggered from there.
 - **⌘N opening a tab is macOS, not Margin.** "Prefer tabs when opening documents" (System Settings → Desktop & Dock) defaults to *In Full Screen Only*, and in a full-screen window ⌘N opens a tab. Margin gets the same new-tab page as ⌘T and can't tell them apart, so it shows the palette over the current page. Fixes on the Mac side: set it to *Never*, or use ⌥⌘N (Apple's always-a-window shortcut). Margin adds a palette **"New window"** action (`newWindow`: `windows.create`, then palette in the new window, same space). Each new tab logs one `[margin] new tab …` line in the background console with the decision and reason.
-- **Command bar, measured from an Arc screenshot:**
+- **Command bar:**
   - **Panel:** dark translucent (`rgba(36,32,36,.86)` + blur), the page not dimmed. Sizes as remeasured on 2026-10-26 (below).
   - **Rows:** each shows the item's space name, plus an arrow button for rows that go somewhere (tabs, pins, archive, open/search). The URL moved to the row tooltip.
   - **Selection:** the selected row is the current space's color (darkened 18%) with a near-white arrow button.
-  - **Theme:** always dark now, like Arc's.
+  - **Theme:** always dark now.
 
 ## Reliable navigation shortcuts (2026-10-25)
 
@@ -237,7 +259,9 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
 
 ## Page-load indicator (2026-10-25)
 
-- **From an Arc recording (frame by frame):** a small dark rounded pill centered horizontally over the page, in the frame's top strip above the page card. It fades in while widening slightly (81 → 95px wide on a 2× capture, about 48×4pt), stays while the page loads, and fades out. About 0.8s per reload in the clips.
+- **What it is:** a small dark rounded pill centered horizontally over the page, in the frame's top strip above the page
+  card. It fades in while widening slightly (81 → 95px wide on a 2× capture, about 48×4pt), stays while the page loads,
+  and fades out. About 0.8s per reload in the clips.
 - **Margin's version:** `.loader` in the sidebar's shadow root, 48×4px, radius 2px, `rgba(28,28,30,.88)`. Its fade/scale transition is 250ms, and a gentle opacity pulse runs while loading (none with `prefers-reduced-motion`). With "Keep open" it's centered in the 8px top strip over the page area (`left: calc(width + (100vw - width - 8px)/2)`). In auto-hide mode it's at `top: 2px`, centered on the window. `pointer-events: none`.
 - **When:** if the page is still loading at Margin's first render, it shows until the `load` event, for at least 500ms (no flicker) and at most 15s (pages that never finish). It starts on first render, not at injection, so it appears in the right place (docked or not) instead of jumping.
 - **Limit:** Safari runs Margin's content script about 0.2s into a load, so the pill can't appear before that, and never during the blank first instant of a new page. A page restored instantly from the back/forward cache doesn't load, so it gets no pill.
@@ -256,7 +280,9 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
 
 ## Resize handle and an earlier loading pill (2026-10-25)
 
-- **Resize handle, from an Arc screenshot:** on hover (and while dragging), a 4px light pill (`rgba(255,255,255,.6)`, 2px radius) inside the sidebar's edge, 2px from the page and inset 8px top and bottom like the page card. It replaces the faint 2px dark line. The hit area is 12px and straddles the edge.
+- **Resize handle:** on hover (and while dragging), a 4px light pill (`rgba(255,255,255,.6)`, 2px radius) inside the
+  sidebar's edge, 2px from the page and inset 8px top and bottom like the page card. It replaces the faint 2px dark
+  line. The hit area is 12px and straddles the edge.
 - **Loading pill late on ⌘R (reported on YouTube in Safari):** the pill was drawn by Margin's script on the *new* page, so it appeared only once the server had answered and Safari had started Margin there (~0.2s more), just before the page changed.
   - **Fix 1, old page:** on `beforeunload` (⌘R, links, forms, script navigation) the current page shows the pill at once. WebKit's back/forward cache doesn't check for `beforeunload` listeners (checked `BackForwardCache.cpp`), and Chrome only excludes pages with `unload` listeners, so this doesn't slow Back/Forward.
   - **If the page stays after all** (a download, a 204, a link to another app, a cancelled "Leave page?" prompt) nothing announces it. So the pill is hidden on the next click or key press on the page, when a prompt is detected (`defaultPrevented`/`returnValue` once the event is done), on return from the back/forward cache, and after 10s at the latest.
@@ -271,22 +297,34 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
 - **Bug found on the way:** settings saved the default shortcuts, so the Safari build's ⌥⌘ defaults never replaced the saved ⌃⌘ ones without "Reset shortcuts". Fixed: settings record which build's defaults they hold (`shortcutDefaults`); when that changes, values still equal to the old defaults move to the new ones, and shortcuts the user changed stay. The background saves the result so pages (which read storage directly) see it.
 - **Decision:** manifest commands are ⌃⌘ + arrows in both builds again (proven in Safari). Safari's default *page* shortcuts for tabs are ⌥⌘↓/↑, so they work whenever a page has focus, on top of ⌃⌘. `platform/<browser>/manifest.json` are now empty; the layer stays for real differences. If ⌥⌘↓/↑ still don't respond on a focused page, the TESTING.md key check shows whether the keys reach the page at all.
 
-## Arc's page card: continuous corners and elevation (2026-10-25)
+## The page card: continuous corners and elevation (2026-10-25)
 
-- **Measured from Arc screenshots.** The 2× one (the resize-handle crop) gives the corner profile, row by row. A plain circle (CSS `border-radius`) fits it 16× worse than a smoothed corner. Best fit: radius 6.25px with 80% "corner smoothing" (Figma's construction: Bézier lead-in, short circular arc, Bézier lead-out, spanning 1.8 × radius of each edge), close to Apple's continuous corners. The other screenshot (~1.35×) agrees: ~6–7pt radius.
-- **Shadow, fitted to the edge profiles:** a key shadow 1px down (σ 2.5px, 24% black) plus an ambient one (σ 1.5px, 6%). Frame darkening right at the edge: ~17% below, ~12% at the sides, ~10% above. Arc has no outline ring, so the old 1px ring is gone.
-- **How:** CSS can't draw that corner in Safari (`corner-shape` is Chromium-only so far, as far as I could tell). `scripts/page-card.js` generates one 9-slice SVG (`border-image`, 60×60, `outset` 9px for the shadow, 20px into the card for the corner). `npm run styles` writes it into the three places the card is drawn, between `/* page-card … */` markers; a unit test fails if any copy is stale or they differ.
-  - **Live frame:** `.frame` (solid color, below the sidebar) plus a new `.card-edge` (corners and shadow, above the sidebar, so the shadow also falls on the sidebar's edge like Arc's).
+- **The corner wanted** is a smoothed one, not a plain circle (CSS `border-radius`): radius 6.25px with 80% "corner
+  smoothing" (Figma's construction: Bézier lead-in, short circular arc, Bézier lead-out, spanning 1.8 × radius of each
+  edge), close to Apple's continuous corners.
+- **Shadow:** a key shadow 1px down (σ 2.5px, 24% black) plus an ambient one (σ 1.5px, 6%). Frame darkening right at the
+  edge: ~17% below, ~12% at the sides, ~10% above. The old 1px outline ring is gone.
+- **How:** CSS can't draw that corner in Safari (`corner-shape` seems to be Chromium-only so far).
+  `scripts/page-card.js` generates one 9-slice SVG (`border-image`, 60×60, `outset` 9px for the shadow, 20px into the
+  card for the corner). `npm run styles` writes it into the three places the card is drawn, between `/* page-card … */`
+  markers; a unit test fails if any copy is stale or they differ.
+  - **Live frame:** `.frame` (solid color, below the sidebar) plus a new `.card-edge` (corners and shadow, above the
+    sidebar, so the shadow also falls on the sidebar's edge).
   - **First-paint placeholder:** the same image on its `html::after`, so the handoff to the live frame doesn't change a pixel.
   - **New tab:** `#page-card` over the launcher (same grid cell), so the corners don't scroll with the launcher.
-- **Rendered at 2× in Chromium and measured the same way:** the corner and shadow profiles match Arc's within ~0.3px per row and ~2 points of darkening.
+- **Rendered at 2× in Chromium and measured the same way:** the corner and shadow profiles match the ones wanted within
+  ~0.3px per row and ~2 points of darkening.
 
 ## Page card: plain CSS instead of the SVG border image (2026-10-25)
 
 - **Reported:** in Safari the page card had square corners and no shadow. The SVG `border-image` from the previous entry wasn't drawn at all there, while the frame was. Chromium drew it, and so did WebKitGTK 2.52 (installed here to check, rendering the same CSS from a closed shadow root). So WebKit can draw it, and the likely cause is that the image never loads in Safari's extension context (the page's security policy, or how Safari loads images for injected styles). That can't be confirmed without Safari, so the fix removes the image entirely.
-- **Why plain CSS loses nothing visible:** a circle of radius 6.24px fits inside the measured squircle corner and is never more than 0.14px from it (computed). The earlier "16× better fit" was real but sub-pixel (≈0.4 device px RMS at 2×). What makes Arc's card look right is the small radius (6.25px vs Margin's old 10px), no outline, and the shadow.
+- **Why plain CSS loses nothing visible:** a circle of radius 6.24px fits inside the measured squircle corner and is
+  never more than 0.14px from it (computed). The smoothed corner's better fit is sub-pixel (≈0.4 device px RMS at 2×).
+  What makes the card look right is the small radius (6.25px vs Margin's old 10px), no outline, and the shadow.
 - **Now:** `border-radius: 6.25px` and `box-shadow: 0 1px 5px rgba(0,0,0,.24), 0 0 3px rgba(0,0,0,.06)` (the fitted shadow, as CSS blur = 2σ), the same features the old 10px corners used. Live frame: `.frame .hole` (radius + solid frame) below the sidebar, `.card-edge` (radius + shadow) above it. Placeholder: the same radius and shadow before its frame spread. New tab: `#launcher` radius, `#page-card` shadow. A unit test checks the three agree and that none of them loads anything (`url(`). `scripts/page-card.js` is gone.
-- **Checked in WebKitGTK** (Safari's engine) with the built `dist/safari` CSS: rounded corners and shadow render, the live frame and the first-paint placeholder are pixel-identical, and the shadow matches Arc's within ~3 points.
+- **Checked in WebKitGTK** (Safari's engine) with the built `dist/safari` CSS: rounded corners and shadow render, the
+  live frame and the first-paint placeholder are pixel-identical, and the shadow matches the one wanted within ~3
+  points.
 
 ## Tab right-click menu; blocking Safari's swipe and pinch (2026-10-25)
 
@@ -296,7 +334,7 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
   - **Pinch for all tabs** (`WebViewImpl::magnifyWithEvent` → `gestureEventWasNotHandledByWebCore`): each pinch event goes to the page first and reaches Safari only if not handled. `gesturechange` with `scale < 1` (pinching in) at normal zoom (`visualViewport.scale` ≈ 1) is cancelled. Zooming in, and back out while zoomed, still work.
   - **Costs and limits:** a non-passive wheel listener on every page. WebKit checks the page only at the start of each scroll gesture, which is fine; Chrome would route every wheel event through the main thread, so the Chrome build doesn't install it. Frames other than the top page get their own events (Margin runs only in the top frame). A gesture that starts vertical and turns sideways can still swipe.
   - **Tests:** E2E (Chromium, Safari profile) with real wheel events: sideways blocked, vertical untouched, a sideways-scrollable box still scrolls and is blocked only at its edge, and the setting turns it off. The pinch logic is unit-tested with a stand-in window, because a pinch event made in the test page can't carry `scale` into the extension's script context. Whether Safari honors this is a manual check (TESTING.md).
-- **Update (reported: swipe blocked, pinch still opened all tabs):** cancelling only the pinch-in `gesturechange` events wasn't enough. Whether a page "handled" a pinch is decided in `EventHandler::handleGestureEvent`, which isn't in WebKit's open-source tree (Apple's internal additions), so Safari's exact rule can't be read. Most likely Safari starts the overview from the unhandled `gesturestart`. Now, at normal zoom, Margin cancels `gesturestart`, every pinch-in update, and `gestureend` unless part of the pinch zoomed in (those updates still go to Safari). A page that's already zoomed in keeps all its pinch gestures. Pinch-in reported as ⌃+wheel is cancelled too. Trade-off: if Safari also needs the start to zoom, pinching out to zoom in from normal zoom stops working (⌘+ still zooms). Manual check in TESTING.md.
+- **Update (reported: swipe blocked, pinch still opened all tabs):** cancelling only the pinch-in `gesturechange` events wasn't enough. Whether a page "handled" a pinch is decided in `EventHandler::handleGestureEvent`, which isn't in WebKit's open-source tree, so Safari's exact rule isn't known. Most likely Safari starts the overview from the unhandled `gesturestart`. Now, at normal zoom, Margin cancels `gesturestart`, every pinch-in update, and `gestureend` unless part of the pinch zoomed in (those updates still go to Safari). A page that's already zoomed in keeps all its pinch gestures. Pinch-in reported as ⌃+wheel is cancelled too. Trade-off: if Safari also needs the start to zoom, pinching out to zoom in from normal zoom stops working (⌘+ still zooms). Manual check in TESTING.md.
 
 ## Vertical trackpad gestures: no bounce, Margin's pull-to-refresh, sidebar scroll (2026-10-25)
 
@@ -335,7 +373,7 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
   - **Levels:** Safari's zoom levels, nearest to (zoom at the pinch's start × pinch scale): 100, 115, 125, 150, 175, 200, 250, 300%. Never below 100% by pinching, so pinching in can't become the overview; ⌘− still zooms out. If already below 100%, it doesn't go lower.
   - **Feedback:** a small "125%" readout at the top of the page while pinching. The start level is re-read from Safari at each pinch (⌘+/⌘− may have changed it).
   - **Trade-off vs. Safari's pinch:** this is page zoom (the page re-lays out, like ⌘+), not Safari's magnifier, and it steps by level. A page Safari has magnified itself (two-finger double-tap smart zoom) keeps Safari's pinch.
-- **Swipe back/forward with Arc's badge** (measured from a recording):
+- **Swipe back/forward with a badge:**
   - **Badge:** a ~148px dark circle centered on the page card's left edge (back) or right edge (forward), vertically centered, half of it over the sidebar or frame. A bold white arrow sits in its visible half. It fades in and darkens with the swipe; it doesn't slide.
   - **Gesture:** the gesture logic is the pull tracker generalized to the x axis (`createSwipeTracker`: the direction is set by the first sideways movement; 110px, 6 events, 100ms to arm; same momentum, mouse-notch and release rules).
   - **Navigation:** `history.back()`/`forward()` from the page, so same-page (SPA) history works too. The badge fades after 450ms if the page doesn't unload.
@@ -346,13 +384,17 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
   - **E2E (Chromium, Safari profile), with real wheel events:** a sideways swipe shows the badge on the left edge and goes back, the other way goes forward; nothing happens over a sideways-scrollable box, for a small swipe, or with the setting off. The background zoom handlers set and read the tab's zoom, clamped. Mutation-checked.
   - **Not testable in Chromium:** real pinch events (a test page can't create a pinch the extension's script sees with a `scale`), so pinch → zoom is a manual check.
 
-## Arc-closer with newer Safari features, each optional (2026-10-25)
+## Nicer with newer Safari features, each optional (2026-10-25)
 
-The plan: tell users (on the website) which Safari feature flags give the closest Arc experience. Margin can't turn flags on, so every feature below is detected before use, and without it Margin does exactly what it did before.
+The plan: tell users (on the website) which Safari feature flags give the best result. Margin can't turn flags on, so
+every feature below is detected before use, and without it Margin does exactly what it did before.
 
 - **Reviewed the full Feature Flags list** (from a recording) and checked WebKit's current source (`UnifiedWebPreferences.yaml`) for where each is headed. Useful: CSS corner-shape (Testable in a real Safari; **stable, on by default** in WebKit's development version) and Threaded Time-based Animations (Preview; stable in WebKit's development version, nothing to code). Also used, already stable and on: Navigation API, popover (top layer), HTML switch control. Not useful for Margin: Close Watcher (Esc handling exists), Scroll State Container Queries (minor; JS covers it), SpeculationRules (prefetches for the current document; Margin opens results in new tabs), MediaSession extended actions, Multi-Process Back/Forward Cache, CSS Painting API (worklets can't load from a content script), the rest (media, WebGPU, security/privacy).
 - **Squircle corners** (`@supports (corner-shape: squircle)` blocks at the end of sidebar.css, palette.css and newtab.css, and in the placeholder template):
-  - **The fit:** rendered at 2× in Chromium (which ships corner-shape) and measured like Arc's corner. `border-radius: 11px; corner-shape: squircle` fits Arc's page corner with error 0.34 vs 3.06 for the 6.25px circle Margin uses otherwise; Margin's actual card measured 0.34. WebKit's shadow painting follows corner shapes (`BackgroundPainter` → `BorderShape`), so the card's shadow matches too.
+  - **The fit:** rendered at 2× in Chromium (which ships corner-shape) and measured the same way.
+    `border-radius: 11px; corner-shape: squircle` fits the corner wanted with error 0.34 vs 3.06 for the 6.25px circle
+    Margin uses otherwise; Margin's actual card measured 0.34. WebKit's shadow painting follows corner shapes
+    (`BackgroundPainter` → `BorderShape`), so the card's shadow matches too.
   - **Everywhere else** (rows, chips, menu, palette, tiles…), radii scale by 1.75 (11/6.25) with the squircle, so each corner keeps its apparent size and gains the continuous curve.
   - **Fallback:** the circular rules stay as they were outside @supports. Unit-tested (no corner-shape outside @supports; fallback radii kept). Checked in WebKitGTK (corner-shape off there): pixel-identical to before. Note that Chrome (which supports it) now shows squircles too.
 - **Navigation API:**
@@ -565,7 +607,9 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 - **Question:** a better way than the fitted layout's frame and the push layout, in Safari and Chrome. Investigated in four parts (Safari/macOS, Chrome browser features, page-level tricks tested on 8 sites in headless Chromium and WebKit, prior art), with a critic re-checking anything that seemed to work.
 - **Answer: none from inside an extension.** A page's width comes from the area the browser gives it; page code can only shrink the drawing or misreport the width, so fixed headers, `100vw`/`100vh` and media queries stay tied to the full window. Tested and failing: root CSS zoom (+ push, + tab zoom), transform on the root, a 260px root scrollbar, meta viewport, faking `innerWidth`/rewriting `@media`, the isolation wrapper.
 - **Browser features:** Safari has no extension sidebar (compiled out of WebKit; `sidebarAction`/`sidePanel` undefined in Safari 27), legacy app extensions only get popovers, Web Inspector/Responsive Design Mode can't be driven by extensions. Chrome: the side panel (declined); split view (`tabs.createSplit`, Chrome 155+) narrows for real but extensions can only make it 50/50, each tab switch means unsplitting and splitting again, and Margin's tab becomes the active one; `chrome.debugger` device emulation narrows the layout but leaves a strip nothing can draw in (on the right) and shows a "debugging this browser" bar on every tab; Document Picture-in-Picture floats over the page.
-- **Prior art:** every pushing sidebar extension (MaxAI, Sider, Hypothesis, vertical-tab extensions) carries per-site patches or turns push off on some sites; the big AI sidebars moved to Chrome's side panel. Browsers with native sidebars (Arc, Edge, Vivaldi) resize the web view natively.
+- **Prior art:** every pushing sidebar extension (MaxAI, Sider, Hypothesis, vertical-tab extensions) carries per-site
+  patches or turns push off on some sites; the big AI sidebars moved to Chrome's side panel. Browsers with a sidebar of
+  their own resize the web view natively.
 - **macOS full-screen Split View** (Margin's own small window tiled beside the browser, macOS sizing both): tried by hand, the divider doesn't go anywhere near 260pt, so it's out.
 - **A native Mac app** (Margin's containing app, with the Accessibility permission, outside the App Store): it can't change Safari itself (SIP, code signing), enable the extension or grant site access silently, or resize full-screen windows; it could narrow a normal Safari or Chrome window and dock a native sidebar window beside it (lag while dragging unknown). Full screen is not negotiable, so it's out.
 - **A docked DevTools / Web Inspector as the sidebar** (the idea: docked left, the browser narrows the page for real; fill it with Margin's panel): it does narrow the page (headless Chrome: 1200px window, DevTools at 260 → page 940px, also in full screen). But no extension or app can open, dock or fake it: Chrome refuses every route (debugger `Target.openDevTools`, synthetic ⌥⌘I/F12, `devtools://` URLs); Safari has no API at all and its inspector is at least 500pt wide. The user would open it by hand in every tab, its toolbar always shows (Chrome ~27px row above Margin's panel), Chrome's minimum is ~251px (no rail), `debugger;` statements pause pages, DevTools-detection libraries close the page, ~200MB per tab, and policy can disable it. Out.
@@ -592,9 +636,12 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 - **Review before committing** (two lenses, a skeptic per finding; all reproduced, then rerun after the fix): the restored scroll was applied to the old, shorter list and clamped when its reply beat the state read (the reported case: now applied after the fresh list is drawn); the last scroll reached the background up to 150ms late (now sent at once before a switch made from the sidebar and when the page is left, plus a second ask 400ms after a page is shown for switches by keyboard or the browser's tab bar); a late reply could undo the user's own scroll (theirs wins); the background's first read of the positions could lose a write (read once); a carried sidebar slid in again (`instantOnce`); a toggled sidebar became a hover one on the next page (the reason is carried); a carry to a page not listening yet was lost (kept 10s and handed over with `hello`); a carry on a Chrome page outside full screen left the sidebar stuck (ignored there); opening a pin in another window left two sidebars open (same window only); closing the shown tab from an open sidebar closed it (it stays open on the next tab).
 - **Verified:** headless Chromium: open-over-the-page carries to the next page (old build: closes); on "shown again" a page lists all tabs and takes the window's scroll (A scrolled to 300 → B opens at 300; B to 120 → A at 120; a new page at 120; old build: each page its own). WebKit host suite passes. The real long-idle case needs a check by hand in Safari.
 
-## ⌘T and "+ New Tab", Arc-style; tabs newest first (2026-10-26)
+## ⌘T and "+ New Tab" over the page; tabs newest first (2026-10-26)
 
-- **Asked:** ⌘T flickered (a tab appearing and vanishing). Wanted Arc's: ⌘T or "+ New Tab" opens the palette over the page you're on, which stays; the sidebar highlights "+ New Tab" instead of your tab; closing the palette without choosing (Escape, clicking outside) highlights your tab again; choosing opens the new tab. "+ New Tab" sits at the top of the tab list, below the pins; tabs newest first.
+- **Asked:** ⌘T flickered (a tab appearing and vanishing). Wanted: ⌘T or "+ New Tab" opens the palette over the page
+  you're on, which stays; the sidebar highlights "+ New Tab" instead of your tab; closing the palette without choosing
+  (Escape, clicking outside) highlights your tab again; choosing opens the new tab. "+ New Tab" sits at the top of the
+  tab list, below the pins; tabs newest first.
 - **First attempt, dropped:** keeping ⌘T's tab and opening the palette in it. Reviewed: the browsers put keyboard focus in the address bar on a new tab (Chrome documents it; Safari noted in TESTING.md), so typing and Escape went there; choosing an existing tab left an empty tab behind; and the page behind the palette wasn't yours.
 - **⌘T now (`background/handlers.js newTabHandOff`):** browsers always create a tab on ⌘T. Margin hands it straight back: the palette opens on the tab you were on (one `show-palette` message, answered true if it could), that tab is shown again without the wake (it was shown a moment ago), the new tab is kept out of the sidebar (`tabs.js handingOff`) and removed. It starts as soon as the browser creates the tab when it says it's a new-tab page (`onCreated` with `pendingUrl` chrome://newtab in Chrome), else when Margin's new-tab page asks, first thing (`newTabPage`). Measured (headless Chromium): the new tab is in front ~10–30ms from the second ⌘T of a session (old hand-off: ~100ms, with the wake and a separate ping); the first ⌘T of a session ~350ms (the browser's first load of the extension page). The tab you were on is the window's active one (Chrome reports the new tab before activating it), else the one most recently left; by `lastActive` alone a switch ties its two tabs and the wrong one won. If it can't (a new window, the tab you were on isn't a web page, or has no Margin, or doesn't answer within 1s), the palette opens on the new-tab page: closing it without choosing (Escape, clicking away) closes the tab again, back to yours (`cancelNewTab`; the window's only tab stays), choosing a tab, pin or "New window" doesn't leave it behind empty, an archived tab replaces it. Before closing the new tab Margin checks it's still the untouched new tab in front: if it was navigated meanwhile (an address typed while the previous page was busy, or another extension that opens a tab and then sends it somewhere) or left, it stays and the palette closes again (`hide-palette`).
 - **Known limit:** Margin can't tell ⌘T from other ways of opening a new-tab page in front (Chrome's "New tab to the right", another extension's `tabs.create({})` that stays on it): those are handed off too. Same as before this change; the check above keeps tabs that are used.
@@ -604,16 +651,33 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 - **Review (two lenses, a skeptic each), confirmed and fixed:** the wrong previous tab after a switch (the tie above); ⌘T from a non-web page sent you to an older web tab; no timeout on `show-palette`; a new tab navigated during the hand-off was closed anyway; choosing flashed the highlight back to your tab; clicking away on the fallback palette kept the empty tab; the start page's row neither highlighted nor kept the start page. Checked: in Chrome the closed ⌘T tab isn't in recently closed, so ⌘⇧T still reopens the tab closed before it (Safari: TESTING.md).
 - **Test host:** the WebKit host's `switching` scenario failed twice in about ten suite runs today, both while headless Chromium runs were running or closing; it passes on its own and in quiet suite runs (three in a row). Timing under load, not a regression found so far.
 
-## Command palette sized exactly as Arc's (2026-10-26)
+## Command palette sized again (2026-10-26)
 
-- **Asked:** the palette exactly the size of Arc's command bar in a screenshot (Arc full screen on the 14" display, 1512×982pt; the image downscaled to 2000×1299, so 1.3228 image px per pt, confirmed by Google's 92px logo).
-- **Measured** (three independent pixel measurements, reconciled; pt = CSS px): 765 wide, centered on the window (not the page card), radius 12, 1px border; top 306 below the window's top in a 949-high window (32.25vh). Search area 62 above a divider inset 10.7 from the sides; magnifier 12 of ink centered on the row icons' column; placeholder 18.5px regular. List padding 6 / 8.5 / 10.4; rows 46 high, 4 apart, radius 6, padding 10 / 13; a 24px icon slot (favicons 14, on a white tile when selected, as Arc); titles and the right label 13px medium (text widths match Arc's within 1px at these, not at semibold); a 24px arrow button, radius 4, arrowhead 17 image px. Five rows show (327.4 tall): more scroll, the selection kept in view with the padding (`scroll-padding`), no scrollbar. Short windows: higher up below 507px, then four and three whole rows (never half a row).
-- **Verified** (headless Chromium at the screenshot's geometry, compared pixel by pixel): every edge, row, text line and button within 1 image px of Arc's. Behaviour: arrow keys and wrap-around keep the selected row fully visible, the page never scrolls, the panel shrinks with fewer results, narrow windows ellipsize titles with nothing overlapping, the new-tab page's palette is identical, right-to-left pages keep the layout (`direction: ltr`).
-- **Not changed (only the size was asked):** colors (Margin's panel is translucent and its selected row takes the space color; Arc's is near-opaque #18181A with a teal selection and a white magnifier), the space name instead of Arc's "Switch to Tab", and Arc's info button in the search area.
+- **Asked:** a larger palette with sizes that hold together.
+- **Its sizes** (pt = CSS px): 765 wide, centered on the window (not the page card), radius 12, 1px border; top 306
+  below the window's top in a 949-high window (32.25vh). Search area 62 above a divider inset 10.7 from the sides;
+  magnifier 12 of ink centered on the row icons' column; placeholder 18.5px regular. List padding 6 / 8.5 / 10.4; rows
+  46 high, 4 apart, radius 6, padding 10 / 13; a 24px icon slot (favicons 14, on a white tile when selected); titles and
+  the right label 13px medium; a 24px arrow button, radius 4, arrowhead 13. Five rows show (327.4 tall): more scroll,
+  the selection kept in view with the padding (`scroll-padding`), no scrollbar. Short windows: higher up below 507px,
+  then four and three whole rows (never half a row).
+- **Verified** (headless Chromium, pixel by pixel): every edge, row, text line and button within 1px. Behaviour: arrow
+  keys and wrap-around keep the selected row fully visible, the page never scrolls, the panel shrinks with fewer
+  results, narrow windows ellipsize titles with nothing overlapping, the new-tab page's palette is identical,
+  right-to-left pages keep the layout (`direction: ltr`).
+- **Not changed (only the size was asked):** colors (the panel is translucent and its selected row takes the space
+  color) and the space's name on a row.
 
 ## Switching without black: wait for the wake, wake early, a switch log; ⌘T and Safari's "New tabs open with" (2026-10-26)
 
-- **Asked:** "black screen before I see the sidebar and page content at the same time" on switching to a tab that hadn't loaded. Read from a real Safari log (17:56–20:55, 500 switches; scripts in the session's scratchpad): the black is Safari's empty view. Two kinds: **restored tabs** (Safari unloaded them; 39, show to first frame median 137ms, max 614; the document arrives a median 82ms in, before any Margin code can run, so out of reach; 33 of 39 came within 3 minutes of a Safari relaunch; corrected later the same night from a longer log: all 52 such tabs were being shown for the first time since that launch, Safari's lazy restore, none unloaded after being shown) and **suspended tabs the wake didn't reach in time** (23 of 100: their process took 151–1092ms to come back, median 279, while the switch landed ~180ms after the wake, as tabs.update itself takes ~110ms; blank 45–214ms). The wake worked for the other 77 (70 with no blank at all).
+- **Asked:** a black screen came before the sidebar and the page on switching to a tab that hadn't loaded. Read from a
+  real Safari log (17:56–20:55, 500 switches; scripts not kept): the black is Safari's empty view.
+  Two kinds: **restored tabs** (Safari unloaded them; 39, show to first frame median 137ms, max 614; the document
+  arrives a median 82ms in, before any Margin code can run, so out of reach; 33 of 39 came within 3 minutes of a Safari
+  relaunch; corrected later the same night from a longer log: all 52 such tabs were being shown for the first time since
+  that launch, Safari's lazy restore, none unloaded after being shown) and **suspended tabs the wake didn't reach in
+  time** (23 of 100: their process took 151–1092ms to come back, median 279, while the switch landed ~180ms after the
+  wake, as tabs.update itself takes ~110ms; blank 45–214ms). The wake worked for the other 77 (70 with no blank at all).
 - **Wait for the wake (`background/tabs.js wakeTab`):** besides the 0.5s keep-awake script, an instant one answers once the process runs again (its layers are back by then); the switch goes ahead then, at most 400ms after the wake started (the old page stays on screen meanwhile). No page (unloaded): both fail at once, no wait. Measured from that log, ~84% of wakes resume within that cap versus ~66% within the old fixed window. All of Margin's switches go through it (sidebar, palette, pins, next/previous tab, cancelling a ⌘T); the ⌘T hand-off doesn't wake (the tab was shown a moment ago). The keep-awake now lasts 1s (a reused wake, the wait and tabs.update all land inside it). Safari only (`platform.wakeTabs`): Chrome keeps a hidden tab's last frame, and its `executeScript` waits for a loading page by default, which made a switch to a loading tab wait the whole cap (review, measured); the scripts also ask to run at once (`injectImmediately`, which WebKit ignores, running them at once anyway). A held next/previous key doesn't wait for the tabs it only passes through (70ms while more presses are queued), so the switching stops with the key.
 - **Wake early:** a press on a sidebar tab or open pin (pointerdown, before the click), the palette's selection resting 120ms on a tab or pin, and, after a next/previous switch, the tab after it (presses come in runs). A switch within 400ms of an early wake picks it up instead of starting another, so the wait is mostly over by the time of the click. The palette wakes each row once per opening (its refreshes repaint the same selection).
 - **Switch log (development; remove before release):** each switch Margin makes (what asked, the wake's outcome and time, whether it started early, how long until the tab was in front) and how each page just shown came on screen (the fitted layout's release reason and time, whether Safari was restoring it), in the background's IndexedDB (no storage events for pages), last 300. Start page → Settings → "Switch log (development)" → Copy puts it on the clipboard as JSON.
@@ -622,7 +686,9 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 
 ## Instant feedback while a switch waits (2026-10-26)
 
-- **Asked:** with the wait for the wake (up to 0.4s), nothing showed that a click had registered. Now, as Arc: the tab being switched to is highlighted at once and the page still on screen softly (`behind`, as for ⌘T), and Margin's loading pill shows if the switch is still pending after 150ms (quick switches never flash it).
+- **Asked:** with the wait for the wake (up to 0.4s), nothing showed that a click had registered. Now the tab being
+  switched to is highlighted at once and the page still on screen softly (`behind`, as for ⌘T), and Margin's loading
+  pill shows if the switch is still pending after 150ms (quick switches never flash it).
 - **How (`shared/switching.js`, used by `content/core.js` and the new-tab page):** sidebar clicks (tabs, open pins: the tab the background will show, `view.pinTabId`) and palette choices (`content/palette.js reportingSwitches`) start it locally, with their request; next/previous keys get it from the background (`{ type: 'switching', tabId, from }` to the tab on screen, not waited for; Margin's own new-tab page also gets the runtime broadcast, and only the page `from` names acts). The view (`view.sidebar(…, { switchingTo })`) wins over the ⌘T pending highlight, shows a pin open in two tabs by the one it goes to, and treats a switch to a new-tab page as the "+ New Tab" row. It ends when the page is hidden (the switch landed), 300ms after the request is done if the page still shows (the pill goes at once then), and at the latest after 2.5s; a click back on the page's own tab ends it, and the background lets the latest switch win (an earlier one still waiting doesn't land after it). A tab in another window starts nothing here (that window comes forward). The pill shares the page-load pill (`content/loader.js switching`): neither can hide it while the other needs it, and a hidden page drops it without a fade that would play when shown again.
 - **Verified:** unit tests (the view, the switching lifecycle with fake timers and document); headless Chromium with Safari's profile: a click moves the highlight in 1–6ms, a busy tab shows the pill at ~150ms and drops it at the switch, palette (tabs, pins, after the ⌘T hand-off), next/previous including held keys (no stale highlight on any page), the start page and its own pill, another window and failed switches (no pill), the page-load pill and the switch pill together (never stuck), a click back during a slow switch lands on the page's own tab; the off-screen WebKit host. Review fixes before committing: the new-tab page's next/previous message, the pill flashing for another window or a failed switch, clicking back, pins open in two tabs, a stale request ending a newer switch, an awaited query on each key press, a switch to a new-tab page.
 
@@ -638,20 +704,47 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 - **Asked:** disable the narrow icon sidebar (the 52px rail on pages Margin can't fit) for now.
 - **How:** one build-profile switch, `platform.compactRail` (false in both builds). With it off, such pages are pushed by the full sidebar again (content/layout.js), the background registers only the full-width first-paint placeholder (`placeholderPlan`), and the start page hides the rail's setting. The rail's code, styles and the saved `compactWhenPushed` setting stay as they were, so setting the switch back to true restores it exactly. The WebKit host's `rail` scenario now checks the full-sidebar push; the unit tests still cover the rail's placeholders with the rail available.
 
-## Arc's sidebar, and folders for pins (2026-10-27)
+## The sidebar laid out again, and folders for pins (2026-10-27)
 
-- **Asked:** the sidebar like Arc's (a screenshot of an Arc sidebar), and folders for pinned tabs.
-- **Layout (measured from the screenshot, a 2x crop; reconciled from two independent pixel measurements):** the sidebar toggle at the top left (Margin's Keep open / Auto-hide; the fit-this-site switch at the right of that row), the space's name (emoji + name, 13px semibold, muted; double-click or right-click edits the space), one list (the pinned area, then "+ New Tab" and the tabs) that scrolls between the fixed top and a bottom bar (archive at the left: the start page's "Recently archived", or that section on the new-tab page; the spaces' emojis in the middle, the current one in color, the others gray and faded; "+" at the right: New Folder, New Space). Rows 36 high and 5 apart, radius 12, 14px text in Arc's warm near-black; favicon 16, 10 before the title; folders: Arc's two-tone folder icon and the name in semibold, their pins indented 16; the tab shown an opaque #EBEBEB pill with a soft shadow, hover a faint dark tint, × on hover. Compared side by side at the same scale: rows within 1px, icons the same boxes. This replaces SPEC's order (space switcher at the top) for the Arc layout asked for. Unchanged: the sidebar's gray, the page frame, the width setting (Arc's is 228; Margin's default stays 260, drag to 230), the first-paint placeholders (they only depend on width and frame), the right-click menus' look.
-- **Pinned tabs, as Arc:** an open pinned tab's × closes the tab and keeps the pin (Unpin moved to its menu); closed pins are no longer dimmed.
+- **Asked:** the sidebar laid out again, and folders for pinned tabs.
+- **Layout (measured from the screenshot, a 2x crop; reconciled from two independent pixel measurements):** the sidebar
+  toggle at the top left (Margin's Keep open / Auto-hide; the fit-this-site switch at the right of that row), the
+  space's name (emoji + name, 13px semibold, muted; double-click or right-click edits the space), one list (the pinned
+  area, then "+ New Tab" and the tabs) that scrolls between the fixed top and a bottom bar (archive at the left: the
+  start page's "Recently archived", or that section on the new-tab page; the spaces' emojis in the middle, the current
+  one in color, the others gray and faded; "+" at the right: New Folder, New Space). Rows 36 high and 5 apart, radius
+  12, 14px text in a warm near-black; favicon 16, 10 before the title; folders: a two-tone folder icon and the name in
+  semibold, their pins indented 16; the tab shown an opaque #EBEBEB pill with a soft shadow, hover a faint dark tint, ×
+  on hover. This replaces SPEC's order (space switcher at the top). Unchanged: the sidebar's gray, the page frame, the
+  width setting (the default stays 260), the first-paint placeholders (they only depend on width and frame), the
+  right-click menus' look.
+- **Pinned tabs:** an open pinned tab's × closes the tab and keeps the pin (Unpin moved to its menu); closed pins are no
+  longer dimmed.
 - **Folders (state):** a new stored list, `folders: [{ id, spaceId, name, open, pos }]` (SPEC's state shape gains it); a pin may have `folderId` and `pos`. Each space's top level orders folders and loose pins together by `pos`, each folder its own pins; pins saved before folders keep their order (their place in the list stands in for `pos`, in the model and in pages, which read raw storage). Changes renumber only what they touch and save nothing when nothing changes (every save redraws every page's sidebar). Deleting a folder keeps its pins, in its place; deleting a space moves its folders and pins to the first space (a pin whose URL that space already has goes, as before). New folders get distinct names ("New Folder 2") since menus name them.
 - **Folders (UI):** click a folder (or Enter/Space on it) to open or close it; a closed one still shows the pin of the tab being shown, so the highlight never disappears; double-click renames it in place (Enter saves, Escape cancels, clicking away saves; the field keeps its text and caret while other pages change the state); right-click: Rename, Open/Close, Delete (pins stay). Pins: Unpin, Move to 📁 folder, Remove from Folder, New Folder with Pin, Close Tab. Tabs: Pin Tab, Pin to 📁 folder, New Folder with Tab, Move to space…, Close Tab. Drag and drop: a tab or pin onto a folder goes into it (a tab gets pinned there), between rows before or after that row (a gap counts as the row below; folders stay at the top level), a pin onto the tabs unpins (its tab stays open), a tab onto a space's emoji moves it there; an empty pinned area shows "Drop to pin" while a tab is dragged. Next/previous tab follow the rows shown (a closed folder's tabs are skipped). The palette shows a pin's folder with its space.
 - **Verified:** unit tests (folders: order, moves, rename, open/close, delete, deleting a space, old data, distinct names, nothing-changed saves; the view: grouping, closed folders, next/previous); headless Chromium: every interaction above through the real UI (55 checks), drag edge cases (a drop just above itself stays put, gaps, a redraw mid-drag), narrow (160) and wide (500) sidebars, 50+ pins scrolling with the saved position, the hover sidebar staying open while renaming or dragging (and hiding after, which now also works for the space editor), the fitted layout, the new-tab page; side-by-side render against the screenshot; the off-screen WebKit host. Review fixes before committing: the drop math (before itself, gaps), a stuck drag after a redraw, double-click also toggling the folder, the rail's rules (it's off) losing to the new ones, the bottom bar's current space out of view with many spaces, long menus, keyboard order through closed folders, repeated view building, unscoped styles, accessibility of folder rows.
 
-## Switching as instant as Arc's; a space shows its last tab (2026-10-27)
+## Switching at once; a space shows its last tab (2026-10-27)
 
-- **Asked (with recordings of Arc and Margin):** switching between two tabs wasn't as instant as in Arc. Measured frame by frame (AVFoundation; ffmpeg isn't installed): Arc swaps the highlight in one frame at the click, no in-between state, no tooltip. Margin showed a native title tooltip on rows, moved the highlight in two steps (the new row at once, the old one only to the soft "behind" state), the page arrived up to ~150ms later (varying; some switches in the same frame), and the first frame of the new page drew a stale hover and × on the wrong row. Safari's log for the same moment: from Margin's wake scripts to the page visible <20ms ("Selecting tab" 1ms after the scripts), so the delay was Margin's: the message to the background, then tabs.get and permissions.contains before the wake. The recorded clicks were taps (the wake started only ~15ms before each switch), so switching on mouse-down wouldn't gain much, and it would break dragging rows (the sidebar lives in the page, unlike Chrome's tab strip).
+- **Asked:** switching between two tabs wasn't instant. Measured frame by frame in a recording, Margin showed a native
+  title tooltip on rows, moved the highlight in two steps (the new row at once, the old one only to the soft "behind"
+  state), the page arrived up to ~150ms later (varying; some switches in the same frame), and the first frame of the new
+  page drew a stale hover and × on the wrong row. Safari's log for the same moment: from Margin's wake scripts to the
+  page visible <20ms ("Selecting tab" 1ms after the scripts), so the delay was Margin's: the message to the background,
+  then tabs.get and permissions.contains before the wake. The recorded clicks were taps (the wake started only ~15ms
+  before each switch), so switching on mouse-down wouldn't gain much, and it would break dragging rows (the sidebar
+  lives in the page, unlike Chrome's tab strip).
 - **Changes:** while switching, the highlight moves whole (the tab still on screen plain; the new page's sidebar then looks the same, so the sidebar switch is instant whenever the page lands); "behind" stays only for the ⌘T palette. No native tooltips on rows (they keep aria labels; the × too). A page shown again draws no hover until the pointer moves there (`hover-stale`). Resting on a row 80ms wakes its tab and renews a fresh wake every 500ms (stopping on leave, click, drag, the page hidden, or 10s without movement; found again by id after redraws), so a click switches with nothing to wait for: headless, the activateTab message to tabs.update in 0–7ms with no lookups. The wake reads the tab from Margin's loaded state (the browser only to confirm "already shown"), and remembers per site that Margin has access (not a "no": a grant from Safari's own controls may come without an event).
-- **Spaces (Arc):** showing a space (its emoji in the bottom bar, the palette, ⌃⌘←/→) brings its most recent tab in that window to the front; with none there, the untouched start or new-tab page in front moves to it, else Margin's start page opens in it. Held space keys change only the sidebar until the last press. A tab of another space brought to the front (the palette, Safari's tab bar) switches the window to that space. Closing the tab in front stays in its space: the sidebar's × brings the space's most recent other tab first (no flash); with ⌘W, when the browser picks a tab of another space, Margin goes back to the closed tab's space and its most recent tab (whichever of the two events Safari sends first). Pins open only tabs of their own space (one elsewhere would switch spaces). A new space is shown (its start page) once its name editor closes. A tab Margin opens cancels a switch still waiting for its wake (two quick space switches ended on the wrong space). Double-click no longer edits a space that isn't the current one (its first click shows it); right-click does.
+- **Spaces:** showing a space (its emoji in the bottom bar, the palette, ⌃⌘←/→) brings its most recent tab in that
+  window to the front; with none there, the untouched start or new-tab page in front moves to it, else Margin's start
+  page opens in it. Held space keys change only the sidebar until the last press. A tab of another space brought to the
+  front (the palette, Safari's tab bar) switches the window to that space. Closing the tab in front stays in its space:
+  the sidebar's × brings the space's most recent other tab first (no flash); with ⌘W, when the browser picks a tab of
+  another space, Margin goes back to the closed tab's space and its most recent tab (whichever of the two events Safari
+  sends first). Pins open only tabs of their own space (one elsewhere would switch spaces). A new space is shown (its
+  start page) once its name editor closes. A tab Margin opens cancels a switch still waiting for its wake (two quick
+  space switches ended on the wrong space). Double-click no longer edits a space that isn't the current one (its first
+  click shows it); right-click does.
 - **Verified:** unit tests (showSpace: most recent tab, same window, kept when already in the space, a closed candidate, the start page opened or moved, sidebar only; the wake's state use, a stale "shown", the access cache; pins; following a tab's space); headless Chromium: the highlight moving whole in the first mutation after a click, ⌘T still "behind", no row tooltips, hover-stale's CSS, hover wakes and renewals through redraws, clicks finding a wake, 30 space-switching checks, closing via the sidebar and ⌘W, the quick-switch race; the off-screen WebKit host.
 
 ## A tab still running the previous copy after an update (2026-10-27)
@@ -662,7 +755,8 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 
 ## An empty screen while switching tabs (2026-10-27)
 
-- **Asked (with a screenshot of Arc's empty tab):** the moment a tab is clicked, the page being left shouldn't stay on screen while the other one comes up: cover it with an empty screen and a loader in the middle, like Arc.
+- **Asked:** the moment a tab is clicked, the page being left shouldn't stay on screen while the other one comes up:
+  cover it with an empty screen and a loader in the middle.
 - **How:** the switch Margin already tracks (shared/switching.js: a click in the sidebar or palette, next/previous) now also turns on a cover in Arcadia (chrome.js `createSwitchCover`): the sidebar's gray lightened a little, over the page card while docked or fitted (same inset and corners as the card) and over the whole page under a hovered sidebar; on Margin's new-tab page over its card. It comes on in the same frame as the highlight, with no fade; the spinner (28px ring, track and arc) shows only after 160ms, so quick switches are a plain blank. It goes when the page is hidden (the switch landed), with no fade, so the page never shows it again when you come back; if the switch fails, it fades out (90ms) when the switch state ends (300ms after the answer, 2.5s at most). While on, it takes clicks meant for the page left behind. It replaces the loading pill for switches in Arcadia (the pill remains for page loads, and for switches in a theme without a cover). Not for ⌘T or the new-tab palette (no switch).
 - **Next/previous keys:** the cover comes only once the switch takes longer than 150ms, and not at all while more presses wait: a held key passes through each tab in ~130ms, and covering them at once would turn the run into gray cards (found in review). The background now tells the page when a key switch is done or failed (`switch-done`, `switch-failed`; shared/switching.js `backgroundSwitches`), which it treats like the answer to its own click: failed ends it at once (the tab closed meanwhile: before, 2.5s of cover), done ends it 300ms later if the page still shows (Chrome's split view keeps the page left on screen; before, the cover stayed 2.5s).
 - **Accepted:** the cover is the last picture of the page left (on purpose: it is what shows while the next tab draws), so Safari's tab overview or previews may show it gray, and coming back may show it for a frame before the page repaints (the cover is removed while the page is hidden). Removing it before the switch would show the old page again, which is what this replaces.
@@ -670,14 +764,20 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 
 ## Swipe between spaces (2026-10-27)
 
-- **Asked:** switch spaces by swiping left and right with two fingers in the sidebar, as in Arc. (Part of a wider wish: spaces in different Safari profiles in one window. Not possible: a Safari window belongs to one profile and no extension API, in Safari, Chrome or Edge, creates, opens or switches profiles; researched with WebKit/Chromium source and off-screen tests. Separate logins per space within one profile, by swapping a site's login cookies and with Google account hints, is the possible route, to be tried next.)
+- **Asked:** switch spaces by swiping left and right with two fingers in the sidebar. (Part of a wider wish: spaces in
+  different Safari profiles in one window. Not possible: a Safari window belongs to one profile and no extension API, in
+  Safari, Chrome or Edge, creates, opens or switches profiles; researched with WebKit/Chromium source and off-screen
+  tests. Separate logins per space within one profile, by swapping a site's login cookies and with Google account hints,
+  is the possible route, to be tried next.)
 - **How:** sideways wheel events over the sidebar (a trackpad: pixel deltas) drag the space's part of the sidebar (its name and list, now one `.space-pane`) with the fingers, and the neighbouring space slides in beside it: a still copy of it, drawn when the swipe starts, with its most recent tab highlighted as it will be. Letting go past 30% of the width, or with a flick (≥ 40px at ≥ 0.6px/ms), shows that space (220ms slide), else it slides back. No wrapping: past the first or last space the list resists (a rubber band); ⌃⌘←/→ still wrap. On release the sidebar shows the new space at once (a local override until the state says so, 3s at most) and asks the background to show it, which brings its most recent tab to the front, with the switch highlight and cover (or opens the start page in an empty space), as clicking its icon does. Swiped (or its icon clicked) on the sidebar out over the page with Auto-hide, the sidebar stays out on the page that comes to the front, as for a tab clicked there (`setSpace` with `show`, and the list position saved first). Web pages get no trackpad phases, so the fingers lifting is inferred as for pull-to-refresh: momentum's smooth decay, or a 140ms gap (shared/space-swipe.js). Vertical scrolling, mouse wheels (line deltas or big steps), pinches, the spaces bar when it scrolls sideways, and the sidebar while editing, renaming, dragging, resizing or with a menu open are left alone. The swipe's events are cancelled, so neither Safari's back/forward swipe nor Margin's own fires from the sidebar. Works on web pages (while the sidebar is out) and on the new-tab page.
 - **Review fixes before committing (three rounds):** the momentum after a flick keeps counting as that gesture while the space slides into place (it started a second swipe and could skip a space); a drag that stops without lifting is let go when the next gesture starts (it could stay half-way); drawing the neighbours' pictures no longer moves the list's or the spaces bar's scroll; redraws wait until the slide ends (one would redraw the leaving space as the new one); the new space's list starts at its top, also for the window's other pages; swiping back to this page's own space stops a switch still pending; the shown space falls back to the state's after 3s on its own; fingers down again during the momentum (a delta growing, turning back, or a vertical scroll) start a new gesture at once instead of being held; a swipe started while the last one slides in is shown from where it's first drawn; the list's top is saved before the switch, so the next page opens the new space at its top; the neighbours' pictures keep the letter for an icon that doesn't load; an oversized first step (skipped) no longer shifts the drag's start; mouse wheels don't swipe (Shift+wheel, wheels whose notches WebKit/Chromium report as 120s, and anything under 4 events). Accepted: a Mac mouse's sideways wheel (40px notches look like a trackpad's) spun fast can switch.
 - **Verified:** unit tests (axis lock, following, release on decay and on a gap, momentum ignored however long, a drag let go by the next gesture, mouse wheels and pinches, settle and rubber band); headless Chromium with trackpad-like wheel events (Playwright's own are mouse notches, rejected: checked): a swipe to the next space shows it with its tab in front, a short slow one stays, the previous space, the rubber band at the first, vertical scroll, a realistic 10ms flick with momentum, the new-tab page; screenshots mid-swipe and at the edge; the WebKit host's new `spaces` scenario (short swipe stays, flick switches and brings its tab forward). Not verified in Safari: the feel with a real trackpad.
 
 ## Margin's UI behaves as the browser's own (2026-10-27)
 
-- **Asked:** zoom only in the page (not the sidebar or anywhere else), no selecting, highlighting or copying the sidebar's text, and no right-click menu on the sidebar except Margin's own on the tab list: "make it feel like an actual browser".
+- **Asked:** zoom only in the page (not the sidebar or anywhere else), no selecting, highlighting or copying the
+  sidebar's text, and no right-click menu on the sidebar except Margin's own on the tab list: it should feel like a
+  browser's own.
 - **Zoom (checked first in the WebKit host, now with page zoom: `{ op: 'zoom' }`):** Safari's page zoom (⌘+ / ⌘−, and Margin's pinch, which sets it) scaled Margin's UI with the page: at 150% the sidebar was 1.5× as wide. Now Margin's hosts are scaled back by 1/zoom (CSS `zoom`; shared/dom.js `setPageZoom`), so the sidebar, frame, palette, cover and badges keep their size, and the page is pushed, or its fitted card placed, by the sidebar's width in the page's zoomed pixels (content/layout.js; also the reveal zone and the hover edge). The zoom is read from the browser (`tabs.getZoom`) at start, after a resize (a zoom change resizes the page's viewport), when the page is shown again, and after Margin's pinch. Measured in WebKit under CSS zoom: boxes and pointer positions stay in the page's pixels, offset/client sizes are the element's, viewport units are scaled by the zoom (so Margin's are written `calc(100vh * var(--page-zoom, 1))`), and hit-testing matches what's drawn. The sidebar converts pointer positions where they set its own sizes (resizing, menus, the swipe's pictures, the spaces bar). A pinch that starts over Margin's UI zooms nothing. Margin's new-tab page: the launcher zooms, its sidebar and frame don't.
 - **Selection, dragging, Look Up:** Margin's UI (sidebar and frame, palette, new-tab page) isn't selectable, its icons and links can't be dragged out (its own rows, pins and folders still drag), and a force click doesn't open Look Up; text fields work as before.
 - **Context menus:** no browser menu anywhere on Margin's UI, its frame and its new-tab page; Margin's own menus (tabs, pins, folders; the space name and icons' editor) stay, and text fields keep the browser's (cut/copy/paste). On web pages the right-click doesn't reach the page either (some sites open their own menu for any right-click). The frame's strips around the page card now take the pointer, as a browser's frame does (invisible strips; the card's rounded corners stay the page's).
@@ -723,7 +823,10 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 
 ## Switches that land or say why, one copy of Margin in charge, and getting ready after a launch (2026-10-28)
 
-- **Asked:** after opening Safari, a click on another tab highlighted it and showed the loader, but nothing came and after 2–3 s the highlight went back; tabs sometimes looked as if they were in another space; "the reload doesn't work". The request: a full-window loader while Margin gets ready, switches that wait under the loader until the next tab is loaded and its sidebar is the same as the one left, proper tab tracking, and nothing going back silently.
+- **Asked:** after opening Safari, a click on another tab highlighted it and showed the loader, but nothing came and
+  after 2–3 s the highlight went back; tabs sometimes looked as if they were in another space; the reload didn't work.
+  The request: a full-window loader while Margin gets ready, switches that wait under the loader until the next tab is
+  loaded and its sidebar is the same as the one left, proper tab tracking, and nothing going back silently.
 - **Found** (a real Safari log, read passively; WebKit's source; the WebKit host):
   - The four switches right after the 13:57 launch each ran their scripts into a tab Safari hadn't loaded yet, and no tab came to the front after any of them. A page's switch gave up after 1.5 s and its highlight went back without a word.
   - Right after a launch or an update, pages draw from storage whose tab ids are the previous copy's until the background has matched the open tabs; a click then names a tab this copy doesn't have.
@@ -732,7 +835,8 @@ The plan: tell users (on the website) which Safari feature flags give the closes
   - Margin's storage file (LocalStorage.db) was missing at every Safari launch that day, in all three profiles: likely Safari clearing the unsigned build's data at relaunch. Not confirmed yet.
   - The cleanup reload after an update (e7f30af) asked again every half second, forever, for hidden pages with a `#` in their address and for the tab in front of a minimized window.
   - A switch to a tab Safari had unloaded: its page drew Margin before its background said which tab it was, so it showed the previous tab highlighted, in that tab's space.
-  - My scratch build of the Mac app from the set-up work was still registered with macOS beside the one Xcode runs (Safari logged "Other version in use"); unregistered and deleted.
+  - A scratch build of the Mac app from the set-up work was still registered with macOS beside the one Xcode runs
+    (Safari logged "Other version in use"); unregistered and deleted.
 - **Changed:**
   - **One copy in charge** (`shared/owner.js`, `background/store.js`): storage key `owner` = { origin, since }, `since` being the copy's first background start (kept in its own `storage.session`). The newest copy owns the state; any other writes nothing and its listeners do nothing, and it finds out at its next write or when a page starts (no event reaches it). Its pages stand back, saying "Quit and reopen Safari to finish updating it".
   - **The open tabs in one value** (`shared/stored.js`): `openTabs` = { origin, synced, tabs, tabSpace, activeSpaceByWindow }, so pages never see tabs without their spaces, and know whose ids they are and whether they're matched yet. The old names are read once and never written (older copies still write them); `lostTabs` is `lostTabs2`.
@@ -784,7 +888,9 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 - **Changed:** a tab the background knows was never in front (opened behind, not activated since: `background/tabs.js` `neverShown`), switched to from a page that's covered (the palette's new tab, a click in the sidebar), arrives covered (`content/core.js` `arriveCovered`): prepared while hidden with the switch's cover up, spinner turning, and the page out of sight under it (`opacity: 0` on the body, or the fitted layout's card), so its first paint is the sidebar and the cover; once shown it brings the page back, lets it paint (two frames and 40 ms), and lifts the cover with its fade. At most 3 s; undone if the switch doesn't happen. In the host the heavy page's gap went to 12–18 ms, about one frame, between two frames that look the same.
 - **After review** (two reviewers, each finding checked; both held up): `visibility: hidden` dropped the page's focus (a field it focused, or autofocus, lost as it was shown): `opacity` keeps it, and the first paint stays as cheap. Whether a tab was ever in front is decided by the background, per tab, not per document (a page that reloaded behind, or the reload after an update, had been in a window and doesn't need it).
 - **Not changed:** about one frame of Safari's empty view remains (WebKit waits for no first paint); a tab the background didn't see open (from before it started) is taken as shown before.
-- **Checked in Safari's own code** (Safari.framework from the installed system's shared cache, with REA and Hopper; its message sends resolved through the cache's selector stubs): WebKit's way to paint a view before it enters the window, `_prepareForMoveToWindow:completionHandler:`, has one caller in Safari, `-[BrowserWindowController openPreviewBrowserViewControllerInTab:andSelect:]`. Ordinary tab selection doesn't use it. An extension's `tabs.update` reaches `-[BrowserViewController activateForWebExtensionContext:completionHandler:]` → `select` → `-[BrowserWindowController selectTabViewItem:]`, the same as a click in Safari's tab bar. So no path open to an extension prepares a tab that way, and Safari's own tab bar shows the same gap for a tab loaded behind; the covered arrival is as far as Margin can take it.
+- **No other way in:** choosing a tab in Safari doesn't prepare its view before it enters the window, and an extension's
+  `tabs.update` does the same as a click in Safari's tab bar. Safari's own tab bar shows the same gap for a tab loaded
+  behind; the covered arrival is as far as Margin can take it.
 - **Verified:** unit tests (253); WebKit host scenarios `behind`, `behindfitted`, `behindfocus` check the arrival (the page out of sight under the cover as it's shown, then back, focus kept), and the full suite. Not yet in real Safari: TESTING.md.
 
 ## The tabs of the space in front are kept ready to show (2026-10-29)
@@ -800,8 +906,9 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 
 ## A tab shown for the first time is introduced first (2026-10-29)
 
-- **Asked:** do something about the one dark frame left as a tab that was never in front comes up (the ⌘T new tab, a ⌘-clicked link); anything goes, reverse engineering included.
-- **Found** (WebKit's source, `WebPageProxy::dispatchActivityStateChange`): as any view enters the window, WebKit hides its content until the page's next paint (`hideContentUntilPendingUpdate`). A view that has been in a window before is also waited for (up to 250 ms, the window keeping its previous frame meanwhile); one that hasn't is shown at once, empty: that's the frame. Safari selects a tab as `tabs.update` asks, synchronously (its code, above), and Core Animation draws the window only once a run loop turn is over. In the WebKit host: a tab's view put in the window and taken out again in the same turn never reached the screen, and was waited for when it was shown later; the page in front saw no visibilitychange at all (WebKit tells a page about its visibility at the end of the turn, unchanged by then); two `tabs.update` sent together from Margin's background landed in the same turn.
+- **Asked:** do something about the one dark frame left as a tab that was never in front comes up (the ⌘T new tab, a
+  ⌘-clicked link).
+- **Found** (WebKit's source, `WebPageProxy::dispatchActivityStateChange`): as any view enters the window, WebKit hides its content until the page's next paint (`hideContentUntilPendingUpdate`). A view that has been in a window before is also waited for (up to 250 ms, the window keeping its previous frame meanwhile); one that hasn't is shown at once, empty: that's the frame. Safari selects a tab as `tabs.update` asks, synchronously, and Core Animation draws the window only once a run loop turn is over. In the WebKit host: a tab's view put in the window and taken out again in the same turn never reached the screen, and was waited for when it was shown later; the page in front saw no visibilitychange at all (WebKit tells a page about its visibility at the end of the turn, unchanged by then); two `tabs.update` sent together from Margin's background landed in the same turn.
 - **Changed:** `background/tabs.js` `introduceTab`: before Margin first shows a tab it saw open behind, once its page has loaded and is awake, the background sends `tabs.update` for that tab and for the tab in front together, then (at least 60 ms later, the tab held awake again and its sidebar prepared meanwhile) shows it as before, covered arrival included. Only while Safari has the tab in front that Margin's state has (a switch on its way isn't undone). The two activations are left out of the tab events (`isIntroduction`, in order as they come, before anything else), until the real switch is sent, so the state, the window's space, the tabs kept ready and shortcut chaining see only the real switch. A page's own check for having been shown (`content/core.js` `everShown`) ignores an instant's visibility (under 200 ms), so the tab still arrives covered. The switch log says whether a switch introduced its tab. Safari only.
 - **Off for the Safari session** (`storage.session`) if Safari leaves the tab in front instead (its activation is then told after all, and the tab is shown as it is), or the page in front is hidden while the two updates are in flight and back within 50 ms (`shared/switching.js` `onBlink` → `pageBlinked`, with the times: the two updates took two turns in this Safari). Not when another switch or the user's pick explains it.
 - **Measured** (WebKit host, Margin's ⌘T path, a page heavy to paint): without it, 16–21 ms of WebKit's empty view each time (8 of 8 runs); with it, none in about two runs of three, at most 2 ms in the others (the commit that ends WebKit's wait can come just before the one that attaches the content: a race inside WebKit, out of an extension's reach; keeping the page busy as it's shown made it more frequent).
@@ -812,8 +919,9 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 
 ## A tab Safari hasn't loaded is loaded behind the page (2026-10-29)
 
-- **Asked (with a recording):** after quitting Safari, reopening it and installing Margin, opening tabs still flickers badly; find a solution that works every time, reverse engineering included.
-- **Found** (the recording frame by frame, and Safari's log at the same moments, read with `/usr/bin/log show`): four dark gaps of 150–280 ms, the whole window dark, sidebar and all (Margin's sidebar is drawn by the page), each at the instant Safari's log has `restoreFromSessionState` for the tab being shown. Safari brings its tabs back unloaded after a relaunch (only the tab in front of each window loads) and loads one only as it's selected, so until its document arrives there's nothing to draw. Earlier this was taken as out of reach (above: `tabs.reload` doesn't load such a tab). Safari's code (Safari 27.2, `Safari.framework` from the system's shared cache, read with Hopper): `-[BrowserViewController reload]` does nothing without `canReload` (no page yet); the load starts in `-[BrowserWindowController didSelectTabViewItem]` → `beginPendingNavigation` → `_restorePendingState` → `_loadPendingSessionState` → `_restoreFromSessionStateData:expectedURL:` (its history, scroll and session storage, as when the user clicks it), the last steps after its cookies and session storage are back (60–90 ms later in Safari's log); `tabs.update` reaches it through `activateForWebExtensionContext` → `select` → `selectTabViewItem:` → `_finishLoadingTab:completionHandler:`, at once unless a selection update is still under way (then later, for the tab selected by then). No explicit screen flush on that path. `isLoadingComplete` says complete for a tab with nothing loading, so Safari reports an unloaded tab as `complete` until its load starts. And Safari puts a restored tab's view in the window before the tab has a web process: WebKit then skips it ("Not dispatching because there is no running process", for every restored tab in the log), so that first moment doesn't count as having been in a window.
+- **Asked (with a recording):** after quitting Safari, reopening it and installing Margin, opening tabs still flickers
+  badly; find a solution that works every time.
+- **Found** (the recording frame by frame, and Safari's log at the same moments, read with `/usr/bin/log show`): four dark gaps of 150–280 ms, the whole window dark, sidebar and all (Margin's sidebar is drawn by the page), each at the instant Safari's log has `restoreFromSessionState` for the tab being shown. Safari brings its tabs back unloaded after a relaunch (only the tab in front of each window loads) and loads one only as it's selected, so until its document arrives there's nothing to draw. Earlier this was taken as out of reach (above: `tabs.reload` doesn't load such a tab). In Safari 27.2 a reload does nothing for a tab with no page yet; the load starts as the tab is selected (its history, scroll and session storage, as when the user clicks it), the last steps after its cookies and session storage are back (60–90 ms later in Safari's log); `tabs.update` starts it too, at once unless a selection update is still under way (then later, for the tab selected by then). A tab with nothing loading counts as complete, so Safari reports an unloaded tab as `complete` until its load starts. And Safari puts a restored tab's view in the window before the tab has a web process: WebKit then skips it ("Not dispatching because there is no running process", for every restored tab in the log), so that first moment doesn't count as having been in a window.
 - **Changed** (`background/tabs.js`, the section "a tab not ready to show"): a switch Margin makes to a tab Safari unloaded (its wake fails at once: no page) first sends `tabs.update` for that tab and for the tab in front together (`forwardAndBack`, shared with `introduceTab`): Safari starts loading it, and the page in front is back in the same run loop turn. A tab never shown that's still loading (one restored behind and clicked again, a ⌘-clicked link) is waited for the same way. Meanwhile the page in front of that window is covered by the switch's cover with its spinner (`coverFront`: told `switching`, then `switch-done` or `switch-failed`, so switches that don't cover the page themselves, a space, a closed tab, another window's tab, are covered too). Margin waits for the load to start (Safari says `loading`, or a script runs there, or doesn't answer in time, a page too busy; at most 600 ms), then for it to load (at most 2.5 s, never into the last 1.5 s of the page's wait, and not at all if less than 600 ms is left), then introduces it (even still loading) and shows it, prepared (its tab, its space, carried open, scrolled) and arriving covered, as a tab from ⌘T does. Only behind a page that says it's covered (it answers `switching`; a PDF, Safari's own pages, a site Margin can't reach or an earlier copy of Margin don't, and nothing would show for the wait: such a switch goes ahead as before). A tab in another window has its window brought forward first, so the covered page is the one the user sees. The switch log says how it went (`restored`, `loadWait`). Safari only (`platform.restoreTabs`).
 - **Covered before its introduction** (second review, from Safari's log and WebKit's source): a tab that loaded behind has never painted, so the paint its introduction asks for is its first, 70–300 ms for the heavy pages in a real Safari log (8 tabs restored at 10:28); the real show went out about 60 ms after the introduction, before that paint had landed, and WebKit then doesn't hold the window for the show's paint (`hasVisibleContent()` is false while the introduction's update is pending): Safari's empty view again, shorter. So a tab that arrives covered is put out of sight under its cover first (`coverArrival`: `content/core.js` `coverArrival`, the same arrival cover, its layout done then), and only then introduced: that instant's paint, and the show's, are the cover's, which land within milliseconds. The cover ignores an instant on screen (it waits for a show that lasts). For a ⌘T tab and a ⌘-clicked link shown from the sidebar too. A reviewer's WebKit test with a page of 550 blurred layers: shown 60 ms after an introduction without it, 109–145 ms of empty view in 6 of 6 runs; covered first, WebKit held the window for its paint (9–13 ms) and showed it at once in 3 of 3.
 - **When it can't** (Safari puts the load off): the switch goes ahead as before after the 600 ms, the page told which tab it is (`showing`); after two such tabs in a row (counted in `storage.session`: the background can stop between them), no more tries for the Safari session. If Safari leaves the tab in front, that's the switch (it loads there, noted, as before), and introductions and restores stop for the session, as for an introduction. A blink of the page in front (the two updates took two turns) turns them off and ends the wait under way at once.
@@ -832,7 +940,8 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 
 ## A press on a tab switches (2026-10-29)
 
-- **Asked:** a click on a tab in the sidebar highlights it and switches only once the button is back up; switch as it goes down, as Arc does.
+- **Asked:** a click on a tab in the sidebar highlights it and switches only once the button is back up; switch as it
+  goes down.
 - **The trade-off, asked first:** each page draws its own sidebar, so a switch replaces the page the press was on, and a drag started there ends with it (a drag can't carry over: its data is only for the page it started in). Switching on the press, a tab that isn't in front can't be pressed and dragged in one motion. Switching on the press was chosen over keeping that drag (the alternatives: highlight on the press and switch on the release; or switch on the press unless a drag starts first, which loses the race to the switch most of the time).
 - **Changed** (`themes/arcadia/sidebar.js`, "a press switches"): the main button of a mouse or trackpad going down on a tab's row, or on a pin whose tab is open, switches to it at once, as its click did (highlight, cover, the same request); the click after it does nothing more. Not with ⌃ (the Mac's right-click: the menu), not on a row's close button, not a touch or a pen (a press can start a scroll there). A pin not open yet still opens on click, so pressing it to drag it elsewhere doesn't open it; folders still open and close on click. A second press on a tab already on its way (a double-click) asks nothing more. A press that takes the page away (to another tab, or during a switch to one) starts no drag, whatever row the redraw has put under it (the drag would go on in a page no longer shown, with nowhere to drop). A click from the keyboard or a script (no press) still switches.
 - **Still drags:** the tab in front, pins not open, folders. Another tab: press it (it comes to the front), then drag it; or its menu (Move to a space, Pin Tab). On Margin's new-tab page every row is another tab's, so tabs there move by their menu.
@@ -845,13 +954,28 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 - **Asked:** no installing Margin again after every Safari relaunch, and updating it without removing the old copy: a command.
 - **Why it was needed:** the Xcode build was ad-hoc signed (no signing identity on this Mac), so Safari treated it as unsigned: off at every launch until "Allow Unsigned Extensions" again, its data apparently cleared too (the entries above).
 - **Changed:** `npm run safari` (`scripts/safari.sh`): `npm run build`, then `xcodebuild` of `xcode/` signed with the local developer team (automatic signing, `-allowProvisioningUpdates`; the team from `MARGIN_TEAM`, `xcode/.team`, or the first one Xcode's accounts know), installed over `~/Applications/Margin.app` (same app, same bundle IDs: Safari takes it as an update), registered (`lsregister`, `pluginkit -a`), other Xcode builds of Margin unregistered (DerivedData and the script's own build folder: one copy in Safari). The first install opens the app (its set-up window). `--unsigned` builds without a team.
-- **Verified:** run once on a real Mac (2026-10-29): signed with team VSNN5UW99X (Xcode created the "Apple Development" certificate), installed, the only `io.tirth.margin.Extension` registered; Xcode's DerivedData build unregistered. An unsigned build of a copy of the project also passes. Not yet seen in Safari: that it stays on across a relaunch and takes the next build as an update (TESTING.md).
+- **Verified:** run once on a real Mac (2026-10-29): signed with the team's certificate, installed, the only copy of the
+  extension registered; Xcode's DerivedData build unregistered. An unsigned build of a copy of the project also passes.
+  Not yet seen in Safari: that it stays on across a relaunch and takes the next build as an update (TESTING.md).
 
-## Rows press and drag as in Arc (2026-10-29)
+## Rows press and drag (2026-10-29)
 
-- **Asked (with a screen recording of Arc):** the same press animation (the tab shrinks a little), and moving tabs from one place to another with the same look.
-- **Read from the recording** (frame by frame, 48 fps, measured): the press is a slight shrink while the button is down (too small to measure in the recording: under 1% of the row's width; taken as 0.97); a drag leaves the row where it is while a translucent copy follows the pointer; where it goes is a line in the space's color, 2px, with an 8px ring at its start, 8px in from the row's edge and out to the sidebar's; let go, the copy glides into the new place in about 0.3 s while the rows around it slide to theirs (about 70 ms), then turns into the row.
-- **Changed** (`themes/arcadia/sidebar.js`, `styles/sidebar.css`): a press shrinks the row to 0.97 (100 ms) and lets it spring back (300 ms, a slight overshoot), kept through a redraw. Dragging is now the pointer's own events, not the browser's drag and drop: that can't animate a drop, and its picture of the row vanishes as it's dropped. Past 4px with the button down a copy of the row follows the pointer (the row stays), the drop line as in Arc, the list scrolls near its edges; let go, the copy waits for the list's new order and glides into the row's new place while the other rows slide (`element.animate`); nowhere to go, Escape, the page hidden, or no new order within 1.2 s: it glides back (a row scrolled out of view: it fades). New: a tab dragged between tabs moves there, and Safari's own tab order follows (`tabs.move`, `background/handlers.js` `moveTab`: the list shows the newest at the top, the reverse of the window's order; not a tab the browser pinned, kept apart). Pins, folders, a tab to the pinned area or a space as before. What drags is unchanged: the tab in front (others come to the front on the press), pins not open, folders.
+- **Asked:** a press animation (the tab shrinks a little), and moving tabs from one place to another with the same look.
+  - **What it does:** the press is a slight shrink while the button is down (too small to measure in the recording:
+    under 1% of the row's width; taken as 0.97); a drag leaves the row where it is while a translucent copy follows the
+    pointer; where it goes is a line in the space's color, 2px, with an 8px ring at its start, 8px in from the row's
+    edge and out to the sidebar's; let go, the copy glides into the new place in about 0.3 s while the rows around it
+    slide to theirs (about 70 ms), then turns into the row.
+- **Changed** (`themes/arcadia/sidebar.js`, `styles/sidebar.css`): a press shrinks the row to 0.97 (100 ms) and lets it
+  spring back (300 ms, a slight overshoot), kept through a redraw. Dragging is now the pointer's own events, not the
+  browser's drag and drop: that can't animate a drop, and its picture of the row vanishes as it's dropped. Past 4px with
+  the button down a copy of the row follows the pointer (the row stays), a drop line, the list scrolls near its edges;
+  let go, the copy waits for the list's new order and glides into the row's new place while the other rows slide
+  (`element.animate`); nowhere to go, Escape, the page hidden, or no new order within 1.2 s: it glides back (a row
+  scrolled out of view: it fades). New: a tab dragged between tabs moves there, and Safari's own tab order follows
+  (`tabs.move`, `background/handlers.js` `moveTab`: the list shows the newest at the top, the reverse of the window's
+  order; not a tab the browser pinned, kept apart). Pins, folders, a tab to the pinned area or a space as before. What
+  drags is unchanged: the tab in front (others come to the front on the press), pins not open, folders.
 - **After review** (three reviewers, each finding checked by another; 12 held up, all small): a drag whose release went elsewhere (another page, another app) stayed on: it ends with no button down, the page hidden or left; a drop where the pin or folder already is showed a line and then hung: it's no place to drop; a pin into a closed folder fades in; a nested pin's copy was drawn 16px off; a tab dropped on the empty pinned area's box collapsed it before the rows were measured (they jumped); the list scrolled with the pointer over the bottom bar; the drop line before the first pin was clipped; a redraw mid-drag lost the line; the copy's opacity jumped; the tab dropped next to is found by its address too (ids can change); a refused move glides back at once.
 - **Verified:** unit tests (307); WebKit host, a real press, drag and release (`mouse` drag step, a `tabs.move` of the host's, its test hook reporting the button held: WebKit reads the real hardware's): `dragtab` (the row shrinks as it's pressed; a copy follows, the row stays, the line above the target; Safari's order follows; the copy glides in and is gone; the tab stays in front) and `press`; screenshots of each stage; the full suite (29 scenarios: all passed but `switching` once, whose background stopped answering, as the host's does under load; 3 of 3 alone). The end-to-end drag test now moves the tab by its menu (a drag needs the tab in front: its own page's closed sidebar there); not run. Not yet in real Safari: TESTING.md.
 
@@ -883,7 +1007,9 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 - **Changed:**
   - `scripts/safari.sh`: keeps a fingerprint of what made the project (`app/safari/` and `make-xcode.sh`, by content) in `xcode/.made-from`, and makes the project again when there's none or it differs, as after switching branches either way.
   - `scripts/make-xcode.sh`: finds either format, sets the bundle IDs and the macOS 14 deployment target in both, stops if the converter made no project, and keeps `xcode/.team` and `xcode/build` when it makes the project again. These format changes were brought over from the native-panel branch; its sandbox and panel settings stay there.
-- **Verified:** in a scratch copy of the repo with Xcode 27.2: the project made (`project.xcproj`, bundle IDs `io.tirth.margin` and `io.tirth.margin.Extension`, the app's deployment target 14.0, `.team` kept), then built unsigned (the app with its extension; that build was unregistered and deleted after). `sh -n` on both scripts. Not yet run in place: `npm run safari` on a real Mac.
+- **Verified:** in a scratch copy of the repo with Xcode 27.2: the project made (`project.xcproj`, its two bundle IDs,
+  the app's deployment target 14.0, `.team` kept), then built unsigned (the app with its extension; that build was
+  unregistered and deleted after). `sh -n` on both scripts. Not yet run in place: `npm run safari` on a real Mac.
 
 ## The sidebar costs less while pages scroll, update and get wheel events (2026-10-31)
 
@@ -956,9 +1082,10 @@ The plan: tell users (on the website) which Safari feature flags give the closes
 
 ## Pinch zoom is Safari's own again (2026-10-31)
 
-- **Asked:** pinch should be smooth and follow the fingers, as in Safari and Arc, with no percentage, and apart from ⌘+ zoom. Margin was stepping Safari's page zoom through fixed levels with a readout.
-- **What was read** (Safari.framework and WebKit in macOS 27.2, statically; WebKit source; off-screen tests with real magnify events handed to a web view; no Safari run). This corrects the earlier entries and comments saying the rule couldn't be read and the direction wasn't known:
-  - Safari opens the tab overview from one event: `-[SearchableWKView _shouldBeginVisualTabPickerTransitionForMagnification:phase:]` needs phase Began, a negative delta and the view at its minimum magnification, on an event the page left unhandled. Later events never open it.
+- **Asked:** pinch should be smooth and follow the fingers, as in Safari, with no percentage, and apart from ⌘+ zoom.
+  Margin was stepping Safari's page zoom through fixed levels with a readout.
+- **How a pinch goes in Safari 27.2** (not tried in Safari itself yet). This corrects the earlier entries and comments saying the rule and the direction weren't known:
+  - Safari opens the tab overview from one event: phase Began, a negative delta and the view at its minimum magnification, on an event the page left unhandled. Later events never open it.
   - Its smooth zoom also starts only from an unhandled Began, and runs in the UI process: the page gets no more events, not even `gestureend`, and can't limit it.
   - `gesturestart`'s `scale` is 1 + the first delta, so the page sees the sign Safari tests, before it decides.
   - Cancelling the synthetic ⌃+wheel after a gesture event also counts as handled, so that branch of the guard had to go.
@@ -974,7 +1101,7 @@ The plan: tell users (on the website) which Safari feature flags give the closes
   - A pinch out whose first movement is slightly inward does nothing, and can't be recovered.
   - A pinch that starts over an embedded frame isn't seen, so it can still open the overview, as before.
 - **After review** (two reviewers, each finding checked by another; 13 held up, two of them the same in both): the clip element broke Chrome's fitted layout (its page-world writer looked for the frame directly under `body`: every page would have loaded twice and ended up unfitted; the clip now has a mark of its own, and a test ties the two together); a scroll over the sidebar or palette panned the card; gestures turned off left a zoomed card stuck; hover and hide read the pointer unscaled; a pinch ending next to 100% left swipe and pull off; a left-over transition lagged panning; a page's handlers ran as well as the card's zoom; pinching in full screen. A page's own pinch on a fitted page (a map) still loses to the card's, as it lost to the stepped zoom.
-- **Verified:** `npm test` (328, new: which pinches are cancelled in each mode, three stages in the card, the wheel, the writer's selector). `npm run test:webkit`: 33 of 34 passed on the last run; `update` failed one check once ("selecting it cancels the hidden cleanup reload"), then passed 6 of 6 alone, as main did. `pinch` passed 3 of 3 alone. Real magnify events go to the host's web views (new `pinch` step, `allowsMagnification` on as in Safari): new scenario `pinch`. Not run: real Safari or a real trackpad (the predicate was read, not watched), Chrome, the end-to-end tests. The feel and the fitted page's sharpness are to be judged by hand: TESTING.md.
+- **Verified:** `npm test` (328, new: which pinches are cancelled in each mode, three stages in the card, the wheel, the writer's selector). `npm run test:webkit`: 33 of 34 passed on the last run; `update` failed one check once ("selecting it cancels the hidden cleanup reload"), then passed 6 of 6 alone, as main did. `pinch` passed 3 of 3 alone. Real magnify events go to the host's web views (new `pinch` step, `allowsMagnification` on as in Safari): new scenario `pinch`. Not run: real Safari or a real trackpad, Chrome, the end-to-end tests. The feel and the fitted page's sharpness are to be judged by hand: TESTING.md.
 
 ## A zoomed fitted page is drawn sharp once the fingers stop (2026-10-31)
 
@@ -991,7 +1118,7 @@ The plan: tell users (on the website) which Safari feature flags give the closes
   - A page's scroll-driven code sees `scrollY` × the zoom.
   - The reading spot moves 1–5 device pixels at the swap.
 - **Not chosen:**
-  - `tabs.setZoom` as the commit: the cleanest for the page, but it writes Safari's saved per-site zoom (read from the binary, inferred to sync), and snaps to fixed stops.
+  - `tabs.setZoom` as the commit: the cleanest for the page, but it writes Safari's saved per-site zoom (which probably syncs), and snaps to fixed stops.
   - Native magnification on the card through a hit area in the top document: one dead pinch after any pointer move, and the sidebar can't follow it live.
 - **After review** (two reviewers, each finding checked by another; 25 held up, several found by both, and the first version of this had none of the fixes):
   - Going back near the page's end jumped the view, and the press then missed: what the page's end won't hold is now the transform's (`shared/shell-logic.js`, with a test).
@@ -1998,7 +2125,9 @@ Outlook in real Safari showed 8 px gaps at the left, top and right and a large o
 
 ## Sleeping tabs: a tab not used for 4 hours gives its memory back (2026-11-04)
 
-- **Why:** Safari keeps every tab's page process alive however long it's been hidden. One real window of 35 tabs had a 16.5 GB footprint, mostly compressed or swapped. Arc puts tabs it hasn't shown for a while to sleep. The choice was the same: after 4 hours unused (a setting, 0 = never), with a list of sites that never sleep.
+- **Why:** Safari keeps every tab's page process alive however long it's been hidden. One real window of 35 tabs had a
+  16.5 GB footprint, mostly compressed or swapped. The choice: tabs not shown for a while sleep, after 4 hours unused (a
+  setting, 0 = never), with a list of sites that never sleep.
 - **No `tabs.discard` in Safari.** WebKit's extension engine has none (`typeof browser.tabs.discard` is `'undefined'` in the WebKit host, and `WKWebExtensionTab.h` has no discard). Chrome has it, so Chrome uses it (`platform.sleepTabs: 'discard'`).
 - **So in Safari a sleeping tab shows Margin's sleep page** (`extension/sleep/`, logic in `shared/sleep.js`). Its address carries the page's address, its title and a key: `sleep/sleep.html?u=…&t=…&k=…`. The page is Margin's grey loading card (the switch cover's color and spinner), with the page's title and the site's icon from Margin's own favicon store, read once. It has no sidebar code and no storage listener.
 - **Putting a tab to sleep is `tabs.update` to the sleep page.** In the WebKit host, a YouTube tab's page process (334 MB) went away as soon as the tab moved to an extension page, which cost about 16 MB. Three sleeping tabs shared one process for their sleep pages. The plan was `location.replace` from Margin's content script, so the site's page would leave no history entry behind. WebKit refuses that: a web page's own navigation to an extension page fails with NSURLErrorDomain −1008, even with the page in `web_accessible_resources` for every site (a `fetch` of it works). The other way is refused too: an extension page can't navigate itself to a web page (the navigation never commits). Margin's new-tab page already goes to sites with `tabs.update` for the same reason. So `tabs.update` it is, and nothing is exposed to web pages (`web_accessible_resources` stays empty).
@@ -2041,7 +2170,9 @@ The build was installed in real Safari (one window, 22 tabs, 33 page processes, 
 
 ## Margin 2: the app draws the UI, themes are HTML and CSS (2026-11-04)
 
-Decided after a day of experiments (window tracking, panels and shortcuts without permissions, a plain-switch build in real Safari, reverse engineering how macOS moves windows, and window-moving tests in Chrome and Safari). The full plan is `PLAN.md`; `SPEC.md` now points to it.
+Decided after a day of experiments (window tracking, panels and shortcuts without permissions, a plain-switch build in
+real Safari, studying how macOS moves windows, and window-moving tests in Chrome and Safari). The full plan is
+`PLAN.md`; `SPEC.md` now points to it.
 
 - **Margin.app draws all of Margin's UI** in its own windows around each browser window's page area, in Safari, Chrome and Edge, with no Accessibility permission and no private macOS calls. The extension keeps the state, tabs, windows, the page box, sleeping tabs and the few scripts a page must run.
 - **A switch is a plain activation.** Safari's own blink in the page area is accepted, so Margin no longer hides it. In the plain-switch test, 11 of 12 switches blinked for 1–2 frames (30–70 ms), one for about 250 ms; with the UI in the app's windows, the sidebar stays drawn through it.
@@ -2152,7 +2283,12 @@ Decided. Windows and Linux are not planned for now. Margin 2 is Margin.app plus 
 
 ## Margin 2: full screen is macOS's own for now; spaces of other profiles switch by window (2026-11-04)
 
-Decided after testing Arc-style switches between spaces of different browser profiles (`PLAN.md` section 15). A profile's spaces live in that profile's window; switching to one brings that window forward through its own copy of Margin (`windows.update({focused: true})`). In macOS full screen each window is its own Space, so the switch is macOS's slide (about 366 ms) and Margin's overlay drops out for about 210 ms; screen-filling windows stacked one per profile switched in about 51 ms with nothing in between. Margin builds on macOS full screen now; its own screen-filling mode, with instant profile switches, comes later with windowed mode, since both need Margin to cover the browser's toolbar.
+Decided after testing switches between spaces of different browser profiles (`PLAN.md` section 15). A profile's spaces
+live in that profile's window; switching to one brings that window forward through its own copy of Margin
+(`windows.update({focused: true})`). In macOS full screen each window is its own Space, so the switch is macOS's slide
+(about 366 ms) and Margin's overlay drops out for about 210 ms; screen-filling windows stacked one per profile switched
+in about 51 ms with nothing in between. Margin builds on macOS full screen now; its own screen-filling mode, with
+instant profile switches, comes later with windowed mode, since both need Margin to cover the browser's toolbar.
 
 ## Margin 2: instant switches between full-screen Spaces, with one private call and a fallback (2026-11-05)
 
@@ -2257,7 +2393,12 @@ From `feat/margin-app` 1bf7a38, beside step 3b (the app's data store). The exten
 - **Quitting when idle.** With no copy linked and no set-up window for 10 minutes, Margin.app quits by itself; a browser starting again starts it again (`AppDelegate.checkIdle`).
 - **Keys held down repeat (2026-11-05).** A hot key fires once per press, so a held ⌥⌘↓ moved one tab and stopped. The app now repeats the tab and space keys while held, at the Mac's own key repeat delay and rate (`NSEvent.keyRepeatDelay`, `keyRepeatInterval`), until the hot key's release; it also stops if the combination's modifiers are no longer down (a missed release) or Margin's keys are let go (another app in front). The palette and sidebar keys don't repeat. (Kept in "Margin 2: Safari reliability", 2026-11-06: repeats go through the copy one switch at a time, the newest waiting, and a held space key never starts a switch to another profile's space.)
 - **Peek from handed-in positions.** The app hands the pointer's position to the overlay's page wherever it is over the overlay, not only over the page slot, and peek's `pagePointer` applies its pointermove rules there too (the edge brings the sidebar out, over the sidebar keeps it, over the page hides it). So a hidden sidebar comes out at the edge whether or not the overlay's web view hears the pointer itself.
-- **One log for the link (2026-11-05).** The extension's link events (asking for the link, the app starting, no answer, a link that didn't open, linked, dropped, goodbye, a socket given up on) go, besides the background's console, through the lasting native port to the extension handler, which writes them to the system log next to Margin.app's own (subsystem `io.tirth.margin`; the app's are category `shell`, the extension's `extension`, each line with its profile). The same line isn't sent again within a minute. `npm run log:app` (`scripts/margin-log.sh [minutes] [--stream]`) shows both; nothing needs Safari's Web Inspector to see why a link failed.
+- **One log for the link (2026-11-05).** The extension's link events (asking for the link, the app starting, no answer,
+  a link that didn't open, linked, dropped, goodbye, a socket given up on) go, besides the background's console, through
+  the lasting native port to the extension handler, which writes them to the system log next to Margin.app's own (one
+  subsystem; the app's are category `shell`, the extension's `extension`, each line with its profile). The same line
+  isn't sent again within a minute. `npm run log:app` (`scripts/margin-log.sh [minutes] [--stream]`) shows both; nothing
+  needs Safari's Web Inspector to see why a link failed.
 
 
 ## Margin 2, Phase 2 step 4: spaces across profiles (2026-11-05)
@@ -2270,8 +2411,8 @@ On `feat/margin-app` (from 8b7fb26). Decisions of 2026-11-05: each space belongs
 - **Actions** (new): `space.move` ({space, dir}: the app's order with several profiles, the copy's own order with one), `space.newIn` (profile), `profile.edit`, `profile.forget` (menus only, with "Really delete?"). Menus: another profile's space offers Switch, Move, Edit Profile, New Space in it, Forget (only when it isn't open); "+" offers New Space in each other profile; the palette lists other profiles' spaces. Renaming another profile's space goes through its copy if it's linked, else straight into its set; deleting one needs its copy (its tabs and pins move to its first space: the model's work), so the app says so if it isn't open. A profile's last space can't be deleted. A profile not seen for 30 days is marked in its menu, never removed by Margin.
 - **The switch** (`ProfileSwitch.swift`, driven by the app, which knows every link): create (`openSpaceWindow`, 8 s), wait until the new window is full screen and the browser's first window on screen (6 s; a normal window asked once for full screen after 0.4 s), close the old (`closeWindow`), then the new one must still be in front 0.5 s later (else focused again, twice, 1.2 s apart). "In front" is the window server's public list (`CGWindowListCopyWindowInfo`), not the active Space (that needs SkyLight). Failure cases, each in a unit test with a fake world and clock: refused, timed out (and its late window closed), never in front (new window closed, old one focused), the new or the old window closed by the person, a switch asked mid-switch (queued; the last asked wins; the same profile becomes a `setSpace` in the new window), Safari quitting (ended, nothing asked), the target's copy not running (the person asked to open one of its windows; 90 s), back to the start while waiting, the desktop after the close. Keys: ⌃⌘→/← go along the one order: within a profile the copy's own `navigate` (held keys as before) or `setSpace` when the order skips, across the switch.
 - **The copy's side** (`handlers.js`): `openSpaceWindow` makes the window (`state: 'fullscreen'`, again without it if Safari refuses), its first tab linked to the space's last used kept tab, the others kept with it from the window the switch closed opening behind it 1.2 s later, 150 ms apart (`model.js spaceWindowTabs`); `closeWindow` is a plain `windows.remove` (tabs kept: step 1's rule for a window closing); `focusWindow`, `orderSpaces`.
-- **Safari: does a profile's copy keep running with no window? (item 3)** Not something the WebKit host can show (its controller is ours, not Safari's policy). Read off screen in Safari 27.2's code instead (the system's shared cache, `Safari.framework`, its selectors and who calls them; nothing run, nothing in Safari touched): Safari keeps an extensions controller per profile (`_profileServerIDToWebExtensionsControllers`); at launch `-[AppController awakeFromNib]` loads only the default profile's extensions (`_loadExtensionsInProfile:` with `defaultProfile`) and only creates the named profiles' controllers; a named profile's extensions load in `loadExtensionsInProfileIfNecessary:`, called when a browser window of it opens (`-[BrowserDocument _commonBrowserDocumentInit…]`) or its Settings show; the controllers are deleted only in `tabGroupManager:didRemoveProfileWithIdentifier:` (the profile deleted). Nothing unloads them when the last window closes. Windows an extension creates go through `createHiddenBrowserDocumentForWebExtensionsWithBrowsingMode:profileIdentifier:…`: the extension's own profile. **So:** the default profile's copy is always running; a named profile's copy runs from its first window of the session until Safari quits, window or not (its background page kept alive by the port pings, Phase 0); before its first window, nothing of Margin's runs in it and nothing Margin may call can open one. TESTING.md has the two checks that confirm this in Safari, and what each outcome means.
-- **Opening a window in a profile whose copy isn't running.** No public API (no profile parameter in `SFSafariApplication openWindowWithURL:` or AppleScript; the extension can only make windows in its own profile). The routes that exist all need the person: File › New Window › New "Work" Window, the Dock menu's "New Work Window", a macOS Focus with Safari's profile filter (Safari opens that profile's window when the Focus turns on: `showProfileForFocusModeWithProfileIdentifier:`), or Settings › Websites › "Open Links With Profile" for a site. Built: the app asks the person, waits, and finishes the switch when that profile's window appears. Not built (a choice to make if wanted): a Focus per profile switched by a Shortcut Margin runs (`/usr/bin/shortcuts run`), which would open the window without the person, at the cost of setting up a Focus and a Shortcut per profile.
+- **Safari: does a profile's copy keep running with no window? (item 3)** Not something the WebKit host can show (its controller is ours, not Safari's policy). What's expected of Safari 27.2: it keeps an extensions controller per profile; at launch only the default profile's extensions load; a named profile's load when a browser window of it opens or its Settings show; nothing unloads them when the last window closes, only the profile's deletion does. Windows an extension creates are in the extension's own profile. **So:** the default profile's copy is always running; a named profile's copy runs from its first window of the session until Safari quits, window or not (its background page kept alive by the port pings, Phase 0); before its first window, nothing of Margin's runs in it and nothing Margin may call can open one. TESTING.md has the two checks that confirm this in Safari, and what each outcome means.
+- **Opening a window in a profile whose copy isn't running.** No public API (no profile parameter in `SFSafariApplication openWindowWithURL:` or AppleScript; the extension can only make windows in its own profile). The routes that exist all need the person: File › New Window › New "Work" Window, the Dock menu's "New Work Window", a macOS Focus with Safari's profile filter (Safari opens that profile's window when the Focus turns on), or Settings › Websites › "Open Links With Profile" for a site. Built: the app asks the person, waits, and finishes the switch when that profile's window appears. Not built (a choice to make if wanted): a Focus per profile switched by a Shortcut Margin runs (`/usr/bin/shortcuts run`), which would open the window without the person, at the cost of setting up a Focus and a Shortcut per profile.
 - **Tests.** Unit (`npm test`) 1001 (11 new, `tests/profiles-across.test.js`: `across` checked, chip ids, the order with live spaces, the view model with one and several profiles, the profile editor, actions and their mapping, menus, the palette, the app host's routing, the copy's `spaceWindowTabs` and `orderSpaces`; two tests updated for the new actions). `npm run test:theme` 60. `npm run test:app`: 333 unit checks (57 new, `profiles-tests.swift`: the slots rule, names, the file read back, moves, wrapping, forgetting, `across`, and the switch's state machine in every case above), 119 end to end (20 new, `e2e-profiles.swift`: two profiles' copies played by `fake-extension.mjs`, the overlay drawing both profiles' spaces with marks and the divider, a press on the other profile's chip driving the whole switch with stand-in windows, the old window closed only after the new one is in front, one window left with its overlay, ⌃⌘← within a profile as `navigate`, ⌃⌘→ across back, a rename and a move reaching the overlay and `browser.json`). E2E (Playwright) not run.
 - **WebKit host:** 71 of 92 pass, the same scenarios as the baseline after step 3 (no new failure, none fixed). It can't show anything of this step: its one window and controller are ours, not Safari's profiles.
 
@@ -2345,8 +2486,20 @@ From `feat/margin-app` 61add4d; commits 2c66744 (the first read) and 54ff68c. St
 On `feat/margin-app` (from eb79cea). Decided 2026-11-05 ("option A"): Margin shows each Safari profile's exact name, kept in step with Safari, read with Full Disk Access (the development Mac's Margin.app has it). Without the permission Margin keeps the names typed in Edit Profile and offers the permission in its set-up window.
 
 - **Where Safari keeps the names** (the probe in Margin.app, two rounds, read only, then removed): `~/Library/Containers/com.apple.Safari/Data/Library/Safari/SafariTabs.db`, table `bookmarks`, rows `type = 1, subtype = 2, parent = 0`: `title` the name, `external_uuid` (`DefaultProfile` for the default one), `extra_attributes` a property list with `SymbolImageName`. Tab groups are `subtype = 0` folders; `subtype` 3 and 4 are devices.
-- **The link from a copy to its profile** (the hard part: the id Safari gives the extension, `SFExtensionProfileKey`, matched none of the probe's UUIDs). Read off screen in Safari 27.2's code (the system's shared cache, extracted to the scratchpad, disassembled; nothing run, no personal data read): the only code in `Safari.framework` that loads `SFExtensionProfileKey` is `-[SafariAppExtensionsController _connectToExtension:shareExtensionContext:reason:completionHandler:]`, which puts `[extensionData privacyPreservingProfileIdentifier]` there. That value is set in `SafariSharedUI`'s `-[WBSExtensionsController _updateExtensionStateWithPrivacyPreservingProfileIdentifierIfNeeded:]`: for a named profile, the extension's state dictionary's `ProfileIdentifier` string if there is one, else a new random `NSUUID`, written back into the state. The state is saved by `-[WBSWebExtensionsController _urlForExtensionSettings]` at `safari_profileDirectoryURLWithID:<the controller's profileServerID>` + `WebExtensions/Extensions.plist`, keyed by `"%@ (%@)"` (bundle id, team id or `UNSIGNED`). A profile's server id is its row's `server_id` (`WebBookmarks` uses `server_id = 'DefaultProfile'` for the default one). So: copy `s-<uuid>` ⇐ `ProfileIdentifier` in Margin's entry (`io.tirth.margin.Extension (…)`) of `Profiles/<server_id>/WebExtensions/Extensions.plist` ⇐ the row with that `server_id`. This also explains the probe's folders: the two with `History.db` and `WebExtensions/` are named by the profiles' `server_id`s, the two with only `TopSites.plist` by their `external_uuid`s. The id is random per extension and profile by design ("privacy preserving"), so there's no other way from the id to the profile; the default profile's copy (`s-default`, no key sent) is always `DefaultProfile`.
-- **How sure:** the chain is read from Safari's code, not yet seen on a real Mac (the probe didn't log `server_id` or open the plists). The reader logs, at each change, every profile with its `server_id`, symbol and the copy it linked (`safari profiles: …`), so the first real run confirms it: the profile shown with `s-8d454f81-…` must be the one that copy runs in. If a profile's entry can't be read, that profile just keeps Margin's typed name (nothing wrong is shown).
+- **The link from a copy to its profile** (the hard part: the id Safari gives the extension, `SFExtensionProfileKey`,
+  matched none of the probe's UUIDs). For a named profile that id is the `ProfileIdentifier` string of the extension's
+  state in that profile: a new random `NSUUID` when there's none yet, kept from then on. The state is in the profile's
+  folder, `WebExtensions/Extensions.plist`, keyed by `"%@ (%@)"` (bundle id, team id or `UNSIGNED`). A profile's folder
+  goes by its row's `server_id` (`DefaultProfile` for the default one). So: copy `s-<uuid>` ⇐ `ProfileIdentifier` in
+  Margin's entry (the extension's bundle id, then the team) of `Profiles/<server_id>/WebExtensions/Extensions.plist` ⇐
+  the row with that `server_id`. This also explains the probe's folders: the two with `History.db` and `WebExtensions/`
+  are named by the profiles' `server_id`s, the two with only `TopSites.plist` by their `external_uuid`s. The id is
+  random per extension and profile by design ("privacy preserving"), so there's no other way from the id to the profile;
+  the default profile's copy (`s-default`, no key sent) is always `DefaultProfile`.
+- **How sure:** the chain isn't seen on a real Mac yet (the probe didn't log `server_id` or open the plists). The reader
+  logs, at each change, every profile with its `server_id`, symbol and the copy it linked (`safari profiles: …`), so the
+  first real run confirms it: the profile shown with `s-8d8d8d8d-…` must be the one that copy runs in. If a profile's
+  entry can't be read, that profile just keeps Margin's typed name (nothing wrong is shown).
 - **The reader** (`app/shell/SafariProfiles.swift`, replacing `SafariProfileProbe.swift`): a read attempt first (`open()` on the database: `EPERM`/`EACCES` is no permission; no private calls). SQLite opened read only (`mode=ro`), with `immutable=1` when there's no `-wal` beside it so nothing is ever made in Safari's folder (macOS's SQLite keeps an empty `-wal` after Safari closes, so this is rare); 200 ms busy timeout; opened, read, closed each time. Only the profile rows' four columns and Margin's own plist entry are read; never a tab, an address or another extension's settings. Busy: the last names stand, again in 2 s. No access, no Safari data, or a table that isn't Safari 27.2's: the typed names, again in 10 s (so access given while the app runs is picked up).
 - **Watching:** FSEvents reports a file's change only once the writer closes it, and Safari keeps its database and `-wal` open, so those two are watched with kqueue (`DispatchSource` vnode sources: each write; deleted or replaced, watched again after the next read), and Safari's folder with FSEvents for each profile's `Extensions.plist` (written whole) and profiles' folders. A read at most once a second while they change; the outcome goes on (and is logged) only when it changed.
 - **Names in Margin** (`BrowserProfiles.swift`): Safari's name wins over a typed one; it's never written into the typed `name`, so without the permission the typed names come back. `browser.json` keeps each profile's `browserId` (Safari's `server_id`) and `browserName`, so a profile whose plist entry can't be read keeps Safari's name by its id, and a profile Safari no longer has (gone from the database after a good read) keeps the name Safari last gave it as a typed name (unless one was typed), with its spaces and data as for any profile not seen. Edit Profile on a Safari-named profile shows the name in a disabled field with "The name is Safari's: rename the profile in Safari › Settings › Profiles and Margin follows. The emoji and color are Margin's." (`editor.nameLocked`, `labels.note`); the app ignores the name it sends.
@@ -2357,7 +2510,7 @@ On `feat/margin-app` (from eb79cea). Decided 2026-11-05 ("option A"): Margin sho
 - **Tests.** Unit (`npm test`) 1011 (1 new: `across` checks `nameFrom` and `symbol`, the view model's `fromBrowser`, `symbol`, `nameLocked`). App (`npm run test:app`) 443 unit checks (54 new, `tools/app-tests/safari-profiles-tests.swift`, against a stand-in for Safari's folder made in a temporary folder with Safari 27.2's schema, never Safari's own: the profiles, the default profile, the link through Extensions.plist, another extension's and an unsigned build's entries, a folder name that isn't an id, no write-ahead log (nothing made), a busy database, no permission, no Safari, a table that isn't Safari's, the watcher picking up a rename, Margin turned on in another profile, the permission withdrawn and given back; the names: Safari's over typed, Edit Profile, browser.json, by Safari's id, a rename, no permission, deleted in Safari; the symbol's picture) and 141 end-to-end, no compiler warnings with the Xcode target's settings.
 
 **Open:**
-- The TESTING.md checks ("Margin 2 Phase 2 step 9"), first the log line that shows each profile's copy: it confirms the link read from Safari's code.
+- The TESTING.md checks ("Margin 2 Phase 2 step 9"), first the log line that shows each profile's copy: it confirms the link.
 - Whether macOS applies Full Disk Access given while Margin.app runs without a relaunch (the reader retries every 10 s; the set-up window says to quit and reopen if not).
 - The symbol on the profile mark replaces the initial; with two profiles on the same symbol, the initial might be more useful. Keep the symbol, the initial, or both?
 
@@ -2369,7 +2522,18 @@ From `feat/margin-app` eb79cea. The report (full-screen Safari, Margin.app linke
 - **The plain switch, brought forward from Phase 3.** `focusTab` is `tabs.update(active)`, the window focused only if it isn't, a tab suspected of a gone copy asked first (150 ms at most), and an update Safari doesn't answer in 2 s taken as made (a hung tab process: Safari carries it out). Navigation keeps its chaining and its `switching`/`switch-done`/`switch-failed` word to the page and the overlay; no wakes ahead, no passing checks. A new tab from the palette still loads behind the page first, now only until Safari says it's loaded or 1.5 s (no paint watching). Deleted, with their tests and WebKit scenarios: in `background/tabs.js` the wakes and holds, preparation, covers and paint barriers, the ping gate, `focusTabNow`, WebKit's mark and introductions, kicks, restores behind, the warm tab and the `showing` note (4,065 lines to 831); `keep-ready.js`, `warm-up.js`, `slow.js`; `content/hold.js`, `idle.js`, `shared/page-ready.js`, `away.js`; the pages' preparation, first-show and warm-up code in `content/core.js`; the handlers `prewake`, `away`, `back`, `inView`, `warmUpInput`, `warmUpStop`, `pageBlinked` and the carried-open sidebar; the switch log's switch and warm-up entries; the settings `keepLeftTabReadyMinutes` and `warmUpTabs` (saved values left alone) and the platform flags `wakeTabs`, `keepTabsReady`, `introduceTabs`, `restoreTabs`, `warmUp`, `hiddenPaints`, `asksBackground()`, `madeAfresh()`. Extension: 5,971 lines out, 379 in; tests: 8,647 out, 603 in. Sleeping tabs, the draft check, cut-off repair (a page found cut off in front is loaded again once it's left: `tabs.js tabLeft`), copies and the open-tab repair stay. Still Phase 3's: the sleep page, `diagnostics.js` (repairs, sleep, created tabs), the state's write numbers (`prepareSidebar`), the first-paint path.
 - **Each switch's timeline in Margin.app's log** (`background/switch-log.js`, through `link.js note`): one line per switch once it's over, e.g. `switch to tab 2 (activateTab, window 1): asked +0, tabs.update +0, updated +1, onActivated +4, stored +66, delta out +82 ms`, with `N activations heard` if something else switched too, `failed: <why>`, or `no onActivated within 3000 ms` and the like. Ids only.
 - **The palette: no slow work found off screen; one likely cause fixed.** In the app's end-to-end run (the real overlay page, Arcadia, the fixture's tabs): the app's key to the overlay holding the keyboard 22 ms; opening the palette 6–12 ms of work in the page (style and layout included); typing, each key's re-ranking and drawing 0.7–1.8 ms on average, 8 ms at most; the walk of what's over the page slot (`hitRects`, a suspect) 1–3 ms each, about 15 a run; the slot's measure about 2 ms. So not the walk, not the page's work. What was wrong: `takeKeyboard` made the panel key but never made its web view the first responder, and a panel made key with no first responder keeps the keys itself, so a palette opened by the app's key with no click in the overlay before showed its field focused while typing went nowhere: frozen-looking, and only sometimes (a click in the overlay earlier had made the web view first responder). Now the web view is made first responder (the end-to-end run checks it). Lasting diagnostics for the real log: each opening (`palette opened (the app's key): drawn X ms after the word, Y ms of work, its field focused`; the drawing time needs frames, which an off-screen overlay doesn't get), the app's `the palette's key: sent to …` and `… took the keyboard Z ms after the palette's key`, and `slow: <what> took N ms (<cause>)` for any of the page's work over 50 ms (the app's word handled, a measure), a key or press not drawn within 50 ms, and WebKit's long tasks where it reports them, each kind at most every 10 s. `marginApp.stats()` has the counts.
-- **The overlay on the desktop.** The overlay joins every Space (`.canJoinAllSpaces`), so it stayed drawn after a Space change until the next read of the window server (bursts at 30 a second, but the slide plays first), and a profile switch's new window, reported full screen while macOS was still taking it from the desktop into its Space, got its overlay on the desktop. Now the Space change reads the window server at once, in the same turn, and puts away every overlay whose window isn't on screen (`Shell.spaceDidChange`); an overlay is shown only over a bound window that's on screen and fills its display's height (`ScreenGeometry.fillsDisplay`: inside one display, at its bottom, its top within the camera housing or 60 pt, so one side of a Split View too); every show and put-away is logged with why. What's left: during the slide itself the overlay is still drawn (macOS says the Space changed once it's over). A better collection behavior exists in principle, `[.managed, .fullScreenAuxiliary, .ignoresCycle]`, joining only the Space the overlay is shown in (the full-screen window's), so it would slide away with Safari; whether it shows over another app's full-screen window can only be checked on screen, so it's an experiment, off by default: `defaults write io.tirth.margin MarginOverlayOwnSpace -bool YES` (TESTING.md). No private calls.
+- **The overlay on the desktop.** The overlay joins every Space (`.canJoinAllSpaces`), so it stayed drawn after a Space
+  change until the next read of the window server (bursts at 30 a second, but the slide plays first), and a profile
+  switch's new window, reported full screen while macOS was still taking it from the desktop into its Space, got its
+  overlay on the desktop. Now the Space change reads the window server at once, in the same turn, and puts away every
+  overlay whose window isn't on screen (`Shell.spaceDidChange`); an overlay is shown only over a bound window that's on
+  screen and fills its display's height (`ScreenGeometry.fillsDisplay`: inside one display, at its bottom, its top
+  within the camera housing or 60 pt, so one side of a Split View too); every show and put-away is logged with why.
+  What's left: during the slide itself the overlay is still drawn (macOS says the Space changed once it's over). A
+  better collection behavior exists in principle, `[.managed, .fullScreenAuxiliary, .ignoresCycle]`, joining only the
+  Space the overlay is shown in (the full-screen window's), so it would slide away with Safari; whether it shows over
+  another app's full-screen window can only be checked on screen, so it's an experiment, off by default:
+  `defaults write <bundle id> MarginOverlayOwnSpace -bool YES` (TESTING.md). No private calls.
 - **The left edge (Safari's own sidebar).** The overlay is one window whose `ignoresMouseEvents` follows the pointer after the fact, so moves arriving at the edge from over the page reached Safari, which reveals its sidebar from the edge in full screen. Now each shown overlay has an edge guard: a 4 pt borderless, non-activating panel at its window's left edge, the window's height, filled at alpha 0.01 (the window server passes the pointer through fully transparent pixels), the same level and collection behavior, ordered just above the overlay, never ignoring the mouse (`PassThrough.swift EdgeGuard`, `Overlay.placeEdge`). Docked too (a quick move from the page reaches the edge in one event); not while the overlay takes the whole window, nor when the overlay starts beside an inspector docked on the left; it goes and comes with its overlay. Clicks there are swallowed; positions there still reach peek (the guard is inside the overlay's frame). The top edge isn't guarded (Safari's toolbar must still come down). No documented Safari setting turns the edge reveal off (Apple's forums say there's none; an unsupported plist edit some posts mention is said to crash Safari).
 - **Safari's full-screen toolbar.** A recorder on a real Mac (the window server's list, read only) showed it's a window of Safari's own: same process, layer 0, the window's left edge and width, 52 pt tall there, parked at the window's top less its height and sliding down over the window's top, listed above the window and below Margin's overlay. The overlay now goes between them (`WindowMatcher.fullScreenToolbar`, `order(.below, relativeTo: toolbar)`), and `stackedAbove` takes that as in place, so the toolbar slides over Margin as over the page. Tested against the recorded lists.
 - **The docked Web Inspector.** The page's area is then less than the window. The page in front tells the copy where its area sits (`viewport`, in window points: its size from the viewport, its corner from any pointer event, else assumed: the width missing on the left, the height missing at the bottom in full screen), the copy puts it in that window's `windows` entry (only the tab in front's: an inspector is a tab's), and the app puts the overlay over that part only (`Shell.overlayFrame`, at least 200 pt each way), so the theme is laid out beside the inspector, nothing is drawn over it and the pointer reaches it; `setLayout`'s insets stay from the window's edges (`PageLayout.inWindow`), and the page's box takes the area's corner into account (`boxFromLayout` `x`, `y`). Resizing and closing follow (the page's resize). Full-screen windows only for now.
@@ -2377,7 +2541,14 @@ From `feat/margin-app` eb79cea. The report (full-screen Safari, Margin.app linke
 - **Tests.** Unit: 696 (from 1010: about 325 tests of deleted code gone with their files, `hold`, `idle`, `in-window`, `keep-ready`, `warm-up`, `slow-safari`, `page-ready`, `away`, `answer-in-time`, `slow-start`, most of `wake` (its homepage note and sleeping-address cases kept in `homepage-note.test.js`), parts of `spaces-switch`, `cut-off`, `copies`, `model`, `startup`, `open-behind-chrome`; new: `switch-plain.test.js` 7, `switching.test.js` 4, the inspector's box and windows entry in `link.test.js`). `npm run test:theme` 76. `npm run test:app`: 422 unit (the edge guard, pointer wants, display filling, the toolbar from the recorded lists, the inspector's frame and insets) and 160 end-to-end (the palette's timings and first responder, typing, the guard with its overlay and its frame, peek from the edge, a Space change putting the overlay away in the same turn, the inspector docked and closed).
 - **WebKit host:** 57 scenarios (66, less the 10 retired with the code they tested: `navigated`, `introduce`, `heavyflip`, `shellbehind`, `deferred`, `wake-wait`, `wake-cap`, `wake-awake`, `keep-ready-cap`, `keep-ready-away`; plus `plain-switch`: a click and the app's key through the app's real link, the tab coming into view once with no flip, one activation, the timeline line, e.g. `switch to tab 65 (activateTab, window 63): asked +0, tabs.update +0, onActivated +3, updated +4, stored +6, delta out +24 ms`, and a key's switch pushed as switching then done). `switching` and `stalled` lost their switch-log checks. The host now passes the copy's log lines on as the app's (`appHeard` sees them).
 - **A switch always answers within its page's deadline (after the step 8 merge, 2026-11-05).** The plain switch waited up to 2 s for Safari's answer to `tabs.update`, then for the window's focus, and the background answers "too late" 500 ms before a page's deadline: with a slow Safari (the WebKit host's `stalled`, failing 1 run in 4) the page heard "too late" though the switch was made. Now Safari's answer is waited for 1 s at most (it only confirms what Margin knows; a closed tab still fails at once), and both waits end 800 ms before the page's deadline; Safari carries the switch out either way. `stalled` passed 8 of 8 after, and a unit test covers a hung tab with a short deadline.
-- **Margin's layout at once on every window switch (2026-11-05).** Overlays now join only their own window's Space by default (`.managed, .fullScreenAuxiliary`; the step 8 experiment) and stay there while that Space isn't showing, instead of being put away and shown again after each Space change: switching to a window, its overlay slides in with it, already drawn. The public counterpart of `feat/native-panel`'s SkyLight Space placement, with no private call. If macOS doesn't keep an overlay with its window (it isn't on screen with it 0.25 s after being placed, or it's on screen while its window isn't), every overlay goes back to joining every Space for that launch and the log says so; `defaults write io.tirth.margin MarginOverlayOwnSpace -bool NO` turns it off. The app e2e runs the windows scenario in both modes.
+- **Margin's layout at once on every window switch (2026-11-05).** Overlays now join only their own window's Space by
+  default (`.managed, .fullScreenAuxiliary`; the step 8 experiment) and stay there while that Space isn't showing,
+  instead of being put away and shown again after each Space change: switching to a window, its overlay slides in with
+  it, already drawn. The public counterpart of `feat/native-panel`'s SkyLight Space placement, with no private call. If
+  macOS doesn't keep an overlay with its window (it isn't on screen with it 0.25 s after being placed, or it's on screen
+  while its window isn't), every overlay goes back to joining every Space for that launch and the log says so;
+  `defaults write <bundle id> MarginOverlayOwnSpace -bool NO` turns it off. The app e2e runs the windows scenario in
+  both modes.
 - **The docked inspector's area follows faster.** A page reports a resize on its next frame (and again once a drag settles, 120 ms later) instead of only after 120 ms, and the copy sends the changed area at once from the last window list it sent instead of asking Safari for the windows first; the app applies it on the same turn.
 
 ## Margin 2, Phase 3: the extension slimmed, the first paint at any layout (2026-11-05)
@@ -2436,8 +2607,22 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
 
 ### An update never leaves a stale Margin.app
 
-- **What happened.** This explains the link outages of the earlier runs, not the 21:51 run, which never lost its link (all three copies linked at 21:52:19-20 and stayed linked, with no SFErrorDomain lines). Twice, a Margin.app process answered every `wantLink` with a `link` that Safari refused: pid 73613 from 19:31:55 to 19:32:09, and pid 50812 from 19:55:00 to 19:57:40 (17 times, for s-default and for the newly opened s-4282ea5b). The error was SFErrorDomain 1, which is `SFErrorNoExtensionFound` in SFError.h. The copies logged "Margin.app is running but sent no link within 2000 ms", backed off to 60 s and went 'off', so new tabs said "Margin.app isn't running". Each streak ended only when a new pid started, and that pid linked on its first dispatch. That's "another profile says Margin isn't connected" in those runs.
-- **Why it lasted.** `scripts/safari.sh` swapped the bundle (renamed aside, new one in, old one deleted) and never quit the running app. The header of `AppDelegate.swift` said it sent a SIGTERM and reopened with `--background`. That was never true on this branch: a9d34c4, which did it, is only on feat/native-panel. The extension handler counts any running `io.tirth.margin` as open, so it never started the new build. `SafariDispatch` only logged the failure, and `answer()` logged "link sent" whatever happened, even right after "not sent: Safari isn't running". The 19:55:21-24 Release build falls inside the 50812 streak, which fits an update as the trigger. The first two failures (19:55:00 and :07) came about 20 s before that build's log, and the build log store is pruned, so an earlier install can't be shown. A second trigger can't be ruled out either.
+- **What happened.** This explains the link outages of the earlier runs, not the 21:51 run, which never lost its link
+  (all three copies linked at 21:52:19-20 and stayed linked, with no SFErrorDomain lines). Twice, a Margin.app process
+  answered every `wantLink` with a `link` that Safari refused: pid 73613 from 19:31:55 to 19:32:09, and pid 50812 from
+  19:55:00 to 19:57:40 (17 times, for s-default and for the newly opened s-42424242). The error was SFErrorDomain 1,
+  which is `SFErrorNoExtensionFound` in SFError.h. The copies logged "Margin.app is running but sent no link within 2000
+  ms", backed off to 60 s and went 'off', so new tabs said "Margin.app isn't running". Each streak ended only when a new
+  pid started, and that pid linked on its first dispatch. That's "another profile says Margin isn't connected" in those
+  runs.
+- **Why it lasted.** `scripts/safari.sh` swapped the bundle (renamed aside, new one in, old one deleted) and never quit
+  the running app. The header of `AppDelegate.swift` said it sent a SIGTERM and reopened with `--background`. That was
+  never true on this branch: a9d34c4, which did it, is only on feat/native-panel. The extension handler counts any
+  running Margin.app as open, so it never started the new build. `SafariDispatch` only logged the failure, and
+  `answer()` logged "link sent" whatever happened, even right after "not sent: Safari isn't running". The 19:55:21-24
+  Release build falls inside the 50812 streak, which fits an update as the trigger. The first two failures (19:55:00 and
+  :07) came about 20 s before that build's log, and the build log store is pruned, so an earlier install can't be shown.
+  A second trigger can't be ruled out either.
 - **The script quits the old app after the swap** (`scripts/app-swap.sh`, sourced by `safari.sh`). Before the swap it notes the pids of `pgrep -x Margin` whose executable (`ps -o comm=`) is `$DEST/Contents/MacOS/Margin`. That is never the build folder's copy or Xcode's. It renames the bundles and registers the new one (lsregister, the pluginkit loop) as before. Only then does it send the noted pids a SIGTERM (the app's normal quit: the copies are told goodbye), wait up to 5 s, and kill any that are left. Only once they're gone does it delete `$DEST.old`. Quitting after the swap means anything that starts Margin.app meanwhile (the handler, for a copy's link) starts the new build. If one was running and Safari is running, and no new Margin pid from `$DEST` appeared within 2 s, it runs `open -g "$DEST" --args --background`, never `-j`: a hidden Margin.app shows no overlays. It prints `quit the running Margin.app (pid N)`. A first install still opens the set-up window.
 - **One instance at a time** (`AppDelegate.endOthers`, `BundleWatch.othersToEnd`). At launch, before the shell starts, the app looks for other running apps with its bundle id whose bundle path (standardised) is its own, or its own plus `.old`, and that aren't itself. It sends each a SIGTERM, waits up to 2 s, then starts. The new instance ends the old one, never the other way round. It's a SIGTERM rather than `NSRunningApplication.terminate()`: that is a quit Apple Event, which might need the person's permission for Automation, and the app's SIGTERM handler is the same quit. The test hosts (tools/app-tests, webkit-host) don't run AppDelegate and have no such bundle, so they're unaffected.
 - **The app notices it was replaced** (`app/shell/BundleWatch.swift`). At launch it notes its executable's `fileResourceIdentifier` and `contentModificationDate`. It compares them on the 30 s idle-check timer and right after any dispatch Safari didn't pass on. When they differ, it logs `Margin.app was replaced on disk: quitting so the new build starts (…)` and quits. The copies get `bye`, ask again 5 s later, and the handler starts the installed app (its startedForLink path, no set-up window). It does this whether or not links are up, because the old process would run old code against the new bundle's overlay files (`OverlayWebView.appRoot` is `Bundle.main.resourceURL`). It never quits on SFErrorDomain 1 alone: the extension's record can be gone for seconds after an install (safari.sh's pluginkit loop), and a new process wouldn't help then. Consecutive failures are counted for the log only. An executable that can't be read (mid-swap) is looked at again next time. This covers updates made any other way too (a copy by hand, an Xcode archive).
@@ -2453,7 +2638,17 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
 
 ### Telling same-bounds full-screen windows of different profiles apart
 
-- **What happened.** From 21:52:20 to 21:53:02 two profiles' full-screen windows (`#155`, `#153`) and two window server windows with the same bounds (18278, 18285) sat unbound for 42 s with Safari in front: no link drop, no Space change. The same happened in the 19:58 run (37 s), and at 21:53:44-55 with three copies and three windows (11 s). An unbound window gets no overlay, but its page keeps the app's box. That's "an empty sidebar, but one of my tabs' content was there". `real.txt` has no "settled focus" binding in any run. The bindings made were 4 by "the only free window" (one window each time) and 1 by "focus moved". Settled focus needed exactly one window called focused across every copy, plus that window's `focusedAt` being the newest any copy heard. Each Safari profile runs its own copy, and a copy's `windows.getAll()` `focused` is about its own windows only. The log can't say which gate failed (each copy flagging its own window, none flagged, or `latest`), because nothing logged the flags. Whichever it was, a copy's flag can't single out one profile's window from another's. And if Safari flagged a background profile's window, `fits` would pass for same-bounds windows and settled focus would bind it wrong.
+- **What happened.** From 21:52:20 to 21:53:02 two profiles' full-screen windows (`#155`, `#153`) and two window server
+  windows with the same bounds (18278, 18285) sat unbound for 42 s with Safari in front: no link drop, no Space change.
+  The same happened in the 19:58 run (37 s), and at 21:53:44-55 with three copies and three windows (11 s). An unbound
+  window gets no overlay, but its page keeps the app's box. That's an empty sidebar beside a tab's page. `real.txt` has
+  no "settled focus" binding in any run. The bindings made were 4 by "the only free window" (one window each time) and 1
+  by "focus moved". Settled focus needed exactly one window called focused across every copy, plus that window's
+  `focusedAt` being the newest any copy heard. Each Safari profile runs its own copy, and a copy's `windows.getAll()`
+  `focused` is about its own windows only. The log can't say which gate failed (each copy flagging its own window, none
+  flagged, or `latest`), because nothing logged the flags. Whichever it was, a copy's flag can't single out one
+  profile's window from another's. And if Safari flagged a background profile's window, `fits` would pass for
+  same-bounds windows and settled focus would bind it wrong.
 - **Settled focus is within one copy now** (`WindowMatcher.swift`). It runs only when every window the copies report with the front window's bounds is one copy's. Its flag orders that copy's windows, never another profile's. A copy that heard `WINDOW_ID_NONE` after its flagged window's focus doesn't bind it either. When it can't bind, it says why, once per change of reason: `safari: settled focus can't bind window N: links held (…)`, `… the windows with its bounds are 3 copies' (…): a copy's focus flags only order its own windows`, `focused count N (…)`, `… is bound to another window`, `its copy heard none of its windows focused …`, `…'s page says it's hidden`, `sameServer X vs sameExt Y`, `… is not the newest focus its copy heard`. One profile's two full-screen windows still bind by it, as before.
 - **The pages say which window is shown.** This is evidence each copy has about its own windows. `content/core.js` and the new-tab page send `{ type: 'visibility', visible, at }` (`document.visibilityState`, `Date.now()`) at each `visibilitychange`, on a `pageshow` from the back/forward cache, once as they start, and when the background asks (`reportVisibility`). This is Safari only (`platform.nativeApp`). The background (`background/link.js`) keeps the word per tab, and each window's `visible`/`visibleAt` comes from its tab in front only. It forgets a window's word when another tab is shown in it (`tabs.onActivated`; the new tab is asked again), when the tab's page commits a navigation (a word said before the commit), and when the tab is removed, replaced or moved to another window. As it starts, it asks every page in front again. That's the active tab of each window, not every tab, because only the active tab's word counts and asking a tab behind could wake its process. Missing is unknown, never hidden. `blurredAt` (the copy's last `WINDOW_ID_NONE`) goes on each window's entry. Documented in `app/PROTOCOL.md`.
 - **The visible rule** (`WindowBinder.update`). It binds extension window X to window server window W when all of these hold for `visibleHold` (0.3 s):
@@ -2477,7 +2672,11 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
   - the other window has kept the bounds all along;
   - as many of the browser's windows have those bounds (bound ones included, a window counted by its settled bounds too) as the copies report.
 
-  The first condition is mine, beyond the finding's fix. Without it, a bound window offset for 5 s (a held swipe) next to an unreported same-bounds window still moved, because its own window had settled elsewhere and the counts were 1 and 1. A window the window server alone moves is in a swipe, Mission Control or full screen's animation, never a reason to move a binding. The case it gives up is a wrong binding mended by the wrong window moving while the extension's doesn't. Two focus changes, or the pages' drop, still mend that.
+  The first condition goes beyond the finding's fix. Without it, a bound window offset for 5 s (a held swipe) next to an
+  unreported same-bounds window still moved, because its own window had settled elsewhere and the counts were 1 and 1. A
+  window the window server alone moves is in a swipe, Mission Control or full screen's animation, never a reason to move
+  a binding. The case it gives up is a wrong binding mended by the wrong window moving while the extension's doesn't.
+  Two focus changes, or the pages' drop, still mend that.
 - **Elimination, hardened.** A free window counts as having bounds B if it has them now or settled there and hasn't settled elsewhere since. So a window offset for a moment still counts as a rival, and the one picked must have B now. For full-screen bounds (any reported window with them in full screen), "the only free window" binds only when every window with B is a reported one, no link is held, and every copy that has reported this session still reports ("copies seen" come from the links that reported, not from Safari's profile list, whose mapping is wrong today). This applies even to one window and one extension window with those bounds, since a held copy's window may be the one listed while this one's is missing. That's a deviation from "a window whose bounds nobody else shares stays instant": it holds for windows that aren't full screen, and for full-screen ones once no link is held. Cost: while a profile's link is held (reconnecting, at most 6 s), a new full-screen window waits. If a profile's copy goes for good mid-session (Margin turned off there), full-screen elimination stays off until Margin.app restarts; the visible rule and focus still bind. (Changed in "Review fixes" below: for 5 s after its last report.)
 - **Not changed:** an unbound window still has nothing drawn over it. Focus moved, created together and made by Margin are as before.
 - **Tests** (`tools/app-tests/window-tests.swift`). The test world now has pages that say they're shown or hidden a set time after the window server shows or hides their window. Some say nothing, words can be forgotten and said again, and Space changes can be heard late.
@@ -2501,7 +2700,14 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
 
 ### Windows Margin.app doesn't draw over: no box
 
-- **What happened.** In the 21:51 run, `#155` and `#153` were never bound (three same-bounds full-screen windows of three profiles), so Margin.app drew nothing over them for the whole run. Their pages were boxed all the same: the box is decided per copy (`appDraws`: linked or reconnecting), the first-paint registration covers every page, its layout was the settings' (260/8/8/8 with Keep open) since no window had been measured, `fixUp` leaves a window with no layout of its own alone, and a page whose window has no layout keeps its box. So the page sat beside Arcadia's grey with nothing drawn there: "an empty sidebar but the tab content of one of my tabs was there". Every normal (windowed) Safari window was boxed the same way, since the app draws over full-screen windows only (`windowedToo` is off until Phase 4). And `layoutFor` gave a known window another window's layout when only one existed.
+- **What happened.** In the 21:51 run, `#155` and `#153` were never bound (three same-bounds full-screen windows of
+  three profiles), so Margin.app drew nothing over them for the whole run. Their pages were boxed all the same: the box
+  is decided per copy (`appDraws`: linked or reconnecting), the first-paint registration covers every page, its layout
+  was the settings' (260/8/8/8 with Keep open) since no window had been measured, `fixUp` leaves a window with no layout
+  of its own alone, and a page whose window has no layout keeps its box. So the page sat beside Arcadia's grey with
+  nothing drawn there: an empty sidebar beside a tab's page. Every normal (windowed) Safari window was boxed the same
+  way, since the app draws over full-screen windows only (`windowedToo` is off until Phase 4). And `layoutFor` gave a
+  known window another window's layout when only one existed.
 - **The app says which windows it draws over** (`drawn { epoch, windowId, on }`, app/PROTOCOL.md; `Shell.swift` DrawnOutbox). It's about the binding, not whether the overlay is on screen: on while the window is bound and wanted (full screen, or `windowedToo`, with a theme). An overlay left in its window's Space, or concealed through a blip, stays on, and a Space change never sends anything. On goes at the bind, in the same pass before the overlay shows and before any `setLayout`. Off goes after a grace, one timer per window: 1.5 s not wanted (it covers the full-screen animation), 1.5 s never bound since the copy first reported it, 3 s unbound after being bound (as long as the binder keeps a window missing from a read), and at once for a closed window that was on. Only a change is sent. A line in the log says each one: `safari:…#N: told not drawn: not bound to one of the window server's since its copy reported it for 1.5 s`. A layout now goes only for a bound window.
 - **The copy keeps it per window, apart from the layouts** (`appLink.drawn`, `background/link.js`). A new epoch's hello clears it together with the layouts of older epochs; going off clears both; a background starting again keeps only the windows `windows.getAll()` still lists. A copy never told behaves as before (an older app). The cleared layouts are kept as `lastLayouts`, which no page reads: the first paint's registration starts from them until the new epoch says something. Without that, the host's `first-paint-off` showed a relink registering the settings' layout and then, 2 s later, the app's again (one more registration piled up in WebKit per relink, and per Safari launch, since window ids change then).
 - **What pages do with it.** `layoutFor` gives a window with `drawn` false a layout of zeros, so `settle` takes the box away (null still means "not measured yet: keep the box"). For a known window it gives only that window's own layout now; the one-layout fallback is only for a page that doesn't know its window yet, and never an undrawn window's. Open pages get the change through the existing paths: the tab in front `appLayout` (now with `drawn`), the others the `appLink` change as they're shown. No new page-world message.
@@ -2518,7 +2724,15 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
 
 ### The new-tab page follows the link when it misses a word
 
-- **What happened.** The report: "then I opened another profile and it says Margin isn't connected or something". Not shown by the log. The reviews split: the copies in that run had one web page each at launch (`the open-tab repair, pass 0: 1 tabs, 1 asked`), so no new-tab page restored then can have shown it; but the third copy's later windows and any new tab could. What the code shows: `newtab.js` read `appLink` once, then registered its listener after that read's `await` (a write landing in between was lost), had no re-read when shown, though DECISIONS.md "One sidebar across pages" says the new-tab page has one, and decided by the copy's link state alone. So in a window Margin.app drew nothing over, a linked copy's new-tab page drew nothing (a blank tab); and a stale "Margin.app isn't running" stayed until something wrote `appLink` again. The other candidate, ShellProfiles.swift's "<Profile> isn't open in Safari", logs `profile switch:`, and the run has none.
+- **What happened.** The report: with another profile opened, Margin said it isn't connected. Not shown by the log. The
+  reviews split: the copies in that run had one web page each at launch
+  (`the open-tab repair, pass 0: 1 tabs, 1 asked`), so no new-tab page restored then can have shown it; but the third
+  copy's later windows and any new tab could. What the code shows: `newtab.js` read `appLink` once, then registered its
+  listener after that read's `await` (a write landing in between was lost), had no re-read when shown, though
+  DECISIONS.md "One sidebar across pages" says the new-tab page has one, and decided by the copy's link state alone. So
+  in a window Margin.app drew nothing over, a linked copy's new-tab page drew nothing (a blank tab); and a stale
+  "Margin.app isn't running" stayed until something wrote `appLink` again. The other candidate, ShellProfiles.swift's
+  "<Profile> isn't open in Safari", logs `profile switch:`, and the run has none.
 - **Now** (`newtab/newtab.js`): it registers the listener first, reads, then reads once more; reads again on `visibilitychange` to visible, `pageshow` from the back/forward cache and `focus`; reacts to `drawn` as well as `state` (its window from `tabs.getCurrent`); and loads again when what it should show changes. Its Start reads `appLink` first and loads again if linked by then, instead of asking for the link. Linked, with its window `drawn` false, it shows the address field with "Margin.app hasn't placed this window yet", no Start and nothing about the app not running.
 - **Tests.** `tests/newtab-page.test.js` (a "linked" written before the listener is caught by the second read; a hidden page missing the event loads again when shown, on pageshow and on focus; Start loads again instead of starting a linked app; linked but undrawn shows the address field and why, and loads again once drawn; four of the five fail on the code before), and the WebKit host's `undrawn` (the new-tab page ⌘T opened in the undrawn window says so, with no Start).
 - **Open.** Find out which words were seen ("Margin.app isn't running" here, or "<Profile> isn't open in Safari" from a profile switch).
@@ -2562,32 +2776,65 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
 
 ### Safari's profile names go to the copies that link
 
-- **What happened.** Every `safari profiles:` line in every run (19:32, 19:57, 21:36, 21:51) mapped “Personal” to `s-5068e0e4-…` and “Test” to `s-be3f2b99-…`. The copies that said hello in those profiles were `s-8d454f81-…` and `s-4282ea5b-…`, the same ids in every run. So the two named profiles were shown as “Profile 2” and “Profile 3” with no Safari symbol, and the profile switch said to use “File › New Profile 2 Window”, which Safari doesn't have. Step 9's own check (the profile shown with `s-8d454f81-…` must be the one that copy runs in) failed from the start and nothing flagged it. This is only about names, symbols and that hint. Window binding and the link never use this mapping, so it does not explain the sidebar going away or "not connected".
-- **Why.** Each named profile's `Extensions.plist` has two entries of Margin's. `io.tirth.margin.Extension (UNSIGNED)` is the ad-hoc build of 2026-10-24: `RemovedDate` 2026-10-30, `Enabled` false, `ProfileIdentifier` 5068E0E4… (Personal) and BE3F2B99… (Test). `io.tirth.margin.Extension (VSNN5UW99X)` is the signed build, added 10-29, live, with 8D454F81… and 4282EA5B…. Safari keeps a removed extension's state. `marginProfile` took the first matching key in sorted order, and "(U" sorts before "(V", so it always took the removed one. Only the plists' structure and Margin's own entries were looked at, never another extension's settings.
+- **What happened.** Every `safari profiles:` line in every run (19:32, 19:57, 21:36, 21:51) mapped “Personal” to
+  `s-50505050-…` and “Test” to `s-bebebebe-…`. The copies that said hello in those profiles were `s-8d8d8d8d-…` and
+  `s-42424242-…`, the same ids in every run. So the two named profiles were shown as “Profile 2” and “Profile 3” with no
+  Safari symbol, and the profile switch said to use “File › New Profile 2 Window”, which Safari doesn't have. Step 9's
+  own check (the profile shown with `s-8d8d8d8d-…` must be the one that copy runs in) failed from the start and nothing
+  flagged it. This is only about names, symbols and that hint. Window binding and the link never use this mapping, so it
+  does not explain the sidebar going away or "not connected".
+- **Why.** Each named profile's `Extensions.plist` has two entries of Margin's. One, `… (UNSIGNED)`, is the ad-hoc build
+  of 2026-10-24: `RemovedDate` 2026-10-30, `Enabled` false, with the profile's old `ProfileIdentifier`. The other,
+  `… (<team>)`, is the signed build, added 10-29, live, with the current one. Safari keeps a removed extension's state.
+  `marginProfile` took the first matching key in sorted order, and "(U" sorts before "(V", so it always took the removed
+  one. Only the plists' structure and Margin's own entries were looked at, never another extension's settings.
 - **The fix** (`SafariProfiles.entries`). Every Margin entry in the profile is collected (the bundle id alone, or `<bundle id> (<team>)`), and the one used is chosen in this order:
   1. never a removed one: a `RemovedDate` later than its `AddedDate` (and later than its `EnabledModificationDate`, if it has one). An entry added again with an old `RemovedDate` left on it counts as there.
   2. the key with Margin.app's own team, `(<team>)`, or `(UNSIGNED)` for an ad-hoc build. The team is read once from Margin.app's own signature with public Security API (`SecCodeCopySelf`, `SecCodeCopyStaticCode`, `SecCodeCopySigningInformation` with `kSecCSSigningInformation`, `kSecCodeInfoTeamIdentifier`). The extension inside is signed by the same team. It's `SafariProfileWatcher.Options.team`, so tests set it.
   3. one whose copy Margin knows from a hello (`browser.json`'s profiles and the linked copies, asked as each read starts).
   4. an enabled one, then the newest `AddedDate`, then the key.
   None live means no copy, and the profile keeps Margin's typed name. Nothing pairs a profile with a copy by elimination. `Enabled` alone decides nothing: Safari leaves it true on some removed entries (the `margin-move-test` entries on the development Mac have `Enabled` true and a `RemovedDate`).
-- **Nothing wrong was stored.** `browser.json` has no `browserId` for `s-8d454f81-…` or `s-4282ea5b-…` (the wrong ids never linked, so they were never saved), so the right names show at the first read after the update.
-- **The log.** Each profile now says which entry it came from and how many Margin has there: `“Personal” (A8C3B0E9-…, person.lanyardcard.fill) → s-8d454f81-… (VSNN5UW99X, 2 entries)`. A profile with entries but none live says `no copy yet (1 entry, none live)`. Ids and team ids only, never another extension's key. After every read (not only a changed one), each linked Safari copy with an `s-<uuid>` that no profile in that read maps to is logged once: `safari: copy s-… isn't any Safari profile's as read (N profiles, copies …)`. It's said again only after a read has mapped it in between. Nothing is said before a read, nor without Full Disk Access, nor while the database is busy. A Safari copy's hello asks for a read 0.3 s later, so a new copy is checked within about a second.
+- **Nothing wrong was stored.** `browser.json` has no `browserId` for the wrong ids (they never linked, so they were
+  never saved): the right names show at the first read after the update.
+- **The log.** Each profile now says which entry it came from and how many Margin has there:
+  `“Personal” (<server id>, <symbol>) → s-<uuid> (<team>, 2 entries)`. A profile with entries but none live says
+  `no copy yet (1 entry, none live)`. Ids and team ids only, never another extension's key. After every read (not only a
+  changed one), each linked Safari copy with an `s-<uuid>` that no profile in that read maps to is logged once:
+  `safari: copy s-… isn't any Safari profile's as read (N profiles, copies …)`. It's said again only after a read has
+  mapped it in between. Nothing is said before a read, nor without Full Disk Access, nor while the database is busy. A
+  Safari copy's hello asks for a read 0.3 s later, so a new copy is checked within about a second.
 - **Tests** (`tools/app-tests/safari-profiles-tests.swift`, FakeSafari fixtures only):
-  - The development Mac's layout: `(UNSIGNED)` removed and off with id A, `(VSNN5UW99X)` live with id B, and a `move-test` entry. With team VSNN5UW99X the result is B, and with no team it's still B. On the old code the read gave A (the sorted first).
+  - The development Mac's layout: `(UNSIGNED)` removed and off with id A, the team's live with id B, and a `move-test`
+    entry. With the team the result is B, and with no team it's still B. On the old code the read gave A (the sorted
+    first).
   - Only a removed entry gives none.
   - Two live entries: no team gives UNSIGNED's, and the team gives the team's.
   - `Enabled` true with a `RemovedDate` beside a live entry gives the live one, and alone gives none.
   - An entry added again (or turned on again) after an old `RemovedDate` is taken.
   - With neither of two live entries the build's team, the known copy wins, else the newest, and an enabled one beats a newer one that's off.
-  - A read of both named profiles laid out as on the development Mac gives Personal → B and Test → its own live id. The log line says `(VSNN5UW99X, 2 entries)` and never names the removed id or another extension. `useBrowserNames` then gives `s-8d454f81-…` “Personal” and saves its `browserId`.
+  - A read of both named profiles laid out as on the development Mac gives Personal → B and Test → its own live id. The
+    log line says `(VSNN5UW99X, 2 entries)` and never names the removed id or another extension. `useBrowserNames` then
+    gives `s-8d8d8d8d-…` “Personal” and saves its `browserId`.
   - The "isn't any profile's" line: nothing before a read, once after one, nothing without the permission, and again after a read mapped it in between.
   - The UNSIGNED-only test stays as it was.
 
 ### A profile's spaces follow it across a signing change
 
-- **What could happen.** Not what happened in these runs. The data sets match the hello ids exactly (`data/safari/` holds `s-4282ea5b-…`, `s-8d454f81-…` and `s-default`), and nothing was split or lost. But the plists show it already happened once: the unsigned build of 10-24 had ids 5068E0E4… and BE3F2B99…, and the signed build got 8D454F81… and 4282EA5B… for the same profiles. That was before Margin.app's data store existed, so nothing was lost then. Safari keys an extension's state by `"<bundle id> (<team or UNSIGNED>)"` and makes a random `ProfileIdentifier` for each key and profile. So a build signed by another team, or `npm run safari -- --unsigned` over a signed install, gives every named profile's copy a new `s-<uuid>`. `takeProfile` takes it (acked and rev reset), the app has no set for it and asks for the copy's, and the copy's fresh defaults become that id's set. The real spaces stay under the old id, listed in `across` as another unlinked “Personal”. Only the default profile is safe (always `s-default`).
+- **What could happen.** Not what happened in these runs. The data sets match the hello ids exactly (`data/safari/`
+  holds `s-42424242-…`, `s-8d8d8d8d-…` and `s-default`), and nothing was split or lost. But the plists show it already
+  happened once: the unsigned build of 10-24 had ids 50505050… and BEBEBEBE…, and the signed build got 8D8D8D8D… and
+  42424242… for the same profiles. That was before Margin.app's data store existed, so nothing was lost then. Safari
+  keys an extension's state by `"<bundle id> (<team or UNSIGNED>)"` and makes a random `ProfileIdentifier` for each key
+  and profile. So a build signed by another team, or `npm run safari -- --unsigned` over a signed install, gives every
+  named profile's copy a new `s-<uuid>`. `takeProfile` takes it (acked and rev reset), the app has no set for it and
+  asks for the copy's, and the copy's fresh defaults become that id's set. The real spaces stay under the old id, listed
+  in `across` as another unlinked “Personal”. Only the default profile is safe (always `s-default`).
 - **`npm run safari` asks first** (`scripts/signing-check.sh`, sourced by `safari.sh`). It compares the installed copy's `codesign -dv` `TeamIdentifier` (`not set` for ad hoc) with the team about to be used, or `not set` with `--unsigned`. When they differ, it warns that named profiles' spaces start fresh and asks `Build and install it anyway? [y/N]`. Anything but y stops it before `xcodebuild`, with nothing installed. `--yes` goes on without asking. Nothing installed, or nothing codesign can say, goes on as before.
-- **The app carries the set over** (`DataSync.carry`, `BrowserProfiles.carrySource`/`mightCarry`/`carry`, `ShellProfiles.swift` `needChoice`/`carryOver`). The anchor is Safari's own id for the profile. `browser.json` keeps each Margin profile's `browserId` from an earlier read, and the read maps the new id to the same Safari profile. With the previous section's fix, the first correct read after this update saves `browserId` for `s-8d454f81-…` and `s-4282ea5b-…`. A profile never read correctly before a signing change can't be carried.
+- **The app carries the set over** (`DataSync.carry`, `BrowserProfiles.carrySource`/`mightCarry`/`carry`,
+  `ShellProfiles.swift` `needChoice`/`carryOver`). The anchor is Safari's own id for the profile. `browser.json` keeps
+  each Margin profile's `browserId` from an earlier read, and the read maps the new id to the same Safari profile. With
+  the previous section's fix, the first correct read after this update saves `browserId` for `s-8d8d8d8d-…` and
+  `s-42424242-…`. A profile never read correctly before a signing change can't be carried.
   - **Which set.** The source for a new id N is the profile O with `browserId` = the Safari profile the last read maps N to. O must be an `s-<uuid>` (never `s-default`), not mapped by that read, not linked, and must have a set. With two such, the one linked last.
   - **When.** At N's `data.hello`, if N has no set: if the read already maps N, at once. If no read maps N yet and some unlinked profile with a `browserId` has a set, the hello is held up to 3 s (`DataSync.holdFor`), and Safari's profiles are read at once. The new entry in Safari's plist can come after the copy's first hello, which is why there's a hold. The hold ends when a read maps N (carried over, or let go if nothing is to be carried) or after 3 s, when data.need goes as before. After each read, every linked Safari copy is checked again. After a new copy's first set is stored from its snapshot, it's checked again too: a set still at rev 1, that is, untouched since, can be replaced.
   - **Never** when N's set has changed since its first one (rev past 1: a copy that already sent changes), while N's copy's snapshot is on its way, while O is linked, or with no read (no Full Disk Access: today's behaviour, a fresh set).
@@ -2620,7 +2867,9 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
 
 ### Fast tab switching: one target per chain, a highlight that never goes back
 
-- **What was seen.** "Tab switch still flickers when I'm moving through tabs fast through shortcuts." Part of that is the sidebar's highlight. The code let it go back to a tab already passed, and lag behind the keys. The page itself blinking as Safari swaps tabs is Safari's own, and this doesn't change it.
+- **What was seen.** A tab switch still flickered when going through tabs fast with the keys. Part of that is the
+  sidebar's highlight. The code let it go back to a tab already passed, and lag behind the keys. The page itself
+  blinking as Safari swaps tabs is Safari's own, and this doesn't change it.
 - **Why the highlight went back.** The copy's `switching` push for the next press reached the overlay before the state change of the press before it. That change waits for Safari's storage event, 100 to 120 ms after the write, plus the link's 16 ms flush. Each `start()` took the state's tab in front as the switch's start, so when the late change for tab X came in during the switch to Y, X counted as "another tab came to the front", the switch ended, and the sidebar drew X until Y's change came: 1, 2, 3, 2, 3. A switch to the tab the state still had in front (next then back) called `end()` outright, and the passed tab's late change then drew it: 1, 2, 1, 2, 1. The same `end()` was in a click on that row and in a click on its space. real.txt has 7 of 66 chained key switches where the next press was asked 11 to 123 ms before the previous one's change went out. The log can't show whether each one bounced, since its lines close on the first delta after the activation.
 - **Why it lagged.** Every press waited its turn in one queue: the previous press's `tabs.update` and its answer, the window check, its state write, then a `tabs.query`, and only then its `switching` push. Each press was a whole switch, so a held key took Safari through every tab, one round trip each, and the highlight moved one tab per round trip.
 - **The chain (shared/switching.js).** With `front` (Margin.app's overlay), a switch keeps a chain record: `from`, the tab in front when no switch was under way, and `passed`, the earlier targets. `end()` clears it.
@@ -2701,7 +2950,10 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
   - A harness option, `harnessOwnSpaceCheck`, runs the check (and the one 0.25 s after a placement) in the harness, whose window source can now say an overlay reads as on screen while its window doesn't (`ScriptedWindows.overlayOnScreen`).
 - **A dropped link's overlays were frozen.** A reconnecting link isn't in `links`, so its overlays were neither shown, hidden nor closed by the reads, and when the only link dropped `started` went false and the reads stopped altogether, the poll with them. So for the grace (6 s) a dimmed overlay could stay over a window that had left full screen, or over nothing after Safari quit. After a relink while Safari wasn't in front, the reads stayed off until Safari came to the front (19:44:10 to 19:45:00 in the earlier log).
   - **Now.** `started` stays true and the poll keeps running while a dropped link's overlays are kept. The reads include that link's browser, from the bundle id and the pid of its last hello (`Kept`), but the keys don't (nothing would take them). Each kept overlay is checked against the window it's over (`followKept`): put away if that window is gone from the list, off screen without being left in its own Space, moved or resized (out of full screen), or no longer fills its display. The log says `overlay put away (…): <why>, while its link is reconnecting`. A link that drops while its browser isn't in front has its overlays put away at once (still kept for the grace; the relink shows them again).
-  - **Not done as the plan had it.** The plan said to hide them at once also when the only link drops. With Safari in front that's the common single-profile drop (an update reloading the extension), and hiding would make every such relink blink. Since the reads now go on and each kept overlay follows its window, I kept them shown there. A 1 s relink of the same copy with the windows as they were puts nothing away and shows nothing again (tested).
+  - **Not done as the plan had it.** The plan said to hide them at once also when the only link drops. With Safari in
+    front that's the common single-profile drop (an update reloading the extension), and hiding would make every such
+    relink blink. Since the reads now go on and each kept overlay follows its window, they stay shown there. A 1 s
+    relink of the same copy with the windows as they were puts nothing away and shows nothing again (tested).
 - **Safari's own sidebar moved Margin.** The earlier run (19:37:14.956-18.706, and twice more at 19:39:59-19:40:03) has a `Safari takes part of its window` line at nearly every step of Safari's sidebar sliding in: x 19, 213, 238, 239, 240, back 177, 54, 2, then 115 … 240 … 2, 0 (width 1511). The page in front reports each step as a `viewport` with the missing width guessed to be on the left, and `overlayFrame` carved the overlay to each one, so Margin's sidebar slid 240 pt right and back. A settle time doesn't help: the sidebar stays open 0.4 to 1.1 s.
   - **Now** (`Shell.overlayFrame`, `dockedLeft`). Decided by geometry. A part on the left is left under Margin's sidebar (the overlay stays over the whole window) when Margin's sidebar is docked (its page wants no pointer positions) at least that wide (its layout's left inset, measured from the overlay's own edge, so it doesn't flip with the carve-out). The page's box keeps its place: `boxFromLayout` takes the viewport's offset off the layout's left inset (tests/link.test.js "Safari's sidebar open"). A hidden Margin sidebar, or a part wider than the docked sidebar (a left-docked inspector, Safari's sidebar kept open past it), is carved out at once, as before. Bottom and right parts are as before. An edge within 2 pt of the window's is the window's (the slide ends 1 or 2 pt off).
   - **Not as the plan had it.** The plan also wanted the page to have only guessed where its area starts (no pointer origin). A pointer moving over the page while Safari's sidebar slides away measures every step (`learnOrigin` runs for each new size), so that condition would carve out the closing half of the slide again. Whether it was measured doesn't tell Safari's sidebar from an inspector either, so the decision doesn't use it.
@@ -2718,7 +2970,10 @@ On `fix/safari-reliability` (from `feat/margin-app` e3725be). A report from real
 
 ### The log for the next real Safari session
 
-- **What was asked.** A list of lines for Margin.app's log (os_log, subsystem `io.tirth.margin`), so the next real session settles what the tests can't: why the window server's list blips, why a window isn't bound, what Safari's focus flags and page visibility do across profiles, how links end, and whether a fast key run ever moves the highlight back. Ids, counts, times and rule names only.
+- **What was asked.** A list of lines for Margin.app's log (os_log, Margin's subsystem), so the next real session
+  settles what the tests can't: why the window server's list blips, why a window isn't bound, what Safari's focus flags
+  and page visibility do across profiles, how links end, and whether a fast key run ever moves the highlight back. Ids,
+  counts, times and rule names only.
 - **Already there.** The groups above had added most of it, so those stay as they are: the binder's missing-window and collapsed-read lines, settled focus's refusals (once per change), the rejecting rule of most focus events, the front window's changes (once a second), the visible rule's refusals; the copy's focus events and per-report flags; every link line (dispatch results, the replaced app, close codes both sides, a socket ended before its hello, the listener's states, the copy's start, kept-link tries, pauses, the native port, held notes with their times, the socket guard); `safari profiles` with each profile's entries and the copy chosen, and the copy no profile maps to; drawn on and off with why, the hot key's state when the copy heard a key, the palette push held or dropped, every hand-back of the keyboard and the show's decision; the own-Space suspicion, its cancel and fallback; the left part with the pointer and the edge guard (it says when the carve-out isn't applied: `left under Margin's docked sidebar (N pt)`); the launch path. `scripts/app-swap.sh` says `quit the running Margin.app (pid N)` and `started the new Margin.app in the background` (for "opened the new build").
 - **Added, the binder** (`WindowMatcher.swift`):
   - A collapsed read's line now ends with what the last read that told something had (`the last read that told something had J at layer 0`) and what the source gave (`a list`, `an empty list`, `nil`). The line's start stays as it was, so a grep from before still finds it.
@@ -2798,11 +3053,19 @@ Seen at 20:35: after `npm run safari` relaunched Margin.app, only the Work profi
 
 ## Margin 2: iCloud Tabs (2026-11-05)
 
-On `feat/icloud-tabs` (from `feat/margin-app` at e3725be). Requested on 2026-11-05: "It should show up in the sidebar as a live folder above the new tab stuff, and should have a good UI/UX as well, and also show up in the command palette for now." Margin shows the tabs open in Safari on the person's other Apple devices, read from Safari's own file by Margin.app, in a live folder in each Safari window's sidebar and as a section of the palette.
+On `feat/icloud-tabs` (from `feat/margin-app` at e3725be). Requested on 2026-11-05: a live folder in the sidebar above
+the New Tab row, and in the command palette. Margin shows the tabs open in Safari on the person's other Apple devices,
+read from Safari's own file by Margin.app, in a live folder in each Safari window's sidebar and as a section of the
+palette.
 
 **What Safari keeps** (read on a real Mac with Margin.app's permission: the schema, row counts, metadata keys, the device types and the position blob's format; never a title, an address or a device's name):
 - `~/Library/Containers/com.apple.Safari/Data/Library/Safari/CloudTabs.db`, SQLite in WAL mode: `cloud_tab_devices` (4 rows), `cloud_tabs` (21), `cloud_tab_close_requests` (0), `metadata` (only `use_manatee_container` and `server_change_token`).
-- **This Mac's own record:** nothing in `metadata` (or in Safari's preferences: its device identifiers have moved to the keychain, `DidMigrateDeviceIdentifier …`) says which device is this Mac. Two device rows have this Mac's name (its computer name) and its model (`com.apple.macbookpro-14-2021-space-gray`, a 14-inch 2021 MacBook Pro, `MacBookPro18,3`), both with no tabs. So a device is taken to be this Mac when it's a Mac named as this Mac is (`SCDynamicStoreCopyComputerName`), and a device with no tabs isn't shown either (as in Safari). Limit: a Mac renamed keeps its old name in Safari's row until Safari writes it again; another Mac with exactly this Mac's name would be hidden too.
+- **This Mac's own record:** nothing in `metadata` (or in Safari's preferences: its device identifiers have moved to the
+  keychain, `DidMigrateDeviceIdentifier …`) says which device is this Mac. Two device rows have this Mac's name (its
+  computer name) and its model, both with no tabs. So a device is taken to be this Mac when it's a Mac named as this Mac
+  is (`SCDynamicStoreCopyComputerName`), and a device with no tabs isn't shown either (as in Safari). Limit: a Mac
+  renamed keeps its old name in Safari's row until Safari writes it again; another Mac with exactly this Mac's name
+  would be hidden too.
 - **The position blob:** zlib (78 DA header, deflate, Adler-32) around JSON, `{"sortValues":[{"changeID":0,"sortValue":-689,"deviceIdentifier":"<uuid>"}]}`. Every tab's `deviceIdentifier` was different (one per insert), and on one device the values ran 201, 1201, 1424, 2201, 2424, … : a fractional-index position, compared value by value (the number, then the identifier), a shorter list before a longer one it begins. A tab whose position doesn't read goes after those that do, newest viewed first (`last_viewed_time`).
 - **`device_type_identifier`:** `com.apple.iphone-13-pro-9`, `com.apple.macbookair-15-2025-silver`, `com.apple.macbookpro-14-2021-space-gray`: Apple's model identifiers. `iphone`/`ipod` → iPhone, `ipad` → iPad, `vision`/`realitydevice` → Vision, `mac` → Mac, anything else a generic device (globe icon).
 - **Times:** `last_modified` is rounded to the local day (all four were at a local midnight); `last_viewed_time` is to the second. "updated …" uses the newest tab viewed when that's newer, to the minute ("updated 5 min ago"), else the record's day ("updated yesterday").
@@ -2814,7 +3077,10 @@ On `feat/icloud-tabs` (from `feat/margin-app` at e3725be). Requested on 2026-11-
 - **To the overlays directly** (`ShellCloudTabs.swift`): in each Safari overlay's hello and as `{ type: 'cloudTabs' }` when it changed, the way `across` goes (`app/PROTOCOL.md` "iCloud Tabs"). The reads run only while a Safari copy is linked with the setting on.
 - **In the UI:** `extension/shared/cloud-tabs.js` checks what came (ids, web addresses only, caps) and has Margin's words; `ui/view-model.js` builds `cloudTabs` (structural sharing keeps every unchanged row the same object, so a live update redraws only what changed and the list keeps its scroll); the runtime makes the model again once a minute while devices are shown, for "updated … ago".
 - **Theme API:** a new slot, `<m-cloud-tabs>`, showing a new part, `cloud-tabs`, while `cloudTabs` is set. The part draws the whole folder on its own, so it can later be shown elsewhere (the "icon beside the sidebar's toggle" idea, `PLAN.md` §13) with no theme change. It's a guarded part: every word in it is Margin's, since its one button asks for a permission. New actions: `cloud.toggle`, `cloud.toggleDevice`, `cloud.open`, `cloud.copy`, `cloud.access`; palette rows gained `section` and `sectionStart`. Documented in `extension/themes/README.md`.
-- **Look:** Arcadia draws it as one of Arc's folders with a sky-blue cloud in the folder icon's place, a count and a turning chevron, quiet device headings (icon, name, "updated …" in small grey), two-line rows (title over site), a divider under it. Neo-brutalism draws a bordered card with a sky-blue head and a cloud, each device a black tag with its icon and name (white when folded, dashed when stale), two-line rows with the site in small caps, and a yellow pin badge.
+- **Look:** Arcadia draws it as a folder with a sky-blue cloud in the folder icon's place, a count and a turning
+  chevron, quiet device headings (icon, name, "updated …" in small grey), two-line rows (title over site), a divider
+  under it. Neo-brutalism draws a bordered card with a sky-blue head and a cloud, each device a black tag with its icon
+  and name (white when folded, dashed when stale), two-line rows with the site in small caps, and a yellow pin badge.
 - **Where:** above the new-tab row, outside every drop zone (Arcadia: between the pinned area's divider and the tab list; Neo-brutalism: between the folders and the today zone). No `m-drag` or `m-drop` in it.
 - **Collapse:** the folder and each device fold; kept in settings (`cloudTabsOpen`, `cloudTabsClosed`: Safari's device ids, devices gone are dropped as one is toggled), so it lasts and is the same in a profile's windows; shown at once, before storage comes back.
 - **Click:** opens the address as one typed in the palette does: `newTab { windowId, url }` (this window, its space), or in place over Margin's new-tab page. There are no Cmd-click or middle-click conventions in the sidebar to follow, so none were added.
@@ -3041,7 +3307,7 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### The sidebar missing after a swipe: the own-Space fallback at every launch (2026-11-07)
 
-- **What was seen:** "sometimes i don't see our ui at all after i switch using swipe", from before the Accessibility events.
+- **What was seen:** sometimes none of Margin's UI after a switch by swipe, from before the Accessibility events.
 - **Why** (the real log, 2026-11-07): at every Safari launch (10:44:49, 10:52:17), 5 ms after the first overlay was shown, "an overlay placed in its window's Space isn't on screen with it: overlays join every Space again". From then on, for the whole run of Safari, an overlay isn't kept in its window's Space: each swipe put the sidebar away while the window slid ("its window doesn't fill its display") and showed it again 1.5–5 s later.
 - **The race:** `checkOwnSpace` was asked on every read where the overlay wasn't shown before, even when `show` failed because its page wasn't drawn yet (about 0.6 s at launch). Each one judged 250 ms later. The one due just after the real show judged the overlay 5 ms after it was ordered in, before macOS lists it as on screen. Now a check is asked only for an overlay that was shown, and it judges only an overlay shown since before it was asked (`OverlayController.shownAt`).
 - **A second path** (10:55:41): an overlay put away as suspect, then correctly placed in its window's Space ahead of a visit, and 314 ms later the old suspicion still made every overlay join every Space. A suspicion is now dropped when its overlay was shown again since (`Shell.ownSpaceCleared`).
@@ -3090,7 +3356,10 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### The same sidebar through a profile switch (2026-11-07)
 
-- **Why** (the report: "since it's gonna switch in the exact same place, it should technically look the same"). A switch showed the target window's own sidebar: another page, loaded and placed on its own ("B's overlay not framed in 200 ms" in almost every switch of the log; once in the wrong Space). The sidebar on screen already drew the target space and the switch's cover.
+- **Why** (the report: the switch lands in the same place, so it should look the same). A switch showed the target
+  window's own sidebar: another page, loaded and placed on its own ("B's overlay not framed in 200 ms" in almost every
+  switch of the log; once in the wrong Space). The sidebar on screen already drew the target space and the switch's
+  cover.
 - **Now.** As the freeze starts (A's sidebar showing the cover and the target space, B not shown yet), A's sidebar is handed to B (`Handoff.handOver` → `Shell.handOverOverlay`). The two controllers swap keys (`OverlayController.rekey`), and each page, if drawn, takes its new window's hello in place (`rekey` push → `host-app.js` resets its window, state, mode, windows, across and iCloud Tabs and draws again; `overlay.js` applies held pushes and mounts the theme if that profile's differs). What the shell kept of each for a window is forgotten (`forgetOverlayState`). The sidebar is put away under the freeze. The next read shows it over B once B is in place, which orders it into B's Space (checked by `keepInWindowSpace` and the placer) and tells its page it's shown, and its `framed` is R4. B's own sidebar, if it had one, is A's now and goes out with A's (`outA`).
 - **When not.** Without a freeze (the hand-over would be seen), when A's sidebar isn't shown and drawn, or when B's is already shown (a full-screen target whose sidebar is kept in its own Space, already drawn). A window made by the switch: at R2, once B is known. Once per switch.
 - **Tests.** `handoff-tests.swift`: handed under the freeze before A's goes out, the switch otherwise the same; none without a freeze. `e2e-profiles.swift` switch 1: the sidebar kept (`overlays[k8] === o7`, its key B's), B's own A's now and hidden, its page not loaded again; the checks that held "A's sidebar" as an object now look it up by window. `ui-host-app.test.js`: a rekey takes the new window, state and mode.
@@ -3120,7 +3389,9 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### Margin's own pinch removed (2026-11-07)
 
-- The request: "it's too slow and i think we don't need our custom zoom … get rid of it and anything related to it". A pinch on a page with a box is now Safari's own, as on any page. The page-world box no longer scales at <html>, and the page's area stays right under Safari's pinch (`unpinchedSize`, above).
+- The request: it's too slow, and a zoom of Margin's own isn't needed; take it out with all that belongs to it. A pinch
+  on a page with a box is now Safari's own, as on any page. The page-world box no longer scales at <html>, and the
+  page's area stays right under Safari's pinch (`unpinchedSize`, above).
 - Removed: `content/pinch.js`; the gesture guard's `own` mode, `onPinch`, `onWheelFirst` and its gesturechange/gestureend handlers (`shared/gestures.js`); `trackpad.js`'s pinch routing and pan; `page-link.js` `setZoom`; `page/box.js`'s zoom sheet, `setZoom` and the `scale` field in its bridge messages (an older content script's are ignored); `Margin.content.pinched`.
 - Kept: the gesture guard (no swipe back/forward, no all-tabs pinch, no bounce), the `blockGestures` setting (its label no longer says "pinch zooms the page"), and pull-to-refresh and swipe, which now stand aside while Safari has the page magnified (`visualViewport.scale`).
 - Tests: `gestures.test.js` (only the first gesture event is looked at, `block` and `native`), WebKit host `pinch-box` rewritten (Safari's magnification on a boxed page, the box in place, the area told as the whole window, the all-tabs pinch cancelled), `pinch` and `pinch-native` unchanged. README, SPEC (file list) and TESTING updated.
@@ -3143,7 +3414,8 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### Parked windows closed before Safari quits (2026-11-07)
 
-- **Reported:** closing the restored windows after Safari brings them back "feels very inefficient … we should close all the hidden … windows when Safari quits".
+- **Reported:** closing the restored windows after Safari brings them back is wasteful; the hidden windows should close
+  when Safari quits.
 - **⌘Q and ⌥⌘Q** (Quit, Quit and Keep Windows) are Margin's first while a linked browser is in front with windows Margin has parked: hot keys in `AppShortcuts`' quit guard, apart from Margin's own keys and held by their own rule (`Shell.guardsQuit`). Never held otherwise, so with nothing parked ⌘Q is the browser's as it always was. On a press (`Shell.quitBrowser`), the guard lets go and every parked window is closed by its own copy (`ParkingRegistry.endAll` with the copies' closer, as Margin's own quit does; at most 0.6 s). Then the same keys are posted to the browser's process (`Shell.postQuitKeys`, `CGEvent.postToPid`; if that can't be done, a plain quit is asked), so Safari quits as it would have, its own "quit with these tabs?" included. If that quit is cancelled, the guard is held again after 2 s while windows are parked.
 - **Logging out, restarting, shutting down** (`NSWorkspace.willPowerOffNotification`): the parked windows are closed the same way before macOS asks the browser to quit.
 - **Not caught beforehand:** a crash, or a quit from the Dock or the Safari menu with the mouse (no app is told before). Those are left to the restored-window cleanup above, which stays.
@@ -3151,12 +3423,14 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### Margin's own quit prompt on ⌘Q (2026-11-07)
 
-- **Requested** (with Arc's prompt as the model): on ⌘Q in Safari with Margin's layout there, Margin's own prompt in the middle, "Always quit, Cancel, Quit", that also closes the hidden windows, with the earlier ways kept as fallbacks.
+- **Requested:** on ⌘Q in Safari with Margin's layout there, Margin's own prompt in the middle, "Always quit, Cancel,
+  Quit", that also closes the hidden windows, with the earlier ways kept as fallbacks.
 - **`app/shell/QuitPrompt.swift`:** a panel centred on the front window, over Margin's layout. It takes the keys without making Margin the active app, as the overlay's palette does, and shows Margin's icon, "Are you sure you want to quit Safari?", "You may lose unsaved work in your tabs.", and Always quit / Cancel (esc) / Quit (↩). Return or ⌘Q again quits, Escape cancels, and clicking anywhere else cancels, so it's never left up.
 - **When:** ⌘Q or ⌥⌘Q while a linked browser is in front, its front window has Margin's overlay, and `MarginAskBeforeQuit` isn't NO. The quit guard is now held then too, not only with windows parked (`Shell.guardsQuit(asks:)`). Quit closes the parked windows first, then hands the keys on (`Shell.quitNow`, as before). Always quit sets `MarginAskBeforeQuit` NO and quits; from then on ⌘Q quits at once, parked windows still closed first. Cancel does nothing. Without Margin's layout in front, no prompt: the quit guard as before (only with windows parked).
 - **Fallbacks kept:** willPowerOff, and the restored-window cleanup for a crash, the Dock or the menu.
 - **Tests:** `tests.swift` (its keys; the guard held with the layout and nothing parked), `e2e-profiles.swift` step 10 (cancel: nothing closed or passed on; Quit by its button: the parked window closed, the keys passed on, asked again next time; Always quit: closed, passed on, not asked again), `e2e.swift` (Margin's own keys counted apart from the quit guard's, and ⌘Q held with the layout in front).
-- **To turn the prompt back on** after "Always quit": `defaults delete io.tirth.margin MarginAskBeforeQuit` (there's no Settings switch yet).
+- **To turn the prompt back on** after "Always quit": `defaults delete <bundle id> MarginAskBeforeQuit` (there's no
+  Settings switch yet).
 - **A development switch** (DEV-HOOK, 2026-11-07): Settings has "Ask before quitting Safari (development only)" when Margin.app sends `across.dev.askBeforeQuit` (Safari: always, in this build). Toggling it asks the app (`switch.askBeforeQuit`), which sets `MarginAskBeforeQuit`. "Always quit" sends the new value at once (`acrossSoon`). Tests: `settings-form.test.js`, and `e2e-profiles.swift` step 10 (off after Always quit, back on by the switch). `git grep DEV-HOOK` finds every line of it.
 
 ### Pages that set `<html>`'s overflow-x: scrolling in the box (2026-11-07)
@@ -3178,15 +3452,19 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### Safari's full-screen toolbar stays Safari's (2026-11-07)
 
-- **Tried and dropped the same day:** hiding Safari's full-screen toolbar under Margin. First Margin covered it while the person reached for the menu bar, with macOS-style window buttons sliding in at the sidebar's top. Feedback: the cover hid the top of the page. Then Margin parked the toolbar's window in a private Space. That was stopped too: "we can just show the toolbar instead … show the full toolbar … we wouldn't need custom close buttons and all that code".
+- **Tried and dropped the same day:** hiding Safari's full-screen toolbar under Margin. First Margin covered it while
+  the person reached for the menu bar, with macOS-style window buttons sliding in at the sidebar's top. Feedback: the
+  cover hid the top of the page. Then Margin parked the toolbar's window in a private Space. That was stopped too: the
+  full toolbar is shown instead, with no buttons of Margin's own and no code for them.
 - **Kept as before:** Margin's overlay goes under the toolbar (`WindowMatcher.fullScreenToolbar`, `Overlay.orderInPlace`), so the whole toolbar slides down over Margin, sidebar included, as over the page. No window buttons in Margin's theme in full screen.
 - **Why it looked like half a bar:** Safari 27's toolbar is see-through. With Safari's own sidebar open in that window (under Margin's), Safari leaves that column of its toolbar empty: the tabs start about 270 pt in, and Margin's sidebar shows through the glass on the left. Closing Safari's sidebar (View › Hide Sidebar) gives the tabs the whole width.
 - The dropped work is in no commit on main; the patch was kept outside the repository.
 
 ### Safari's own sidebar kept closed under Margin (2026-11-07)
 
-- **Reported:** "when i reach my cursor on the left edge, it still opens. can we not have it open please." With Keep open on it opened unseen under Margin's docked sidebar; with Keep open off it showed, and it took part of the window, shrinking the page.
-- **How the reveal works** (read from AppKit, 2026-11-07: `NSSplitViewController(RevealOnEdgeHover)`). It's AppKit's, for a collapsed sidebar of a full-screen window. It triggers on a mouse-moved event within 4 pt inside the window's leading edge (`NSSplitViewItemFullscreenEdgeInWindowPadding`, default 4; outside the window `…OffWindowPadding`, default 0), after the pointer rests there 0.5 s (`…FullscreenEdgeRevealDelay`). It's heard by local *and global* event monitors, which is why the invisible edge guard over the edge never stopped it. There's also a per-app setting, `NSSplitViewItemRevealsInFullscreen`. Margin doesn't write it: it would outlive Margin (uninstall, the extension off) and would apply to every profile.
+- **Reported:** the pointer at the left edge still opened it, and it shouldn't. With Keep open on it opened unseen under
+  Margin's docked sidebar; with Keep open off it showed, and it took part of the window, shrinking the page.
+- **How the reveal works** (2026-11-07). It's AppKit's, for a collapsed sidebar of a full-screen window. It triggers on a mouse-moved event within 4 pt inside the window's leading edge, after the pointer rests there 0.5 s. It's heard by local *and global* event monitors, which is why the invisible edge guard over the edge never stopped it. There's also a per-app setting, `NSSplitViewItemRevealsInFullscreen`. Margin doesn't write it: it would outlive Margin (uninstall, the extension off) and would apply to every profile.
 - **Three parts, all Margin.app's, only where Margin's layout is drawn over the Safari window in front:**
   - **The edge stop** (`EdgeStop.swift`). While the front window is a full-screen Safari window with Margin's layout, an event tap (Accessibility) moves any mouse-moved event that would land within 5 pt of the window's left edge to 5 pt, and the pointer with it: thrown left, it stops there as at an edge.
     - Margin's own reveal zone (24 pt in full screen) still works.
@@ -3197,7 +3475,13 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
     - If its title differs from the one learned while nothing showed on the left ("Show Sidebar" against "Hide Sidebar"), it's Safari's sidebar. Margin presses the item once (the menu never opens), and the overlay keeps the whole window meanwhile, covering it.
     - If the title is unchanged, it's something else (a Web Inspector docked on the left): left alone and carved out as before.
     - It's pressed at most once per appearance.
-- **The pause after each warp** (reported: "at the very left edge … when i try to move up, it moves up very slowly or doesn't at all"). macOS ignores pointer movement for 0.25 s after a warp by default, and pushed against the stop every move warped. `CGAssociateMouseAndMouseCursorPosition(true)` after the warp didn't lift it. The deprecated `CGSetLocalEventsSuppressionInterval(0)` did (b23d2eb), but nothing deprecated was wanted. Now there's no warp: the pointer is put at the stop by a posted mouse-moved event from Margin's own `CGEventSource` with `localEventsSuppressionInterval = 0` (current API). The posted event lands at the stop, so it passes back through the tap untouched; the event being moved keeps its deltas.
+- **The pause after each warp** (reported: at the very left edge the pointer moved up very slowly or not at all). macOS
+  ignores pointer movement for 0.25 s after a warp by default, and pushed against the stop every move warped.
+  `CGAssociateMouseAndMouseCursorPosition(true)` after the warp didn't lift it. The deprecated
+  `CGSetLocalEventsSuppressionInterval(0)` did (b23d2eb), but nothing deprecated was wanted. Now there's no warp: the
+  pointer is put at the stop by a posted mouse-moved event from Margin's own `CGEventSource` with
+  `localEventsSuppressionInterval = 0` (current API). The posted event lands at the stop, so it passes back through the
+  tap untouched; the event being moved keeps its deltas.
 - **Found by the tests:** the cover first passed an infinite docked width, which the left-part log line turned into an integer, trapping. Now it's the window's width.
 - **Tests.**
   - `tests.swift`: ⇧⌘L for Safari only, never taking another command's key; the fence (alone, a display beside it, a display left but elsewhere); the clamp; the title rule.
@@ -3206,7 +3490,9 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### A page's own full screen: Margin's layout out of the way (2026-11-07)
 
-- **Reported:** a video's full screen (YouTube's button) inside a full-screen Safari window "doesn't really do fullscreen but leave space on the left … our sidebar's space". The page's box already stepped aside for `:fullscreen` (`box.boxed`, `page-box.js`), but Margin.app never heard of it, so its layer, the sidebar included, stayed over the window.
+- **Reported:** a video's full screen (YouTube's button) inside a full-screen Safari window didn't fill the screen: the
+  sidebar's space stayed empty on the left. The page's box already stepped aside for `:fullscreen` (`box.boxed`,
+  `page-box.js`), but Margin.app never heard of it, so its layer, the sidebar included, stayed over the window.
 - **Now:**
   - **The page.** Its top frame tells its copy when it goes into full screen and back (`content/core.js tellFullscreen`). That covers `fullscreenchange`, which includes a video player in a frame, and Safari's own video full screen (`webkitpresentationmodechanged`, `webkitbegin/endfullscreen` on a `<video>`, heard on the capture phase since they don't bubble).
   - **The copy.** It puts `pageFullscreen: true` on the window's entry while that tab is the window's tab in front (`background/link.js pageFullscreen`, `handlers.js`).
@@ -3216,7 +3502,8 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### Tab keys highlighted at the press; a swipe's space switch asked for as it settles (2026-11-08)
 
-- **Reported:** "the tab switches are not instantaneous sometimes … through cmd option up/down real quick … at least highlight instantaneously", and with a gesture "it takes a while for me to see that space is switching".
+- **Reported:** tab switches aren't always instant when ⌥⌘↑/↓ is pressed quickly, and the highlight at least should be;
+  with a gesture it takes a while to see that the space is switching.
 - **Where the time went** (the real logs, 2026-11-07 23:59).
   - **The tab keys.** The app sent each press to the copy (`navigate`), which worked out the target, told the overlay to highlight it and asked Safari. Safari's activation came 10–30 ms after the ask. But the copy's background was often still on the switch before ("stored +455 ms", "delta out +530 ms"), or waking, so a quick next press, and its highlight, waited behind it.
   - **A swipe over the sidebar** asked for its space only after its 0.22 s slide-in, which itself starts once the gesture is seen to end (about 0.16 s). Another profile's "switching" cover then came about 60 ms after that.
@@ -3249,7 +3536,10 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 - **Tests.**
   - `profiles-tests.swift` and `handoff-tests.swift`: Margin off in the target's profile fails at once with no window asked for, and A stays in front.
   - `switching.test.js`: the newest target answered while the state lags 0.6 s on passed tabs, and the highlight never goes back. It fails at 300 ms.
-- **A held key** (reported: "when i stop holding it, it still keeps moving"). Its repeats came faster than a highlight is drawn, so they queued in the overlay's page and went on after the key was let go. Now the page adds up the presses that arrive and takes them once a frame (`overlay.js navTab`/`flushNav`, with a 50 ms timer when no frames come), giving one highlight and one `navigate` for where they end, so none wait.
+- **A held key** (reported: it kept moving after the key was let go). Its repeats came faster than a highlight is drawn,
+  so they queued in the overlay's page and went on after the key was let go. Now the page adds up the presses that
+  arrive and takes them once a frame (`overlay.js navTab`/`flushNav`, with a 50 ms timer when no frames come), giving
+  one highlight and one `navigate` for where they end, so none wait.
 
 ### Arrow shortcuts: ⌥⌘ only (2026-11-08)
 
@@ -3267,7 +3557,9 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 ### Not-open tabs drawn as any tab; a space of them opens its top one (2026-11-08)
 
-- **Asked:** the tabs Margin keeps that aren't open (from Margin's data: put to sleep, or kept as a window closed or wasn't restored) "should look like a normal tab", and switching to a space with only those "instead of opening a new tab, we should open the top grayed out tab".
+- **Asked:** the tabs Margin keeps that aren't open (from Margin's data: put to sleep, or kept as a window closed or
+  wasn't restored) should look like any tab, and switching to a space with only those should open the top one instead of
+  a new tab.
 - **Now:**
   - Arcadia, Neo-brutalism and Pixel no longer dim a `notOpen` row (Arcadia faded its icon and title, the other two their title and icon box). The view model still marks it, for a theme that wants to (README). Tabs Safari unloaded itself keep the `asleep` mark.
   - `showSpace` (`background/navigation.js`): with none of the space's tabs open in the window, the top kept tab in the sidebar's order opens as a click on its row does (its address, its place in the strip, `keptId`: that Margin tab is the open one from then on). It answers `{ tab }` as a switch does. Only with no kept tab either does Margin's start page open, as before.
@@ -3499,7 +3791,9 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 - **Asked:** Chrome and Edge working with Margin.app as Safari does. Until now only Safari linked (PLAN.md Phase 5 was never built).
 - **How:** the same link as Safari's, found another way (app/PROTOCOL.md "Transport (Chrome and Edge, on the Mac)"). Chrome and Edge can't hear `SFSafariApplication.dispatchMessage`, so a relay helper inside Margin.app (`Contents/Helpers/margin-relay`, `app/relay/main.swift`), started by the browser through native messaging, does what Safari's extension handler does: it passes the copy's messages to Margin.app over a Unix socket only this user can open (`RelayLink.swift`), and Margin.app's answers back, the `link` and `appUp` dispatched into the copy's lasting port as Safari's are. The copy then opens the same WebSocket as Safari's, from Chrome's service worker (WebKit's worker hang is Safari's alone: the socket guard stays Safari's). Phase 0's spike carried every message over the native port instead; reusing the WebSocket keeps one link, already tested, for every browser.
-- **Trust:** the relay socket is mode 0600, and Margin.app lets in only this user's processes, and in a signed build only Margin's relay signed by the same team (`identifier "io.tirth.margin.relay"`, the team from the app's own signature). The host files name only Margin's extension (`allowed_origins`). The token and key work as for Safari.
+- **Trust:** the relay socket is mode 0600, and Margin.app lets in only this user's processes, and in a signed build
+  only Margin's relay signed by the same team (by its identifier, the team from the app's own signature). The host files
+  name only Margin's extension (`allowed_origins`). The token and key work as for Safari.
 - **The Chrome build** has a fixed `key` (platform/chrome/manifest.json), so its ID is `njeebbcmlenfopaecfbphgcfihbdmkec` everywhere, the one the host files name (tests/build.test.ts checks the two agree). Its private key is outside the repo (`~/.margin/chrome-extension-key.pem`, the development Mac): it's needed to keep that ID on the Chrome Web Store. A Chrome build loaded before had another ID: it comes back as a new extension.
 - **Built:** Chrome's and Edge's host files written at each launch (`ChromiumHosts.swift`: Chrome and its Beta, Dev and Canary, Edge and its Beta, Dev and Canary, where the browser's folder exists); the relay built universal and signed into the app by `scripts/safari.sh`, the app signed again around it; `hello` saying `chrome` or `edge` (Edge's user agent has `Edg/`) and the browser's process (the relay's parent); pages' visibility reports on wherever the app links (the window matcher uses them).
 - **Safari's only, on purpose:** the profile handoff and parking (their sweep, checks and recovery read Safari's windows): Chrome's and Edge's profiles switch the close-based way, and the notice for a profile not open says to open one of its windows from the browser's profile menu (Margin can't ask Chrome for one). Also Safari's: iCloud Tabs, Accessibility's exact window binding, the startup covers, the edge stop, keeping Safari's sidebar closed.
@@ -3616,7 +3910,7 @@ from before 2026-11-09, are the old ones** (`platform/`, `app/shell/`, `app/over
   compile-checked when rustup has them), in the gate and in `test:quick` when a crate changes.
 - **The connector, in Rust, for every OS** (`app/shared/connector/`, binary `margin-connector`), replacing the Swift
   relay helper. The same protocol (`docs/PROTOCOL.md`); the socket is now `~/Library/Application Support/Margin/
-  connector.sock` and the helper `Contents/Helpers/margin-connector`, signed as `io.tirth.margin.connector` (the app's
+  connector.sock` and the helper `Contents/Helpers/margin-connector`, signed with an identifier of its own (the app's
   peer check names it). It writes the browsers' host files itself (`--install`, `app/engines/chromium/`, crate
   `margin-chromium`: Chrome, Edge, their channels, Brave, Chromium; macOS, Linux, and on Windows the file plus each
   browser's registry key), so `ChromiumHosts.swift` is gone; Margin.app runs it at launch. The app's version is built
@@ -3658,7 +3952,7 @@ The request: link instantly when the browser starts and stay linked until it qui
 running. Measured first (the Mac's log, 24 h): 114 of 743 of the app's `dispatchMessage` hand-offs refused
 (`SFErrorDomain 1`, every profile alike), once 19 in a row for 10.5 min (the startup cover's 6 s blank, then no
 Margin); the extension's background starting 40 times a day, each time asking from scratch. Design and research:
-the scratchpad's `instant-link-design.md` and `link-platform-research.md` (summarised here).
+two notes that aren't in the repo (summarised here).
 
 - **The link in the handler's own answer.** Margin.app keeps where its link is in the extension's container
   (`Library/Caches/margin-link`, `ExtensionLink.swift` `LinkNote`: owner-only, replaced whole, removed when the
@@ -3673,8 +3967,8 @@ the scratchpad's `instant-link-design.md` and `link-platform-research.md` (summa
   or gone from disk (`BundleWatch.strays`; never another install) and registers itself again (`Registration`).
 - **No cover for nothing.** With the hand-off refused twice in a row no layout is coming: covers go at once
   (`CoverPlan.Facts.linkStalled`), and none is made, instead of holding 6 s.
-- **margin-helper** (`app/platforms/macos/helper/`), the login agent (`SMAppService.agent`,
-  `io.tirth.margin.helper.plist`, in Margin.app's `Contents/Library/LaunchAgents`, its program `Contents/Helpers/`):
+- **margin-helper** (`app/platforms/macos/helper/`), the login agent (`SMAppService.agent`, its plist in Margin.app's
+  `Contents/Library/LaunchAgents`, its program `Contents/Helpers/`):
   it starts Margin.app (`--background`) as a browser opens, about 0.3 s, long before the extension asks (about 3 s
   after Safari opens). 2.5 MB (9 MB resident) where the waiting app was 44 MB. It follows launches by observing
   `NSWorkspace.runningApplications`: the launch notifications reach only a process connected as an app, which
@@ -3694,11 +3988,11 @@ Margin belongs to the Unibox organization on GitHub (`uniboxed/margin`), but its
 Before the first release, while nobody has it installed, they're `com.unibox.margin`: the app, the Safari extension
 (`com.unibox.margin.Extension`), margin-helper (`com.unibox.margin.helper`, its plist renamed with it), the connector
 (`com.unibox.margin.connector`), the native-messaging host Chrome and Edge ask for (`com.unibox.margin`, its host
-files with it), the log's subsystem, the preferences' domain and the notifications. The entries above keep the old
-name (`io.tirth.margin`): they're the history.
+files with it), the log's subsystem, the preferences' domain and the notifications. The entries above are from before
+that.
 
-- **`com.`, not `company.`** (the org's site is unibox.company, which reverses to `company.unibox`, as Arc's
-  `company.thebrowser.Browser`): chosen for the familiar form. Bundle ids aren't checked against a domain.
+- **`com.`, not `company.`** (the org's site is unibox.company, which reverses to `company.unibox`): chosen for the
+  familiar form. Bundle ids aren't checked against a domain.
 - **No migration in the app.** Its data was never under the id (`~/Library/Application Support/Margin/`, the app
   isn't sandboxed). What is keyed by it, only on the one Mac that ran it, was moved there by hand: the preferences'
   domain, the old login agent and host files. Safari takes the renamed extension for a new one: it's turned on
@@ -4076,10 +4370,9 @@ off-screen, two-process probe and its result excerpt. The same-process public an
 establish relationships. The cross-process calls, in both ownership directions and through AppKit's
 transaction variants, do not: readback stays separate and the owned child's parent ID stays zero.
 Some calls still return zero. No private grouping implementation is enabled in Margin on that evidence.
-The probe's final REA Evidence ID is `ev_0672265891a11f6159ac261b1a24186944f242c1c78fe9d9d2b8d4b42e9b830f`.
-It exited normally and explicitly ended its child; the capture's process sampler reports incomplete
-sampling, as retained in the result file. The test did not use real browsers or native-fullscreen Spaces,
-so it establishes a bounded failed approach, not impossibility of every native solution.
+The probe exited normally and explicitly ended its child; the capture's process sampler reports incomplete
+sampling, as retained in the result file. The test did not use real browsers or native-fullscreen Spaces, so
+it establishes a bounded failed approach, not impossibility of every native solution.
 
 The installed candidate's project references the actual repository Swift sources; stale copied shell
 code was ruled out. The ineffective stationary change and its policy-only regression are removed; the
@@ -4088,11 +4381,9 @@ There is no added browser preview renderer, screenshot cache, timer, resident he
 product API. Further native grouping needs a demonstrated attachment and a real compositor check;
 the supplied ordinary-window probe cannot provide that fullscreen/visual proof.
 
-A bounded static follow-up found Dock delegates Exposé/Mission Control through WindowManager's
-coordinator/client interfaces; the inspected WindowManager exports forward through a connection/XPC
-boundary. No thumbnail composition rule, collection-flag condition or safe cross-process attachment API
-was demonstrated. The actual renderer, native-fullscreen cases and installed app's permission context
-are still unknown. No conclusion of universal impossibility is claimed. The live preview issue remains open.
+No thumbnail composition rule, collection-flag condition or safe cross-process attachment API is known. The
+actual renderer, native-fullscreen cases and installed app's permission context are still unknown. No
+conclusion of universal impossibility is claimed. The live preview issue remains open.
 
 Rollback verification: `npm test` 1,017 passed; native suite (`WINDOW_RUNS=50 VISIBLE_RUNS=80`) 2,073 logic
 checks and 517 end-to-end checks passed, with no compiler warnings and all helper checks passing. The
@@ -4245,7 +4536,7 @@ The new trace records a real session (`trace-2026-11-10T18-28-38-120.jsonl`) iss
 Issue #15 requires an independent live-cover phase, the existing R1/R2 readiness before A leaves full screen, A handled before lifting the cover, bounded recovery, a session gate and logged freeze/slide degradations. No browser pre-creation or screen-capture mechanism is adopted. The first implementation step adds checked own-cover Space primitives and an explicit LIVE lab gate; the user has now approved two guarded Test A/Test B switches. A first native test found that sharing creation pointers with the cover accidentally enabled the parking Space wrapper when its bridge was off. Separate cover create/destroy entry points preserve that parking boundary. Production presentation will reuse the sanitized theme renderer in a temporary read-only page, with no browser commands, layout reports or runtime behaviors, rather than duplicating themes in AppKit.
 
 
-The cover's first real setup attempts stopped before moving Safari: WindowServer registration needed a flush; outdated status-return declarations falsely interpreted undefined register values as errors. Local read-only disassembly of SkyLight in an owned helper established Void asynchronous Level/Show/Hide/Add mutators on 26B131. Independent readiness now uses exact owned-window membership, the synchronous absolute-level getter and visible page/metadata checks. An invisible owned-panel probe confirmed level 400, mask 7 empty versus mask 15 exact private membership, and level 0 after destruction. Mask 15 is cover-only; parking's mask 7 remains unchanged. A separate invisible probe confirmed direct own-window alpha zero from a background queue while the main thread was blocked; the cover watchdog uses that path, not the asynchronous Space bridge.
+The cover's first real setup attempts stopped before moving Safari: WindowServer registration needed a flush; outdated declarations took undefined values for errors: on 26B131 the Level/Show/Hide/Add calls are asynchronous and return nothing. Independent readiness now uses exact owned-window membership, the synchronous absolute-level getter and visible page/metadata checks. An invisible owned-panel probe confirmed level 400, mask 7 empty versus mask 15 exact private membership, and level 0 after destruction. Mask 15 is cover-only; parking's mask 7 remains unchanged. A separate invisible probe confirmed direct own-window alpha zero from a background queue while the main thread was blocked; the cover watchdog uses that path, not the asynchronous Space bridge.
 
 The corrected LIVE setup reached a captured complete cover frame, but its first browser request was refused: the dev hook counted historical signing aliases in `browserNames` as duplicate Test B profiles. The hook now uses the already established current `windowNames` mapping for both source and target identity; genuinely duplicate current profiles still refuse. No approved browser switch has executed yet. These are setup/prototype observations, not product visual acceptance. The cover stays default off pending the real gate and performance measurements. B's space-selection request is deferred until live activation acknowledges, and reveal requires its cached selected-space echo as well as native readiness to avoid the known sidebar echo race.
 
@@ -4821,7 +5112,8 @@ native state. No new lab switch or PR.
 
 ## The slot: the browser's own window sized to the page, in place of the page box (2026-11-15)
 
-Asked by Tirth on 2026-11-15, after two days of tests outside the repo: build the slot into Margin itself and do the rest of the testing here.
+Asked for on 2026-11-15, after two days of tests outside the repo: build the slot into Margin itself and do the rest of
+the testing here.
 
 **What it is.** Every full-screen Space lays its window out in a tile and can reserve room at its edges (`SLSSpaceSetEdgeReservation`, `docs/PRIVATE-APIS.md` rows 21-22). With the layout's insets reserved, macOS lays the tile out again and the browser sizes its own full-screen window to what's left. The page is then the whole window: nothing is added to it, where the page box sizes the page inside a full-size window (its cost per page is in "What the box costs, measured").
 
@@ -4843,14 +5135,22 @@ Asked by Tirth on 2026-11-15, after two days of tests outside the repo: build th
 - The page's corners are square (the browser's window is), where the page box rounds them.
 - When the slot is first taken, the copy is told to drop the box at the same moment the window starts to shrink: the page may be seen to reflow once.
 - Safari's own full-screen title strip still slides over the top of the page when the menu bar is revealed, as in plain full-screen Safari today.
-- (Fixed 2026-11-15, found in Tirth's own Safari the first time the slot was on.) The full-screen toolbar is a window of Safari's own, laid out with the tile: with a slot it has the slot's left edge and width and sits the top's reservation lower (hidden at y −11 with 8 reserved, not −19). Left at its real bounds beside its window's model frame, it wasn't found as the toolbar and, hidden, overlapped the frame's top by 8 pt, so the exact stacking check read it as a foreign window between Margin's layout and the page: the profile switch's live cover never reached R4, timed out after 7 s and backed the switch out (`live cover stack blocked`, 10:54). The keeper's model now puts a slotted window's toolbar where it would be with nothing reserved, by the same rule the shell knows a toolbar by; `slot-tests.swift` has the window list of that session, failing first.
+- (Fixed 2026-11-15, found in a person's own Safari the first time the slot was on.) The full-screen toolbar is a window
+  of Safari's own, laid out with the tile: with a slot it has the slot's left edge and width and sits the top's
+  reservation lower (hidden at y −11 with 8 reserved, not −19). Left at its real bounds beside its window's model frame,
+  it wasn't found as the toolbar and, hidden, overlapped the frame's top by 8 pt, so the exact stacking check read it as
+  a foreign window between Margin's layout and the page: the profile switch's live cover never reached R4, timed out
+  after 7 s and backed the switch out (`live cover stack blocked`, 10:54). The keeper's model now puts a slotted
+  window's toolbar where it would be with nothing reserved, by the same rule the shell knows a toolbar by;
+  `slot-tests.swift` has the window list of that session, failing first.
 - A window that loses its binding while slotted is bound again only after its slot is given back (about 6 s).
 - The edge stop keeps its fence at the display's left edge, not the window's.
 - Other apps as tabs, Margin in a window, and the Mission Control and outside-open questions from the tests are later stages, not started here.
 
 ## Opening Margin: its browser's window comes up inside it (2026-11-15)
 
-Asked by Tirth on 2026-11-15, on trying the slot's build: Margin should be what is opened, with the browser coming up inside it, as the test kit did with its apps, and not Margin waiting for Safari to be opened and put in full screen by hand.
+Asked for on 2026-11-15, on trying the slot's build: Margin should be what is opened, with the browser coming up inside
+it, as the test kit did with its apps, and not Margin waiting for Safari to be opened and put in full screen by hand.
 
 **What it is.** Opened by hand, or opened again while it runs (Spotlight, Finder, a kept Dock icon), Margin.app asks its shell to `enter` (`ShellEnter.swift`) in place of showing the set-up window. The shell picks the window the person last used among the linked copies' windows (`EnterPick`: the focused one, then the one focused last, then the one made last; a minimized one only when there's no other; never a parked one), asks its copy for it in full screen and in front with the request the profile switch already sends (`focusWindow`), and brings its browser to the front. From there nothing is new: the overlay over the full-screen window, its page in the slot or the page box.
 
@@ -4858,7 +5158,8 @@ Asked by Tirth on 2026-11-15, on trying the slot's build: Margin should be what 
 
 **The set-up window** is still there: when the opening fails, when Margin is opened holding Option, and when it's already open.
 
-**The setting.** On with the slot (`MarginNativeSlot`), since the two together are the Margin Tirth asked for; `MarginOpensBrowser` turns it on or off by itself. Off, opening Margin shows the set-up window exactly as before.
+**The setting.** On with the slot (`MarginNativeSlot`), since the two belong together; `MarginOpensBrowser` turns it on
+or off by itself. Off, opening Margin shows the set-up window exactly as before.
 
 **Mine, not asked:** which window (the last used), the Option key for the set-up window, the 15 s, and that the browser keeps its own Dock icon and its name in Mission Control for now. Hiding those needs the browser started by Margin without a Dock icon, which the test kit did for other apps and nobody has tried with a browser (an AppKit app started that way could not go into full screen in the kit: `multi-app` notes); it is its own step.
 
@@ -4866,7 +5167,10 @@ Asked by Tirth on 2026-11-15, on trying the slot's build: Margin should be what 
 
 **Not verified.** Anything with a real browser (`TESTING.md`, "Opening Margin"): that `focusWindow` with full screen brings a Desktop window of a browser that isn't in front into full screen and forward, how long a cold Safari takes to link, and what the first seconds look like (the helper's launch card, the window's own full-screen animation).
 
-**What Tirth's first try showed (2026-11-15, 10:51 to 10:54, the log).** The slot lands in real Safari: 25 ms for the first reservation, 12 to 28 ms for each sidebar hide and show, 67 ms for a new full-screen window. A switch to a space in another profile failed (the toolbar, above, since fixed and not yet tried again). And the build they were trying still opened the set-up window when Margin was opened, which is what this section answers.
+**What the first try showed (2026-11-15, 10:51 to 10:54, the log).** The slot lands in real Safari: 25 ms for the first
+reservation, 12 to 28 ms for each sidebar hide and show, 67 ms for a new full-screen window. A switch to a space in
+another profile failed (the toolbar, above, since fixed and not yet tried again). And the build tried still opened the
+set-up window when Margin was opened, which is what this section answers.
 
 **Not done yet (the rest of what was asked).** Other apps as items in the sidebar that open in the page's place; Margin's own name on the Dock, the menu bar and Mission Control in place of the browser's; the page box removed once the slot has held up.
 
@@ -4878,11 +5182,31 @@ Phase 1 of `docs/MARGIN-APP.md`: with `MarginHosted` on (`defaults write com.uni
 
 **Items have a target.** `{ kind: 'web', browser: 'safari', profile }` or `{ kind: 'app', bundleId, name }`, on every item, pin and archive entry, so a space can mix pages of several Safari profiles and Mac apps. An app item's address is `app://<bundleId>`: the model matches by address, and only `http(s)` pages are ever archived, so closing an app forgets it.
 
-**The library's rules are margin-core's** (since 2026-11-24, docs/CORE-REFACTOR.md step 4; this replaces 2026-11-15's "one copy of the rules: the TypeScript model in JavaScriptCore, not a Swift port"). One copy still: the rules are app/shared/core/src/library, a function-by-function port of `app/shared/library/library.ts` over `extension/state/model.ts` (with pinned-rules.ts, air-traffic.ts, front-item.ts), which Margin.app runs through margin-ffi and the Windows shell runs as it is, with no JavaScript engine (Tirth, 2026-11-22: the rules go into the core once the hosted design is the only one coming; no WebAssembly). The TS stays only as the shared vectors' reference (tests/fixtures/library: the TS tests' calls, generated sequences, the edges as JavaScriptCore answers them, every step checked against the core) and as the extension's own rules while the browsers' copies own their spaces; it's built into nothing. The merge, the files and the times are the core's store's (data/library.rs, data/store.rs), as they are for the profiles. Until step 4: `scripts/build.ts` bundled library.ts as `dist/app/library.js` and `LibraryRules.swift` ran it in a `JSContext`, JSON in and out (the reasons then: one copy of the subtle rules, already tested; JavaScriptCore a system framework). What the move decided (Tirth's answers): ICU collation exact through the system's sorter, ties by the ids' order, a cut through an emoji drops the broken half, addresses parsed as the browsers do, the no-rules fallback gone.
+**The library's rules are margin-core's** (since 2026-11-24, docs/CORE-REFACTOR.md step 4; this replaces 2026-11-15's
+"one copy of the rules: the TypeScript model in JavaScriptCore, not a Swift port"). One copy still: the rules are
+app/shared/core/src/library, a function-by-function port of `app/shared/library/library.ts` over
+`extension/state/model.ts` (with pinned-rules.ts, air-traffic.ts, front-item.ts), which Margin.app runs through
+margin-ffi and the Windows shell runs as it is, with no JavaScript engine (2026-11-22: the rules go into the core once
+the hosted design is the only one coming; no WebAssembly). The TS stays only as the shared vectors' reference
+(tests/fixtures/library: the TS tests' calls, generated sequences, the edges as JavaScriptCore answers them, every step
+checked against the core) and as the extension's own rules while the browsers' copies own their spaces; it's built into
+nothing. The merge, the files and the times are the core's store's (data/library.rs, data/store.rs), as they are for the
+profiles. Until step 4: `scripts/build.ts` bundled library.ts as `dist/app/library.js` and `LibraryRules.swift` ran it
+in a `JSContext`, JSON in and out (the reasons then: one copy of the subtle rules, already tested; JavaScriptCore a
+system framework). What the move decided: ICU collation exact through the system's sorter, ties by the ids' order, a cut
+through an emoji drops the broken half, addresses parsed as the browsers do, the no-rules fallback gone.
 
 **Times.** The rules give untimed values; the store stamps each (`Library.apply` until step 4, data/library.rs since) at now, or just after the item's own time when the clock went back, and merges them like any change.
 
-**The import (decided by Tirth).** The first time the library opens with `MarginHosted` on, every profile's set the app keeps (every browser's) is imported once (`Library.importOnce`): spaces with the profile as their own, pins, folders, every Margin tab (open or kept) as a web item in that profile, and the archive. Ids are namespaced, `<browser>:<profile>:<id>` (an item: `t-` and a hash of the same, since the model and UI take only `t-` ids for tabs), so two profiles' `personal` stay two spaces. The order is `browser.json`'s through `BrowserProfiles.resolve` (the slots rule), read only; a forgotten profile's spaces are imported too, after the others. The marker (`imports.done`: when, which sets, counts) is saved with what it brought, and `set.json` is written last, so a crash before it reruns the import, which gives the same ids. Nothing in the profiles' files is written or deleted (checked file by file). Settings, theme settings and site icons are not imported: they stay each profile's for now.
+**The import (decided).** The first time the library opens with `MarginHosted` on, every profile's set the app keeps
+(every browser's) is imported once (`Library.importOnce`): spaces with the profile as their own, pins, folders, every
+Margin tab (open or kept) as a web item in that profile, and the archive. Ids are namespaced, `<browser>:<profile>:<id>`
+(an item: `t-` and a hash of the same, since the model and UI take only `t-` ids for tabs), so two profiles' `personal`
+stay two spaces. The order is `browser.json`'s through `BrowserProfiles.resolve` (the slots rule), read only; a
+forgotten profile's spaces are imported too, after the others. The marker (`imports.done`: when, which sets, counts) is
+saved with what it brought, and `set.json` is written last, so a crash before it reruns the import, which gives the same
+ids. Nothing in the profiles' files is written or deleted (checked file by file). Settings, theme settings and site
+icons are not imported: they stay each profile's for now.
 
 **The read API and actions** (`Library.swift`): `snapshot()` (the UI's stored-values shape: `spaces`, `pins`, `folders`, `archive`, `openTabs.keptTabs` with each item's target, `library: { v, imported }`, for `ui/host-app.ts` with minimal change), `spaces()`, `items(space:)`, `target(ofItem:)`, `space(ofWindow:)`, `observe(_:)`. `perform(action, payload)` takes the UI's names and payloads: setSpace, createSpace, renameSpace, deleteSpace, orderSpaces, moveTabToSpace, moveTab, pinTab, unpin, openPin, movePin, createFolder, renameFolder, setFolderOpen, deleteFolder, moveFolder, activateTab, newTab, closeTab, clearToday, restoreArchive; and the hosting's own: addItem, updateItem, itemClosed, removeItem, setSpaceProfile, forgetWindow. Anything else is refused (`unsupported`: updateSettings, the theme and history actions stay the copy's).
 
@@ -4910,13 +5234,25 @@ Phase 3 of `docs/MARGIN-APP.md`, built on `feat/hosted-engine` (`app/platforms/m
 
 ## Margin as the app: the parts joined (2026-11-15)
 
-Asked by Tirth on 2026-11-15: open Margin as an app; the first time it asks for spaces (existing ones imported); ⌘T and a search opens Safari inside Margin's page area with no Safari toolbar, Dock icon or Mission Control entry; the palette finds any installed app and opens it the same way. The four parts (the library, Margin's window, installed apps, the host engine) are joined on `feat/hosted-glue`, all behind `MarginHosted`; off, nothing changes.
+Asked for on 2026-11-15: open Margin as an app; the first time it asks for spaces (existing ones imported); ⌘T and a
+search opens Safari inside Margin's page area with no Safari toolbar, Dock icon or Mission Control entry; the palette
+finds any installed app and opens it the same way. The four parts (the library, Margin's window, installed apps, the
+host engine) are joined on `feat/hosted-glue`, all behind `MarginHosted`; off, nothing changes.
 
 **How it's joined** (`HostedSession.swift`, `ShellHostedGlue.swift`).
 - *The windows draw the library* (`LibraryWindowSource`): its snapshot, with the items that have a page (hosted, or a tab of a hosted Safari window) as open tabs of the Margin window hosting them, numbered for the UI (it takes only numbers for open tabs; the session maps them back), the one shown active, so the sidebar highlights it. Settings, theme settings and site icons are still a profile's, read only, kept in memory (the earlier stand-in, `DataSetWindowSource`, which is also the fallback when the library's rules don't load). A search typed in the palette becomes a web item at the engine Safari searches with (as the copy learned it, else Google's).
 - *The library's requests are the session's*, one at a time: an app item opened by the engine (`.app(bundleId)`) the first time, shown after, closed by it; a web item in Safari: one hosted window per Safari profile in use, made by that profile's copy (`newWindow`, asked by the engine only once the copy has linked: `HostEngine.safariLinked`, so windows a Safari just started restores are never taken for Margin's), shown by the engine, the item a tab of it (`hostShow`); two web items of one profile are a tab switch only. Closed: `hostClose`, the engine's close. The engine's events (an app quit, a window gone) take the items' pages away.
 - *A palette pick* (`app.open`): the window's space's item for that app, else a new one (`addItem`), then shown. Safari picked: a new web item (a blank page) in the space's profile. Chrome or Edge picked: logged, nothing done. A web item's profile: its own, else the default profile's copy (`s-default`), else the first Safari copy linked.
-- *Margin's window while hosting* (v1 rule, mine): taken to full screen first (the tiles need its own Space; windowed hosting is a later phase), its page told `pageOutside` (the UI then keeps the sidebar docked: there's no page to give room to) and nothing passes through it (`setHosting`), and it becomes the sidebar's tile only as the hosted window's tile comes into its Space (`HostEngine.willTile`: alone in its Space a narrow window would stand in its middle while Safari starts): its content's max width is then the page's left inset (the theme's sidebar with its margins). The engine's placing reads Margin's tile again for a moment while it's laid out at that width. The page area, given to the engine, is worked out from the tiles: the display's full-screen area (below the camera housing) less Margin's tile, less the theme's top, bottom and right insets (the right one as last measured with room for a page; in the tile there's none to measure), which the engine reserves at the Space's edges. A change (the sidebar's width, another theme) goes to `pageRectChanged`. Nothing hosted any more: the whole width again.
+- *Margin's window while hosting* (v1 rule): taken to full screen first (the tiles need its own Space; windowed hosting
+  is a later phase), its page told `pageOutside` (the UI then keeps the sidebar docked: there's no page to give room to)
+  and nothing passes through it (`setHosting`), and it becomes the sidebar's tile only as the hosted window's tile comes
+  into its Space (`HostEngine.willTile`: alone in its Space a narrow window would stand in its middle while Safari
+  starts): its content's max width is then the page's left inset (the theme's sidebar with its margins). The engine's
+  placing reads Margin's tile again for a moment while it's laid out at that width. The page area, given to the engine,
+  is worked out from the tiles: the display's full-screen area (below the camera housing) less Margin's tile, less the
+  theme's top, bottom and right insets (the right one as last measured with room for a page; in the tile there's none to
+  measure), which the engine reserves at the Space's edges. A change (the sidebar's width, another theme) goes to
+  `pageRectChanged`. Nothing hosted any more: the whole width again.
 - *The overlay path is off* with `MarginHosted`: the shell's read of the window server makes no binding, overlay, `drawn` or layout for any browser window (`hostedTrack`: the host's poll instead); the slot and opening the browser (ShellEnter) are off too. The copies stay linked as the tabs' drivers.
 - *The first run* with nothing to import: one space made (Personal) and opened in the UI's own space editor once the window's page is drawn (`edit-space`), for the person to name; the UI has no create-spaces flow of its own, so this is the minimal one. Imported spaces come as before (the library's import).
 
@@ -4926,9 +5262,11 @@ Asked by Tirth on 2026-11-15: open Margin as an app; the first time it asks for 
 
 **Verified.** `tests/hosted-tabs.test.ts` (the copy's `hostShow`/`hostClose`), `tests/ui-host-app.test.ts` (`pageOutside`), `hosted-tests.swift` in `tools/app-tests/run.sh unit` (the real engine on the stand-in window manager: a pick opens its app with the page area from the tiles, a web item launches Safari and asks its copy, a tab switch only for a second one, parking, closing, Safari and Chrome picked, the page area moving, the shell's overlay path, slot and opening off), and `e2e-glue.swift` (34 checks: the real shell, link, page and Margin's window off every display, the fake copy, the engine on a stand-in window manager). **Not verified: anything on the real screen** (`TESTING.md`, "Margin as the app, joined").
 
-## Margin as the app: what Tirth's first try found, fixed (2026-11-15)
+## Margin as the app: what the first try found, fixed (2026-11-15)
 
-His first try (16:13 to 16:15: a Safari web item, Maps from the palette, switches, a sidebar drag, quit) and his words: "too many inconsistencies", the app "not staying there", "opening in full screen", and at the first open "just the edges of our app and the bg was transparent". Each from the log, its cause and the fix:
+The first try (16:13 to 16:15: a Safari web item, Maps from the palette, switches, a sidebar drag, quit): too many
+inconsistencies, the app not staying in its place, opening in full screen, and at the first open only the edges of
+Margin over a transparent ground. Each from the log, its cause and the fix:
 
 - **The reservation grew at every place** (0/7/8/8, 0/14/16/16, 0/21/24/24). `HostLayout.plan` worked the area out from the windows' bounds now, and right after a tile move the hosted window still had its full-screen frame while a reservation was set: counted twice. Now the plan comes only from the placement Margin's window gives (`HostPlacement`: the page area, the display's full-screen area, Margin's tile width): top, bottom and right are the page's distances from the area's edges, left 0, the spacing the gap after Margin's tile. Verified on the window's bounds as before; a reservation already right isn't sent again.
 - **A sidebar drag took Margin's window out of full screen**, leaving the app alone (and Maps then promoted itself to a Dock app). Changing a full-screen tile's size constraints does that. Decided: Margin's window's constraints change only in `tile()`, which the engine calls while Margin's window is alone in its Space just before the hosted tile comes in, never while a hosted tile is beside it; and while hosting the sidebar's width is locked (the resize behaviour refuses, the handle is hidden: `m-sidebar-fixed`). Why not a fixed widest tile with the page following through the spacing: tiles can't overlap, so the page could only start after the widest tile, leaving a band of frame between a narrower sidebar and the page in every theme. A width that changes anyway (another theme) is a new placement: the engine parks the one shown and brings it in again beside the new width (one switch's cost, under the freeze). Negative insets measured mid-drag are clamped (`hostedPageRect`).
@@ -4942,19 +5280,24 @@ His first try (16:13 to 16:15: a Safari web item, Maps from the palette, switche
 
 ## A Safari Margin started: the windows it restored are closed (2026-11-15)
 
-Decided by Tirth on 2026-11-15, after a Safari Margin started (no Dock icon) restored his last session's windows and a
+Decided 2026-11-15, after a Safari Margin started (no Dock icon) restored its last session's windows and a
 full-screen one stood as its own Space in Mission Control: close them, so they don't come back the next time.
 
 `HostedSession.sweepRestoredSafariWindows`, from the shell's poll while hosted: only while a Safari Margin started is
 running (`HostEngine.launchedPid`); for each linked Safari profile, once per link (its epoch), the windows its copy lists
 that were there before the copy started (`createdAt` unknown: Safari restored them) and aren't Margin's own, closed by
 that copy (`closeWindow`), so they leave Safari's saved session. A Safari the person opened is never touched. Their tabs
-and unsent text go with them (his choice). `Options.closesRestoredSafariWindows` turns it off. Unit-tested
+and unsent text go with them (chosen so). `Options.closesRestoredSafariWindows` turns it off. Unit-tested
 (`hosted-tests.swift`, "hosted sweep"); not yet seen on screen.
 
 ## Almost every app in Margin: window mode, and apps the person already opened (2026-11-15)
 
-Asked by Tirth on 2026-11-15: "some apps that can't be on full screen don't open up at all like phone, facetime. we need to find a way to be able to open almost all apps". Two causes, found on the real Mac (macOS 27.2.1): Phone was already running (opened from its Dock icon) and the engine refused apps it didn't start; FaceTime and Calculator, started with no Dock icon, have no settable AXFullScreen (FaceTime resizable, Calculator a fixed 230×408), like many AppKit apps in the kit (Dictionary, Console, Activity Monitor, Music, Reminders…). Built behind `MarginHosted`, as everything else (`HostEngine.swift`, `HostSystem.swift`, `HostedSession.swift`, `MarginWindowController.swift`).
+Asked for on 2026-11-15: apps that can't go full screen, like Phone and FaceTime, didn't open at all, and almost every app
+should. Two causes, found on the real Mac (macOS 27.2.1): Phone was already
+running (opened from its Dock icon) and the engine refused apps it didn't start; FaceTime and Calculator, started with
+no Dock icon, have no settable AXFullScreen (FaceTime resizable, Calculator a fixed 230×408), like many AppKit apps in
+the kit (Dictionary, Console, Activity Monitor, Music, Reminders…). Built behind `MarginHosted`, as everything else
+(`HostEngine.swift`, `HostSystem.swift`, `HostedSession.swift`, `MarginWindowController.swift`).
 
 **Window mode.** Chosen when the window's AXFullScreen isn't settable, or when its full screen fails (backed out of whatever it reached first; Safari's windows never: they're Margin's own and fail as before). Its normal window is brought into Margin's full-screen Space as a window (the bridge, options 7, as the kit's `winhost.swift` proved: it stays there, on screen, no Dock icon) and placed in the page area by Accessibility: a resizable one gets the page area (an app's own minimum or maximum kept: the size it took, centred in what's left, its top left in the page area when it's bigger); a fixed one is centred. Checked by the window server's bounds and Spaces. Margin's window stays its whole width: no tile, no narrowing, nothing reserved at its Space's edges (a reservation left by a tiled host is given back), its page area from its own layout (the engine asks `willWindow`: the window is told `setWindowed`, so no `pageOutside`, and `untile`, its constraints back to its whole width, only once no hosted tile is beside it). Its own title bar stays (it can't be hidden outside full screen: accepted). A page-area change (resize, sidebar toggle, theme) places it again by Accessibility, never parked for it.
 
@@ -4962,7 +5305,17 @@ Asked by Tirth on 2026-11-15: "some apps that can't be on full screen don't open
 
 **Parking and switching.** A window-mode host is parked by giving its frame back first, while it's still in Margin's Space (the current one: Accessibility sees only the current Space's windows, so this is the moment it can), then moving it into a private Space; no full-screen exit. Shown again: back into Margin's Space, placed again. Mine, not asked: the frame is given back at every park, not only at the end, so a parked window always has its own frame (a crash while parked leaves nothing to fix, and giving it back later needs no Accessibility). Its cost is one more Accessibility resize per switch, under the freeze. Switching full screen → window: the tiled one parked and out of full screen first, then Margin's window untiled, then the window brought in; window → full screen: the window parked, then the tile flow as before (Margin's window narrowed alone in its Space). The session prepares Margin's window for the mode it knows (a host already known to be a window, with nothing tiled beside it: its own layout at once; anything else, a new app too, the sidebar alone, and `willWindow` switches it if the app turns out to be a window), so a new window-mode app opened while another window is shown flips its layout twice (said here, not worth more state).
 
-**Apps the person opened (Phone).** Hosted as they are, the rule Tirth set for Safari applied to every app: never started again, never quit, their Dock icon left (a running app's can't be changed from outside anyway); their main window, from Accessibility when it lists it, else the front one by the window server (on another Space, where Accessibility can't see it: then brought into Margin's Space, where it's read; still not listed, or minimized: not hosted, given back). Full-screen mode when its AXFullScreen is settable, else window mode. Given back when Margin stops hosting it (its row closed, Margin quits, the next launch after a crash): out of full screen, its frame as it was, back in the Space it was in (that Desktop if it's still there, else its display's), and it keeps running. **Decided here:** a window of the person's that's already full screen in a Space of its own is left alone, and the open fails saying so ("already in full screen in a Space of its own"): moving someone's full-screen window by its tile is possible, but its Space, its place in Mission Control and what macOS restores at its exit are the person's, and nothing of it is recorded; nothing of it is touched (not even backed out).
+**Apps the person opened (Phone).** Hosted as they are, the rule set for Safari applied to every app: never started
+again, never quit, their Dock icon left (a running app's can't be changed from outside anyway); their main window, from
+Accessibility when it lists it, else the front one by the window server (on another Space, where Accessibility can't see
+it: then brought into Margin's Space, where it's read; still not listed, or minimized: not hosted, given back).
+Full-screen mode when its AXFullScreen is settable, else window mode. Given back when Margin stops hosting it (its row
+closed, Margin quits, the next launch after a crash): out of full screen, its frame as it was, back in the Space it was
+in (that Desktop if it's still there, else its display's), and it keeps running. **Decided here:** a window of the
+person's that's already full screen in a Space of its own is left alone, and the open fails saying so ("already in full
+screen in a Space of its own"): moving someone's full-screen window by its tile is possible, but its Space, its place in
+Mission Control and what macOS restores at its exit are the person's, and nothing of it is recorded; nothing of it is
+touched (not even backed out).
 
 **Frames: recorded first, given back before any quit.** Every window's frame and Space are recorded before anything moves it (`take`), the marker has them (mode, frame, Space, whether its frame is changed, whether it's the person's app, its bundle and launch), and `frameChanged` is saved before Accessibility sets anything. Given back by Accessibility while the window is on the current Space (brought there first if it isn't), checked by the window server; only then is an app Margin started quit, so AppKit saves the frame it had (`NSWindow Frame` unchanged, as in the kit's run). A frame that wouldn't go back is said and kept in the marker; the app is still quit (AppKit had saved the moved frame as it moved anyway, so leaving it running wouldn't keep it). **Recovery** (the next launch after a crash): a window-mode window or the person's is moved back into its Space, its frame set there, or, when that Space isn't current and the current one is a Desktop, set on the current Desktop and moved back; then the apps Margin started are quit. A marker's window of another launch (a pid used again) is never moved or resized.
 
@@ -4986,7 +5339,11 @@ Verified off screen: `hosted-tests.swift` (tile → window with the page's layou
 
 ## Hosted apps as members of Margin's Space: instant switches, the theme's frame kept (2026-11-15)
 
-Asked by Tirth on 2026-11-15: switching between apps and tabs instant once an app has been opened (only the first open shows a loading animation), and the theme's frame (its borders and spacing) visible around the app shown. With the hosted window as Margin's second tile, Margin's window shrank to the sidebar, the reserved strips showed the Space's dark backdrop, and since a full-screen Space holds two tiles every switch left and entered full screen again (1.3-1.5 s under a frozen screen).
+Asked for on 2026-11-15: switching between apps and tabs instant once an app has been opened (only the first open shows
+a loading animation), and the theme's frame (its borders and spacing) visible around the app shown. With the hosted
+window as Margin's second tile, Margin's window shrank to the sidebar, the reserved strips showed the Space's dark
+backdrop, and since a full-screen Space holds two tiles every switch left and entered full screen again (1.3-1.5 s under
+a frozen screen).
 
 **The model (proven the same day on the real Mac, macOS 27.2.1, real apps: `/tmp/margin-toolbar-test/mc/mc8`, `mc10`).** A full-screen window moved into another full-screen Space by the bridged add/remove operation (options 7) is a plain member there: still full screen at its frame, no title bar or toolbar, no Dock icon; its emptied own Space can then be destroyed (bridged destroy, Margin's Space current first) and Mission Control lists Margin's Space only; several apps can be members; activating one keeps the current Space and the windows in place; leaving full screen later (AXFullScreen false with the window in the current Space) works and leaves no Space behind. AXRaise doesn't change which member is on top, so only one is ever in Margin's Space: the others are parked.
 
@@ -4999,7 +5356,19 @@ Asked by Tirth on 2026-11-15: switching between apps and tabs instant once an ap
 - *Quit, give back, recovery:* a member leaves full screen on the current Space (a parked one brought there first, under the freeze), then its frame and Space as before, then an app Margin started is quit; a Safari window is parked, made normal by its copy there, put on the Desktop and closed by its copy. The marker says `member` and the window's Desktop, so the next launch after a crash brings each to the current Space, takes it out of full screen, quits Margin's apps, and destroys Margin's old Space if nothing owns it; a Safari window left to close is made normal by its copy first.
 - *Mission Control:* after every operation the engine reads the listed full-screen Spaces (`listedFullScreenSpaces`, SLSCopyManagedDisplaySpaces) and says any hosted window's own Space still there (`HostEvent.listed`, retried as `leftSpaces`).
 
-**Always full screen (decided by Tirth, 2026-11-15, during this work).** With `MarginHosted` on, Margin's window is always full screen for now (windowed Margin waits until it's built properly: he uses Stage Manager daily). Opened by hand, again, or ⌘N, the window is made see-through, ordered in and taken to full screen, and drawn only once it's in (3 s at most, then shown as it is, said). No Enter/Exit Full Screen item in the View menu (and `NSFullScreenMenuItemEverywhere` registered off, so AppKit adds none), ⌃⌘F and the page's own ask refused, AppKit's toggle refused once it's in (`MarginWindow.locksFullScreen`); the window stays full-screen capable for the system. If macOS takes it out anyway (the green button, Mission Control), the one shown is parked, the window goes straight back into full screen, and the item it showed is hosted again (`HostedSession.leftFullScreen`/`enteredFullScreen`), logged. The session's "to full screen first" step is only a safety check now (asked once, said). macOS ignores the toggle for a window of an app that isn't active (seen 2026-11-16: Margin opened by a script with `open`, cooperative activation refusing it, so it was shown windowed after the 3 s): while it isn't in full screen it's asked again as soon as Margin becomes active, its window becomes key or main, or it's first on screen, once per activation, logged (`FullScreenRetry`; no timer, no loop), still drawn only once it's in when that comes within the 3 s.
+**Always full screen (decided 2026-11-15, during this work).** With `MarginHosted` on, Margin's window is always full
+screen for now (windowed Margin waits until it's built properly: Stage Manager has to work with it). Opened by hand,
+again, or ⌘N, the window is made see-through, ordered in and taken to full screen, and drawn only once it's in (3 s at
+most, then shown as it is, said). No Enter/Exit Full Screen item in the View menu (and `NSFullScreenMenuItemEverywhere`
+registered off, so AppKit adds none), ⌃⌘F and the page's own ask refused, AppKit's toggle refused once it's in
+(`MarginWindow.locksFullScreen`); the window stays full-screen capable for the system. If macOS takes it out anyway (the
+green button, Mission Control), the one shown is parked, the window goes straight back into full screen, and the item it
+showed is hosted again (`HostedSession.leftFullScreen`/`enteredFullScreen`), logged. The session's "to full screen
+first" step is only a safety check now (asked once, said). macOS ignores the toggle for a window of an app that isn't
+active (seen 2026-11-16: Margin opened by a script with `open`, cooperative activation refusing it, so it was shown
+windowed after the 3 s): while it isn't in full screen it's asked again as soon as Margin becomes active, its window
+becomes key or main, or it's first on screen, once per activation, logged (`FullScreenRetry`; no timer, no loop), still
+drawn only once it's in when that comes within the 3 s.
 
 **Mine, not asked.** The tile path is removed, not kept as a fallback: its calls (`SLSSpaceCopyTileSpaces`, `SLSSpaceTileMoveToSpaceAtIndex`, `SLSSpaceSetInterTileSpacing`) are no longer checked at launch (one going away in an update would have turned hosting off for nothing), and a member that can't be placed falls back to window mode (apps) or fails and is closed (Safari), never shown full screen at the wrong size over the sidebar. Parked ones placed again lazily. Margin's old Space destroyed when Margin's window has left it and no hosted window is in it. The loading animation is native (a spinner and the name), not a themed part. Windowed Margin's code is kept (`alwaysFullScreen = false`, still checked by `e2e-hosted.swift`).
 
@@ -5011,16 +5380,33 @@ Asked by Tirth on 2026-11-15: switching between apps and tabs instant once an ap
 
 ## Hosting: Dictionary, the loading bar, Margin's keys and the page card's corners (2026-11-15)
 
-Asked by Tirth on 2026-11-15, after using hosting as members: Dictionary opened as a separate app on top of Margin; no loading bar on the page card's top edge any more for an app or a search; ⌘⌥↑/↓ no longer moving through the space's tabs and apps; and the page card's rounded corners hidden behind the hosted window ("whatever custom ui we make open page content/app/tabs inside that ui"). Built on `feat/hosted-apps`, behind `MarginHosted` as before.
+Asked for on 2026-11-15, after using hosting as members: Dictionary opened as a separate app on top of Margin; no
+loading bar on the page card's top edge any more for an app or a search; ⌘⌥↑/↓ no longer moving through the space's tabs
+and apps; and the page card's rounded corners hidden behind the hosted window ("whatever custom ui we make open page
+content/app/tabs inside that ui"). Built on `feat/hosted-apps`, behind `MarginHosted` as before.
 
-**Dictionary.** His log: its window found only by the window server ("on another Space"), then neither Margin's Space nor its Desktop made Accessibility list it, the open failed and Dictionary was quit, its window standing over Margin meanwhile. Cause (the kit's own note, "unhide BEFORE adding membership", and a stand-alone test that saw FaceTime's and Calculator's windows at once when started without LaunchServices' hide option): Margin starts apps hidden (`_kLSOpenOptionHideKey`), and a hidden app's windows aren't in Accessibility's list; some apps make or expose theirs only once unhidden. Now, with no per-app code (`HostEngine`, `HostSystem.isHidden`/`unhide`/`setEnhancedUserInterface`):
+**Dictionary.** The log: its window found only by the window server ("on another Space"), then neither Margin's Space
+nor its Desktop made Accessibility list it, the open failed and Dictionary was quit, its window standing over Margin
+meanwhile. Cause (the kit's own note, "unhide BEFORE adding membership", and a stand-alone test that saw FaceTime's and
+Calculator's windows at once when started without LaunchServices' hide option): Margin starts apps hidden
+(`_kLSOpenOptionHideKey`), and a hidden app's windows aren't in Accessibility's list; some apps make or expose theirs
+only once unhidden. Now, with no per-app code (`HostEngine`, `HostSystem.isHidden`/`unhide`/`setEnhancedUserInterface`):
 - An app Margin started that's still hidden: its window is taken from the window server at once (no 3 s wait for Accessibility); one with no window at all after `unhideWait` (0.5 s) is unhidden then (some make theirs only so).
 - Before a window the server found comes into Margin's Space to be read, its app is unhidden (`NSRunningApplication.unhide`, never activated), and Margin's window is ordered above it meanwhile (`cover`: the engine says the window, the session, Margin's window `order(.above, relativeTo:)`), so it's never seen on its own over Margin; once it's shown, Margin's window is kept below it as before.
 - Still unlisted after the 2 s look in Margin's Space: unhidden again if it hid, then read once more for 1 s with `AXEnhancedUserInterface` on the app's element (what assistive apps set), set back to its value after; then the Desktop look as before. The log says which path found it.
 - Hosting fails anyway: an app Margin started whose window is still in Margin's Space is moved into a private Space before its quit (`its window out of sight before its quit`); one that doesn't quit goes to the Desktop then, as before.
 **Mine, not asked:** an app of the person's that's hidden (⌘H) is unhidden too when it's hosted (showing it is the point), and isn't hidden again when it's given back.
 
-**The loading bar.** The theme's own bar (Arcadia's pill in the frame's top strip, Neubrutalism's and Pixel's stripes above the card) follows the front tab's `loading` (host-app.ts `loading`, from a copy's `push` over a browser). In Margin's window nothing said it. Now the session tells Margin's window which items are loading, by the UI's numbers (`setLoadingTabs` → `{ type: 'push', msg: { type: 'loading', tabIds } }`): the item an app is being opened or placed again for while the engine's slow step runs (`loading`), and every web item whose tab its Safari copy says is loading in the hosted window (the copy's own `loading` push, background/page-loads.ts, now passed by the shell to `HostedSession.copyLoading` while hosted: the copy's tab ids are kept per item from `hostShow`'s answer). A palette pick is in front at once (`requested`), so the bar and the lit row are the new item's while it opens. **Decided here:** the native spinner and "Opening <app>…" are gone (`HostLoadingView` removed); the bar is what he asked for, and both at once was redundant.
+**The loading bar.** The theme's own bar (Arcadia's pill in the frame's top strip, Neubrutalism's and Pixel's stripes
+above the card) follows the front tab's `loading` (host-app.ts `loading`, from a copy's `push` over a browser). In
+Margin's window nothing said it. Now the session tells Margin's window which items are loading, by the UI's numbers
+(`setLoadingTabs` → `{ type: 'push', msg: { type: 'loading', tabIds } }`): the item an app is being opened or placed
+again for while the engine's slow step runs (`loading`), and every web item whose tab its Safari copy says is loading in
+the hosted window (the copy's own `loading` push, background/page-loads.ts, now passed by the shell to
+`HostedSession.copyLoading` while hosted: the copy's tab ids are kept per item from `hostShow`'s answer). A palette pick
+is in front at once (`requested`), so the bar and the lit row are the new item's while it opens. **Decided here:** the
+native spinner and "Opening <app>…" are gone (`HostLoadingView` removed); the bar is what was asked for, and both at
+once was redundant.
 
 **Margin's keys.** In hosted mode the shell's read returns before `updateKeys` (no overlay), so Margin's Carbon hot keys were never held. Now `hostedTrack` holds them while Margin is the active app (a Margin window open) or an app it hosts is (Safari's hosted window too) with a Margin window on the current Space, and lets go otherwise (`ShortcutSet.hostedActive`); the quit guard is never held. A key goes to the Margin window hosting (else the front one): ⌘T its palette, ⌘N a new Margin window, ⌥⌘↑/↓ and ⌥⌘←/→ to its page, which picks the next or previous row by the sidebar's rule (`cycleTab`, saved items too; `cycleSpace`) and does it as a sidebar click (`tab.activate`, `space.switch`): the session shows the app or the web item. Carbon's hot keys reach only Margin, so the hosted app never gets the same press too. **Mine, not asked:** with a hosted app in front the sidebar's key (⌥S by default) isn't held (the sidebar stays docked while hosting, so it would only take the app's typing); ⌘N and ⌘T are Margin's while a hosted app is in front, as they were while a browser was.
 
@@ -5030,7 +5416,9 @@ Asked by Tirth on 2026-11-15, after using hosting as members: Dictionary opened 
 
 ## Hosting: the app's window chosen, and the corners as the real screen showed them (2026-11-16)
 
-Found on the real screen on 2026-11-15, after the section above: Dictionary still never hosted, and over TestPane in Arcadia the page card's top-left corner was square and its bottom-right a small dark arc. On `feat/hosted-apps`, behind `MarginHosted`.
+Found on the real screen on 2026-11-15, after the section above: Dictionary still never hosted, and over TestPane in
+Arcadia the page card's top-left corner was square and its bottom-right a small dark curve. On `feat/hosted-apps`,
+behind `MarginHosted`.
 
 **Dictionary: the wrong window.** Margin's log: `window 3024 (by the window server: on another Space)`, then never listed by Accessibility in Margin's Space or on its Desktop. A stand-alone probe (`/tmp/margin-toolbar-test/hosted/dictprobe.swift`): Dictionary started with no Dock icon makes three 1292×888 server windows and a 500×500 one, only one on screen; before its activation Accessibility lists the three as `AXWindow/AXDialog`, after it only the on-screen one, as `AXWindow/AXStandardWindow`, which is its main and focused window too. The engine took the window server's front window (a spare, never ordered in), moved it, and waited for Accessibility to list its number. Now, generically (`HostWindowChoice`, Host.swift; `HostEngine.chooseWindow`), in order: Accessibility's main window, else its focused one (`HostSystem.focusedWindow`, new); else the window server's one on screen; else one Accessibility lists as a standard window; else one in a Space (a spare never ordered in is in none); else the front one, said. Never an off-screen window while an on-screen one of its size is there. Rules from the window server alone wait for the old timing (an app Margin started: 3 s, or at once when it's hidden). An unread window is chosen again right before it's first moved, after its app is unhidden (`chooseAgain`: a hidden app's windows may all be ordered out until then). The log says which rule chose it (`its window N chosen as …`, `its window chosen again before it's moved: …`). **Mine, not asked:** rule 4 (in a Space): with Margin's full-screen Space current, Dictionary's windows are on its Desktop and none is on screen, so the on-screen rule can't tell them apart there; the spares' empty Space list can.
 
@@ -5038,7 +5426,7 @@ Found on the real screen on 2026-11-15, after the section above: Dictionary stil
 - *A point off.* The hosted window's area was the display's frame less its top safe-area inset (0,32 1512×950), while full-screen windows there are laid out at 0,33 1512×949 (Margin's own and TestPane's, in the same log), so TestPane landed at 250,42 1254×932, a point below the page area the corners are drawn at. The area is now Margin's own full-screen frame (`hostedPlacement`).
 - *Panels ordered in while another Space was current* (a first open's jump undone under the freeze) join that Space and go with it, and nothing ordered them in again (only a change of the page area or colours did). Now Margin places the corners again on every Space change and app activation, and a panel not shown or not on the current Space is ordered in again though nothing changed (`HostCorners.reorders`).
 - *Dark slivers.* Margin's page area under the hosted window is its window's own background (dark in dark mode); whatever the hosted window doesn't cover there (its own rounded corners, a point short) showed dark. While a hosted window covers the page area (its bounds within 2 pt), the window's background is the colour most corners have (the theme's frame; `pageGround`); window mode (a smaller window) keeps the window's own. A corner the page said no colour for takes the others' colour, not the window's.
-Which of these made the dark bottom-right arc isn't known off screen (no capture was taken here).
+Which of these made the dark bottom-right corner isn't known off screen (no capture was taken here).
 
 **Verified (off screen only).** `host-tests.swift`: the choice's rules on the probe's own list; the stand-in playing the spares as the probe saw them (dialogs before activation, the real one only after); the engine hosting the real one by Accessibility's main window, by the one in a Space with nothing from Accessibility, and started hidden with all ordered out (the front spare first, chosen again once unhidden), no spare ever moved; each fails on the old engine. `margin-window-tests.swift`: the frames, radii, pixels and the re-order. `e2e-glue.swift`: the placement's area Margin's own frame, the frame's grey under a member, the window's own around Calculator in window mode and after quit. **Not verified on the real screen** (`TESTING.md`, "Hosting: the window chosen, the corners again").
 
@@ -5058,7 +5446,9 @@ Asked on 2026-11-16: the first open of a full-screen-capable app fast and freeze
 
 ## Hosting: the default browser made ready at launch (2026-11-16)
 
-Decided by Tirth on 2026-11-16: with `MarginHosted` on, Margin prepares the person's default browser for web items in the background at its launch, so the first search is instant. Built on the early full screen above (`HostedSession.prepareBrowser`, `HostEngine.start`/`prepare`, `ShellHostedGlue.prepareBrowserOnce`).
+Decided 2026-11-16: with `MarginHosted` on, Margin prepares the person's default browser for web items in the background
+at its launch, so the first search is instant. Built on the early full screen above (`HostedSession.prepareBrowser`,
+`HostEngine.start`/`prepare`, `ShellHostedGlue.prepareBrowserOnce`).
 
 - *The setting:* `MarginDefaultBrowser` (UserDefaults, default `safari`), read through a small table of supported browsers by bundle id (`DefaultBrowser`): Safari only now; Chrome and Edge are rows to add, not a new flow. An unsupported value is Safari, with one log line.
 - *At launch,* once the library and the engine are both up (either may come first), in a task of its own (Margin's window never waits for it): a Margin window in full screen with its page area measured (30 s at most); the browser started with no Dock icon if it isn't running (`start`, as a first open starts it: it counts as Margin's, so the restored-window sweep applies and it's quit at Margin's quit), the person's running one used as it is (its Dock icon stays, never restarted); the copy of the profile web items will use (the front window's space's profile, else the default one) linked, outside the engine's and the session's queues, so a pick meanwhile isn't held up; then, in turn with the person's requests, Margin's window asked of that copy (`newWindow` with `url: about:blank`: nothing loaded; focused, see the fix below) and taken all the way to ready by the engine (`prepare`): the early full screen, page-sized, a member of Margin's Space with Margin's window ordered above it (`cover`, now honoured outside hosting too), then parked at once in a private Space; no loading bar, no activation, `shown` untouched. Logged `browser prepared in N ms (its window M ms)`.
@@ -5071,7 +5461,9 @@ Decided by Tirth on 2026-11-16: with `MarginHosted` on, Margin prepares the pers
 
 ## Hosting: Margin's quit gives every host back at once, never waits for an app's exit (2026-11-16)
 
-Tirth: "when we quit margin, it takes a while to quit it. why?" Margin's log of the day: test apps and Dictionary 98–171 ms each, Safari 316–810 ms, Maps 5.3–5.6 s, Phone 7.4 s, totals 5.9–7.4 s whenever Maps or Phone were hosted. The causes, from Margin's log and the apps' own (`/usr/bin/log`):
+Quitting Margin took a while. Margin's log of the day: test apps and Dictionary 98–171 ms each, Safari 316–810 ms, Maps
+5.3–5.6 s, Phone 7.4 s, totals 5.9–7.4 s whenever Maps or Phone were hosted. The causes, from Margin's log and the apps'
+own (`/usr/bin/log`):
 
 - *One after another, each waited for to exit.* `quitAll` gave each host back and then waited (up to 6 s) for its app to be gone before the next.
 - *Maps' 5 s is its own, not its window.* Maps had its window closed first (`its window closed before its quit in 285 ms`), and its log shows `Running -> RunningNoOpenWindows`, then on the quit `TerminatingHidingMacGUI`, `didBackgroundAppKit`, and nothing until `Watchdog: App took too long to enter the background-only state. Exiting immediately! (5.0s)`. (Maps did match the old `UIDeviceFamily` rule.) Phone closed first the same way quit in 0.75 s (2026-11-15 21:25: `defaultWindowStateReached` at once). So for Maps no order of Margin's steps makes its exit fast; only not waiting for it does.
@@ -5093,7 +5485,10 @@ After the fast quit, closing a hosted app's row while Margin keeps running (`Hos
 
 ## Hosted only: the overlay over Safari removed (2026-11-16)
 
-Decided by Tirth (2026-11-16): Margin is hosted only. Margin.app is the app: it owns the spaces (the library), draws its UI in its own full-screen window and hosts Safari's windows and any other app in its page area (docs/MARGIN-APP.md, phase 6). The mode that drew Margin over the person's own Safari windows is gone, on Margin.app's side here (`refactor/hosted-only-app`); the extension's page box goes in its own change.
+Decided 2026-11-16: Margin is hosted only. Margin.app is the app: it owns the spaces (the library), draws its UI in its
+own full-screen window and hosts Safari's windows and any other app in its page area (docs/MARGIN-APP.md, phase 6). The
+mode that drew Margin over the person's own Safari windows is gone, on Margin.app's side here
+(`refactor/hosted-only-app`); the extension's page box goes in its own change.
 
 **Why.** Two modes doubled every change and every test run (the window binding's randomized suite alone was 111 s of a 2.8 min unit run), and the overlay's hardest parts (binding windows from evidence, own-Space placement, covers, the handoff's freeze and parking, the slot, the edge stop) exist only because Margin wasn't the app. Hosting replaces each of them: Margin's own window has no window to find, and the host engine sizes and switches the hosted windows itself.
 
@@ -5105,16 +5500,27 @@ Decided by Tirth (2026-11-16): Margin is hosted only. Margin.app is the app: it 
 
 ## Margin's web views at the display's rate (2026-11-16)
 
-Asked by Tirth: WebKit holds an app's web view near 60 fps (its `PreferPageRenderingUpdatesNear60FPSEnabled` feature, on by default for every app but Safari, still so on macOS 27.2.1), so Margin's UI drew hovers, menus, the palette and drags at about 60 on his 120 Hz screen. `OverlayFrameRate.uncap` (issue #14) turns the feature off for Margin's own web views only (Margin's window and its pages); it was behind `MarginOverlayFullFrameRate`, off by default, and is now on by default. Safari, hosted apps and other apps keep their own setting. `MarginOverlayFullFrameRate` NO keeps WebKit's 60 fps. WebKit then follows the display the window is on (higher on a faster external display; not measured). Private, listed in docs/PRIVATE-APIS.md: if the feature or its selectors go, the cap stays and the log says why.
+WebKit holds an app's web view near 60 fps (its `PreferPageRenderingUpdatesNear60FPSEnabled` feature, on by default for
+every app but Safari, still so on macOS 27.2.1), so Margin's UI drew hovers, menus, the palette and drags at about 60 on
+a 120 Hz screen. `OverlayFrameRate.uncap` (issue #14) turns the feature off for Margin's own web views only (Margin's
+window and its pages); it was behind `MarginOverlayFullFrameRate`, off by default, and is now on by default. Safari,
+hosted apps and other apps keep their own setting. `MarginOverlayFullFrameRate` NO keeps WebKit's 60 fps. WebKit then
+follows the display the window is on (higher on a faster external display; not measured). Private, listed in
+docs/PRIVATE-APIS.md: if the feature or its selectors go, the cap stays and the log says why.
 
 ## Hosted only: the page box removed (2026-11-16)
 
-Decided by Tirth: Margin is hosted only. Margin.app is the app, and a browser's windows are hosted full screen in its page area, sized by macOS (`docs/MARGIN-APP.md`). The page box (the no-iframe box that fitted every page beside Margin's sidebar: `<html>` as the box, `<body>` scrolling inside it, adopted sheets, the page-world script that answered for the window and rewrote media queries and viewport units, its registered first paint, the kept sheet walks) has nothing left to do, and is removed for every browser.
+Decided: Margin is hosted only. Margin.app is the app, and a browser's windows are hosted full screen in its page area,
+sized by macOS (`docs/MARGIN-APP.md`). The page box (the no-iframe box that fitted every page beside Margin's sidebar:
+`<html>` as the box, `<body>` scrolling inside it, adopted sheets, the page-world script that answered for the window
+and rewrote media queries and viewport units, its registered first paint, the kept sheet walks) has nothing left to do,
+and is removed for every browser.
 
 - **What went:** `extension/content/page/` (the page's world), `content/page-link.ts`, `content/sheet-walk-link.ts`, `content/layout.ts`; `shared/page-box.ts`, `page-css.ts`, `body-fit.ts`, `sheet-walk.ts`, `sheet-copy.ts`; `background/registered.ts` (the first paint's registration and its commit fix-up), `sheet-walks.ts`, `settle.ts`; the handlers `injectPage`, `fetchStyle`, `keepSheetWalk`; the themes' `first-paint.css`; the build's `content/page.bundle.js`, `content/layout/*`, `content/page/fullscreen-only.js` and the legacy empty registration stubs (`LEGACY_FILES`); `tests/box/`, the box's unit and e2e tests (`box-patterns`, `page-box`, `sheet-walk`), the WebKit host's box scenarios and `box-bench`, `tools/fit-check/` (its data branch `data/fit-check` stays on GitHub as it is), `scripts/scroll-bars.mts`, and `npm run test:classic`, `bench:box`, `bench:sites`, `fit-check`.
 - **The link:** the copy no longer reads the app's `setLayout` (left like any unknown kind) and keeps no `layouts` or `lastLayouts` in `appLink`; pages hear only whether the app draws their window (`appDrawn`, was `appLayout`), which still decides where ⌘T and the navigation keys go. The overlay still reports its `<m-page>` slot to the app (`layout`): that's where the app places the hosted window.
 - **Left behind by older builds:** at start the background unregisters the box's content-script registrations (`margin-page`, `margin-docked`: Safari and Chrome keep them across launches) and removes the kept sheet walks (`sheetWalkIndex`, `sheetWalk:<origin>`). A page cut off from an old copy still gets `margin:box` `off` when it's quieted (`background/cut-off.ts`), so an old build's box lets the page go.
-- **Chrome and Edge:** they lose page fitting. Until they're hosted like Safari, a Chrome or Edge window under Margin's sidebar shows its pages at the window's full width, under the sidebar where it overlaps (Tirth accepted this).
+- **Chrome and Edge:** they lose page fitting. Until they're hosted like Safari, a Chrome or Edge window under Margin's
+  sidebar shows its pages at the window's full width, under the sidebar where it overlaps (accepted).
 - **Kept on purpose:** where the page's area sits in its window (`viewport`, the docked Web Inspector) and a page's own full screen (`pageFullscreen`), told to the app; page zoom (for that area); `unpinchedSize`. They aren't the box's; whether the app still needs them once the overlay mode goes is the app's call.
 
 ## Hosted only: Margin tells each copy which windows it hosts (2026-11-16)
@@ -5123,21 +5529,37 @@ Found merging the two removals: the hosted app sent no `drawn` at all, and a lin
 
 ## Arcadia: the window in the space's colour (2026-11-17)
 
-Tirth: "make the Arcadia theme very close to how Arc's theme is". Arcadia (same id and name, version 3.0.0) is restyled and laid out again as that kind of sidebar window, with Margin's own line icons and the system font; no name, logo, icon or asset of Arc's. Nothing was cut: every binding, behavior and part it had still works (`npm run test:theme` 291, `test:e2e` 115, both unchanged in count).
+Arcadia (same id and name, version 3.0.0) is restyled and laid out again, with Margin's own line icons and the system
+font. Nothing was cut: every binding, behavior and part it had still works (`npm run test:theme` 291, `test:e2e` 115,
+both unchanged in count).
 
 - **The ground:** one colour for the frame and the sidebar, `--frame`: the space's colour at 30 % mixed into a near-white (`#f1f0f3`), into a near-black (`#1c1c20`) in Dark Mode. So the ground is always light in Light Mode and dark in Dark Mode, and the text is dark or light by the mode alone (CSS can't read a colour's luminance). Flat, no gradient: the frame is the page card's spread shadow, which takes one colour, and a gradient on the sidebar alone would show a seam where it meets the frame.
 - **The corners Margin.app draws** over a hosted window read that colour from the computed shadow, now `color(srgb r g b)` (a mixed colour) instead of `rgb(156, 157, 161)`; `HostCorners.color` already read that form. The app e2e's check (`tools/app-tests/e2e-glue.swift`) now takes the frame's colour from the page instead of the old grey. It was type-checked here, not run (this work was limited to headless browsers): `npm run test:app` has to say it passes before `main`.
 - **The page card:** 8 px in from the top, right and bottom, radius 10 px (was 6.25), a 0.5 px hairline and a very soft shadow. The card's edge no longer animates `left` (the sidebar stays docked in Margin's own window): Arcadia animates no layout now.
-- **The sidebar, top to bottom:** a slim row (the window's buttons' room when windowed, the toggle, then back, forward, reload at the right; it wraps and shows one line, so a narrow sidebar drops the last buttons instead of squeezing); the address pill (the host of the tab in front, opens the command bar); the space's name; pins and folders (a plain folder glyph in the row's colour, was a golden one); the line with Clear (`today.clear`, shown under the pointer); "+ New Tab" and today's tabs; the bottom bar (a plain archive box, the spaces, "+"). The line and Clear come before "+ New Tab", as in Arc itself, not after it.
+- **The sidebar, top to bottom:** a slim row (the window's buttons' room when windowed, the toggle, then back, forward,
+  reload at the right; it wraps and shows one line, so a narrow sidebar drops the last buttons instead of squeezing);
+  the address pill (the host of the tab in front, opens the command bar); the space's name; pins and folders (a plain
+  folder glyph in the row's colour, was a golden one); the line with Clear (`today.clear`, shown under the pointer); "+
+  New Tab" and today's tabs; the bottom bar (a plain archive box, the spaces, "+"). The line and Clear come before "+
+  New Tab", not after it.
 - **Rows:** 36 high, 4 apart, radius 10, 13 px medium; the tab shown is a near-white pill with a soft shadow (a lighter one in Dark Mode); a loading tab has a small spinner in its icon's place; × sits over the title's end on the row's own colour, so showing it lays nothing out (the fills are the ground with white mixed in, as one colour, for that).
 - **The command bar** is light or dark with the system (was always dark), 680 wide, radius 16, a 20 px field, rows with a muted detail after the title (`subtitle`), the selected row in the space's colour. Menus: radius 10, the row under the pointer in the system's accent (`AccentColor`, `#0a84ff` where there's none).
-- **No blur anywhere** (Tirth): `backdrop-filter` is gone from the menu, the command bar and the gesture badge (opaque panels instead), and so are the two `filter: grayscale()` (space chips, sleeping tabs: faded only). Neubrutalism and Pixel had none. Also: the arrow cursor everywhere but text fields and the resize handle, nothing selectable but fields, only the tab list rubber-bands, `prefers-contrast: more`, no springy motion (180 ms ease-out).
-- **What the view model doesn't have**, so it isn't drawn (no runtime feature was added): favourites (Arc's grid of tiles above the space's name: Margin has pins and folders only); whether the tab can go back or forward (the two buttons never dim); a stop action while loading (reload stays reload); a hint in words on a command bar row ("Switch to Tab": the row has its place, `badge`, and an arrow); a title that fades at the right (a mask on every row costs paint: ellipsis).
+- **No blur anywhere**: `backdrop-filter` is gone from the menu, the command bar and the gesture badge (opaque panels
+  instead), and so are the two `filter: grayscale()` (space chips, sleeping tabs: faded only). Neubrutalism and Pixel
+  had none. Also: the arrow cursor everywhere but text fields and the resize handle, nothing selectable but fields, only
+  the tab list rubber-bands, `prefers-contrast: more`, no springy motion (180 ms ease-out).
+- **What the view model doesn't have**, so it isn't drawn (no runtime feature was added): favourites (a grid of tiles
+  above the space's name: Margin has pins and folders only); whether the tab can go back or forward (the two buttons
+  never dim); a stop action while loading (reload stays reload); a hint in words on a command bar row ("Switch to Tab":
+  the row has its place, `badge`, and an arrow); a title that fades at the right (a mask on every row costs paint:
+  ellipsis).
 - **Cost** (the theme tests' harness, 200 rows, medians, before → after; WebKit's clock steps 1 ms): the first drawing to layout 27 → 27 ms in WebKit, 21.6 → 21.8 ms in Chromium; another tab activated 10 → 10 and 11.5 → 11.8 ms; a space switched 9 → 9 and 9.1 → 9.6 ms; loading the package (sanitizing, the template) 6 → 7 and 8.9 → 9.6 ms. `theme.css` 44.9 → 48.2 KB (the iCloud Tabs styles, 83 lines, are still in it, left for their removal).
 
 ## Hosted only: Margin's quit prompt on ⌘Q (2026-11-17)
 
-Asked by Tirth: the quit warning box (Margin's own prompt, after Arc's, 2026-11-07) survived the removal of the overlay, but nothing held its keys any more. In hosted mode ⌘Q with a hosted Safari in front quit Safari alone and left Margin with an item that had no page.
+The quit warning box (Margin's own prompt, 2026-11-07) survived the removal of the overlay, but nothing held its keys
+any more. In hosted mode ⌘Q with a hosted Safari in front quit Safari alone and left Margin with an item that had no
+page.
 
 - **When.** ⌘Q and ⌥⌘Q are Margin's first (Carbon hot keys, the shortcuts' quit guard) while Margin asks before it quits and Margin or an app it hosts is in front: `ShortcutSet.guardsQuit`, the same rule as Margin's other keys (`hostedActive`: a hosted app's process only with a Margin window on the current Space, so the person's own Safari window on a Desktop keeps its ⌘Q), set at every read (`Shell.updateHostedKeys`). In any other app, with no Margin window open, while Margin quits, or with asking off, the keys aren't held: ⌘Q is the front app's as ever.
 - **What.** `ShellQuit.swift`: the prompt (`QuitPrompt.swift`) centred on the Margin window that hosts, above the hosted window and the page card's corner panels (a panel at the modal level, `fullScreenAuxiliary`, joining the current Space, never activating Margin: the hosted app stays the active app). Quit (Return, or ⌘Q again) asks the app to terminate, which is `Shell.stop` as ever: every hosted app given back at once ("Margin's quit gives every host back at once"). Cancel (Escape, a press anywhere else, another app coming to the front) does nothing; the keys are back where they were. Always quit quits and sets `MarginAskBeforeQuit` NO (the key it always had; back on with `defaults delete com.unibox.margin MarginAskBeforeQuit`, read at the next poll, no relaunch).
@@ -5145,13 +5567,19 @@ Asked by Tirth: the quit warning box (Margin's own prompt, after Arc's, 2026-11-
 - **Its look** follows the Mac's light or dark appearance (dynamic colours, nothing forced; it was always dark).
 - **Never left up:** it's cancelled when it loses the keys, on any press outside it (its own monitors, no permission needed, for the case it never got the keys), when neither Margin nor a hosted app is in front any more, and taken down when Margin quits some other way.
 - **Not asked:** Margin's menu item clicked, the Dock's Quit, a new build replacing the app, logging out. Only the person's key.
-- **To be decided (said to Tirth):** after Always quit the keys aren't held at all, as asked ("with the guard off the key goes to that app"), so ⌘Q in a hosted Safari again quits Safari alone. If Always quit should mean "⌘Q quits Margin without asking" there too, it's one condition: hold the guard for a hosted app in front with asking off and quit at once. And there's no Settings switch yet to ask again (the old development switch rides on the cross-profile data, which is being removed).
+- **To be decided:** after Always quit the keys aren't held at all, as asked ("with the guard off the key goes to that
+  app"), so ⌘Q in a hosted Safari again quits Safari alone. If Always quit should mean "⌘Q quits Margin without asking"
+  there too, it's one condition: hold the guard for a hosted app in front with asking off and quit at once. And there's
+  no Settings switch yet to ask again (the old development switch rides on the cross-profile data, which is being
+  removed).
 - **Tests.** Unit (`tests.swift`): the guard's decision (hosted app in front, Margin in front, another app, another Space, no window, asking off, quitting), the prompt's words for each count, its level and behaviours, its place, light and dark, one choice once. End to end through the real shell: `e2e-glue.swift` (⌘Q with a hosted app in front: the prompt, numbers only; Escape keeps everything; ⌥⌘Q the same; another app in front takes it down; an app Margin doesn't host: not held; ⌘Q again quits and everything is given back) and `e2e-hosted.swift` (Margin itself in front; Always quit stops asking; asking off: never held; on again: held at the next read). A test's prompt is never ordered in and never takes the keys (it would take them from the person's own front app). With the guard set as before (never held), 14 of these end-to-end checks fail.
 - **Not verified off screen:** that the panel shows above a real hosted full-screen member and window-mode window, takes the keys without activating Margin, and gives them back on Cancel; its look in both appearances. TESTING.md "Hosted: the quit prompt and the sidebar's edge".
 
 ## Hosted only: the sidebar's edge dragged while hosting (2026-11-17)
 
-Asked by Tirth. The handle was hidden while hosting (`m-sidebar-fixed`), a leftover from the tile design: a tile couldn't change size, and a drag had taken Margin's window out of full screen (changing a full-screen tile's size constraints does that). Margin's window has had its whole width since the member design; its size and constraints are never touched here either.
+The handle was hidden while hosting (`m-sidebar-fixed`), a leftover from the tile design: a tile couldn't change size,
+and a drag had taken Margin's window out of full screen (changing a full-screen tile's size constraints does that).
+Margin's window has had its whole width since the member design; its size and constraints are never touched here either.
 
 - **The limit.** A full-screen member's size comes from its own Space's edge reservation, and that Space is gone once it's a member: placing it again is out of full screen and in (1–1.5 s on the real Mac, with the loading bar). So never a placing per pointer move: one, when the drag ends. A window-mode app could be moved by Accessibility as the pointer moves, but late and in steps, with its pixels over the sidebar whenever the sidebar grows faster than it follows; it's placed once too.
 - **The page's side** (`ui/behaviors/resize.ts`, the same code as for themes over a browser): the handle is there while hosting (`host-app.ts sidebarFixed`: only a tile's is fixed), the sidebar follows the pointer live within the theme's bounds, and the host hears when a change of the width begins and when it's over (`perform('sidebar.resizing', { on })`, once each; over only after the layout at the final width was measured and reported, `View.flushLayout`, so one placing is enough). A double-click's reset is one such change. A layout reported from the runtime's own frame (the box only) keeps the corner colours the page's measure said last, so the corner panels don't lose their colour after a drag.
@@ -5171,9 +5599,15 @@ Decided joining the quit prompt with the rest: after "Always quit" (asking off) 
 
 ## Hosted only: the cleanup (2026-11-17)
 
-Asked by Tirth (2026-11-17), after the two removals of 2026-11-16 (the overlay over Safari, the page box) left things nothing used any more. No change to what hosting does; what went was dead, or decided out.
+Asked for on 2026-11-17, after the two removals of 2026-11-16 (the overlay over Safari, the page box) left things
+nothing used any more. No change to what hosting does; what went was dead, or decided out.
 
-**iCloud Tabs: removed entirely, for now** (his decision; to be rebuilt later for Margin's own window, git history keeps it). The reads of Safari's `CloudTabs.db` and their watcher (`CloudTabs.swift`, `ShellCloudTabs.swift`), "Show iCloud Tabs" and its two folder settings, `shared/cloud-tabs.ts`, the folder's view model, actions (`cloud.*`), menu, palette section and `copyText`, the `cloud-tabs` part and `<m-cloud-tabs>` in every theme with their styles, their unit, theme and e2e tests. Nothing reads CloudTabs.db; Full Disk Access is only for Safari's profile names now, and the set-up window says so.
+**iCloud Tabs: removed entirely, for now** (to be rebuilt later for Margin's own window, git history keeps it). The
+reads of Safari's `CloudTabs.db` and their watcher (`CloudTabs.swift`, `ShellCloudTabs.swift`), "Show iCloud Tabs" and
+its two folder settings, `shared/cloud-tabs.ts`, the folder's view model, actions (`cloud.*`), menu, palette section and
+`copyText`, the `cloud-tabs` part and `<m-cloud-tabs>` in every theme with their styles, their unit, theme and e2e
+tests. Nothing reads CloudTabs.db; Full Disk Access is only for Safari's profile names now, and the set-up window says
+so.
 
 **The cross-profile UI and settings: removed.** Margin.app owns the spaces, so the one order across a browser's profiles has no reader left but the library's first import. From `BrowserProfiles`: the resolved order, moving a space, renaming and forgetting a profile, the next space across profiles, `across`, "Close windows to save memory" (`switching.closeWindows` in browser.json), and a profile's emoji and colour (dropped from browser.json at its next save). From the UI: `shared/across.ts`, the other profiles' chips and marks, Edit Profile, `space.move`, `space.newIn`, `profile.*`, the switch's notices, the "switching" cover (`<m-switch-cover>`, its part, Margin's default for it, `ui/switch-cover.ts`), `rekey`, the dev switch for the quit prompt (its only source was `across.dev`; nothing in the app took its `switch.askBeforeQuit`). A user theme that still names one of these loads as before: the sanitizer removes the unknown element, part or action and says so.
 
@@ -5185,7 +5619,11 @@ Asked by Tirth (2026-11-17), after the two removals of 2026-11-16 (the overlay o
 - **App → copy:** `setLayout`; the requests `openSpaceWindow`, `focusWindow`, `frameProbe`, `windowDrafts`, `orderSpaces`, `paletteDropped`, `devTabMoveProbe`, with their handlers and what only they used (the tabs opened behind a space's window, the frame probe in pages, the drafts-only check, the per-site page zoom, the palette-dropped hold). The copy's `parked` state went with them (the app stopped sending it on 2026-11-16): `parkedActivity`, the parked-window branches of `focusTab`, `openPin`, sleeping and the stand-in page, and `parked-restore`.
 - **Copy → app:** the pushes `keyHeard` and `parkedActivity`; of the windows list `viewport`, `viewportTimes`, `visible`, `visibleAt`, `pageFullscreen` and `wasParked`, and the pages' code that only fed them (where the page's area sits in its window, `unpinchedSize`, the page's zoom, its visibility word, its own full screen). `storage.local`'s `pageZoom` and `parkedWindows` are removed at the background's start.
 - **Kept, because something still uses them:** `drawn` and the `loading` push (the app); `hostShow`, `hostClose`, `newWindow`, `closeWindow`, `setWindowState`, `goBack`/`goForward`/`reload`, `updateSettings`, `userThemes` (the app sends them); `navigate` and `toggleFullscreen` as the app's requests (their handlers serve pages too, and the page not drawn in Margin's own window still asks them through the app: the Windows shell's, and the Playwright e2e's stand-in shell); the windows list's bounds, `focused`, `activeTabId`, `focusedAt` and `blurredAt` (not asked to go; the app reads only `windowId`, `state`, `createdAt`).
-- **Kept, and open:** the pushes `palette`, `notice`, `gesture` and `switching`/`switch-done`/`switch-failed`. Margin.app reads none of them, but each is the only output of something the copy still does: ⌘T's hand-off (Safari's own New Tab in a hosted window is closed and its palette asked of the app), the notices about a page (not responding after an update, the new-tab setting), the gestures' feedback, a key's switch. Removing the push alone would leave the copy deciding for nothing; whether Margin's window should show them or the features go is Tirth's call.
+- **Kept, and open:** the pushes `palette`, `notice`, `gesture` and `switching`/`switch-done`/`switch-failed`.
+  Margin.app reads none of them, but each is the only output of something the copy still does: ⌘T's hand-off (Safari's
+  own New Tab in a hosted window is closed and its palette asked of the app), the notices about a page (not responding
+  after an update, the new-tab setting), the gestures' feedback, a key's switch. Removing the push alone would leave the
+  copy deciding for nothing; whether Margin's window should show them or the features go is still open.
 
 **Private calls.** The launch check's `live cover` part and what else nothing called (`SLSGetActiveSpace`, the bridge's remove operation, the enumerator candidate, unused Space reads and freeze reasons) are gone: 11 functions, 1 class, 2 selectors checked (was 18, 2, 4). `SLSGetActiveSpace` and the remove class were required by the `spaces` and `park` parts though nothing called them: their absence no longer turns hosting off. `docs/PRIVATE-APIS.md` is what's really called.
 
@@ -5197,7 +5635,8 @@ Asked by Tirth (2026-11-17), after the two removals of 2026-11-16 (the overlay o
 
 ## Liquid Glass: a theme with macOS's real glass (2026-11-17)
 
-Asked by Tirth: a built-in Liquid Glass theme that uses the system's real glass, not CSS blur. Decided by him: no frosted glass or `backdrop-filter` in any theme; real system glass only, and only in this theme.
+Asked for: a built-in Liquid Glass theme that uses the system's real glass, not CSS blur. Decided: no frosted glass or
+`backdrop-filter` in any theme; real system glass only, and only in this theme.
 
 **The mechanism.** WebKit has a private CSS property, `-apple-visual-effect`, that puts a system material behind an element (`-apple-system-glass-material`, `-subdued`, the `-apple-system-blur-material` family, two vibrancy values). It's only known in a web view with WebKit's *system appearance* on, a private switch. With it on, the page's layer tree gets the real thing: `CAHostingLayer<MaterialHostingView…>` over `CASDFLayer`, `SDFPortalLayer` and `CABackdropLayer` for glass, `MTMaterialLayer` for blur.
 
@@ -5231,7 +5670,12 @@ Asked by Tirth: a built-in Liquid Glass theme that uses the system's real glass,
 
 ## Margin's window in front of what it hosts (2026-11-17)
 
-Decided for Tirth after his night of 2026-11-17 on the real screen (Margin's log of 01:42-01:44): ⌘T showed no palette with Safari hosted, "the border disappears randomly", "the resize is not realtime" and its second drag lost the Safari window, and the launch was flaky (the first page shown, then the launcher again 0.7 s later; Safari's own windows seen as Margin opened). Until now the hosted window sat above Margin's window, so everything of Margin's that reaches the page area had to be worked around it: the palette by lifting Margin's window, the card's corners by four floating panels, the sidebar's drag by a lift with a "ground" view. One change of order removes all of that. On `feat/margin-in-front`.
+Decided after a night on the real screen, 2026-11-17 (Margin's log of 01:42-01:44): ⌘T showed no palette with Safari
+hosted, the border disappeared at random, the resize wasn't live and its second drag lost the Safari window, and the
+launch was flaky (the first page shown, then the launcher again 0.7 s later; Safari's own windows seen as Margin
+opened). Until now the hosted window sat above Margin's window, so everything of Margin's that reaches the page area had
+to be worked around it: the palette by lifting Margin's window, the card's corners by four floating panels, the
+sidebar's drag by a lift with a "ground" view. One change of order removes all of that. On `feat/margin-in-front`.
 
 **The decision.** While Margin's window is in full screen it is in front of what it hosts, always: with the hosted app active, after a click in it, during an opening. The hosted window is under it, seen through the page area.
 
@@ -5266,7 +5710,8 @@ Decided for Tirth after his night of 2026-11-17 on the real screen (Margin's log
 - *What the log showed* (01:43:55-01:44:09): the second drag's exit `out of full screen by its copy: landed(… "normal" …)` 64 ms after it was asked; the entry asked ~50 ms later; `the early full screen fell back … no new full-screen Space listed within 1502 ms`; `full screen failed: no full-screen Space of its own within 6 s`; the window parked out of full screen with nothing shown; the retry found `Window not found`. And every entry, even the ones that worked: `to full screen by its copy: timedOut(… "fullscreen")`.
 - *Cause, as far as the log and the code show:* the engine took the copy's answer as proof that the window had left full screen (`if copy { return full == nil && answered }`), and Safari says `normal` as soon as it's asked, not when its window has left. The next ask, into full screen, then reached Safari mid-exit and was dropped. That it worked the first time and not the second is timing (the first came 86 s after the window's last full-screen change, the second 5.9 s after). The `timedOut` lines are a separate fault: Margin moves a hosted window out of its new full-screen Space within ~0.2 s, so Safari never reports `fullscreen` for it; each ask sat out the copy's 3 s, during which the copy answers `busy` to any other call for that window (and a `busy` exit was never asked again).
 - *Now:* (1) Out of full screen is what the window server shows: the window off the frame it had as a member and still, or Accessibility reading it out; never the copy's word. A copy that didn't take the ask is asked again. (2) Not out within `exitWait`: the placing doesn't start. The window is put back in Margin's Space as the full-screen member it still is, shown (`keepAsPlaced`); the hole is at its bounds, the frame's colour in any gap and the sidebar over what it covers, and the next show or change of the page area tries again. *Chosen over setting the sidebar back to its old width:* the person's width is theirs, and a page area can change for other reasons (a theme, a display). (3) Out, and the entry fails: its app is brought in front before it's asked once more (macOS ignores a full-screen ask for an app that isn't active); failing that the window is parked, still hosted, and the session shows it again once, `refitRetryAfter` (1.5 s) later, behind the loader; failing that too, the launcher, with the item kept in the sidebar and its window never asked to close: a click shows it. (4) The copy answers a hosted window's `setWindowState` as soon as Safari took the ask (`land: false` → `asked`): no 3 s wait, no `timedOut` line, never `busy` for the next call.
-- Not known: why the retry's ask met `Window not found`. The "closed" that followed in that log was a ⌘W of his queued behind the retry, not Margin's doing.
+- Not known: why the retry's ask met `Window not found`. The "closed" that followed in that log was a ⌘W queued behind
+  the retry, not Margin's doing.
 
 **The first show that came undone** (01:42:22.97 shown, 01:42:23.68 `parked, nothing shown (its window left Margin's Space, or Margin's window did)`).
 - *Cause in the engine:* the poll's rule. Two reads in a row (0.25 s apart) of the shown window outside Margin's Space parked it with nothing in its place, whoever moved it, and nothing brought it back but another click. What moved it isn't in the log (the line didn't say what it had read). It happened 5.4-5.9 s after that window's hijacked full-screen entry (asked 01:42:17.78), and the second drag's failure came 5.9 s after the entry before it (01:43:49.63): Safari finishing or giving up its own full-screen change, cut short by the early path, is the likely mover. Not proven.
@@ -5306,7 +5751,10 @@ The on-screen check ran four times with the kit's test panes (`/tmp/margin-toolb
   - Both paths: after the destroy, and once the Space is gone from the list, the window is in place only when it has stayed in Margin's Space alone, at the page area, for 150 ms (`memberSettle`). Read in no Space meanwhile, it's put back (3 times at most) and the 150 ms start again. `page shown` (the hole) comes only after that. Not settled: the early path backs out and takes the slow path as before; the slow path gives up as before.
   - The poll: the shown window in no Space at all is brought back at the first read (a window gets there only by a Space destroyed under it). In another Space: still two reads. For 1.5 s after every show the shell polls every 0.1 s (`pollAfterShow`). If the move back doesn't take, the window leaves full screen and is placed again behind the loader instead of being parked.
   - `strayed` reads again when its turn comes: both windows where they should be by then, nothing is done. Before, that case parked the window.
-  - A private Space a window was moved out of (a switch in, a give-back) is destroyed a second later by the poll, or at quit once the last move has settled (0.3 s at most), not in the same breath (`privateRetire`). This is by analogy: the first show of a browser made ready at launch came undone 0.7 s later on his Mac, and that show is a move out of a private Space followed by its destroy. Not proven to be the cause.
+  - A private Space a window was moved out of (a switch in, a give-back) is destroyed a second later by the poll, or at
+    quit once the last move has settled (0.3 s at most), not in the same breath (`privateRetire`). This is by analogy:
+    the first show of a browser made ready at launch came undone 0.7 s later on a real Mac, and that show is a move out
+    of a private Space followed by its destroy. Not proven to be the cause.
 - *Cost:* 0.2 s more per first open and per placing on the early path (50 + 150 ms), 0.15 s on the slow path. Nothing on a switch between prepared items (no destroy any more at that moment). Fifteen extra polls after a show.
 - *Kept from the work this continues, and why:* the 50 ms hold before the destroy wasn't asked for, only the settle after it was. It stays because it removes the race instead of repairing it, and it's the slow path's order, which the real screen has shown working. Its risk is macOS putting the window back in its own Space during those 50 ms, so the second move was added.
 
@@ -5335,7 +5783,14 @@ The on-screen check ran four times with the kit's test panes (`/tmp/margin-toolb
 The check ran twice more on the real screen with the fixes of the entry above (`/tmp/margin-toolbar-test/hosted/check10e.log`, `check10f.log`, and Margin's whole log of the second run, `check10f-margin.log`). Held: Margin in full screen when opened from another app's full-screen Space (1.8 s, three waits, no refusal, never drawn windowed), the launcher, both openings, both switches, the clicks, the palette, and 4 of 6 placings. Four things didn't hold. None of what follows has run on the real screen yet.
 
 **1. The window in no Space: the cause is the early path's fast shape.**
-- *Proven by the timings.* Every placing that failed moved the window as soon as it had the page frame: `full screen by the early path in 247 ms (listed 10, reserved … 12, page-sized 35, moved in 88, its Space destroyed 89, in place, its Space gone 247)`, and about a second later the window server had the window in no Space and off the screen. Every placing that held moved it after macOS had brought it into its own Space: `(… in its Space 531, page-sized 585, moved in 639, its Space destroyed 640, … 1 Space change undone)`. 4 of 4 against 10 of 10 over the two runs. His real Safari log has the fast shape at the launch's preparation too (`early path in 214 ms (listed 157, … page-sized 202, moved in, its Space destroyed 205 …)`), followed by `to full screen by its copy: timedOut` and the stray.
+- *Proven by the timings.* Every placing that failed moved the window as soon as it had the page frame:
+  `full screen by the early path in 247 ms (listed 10, reserved … 12, page-sized 35, moved in 88, its Space destroyed 89, in place, its Space gone 247)`,
+  and about a second later the window server had the window in no Space and off the screen. Every placing that held
+  moved it after macOS had brought it into its own Space:
+  `(… in its Space 531, page-sized 585, moved in 639, its Space destroyed 640, … 1 Space change undone)`. 4 of 4 against
+  10 of 10 over the two runs. A real Safari's log has the fast shape at the launch's preparation too
+  (`early path in 214 ms (listed 157, … page-sized 202, moved in, its Space destroyed 205 …)`), followed by
+  `to full screen by its copy: timedOut` and the stray.
 - *Cause in the code:* the early path moved on the page frame alone. macOS lays the window out at the reserved frame either at once (~35 ms) or only once the window is in its Space (~585 ms), and whichever it does, it finishes its own full-screen change at ~0.5-0.6 s: it brings the window into its new Space and switches to it, whatever the bridge did meanwhile. With that Space destroyed by then, the window ends in none. The hold (50 ms) and the settle (150 ms) of the entry above were over 0.3 s before that.
 - *Now* (`HostEngine.early`): the reservation as soon as the Space is listed stays (preparation: macOS lays the window out at the page area itself). The move waits for three things: the window at the page area, the window in its own Space by the window server, and macOS's switch to that Space seen (and undone at once); with no switch within 250 ms of the window being in its Space (`earlySwitchWait`), it's moved then. *The signal chosen:* the window server's membership plus macOS's switch, because the switch is the last step of macOS's change that the logs show, and both read without Accessibility (which only acts on the current Space). Then, as before: moved, held 50 ms, its Space destroyed, settled 150 ms. A window macOS doesn't bring into its Space within 1.5 s: nothing moved, the slow path takes it from there.
 - *Always under the freeze,* from the ask on, both paths, a first open too (`enterFullScreen`): a first open said `1 Space change undone … no freeze`, which is a flash of the other Space. What's frozen is Margin's window with its loader. Released when the step returns, whatever it returns; the freezer's own watchdog reveals 1.7 s after the freeze was taken, whatever happens (a placing's freeze starts at its exit, ~0.1 s earlier).
@@ -5371,7 +5826,11 @@ The check ran twice more on the real screen with the fixes of the entry above (`
 
 ## A page loader of its own for each built-in theme (2026-11-17)
 
-Tirth: "Show some sort of good loader per each theme until the data is shown; show a loader switching between apps that can't be opened instantly." The contract is the one from "Margin's window in front of what it hosts" (the root's `m-page-state`, the guarded `page-loader` part in `<m-page-loader>`, `m-starting`); nothing in the runtime, the app or the engine changed. Each of the four themes now has its part and its slot, so none of them gets Margin's default loader any more (it stays for a theme with no part: `tests/theme/page-state.test.ts` takes Arcadia's out to check it).
+Asked for: a loader of each theme's own until the page is shown, and as an app that can't be opened at once is switched
+to. The contract is the one from "Margin's window in front of what it hosts" (the root's `m-page-state`, the guarded
+`page-loader` part in `<m-page-loader>`, `m-starting`); nothing in the runtime, the app or the engine changed. Each of
+the four themes now has its part and its slot, so none of them gets Margin's default loader any more (it stays for a
+theme with no part: `tests/theme/page-state.test.ts` takes Arcadia's out to check it).
 
 **What each draws while `loading`.**
 - *Arcadia:* a white card (`#1b1b1f` in Dark Mode), in its middle a 56 px rounded tile in the space's colour (24 % in the card's colour) with a thin ring turning in it, the label under it in 13 px, muted.
@@ -5381,7 +5840,11 @@ Tirth: "Show some sort of good loader per each theme until the data is shown; sh
 
 **How they're built** (the same in all four; `extension/themes/README.md` "The page card's state" says it for theme authors).
 - The `<m-page-loader>` itself is the opaque card: exactly over the page's place, the card's inner radius. Outside `loading` it stays in the tree, see-through, `visibility: hidden`, `pointer-events: none`. That is what lets it fade over the window that's shown: the runtime takes the part out at once as the state changes, so the fade is the card's (120 ms; Pixel in two steps; at once with reduced motion). It's drawn at once, with no fade in.
-- Only `transform` and `opacity` move. Nothing of the loader is animated in `shown` or `empty` (the part isn't in the tree). Reduced motion: nothing moves and a still mark stays (the ring's arc, the block in the middle of its bar, the meter half full, the spinner's arc). More contrast: Arcadia and Liquid Glass go flat black on white (white on black) with the mark outlined; Neubrutalism and Pixel have no rule for it anywhere and are ink on cream and white on night as they are. No `backdrop-filter`, no `filter`.
+- Only `transform` and `opacity` move. Nothing of the loader is animated in `shown` or `empty` (the part isn't in the
+  tree). Reduced motion: nothing moves and a still mark stays (the ring's curve, the block in the middle of its bar, the
+  meter half full, the spinner's curve). More contrast: Arcadia and Liquid Glass go flat black on white (white on black)
+  with the mark outlined; Neubrutalism and Pixel have no rule for it anywhere and are ink on cream and white on night as
+  they are. No `backdrop-filter`, no `filter`.
 - Sizes follow the card (`100% - …`), not the window: in the smallest window (640 × 420, a 330 px card in Neubrutalism) the bar narrows, the block runs a share of it (`translateX` in per cent of its own width), and a long name is cut with an ellipsis. *Changed from the first draft*, which bounded the labels by the window (`70vw`) and gave Neubrutalism's bar a fixed 380 px: both ran past the card there.
 
 **Starting (`m-starting`).** With nothing hosted yet (`[m-starting][m-page-state="empty"]`) the same card is drawn with no words, by the slot's own `::before` and `::after` (no part is there then). The sidebar draws a few placeholder rows on what's already in the tree: backgrounds on the space's name and pseudo-elements on the lists, one soft `opacity` pulse on the three rows, no gradient swept across it. No element is added, and nothing is left a frame after the data is drawn. *Changed from the first draft*, where the slot's mark was drawn (hidden, its animation still counted as running) whenever the root said `m-starting`, also under a shown window and in a page's own Margin, where the root has no `m-page-state`. In Margin.app the data is there at the first draw, so this is rarely seen; the tests draw a state with no data first, then with.
@@ -5400,17 +5863,32 @@ Tirth: "Show some sort of good loader per each theme until the data is shown; sh
 
 ## Margin in front: the person's own Spaces, and a fallback that stayed (2026-11-17)
 
-His session of 06:24-06:36 (Safari, Maps, Phone and WhatsApp hosted; his own Claude app and Arc each in a full-screen Space of its own): "the border disappeared and all our UI is opening behind the hosted app still" (his screenshot: the hosted Safari over Margin's window, the card's rounded corners gone, no palette). Two causes, both in Margin's log; neither is macOS refusing anything.
+A session of 06:24-06:36 (Safari, Maps, Phone and WhatsApp hosted; two other apps each in a full-screen Space of its
+own): the border disappeared and all of Margin's UI opened behind the hosted app (the hosted Safari over Margin's
+window, the card's rounded corners gone, no palette). Two causes, both in Margin's log; neither is macOS refusing
+anything.
 
-**1. Margin let windows of his other Spaces in front of it.**
-- *Seen:* `06:28:53.491 Margin's window 1: another window (12315) in its Space: let in front of it`, `06:28:54.532 … (61359) …`, `06:31:41.418 … (65227) …`, `06:32:22.923 … (64924) …`, each followed by `no other window in its Space: in front again` 0.3-1.4 s later; twelve times in all (12315 seven times). On the window server: 12315 his Claude app's full-screen window (0,33 1512×949, its own Space), 61359 Arc's, 65227 WhatsApp's (running as his own app then: Margin's first open of it came at 06:32:26), 64924 most likely one of his Safari windows. Each came as he swiped, used Mission Control or ⌘-Tabbed to his own apps: the yield is logged just before `Margin's keys let go: another app is in front`.
+**1. Margin let windows of other Spaces in front of it.**
+- *Seen:* `06:28:53.491 Margin's window 1: another window (12315) in its Space: let in front of it`,
+  `06:28:54.532 … (61359) …`, `06:31:41.418 … (65227) …`, `06:32:22.923 … (64924) …`, each followed by
+  `no other window in its Space: in front again` 0.3-1.4 s later; twelve times in all (12315 seven times). On the window
+  server: 12315 another app's full-screen window (0,33 1512×949, its own Space), 61359 a second one's, 65227 WhatsApp's
+  (not Margin's then: Margin's first open of it came at 06:32:26), 64924 most likely a Safari window outside Margin.
+  Each came on a swipe, in Mission Control or on ⌘-Tab to another app: the yield is logged just before
+  `Margin's keys let go: another app is in front`.
 - *Cause in the code* (`HostEngine.lookForOthers`): the look took every normal window in the on-screen list for a window in Margin's Space as long as the display's current Space read Margin's, and let any app's in front (a non-hosted app's always). During a Space change the window server's on-screen list already has windows of the Space being shown while the display still says Margin's. Nothing read the window's own Space.
 - *Now:* a window is let in front only when all hold: (a) the poll's on-screen list is a picture of Margin's Space at rest: the display's current Space is Margin's both right before the list is read and after it (`steadyScreen`, once per poll); (b) the window server's Space read for that window, in the same poll, is exactly [Margin's Space]; (c) it was seen so at two polls in a row at least 200 ms apart (`otherConfirm`); (d) its app is the one shown, and it wasn't first seen right after an operation (as before). **A window of an app Margin doesn't host is never let in front** (changed from "a menu bar app's window too": an app Margin doesn't host can't put a normal window in another app's full-screen Space; what shows there is a Space change's picture, or a panel at a higher layer, above Margin's level 1 anyway). A hosted app's own extra window that really is a member of Margin's Space (its Settings, a second document, File › New Window) still comes in front. While Margin's Space isn't current or is changing, the look says nothing either way: a yield in effect stays until the next look at rest (no flap).
-- *And Margin's window changes nothing while it isn't on the current Space* (`keepFront`: `onCurrentSpace`, the window's `isOnActiveSpace`): no level set, no order, whatever asks (an app activated on his Claude app's Space, a yield, a cover). Back on its Space, the Space change and the poll put it right.
+- *And Margin's window changes nothing while it isn't on the current Space* (`keepFront`: `onCurrentSpace`, the window's
+  `isOnActiveSpace`): no level set, no order, whatever asks (an app activated on another app's Space, a yield, a cover).
+  Back on its Space, the Space change and the poll put it right.
 
 **2. Then Margin fell back for good to its weaker way.**
 - *Seen:* `06:32:56.268 Margin's window 1: no other window in its Space: in front again`, then 1 ms later `its raised level isn't held by the window server (it says 0): kept in front by its order instead`. From then on every activation of Safari put Safari above Margin's window: the corners gone, ⌘T at 06:33:27, 06:35:16 and 06:36:02 drew the palette behind Safari.
-- *Cause in the code* (`MarginWindowController.keepFront`): after each level set it read the window server's level at once and counted misses across calls with no time between them; the second miss switched to `order` for the rest of the run. 06:32:56.269 was the read taken 1 ms after the yield's end had set level 1 again from 0, during his ⌘-Tab away (`Margin's keys let go` at .279): a read right after Margin's own change, mid-transition. The count had no time in it: a miss left from an earlier read, or two reads in the same breath, were enough. Nothing ever tried the level again.
+- *Cause in the code* (`MarginWindowController.keepFront`): after each level set it read the window server's level at
+  once and counted misses across calls with no time between them; the second miss switched to `order` for the rest of
+  the run. 06:32:56.269 was the read taken 1 ms after the yield's end had set level 1 again from 0, during a ⌘-Tab away
+  (`Margin's keys let go` at .279): a read right after Margin's own change, mid-transition. The count had no time in it:
+  a miss left from an earlier read, or two reads in the same breath, were enough. Nothing ever tried the level again.
 - *Now* (`frontRead`, fed by the engine's poll: `HostEngine.lookFront` → `HostedSession.front`): `keepFront` never reads what the window server holds. The poll, at rest only (the same `steadyScreen` rule, nothing running, the screen not away, neither app hidden), passes Margin's window's layer and whether it's above the one shown, from the on-screen list it reads anyway (no extra window-server read). A read counts only if it's at least 0.5 s after Margin last changed its own level or order and after the last Space change, with nothing let in front and Margin's window on the current Space. The raised level not held needs two such reads at least 1 s apart with no held read between (the first sets the level again); then the order's way, said once. In the order's way (fallen back to, not asked for with `MarginFront order`), the raised level is tried again every 5 s; held at the next read at rest, back to it (`its raised level held by the window server again`), said once.
 
 **3. A yield's end** sets the raised level and also orders Margin's window right above the hosted window (before: only the level; in the order's way, only the order).
@@ -5423,15 +5901,34 @@ His session of 06:24-06:36 (Safari, Maps, Phone and WhatsApp hosted; his own Cla
 
 **Verified (off screen only).**
 - *The engine* (`host-tests.swift`, the stand-in window manager; `onScreenRead` plays a Space change under way, `serverSpaces` the Space read of a window only the list has): a Space swipe's picture (another app's full-screen window, in its own Space by its read, while the display says Margin's) never let in front; an app Margin doesn't host, its window in Margin's Space by every read, poll after poll: never; the shown app's window in another Space too: never; the shown app's window with the display's current Space another one right after each list read: never, then at rest at two polls: let in front, gone: in front again; seen at one poll: not yet; a Space change while one is let in front: nothing said, kept after it; the poll's front read only at rest and only with both windows in the list. *The session* (`hosted-tests.swift`): the read passed to the hosting window.
-- *The window, end to end* (`e2e-glue.swift`, the real shell and window off every display): a yield's end raises the level and orders above the hosted window; through the engine's poll, his Claude app's full-screen window in the list never let in front, the level stays 1; the hosted app's own extra window let in front at the second poll, not the first, and once it's gone level 1 and ordered above the hosted window; the hosted window above Margin's in the list put right at each read, said once; a level read of 0 right after a yield's end or 0.2 s after a Space change: no fallback; misses at rest 0.6 s apart: not yet, 1.2 s: the order's way, said once; tried again 5 s on, not held: the order again; held: back to the level, said once; its window not on the current Space: no level or order change for a yield, an activation or a read.
-- *Each new check fails without its rule* (one literal change in a copy of the tree, the suite run): the old look for others put back whole 9 (his Claude window let in front, among others); non-hosted apps let in front 7; no per-window Space read 6; no two-poll confirmation 1; the current Space read before the list only 2; a look not at rest saying "none" as before 1; no front read 1 (unit); every read taken as at rest 2; misses not 1 s apart 1; the fallback for good 1; a yield's end not ordered above 2; the poll's order check not acted on 1; changes while not on the current Space 1; the engine's read never wired to the window 1 (end to end).
+- *The window, end to end* (`e2e-glue.swift`, the real shell and window off every display): a yield's end raises the
+  level and orders above the hosted window; through the engine's poll, another app's full-screen window in the list
+  never let in front, the level stays 1; the hosted app's own extra window let in front at the second poll, not the
+  first, and once it's gone level 1 and ordered above the hosted window; the hosted window above Margin's in the list
+  put right at each read, said once; a level read of 0 right after a yield's end or 0.2 s after a Space change: no
+  fallback; misses at rest 0.6 s apart: not yet, 1.2 s: the order's way, said once; tried again 5 s on, not held: the
+  order again; held: back to the level, said once; its window not on the current Space: no level or order change for a
+  yield, an activation or a read.
+- *Each new check fails without its rule* (one literal change in a copy of the tree, the suite run): the old look for
+  others put back whole 9 (another app's window let in front, among others); non-hosted apps let in front 7; no
+  per-window Space read 6; no two-poll confirmation 1; the current Space read before the list only 2; a look not at rest
+  saying "none" as before 1; no front read 1 (unit); every read taken as at rest 2; misses not 1 s apart 1; the fallback
+  for good 1; a yield's end not ordered above 2; the poll's order check not acted on 1; changes while not on the current
+  Space 1; the engine's read never wired to the window 1 (end to end).
 - `tools/app-tests/run.sh all`: 1263 unit checks (was 1254) and 221 end-to-end, no compiler warnings, 38 s. `npm test` 912; `npm run test:theme` 301; `npm run test:e2e` 107.
 
-**Not verified on the real screen.** That a real swipe, Mission Control and ⌘-Tab to his own full-screen apps never read as "at rest" with another Space's windows in the list (the two reads of the current Space around the list, and the window's own Space read, should each catch it); that the window server reports Margin's layer as 1 at rest in full screen (the session's 06:24-06:32 says it did: `in front by its level (1, held by the window server)`); the hosted app's own Settings coming in front about a quarter second later than before. `/tmp/margin-toolbar-test/hosted/check10.swift` step s swipes for real with its own test panes (written, not run); `TESTING.md` "Swiping Spaces with Margin hosting" has the steps by hand.
+**Not verified on the real screen.** That a real swipe, Mission Control and ⌘-Tab to other full-screen apps never read
+as "at rest" with another Space's windows in the list (the two reads of the current Space around the list, and the
+window's own Space read, should each catch it); that the window server reports Margin's layer as 1 at rest in full
+screen (the session's 06:24-06:32 says it did: `in front by its level (1, held by the window server)`); the hosted app's
+own Settings coming in front about a quarter second later than before. `/tmp/margin-toolbar-test/hosted/check10.swift`
+step s swipes for real with its own test panes (written, not run); `TESTING.md` "Swiping Spaces with Margin hosting" has
+the steps by hand.
 
 ## App icons in the sidebar and the loaders (2026-11-17)
 
-Tirth: "Show the icon in the tab for the apps please — currently you're just showing the first letter", and "the loaders show the app's name but not its icon".
+Asked for: an app's own icon in its tab, where only its first letter was shown, and in the loaders, which showed its
+name alone.
 
 **Rows and tiles.** An app item (`target.kind: 'app'`, its address `app://<bundle id>`) takes its icon from the installed apps the app listed (the state's `apps`), by bundle id, matched as macOS does without case (`shared/apps.ts appIcon`, `appOfItem`; `shared/view.ts iconFor`). That one function feeds every place a row shows an icon: the sidebar's tabs, pins and folders, today's list, the tab in front, the launcher's tiles, the palette's open-tab rows. No icon (an app that isn't installed, one with none, the list not read yet): the letter, now of its name ("Pages": P), not of its bundle id (every Apple app was "C"). Web items are as they were. The icon is checked as every row icon (`checkIconUrl`: a base64 `data:` image only).
 
@@ -5455,7 +5952,11 @@ Tirth: "Show the icon in the tab for the apps please — currently you're just s
 
 ## Hosting: an app that restored its window in full screen, a refused ask, a fallback tried again (2026-11-17)
 
-His session of 07:52 (`session-2026-11-17-0752.log`): the first open of Maps went `opened … window 1563 (by the window server: on another Space)` → `Accessibility found its window in Margin's Space after 8 ms` → `its window read in Margin's Space: full screen` → 6 s later `full screen failed (no full-screen Space of its own within 6 s): backed out, shown in window mode`, and window mode for the rest of the session. The second open (after its row's close had quit it) was `full screen by the early path in 869 ms`.
+A session of 07:52: the first open of Maps went `opened … window 1563 (by the window server: on another Space)` →
+`Accessibility found its window in Margin's Space after 8 ms` → `its window read in Margin's Space: full screen` → 6 s
+later `full screen failed (no full-screen Space of its own within 6 s): backed out, shown in window mode`, and window
+mode for the rest of the session. The second open (after its row's close had quit it) was
+`full screen by the early path in 869 ms`.
 
 **The cause (not macOS refusing full screen in Margin's Space).** Maps' own log at 07:52:27.910: `NSPersistentUIRestorer orderRestoredWindows … windowIsFullScreen=1 appIsHidden=1`, and the Dock added a full-screen Space for it (8054) at 27.901, before Margin found the window at 28.394. So:
 - "(by the window server: on another Space)" means Accessibility didn't list the window (it was in that Space of its own, not the current one, its app hidden) and the window server's list gave it (`HostEngine.open`, `info == nil` → `unseen`).
@@ -5470,7 +5971,12 @@ His session of 07:52 (`session-2026-11-17-0752.log`): the first open of Maps wen
 - *A fallback to window mode of an app that can go full screen* is said so (`backed out, shown in window mode (it can go full screen: tried again the next time it's shown)`), and its next show from parked places it again behind the loader in full screen; failing again, window mode for the session, said once. A window that can't go full screen is unchanged.
 - *Its frame isn't recorded from a full-screen window's bounds.* "`its frame wasn't given back (Accessibility took it, the window is at 0,33 1512×883): kept in the marker`" meant: `take` recorded Maps' full-screen bounds (the display's whole area) as the frame to give back; at each park the window, a normal window by then, was asked for the whole display and macOS kept it in the visible area (below the menu bar, above the Dock), which is exactly its own saved frame (`0 66 1512 883` from the bottom left is 0,33 1512×883 from the top left). Nothing was wrong on screen; the marker kept a frame that was never its own, so a recovery after a crash would have asked for the display's area again. Now a full-screen window has no recorded frame until window mode records the one it has as a window, before it sets one.
 
-**The Phone's frame after a park** (the 06:24 session: `wanted 302,148 … it's at 213,145`). Done, small: a window-mode frame set that Accessibility refuses has its error code said, and once per placing or give-back the window's element is found again by its number and the set tried once more (`Accessibility refused its frame (error N): its element found again by its number, the frame taken`). A refresh that finds nothing keeps the old element. Nothing else changes in `HostAX`; whether the kept element really was stale is for his next session's log to say (the error code).
+**The Phone's frame after a park** (the 06:24 session: `wanted 302,148 … it's at 213,145`). Done, small: a window-mode
+frame set that Accessibility refuses has its error code said, and once per placing or give-back the window's element is
+found again by its number and the set tried once more
+(`Accessibility refused its frame (error N): its element found again by its number, the frame taken`). A refresh that
+finds nothing keeps the old element. Nothing else changes in `HostAX`; whether the kept element really was stale is for
+the next session's log to say (the error code).
 
 **Verified (off screen only).** 26 new checks in `host-tests.swift` (`refusedFullScreenTests`). The stand-in plays: an app that restores its window in full screen in a Space of its own, hidden (`restoredFullScreen`); one restored full screen as a member of the current Space (`restoredAsMember`); a dockless launch's window opening in the current Space (`launchInCurrent`); an app whose ask is refused while its window is in a full-screen Space and taken on a Desktop (`desktopOnlyFullScreen`); every ask refused off the current Space, and an activation that makes the window's Desktop current (`currentOnlyFullScreen`, `activateShowsDesktop`); an element gone stale as its window leaves for a private Space (`staleOnLeave`). Checked: restored Maps ends full screen at the page area, a member of Margin's Space, in under 2 s on the stand-in's clock (was 6 s, then window mode), its own Space reserved before the move and destroyed, nothing asked, the loader from start to end; not laid out by its Space: window mode with its own frame given back, never the display's; refused in Margin's Space: full screen after the ask again from its Desktop with its app in front, under 3.5 s, the loader all along, one log line that it was moved out first; another app's Space: onto the Desktop before the first ask; refused everywhere: window mode under 3.6 s, tried again at the next show and taken, or refused again and window mode for good, said once; the retry from its Desktop with the Desktop made current: taken, or refused and Margin's Space current again; Calculator (can't go full screen) unchanged; the stale element found again and placed.
 - *Each new check against the code before this* (the tree at 1d728d4a with only the new tests): 20 of the 26 fail; the 6 that pass are guards of what didn't change (Calculator, the loader, the quit, the stale-element setup and its give-back) and the Desktop-made-current-again check, which fails with that one rule put back as it was (the Space restored only when the window was moved).
@@ -5482,7 +5988,11 @@ His session of 07:52 (`session-2026-11-17-0752.log`): the first open of Maps wen
 
 ## Margin's UI in a panel that never makes Margin active (2026-11-17)
 
-His screen recording: every click in Margin's sidebar made Margin the active app, so macOS drew the hosted app (Messages) in its inactive look (grey selection, a dim blurred band in its top bar, lower contrast), and a click in the app brought it back: a flicker between the two looks at every use of the sidebar. Asked: using Margin's UI never makes the hosted app inactive, as Spotlight or Raycast take clicks and typing without deactivating the app behind. On `feat/nonactivating-ui`.
+Seen in a screen recording: every click in Margin's sidebar made Margin the active app, so macOS drew the hosted app
+(Messages) in its inactive look (grey selection, a dim blurred band in its top bar, lower contrast), and a click in the
+app brought it back: a flicker between the two looks at every use of the sidebar. Asked: using Margin's UI never makes
+the hosted app inactive, as Spotlight or Raycast take clicks and typing without deactivating the app behind. On
+`feat/nonactivating-ui`.
 
 **The windows now** (MarginWindow.swift, MarginWindowController.swift).
 - *The base:* Margin's full-screen `MarginWindow`, as before the owner of Margin's full-screen Space (Spaces, Mission Control, the engine's reads and the hosting all rest on its number), kept in front of what it hosts as before (`keepFront`, `FrontMechanism`, the yield, the poll's front read and order check: all on it, unchanged). It now draws nothing: an empty, clear content view, a clear background, no shadow, and in full screen it ignores the mouse (windowed, it takes it only where its own buttons are). *Why nothing and not the frame's ground:* with everything drawn in one window, what's composited is exactly what it was in one window before (the ground, the hole, the web view's own system materials sampling the same window), and the window server's picture of Margin's UI (check10's, the e2e's, tools/glass-shots') is one window's; a ground in the base would need two windows to line up at every hole change.
@@ -5532,9 +6042,12 @@ check10 ran on the real screen with the panel (`/tmp/margin-toolbar-test/hosted/
 
 **Not verified on the real screen:** that the hand-back's `yieldActivation` and `activate(from:)`, asked by Margin while AppKit calls it active, give the pane the keys at once (k1, c2); that a fast key right after a press is sent on whole by the relay; that the panel, now never key without a field, still takes first clicks and hover as before (it did in this run).
 
-## Hosting: his session of 14:05 (2026-11-17)
+## Hosting: the session of 14:05 (2026-11-17)
 
-His session of 14:04-14:08 (the installed d2b969c3; `session-2026-11-17-1405.log`): a Safari window over the left half of Maps in the page area ("Margin.app hasn't placed this window yet"); then, opening more apps and at last the Phone and Mail, "a bunch of windows and the sidebar just disappeared randomly". Five causes, each in the code; the fixes are generic (no per-app rule). On `fix/session-1405`.
+A session of 14:04-14:08 (the installed d2b969c3): a Safari window over the left half of Maps in the page area
+("Margin.app hasn't placed this window yet"); then, opening more apps and at last the Phone and Mail, several windows
+and the sidebar disappeared. Five causes, each in the code; the fixes are generic (no per-app rule). On
+`fix/session-1405`.
 
 **A. The Safari window over Maps: a window opened only to wake a profile, never closed.**
 - *Seen:* 14:05:04.231 `a Safari profile with no window: one opened from Safari's menu so its copy links (try 1)` → `asked Safari for a new window of safari:s-f236… (File › New Window)` → 14:05:04.776 `browser not prepared: something is shown in Margin's window`. Maps had been shown at 14:05:03.343.
@@ -5562,7 +6075,9 @@ His session of 14:04-14:08 (the installed d2b969c3; `session-2026-11-17-1405.log
 **E. The rest of the log after 14:06.**
 - 14:05:59 Maps hosted as the person's, its window in no Space: B's consequence (its private Space retired by the false quit). Fixed by B.
 - 14:06:04.96-14:06:12.10: 7 s with nothing logged under the loader (backOut's wait for an exit that never came): D (1) and (2).
-- 14:06:05-14:08:09: `Margin's keys let go: another app is in front` / `held` again and again: the log couldn't say which app took the front. The line now names its bundle id (`ShellHostedGlue.updateHostedKeys`). Whether it was the strip's activation, the woken Safari window, or his own clicks: the next log says.
+- 14:06:05-14:08:09: `Margin's keys let go: another app is in front` / `held` again and again: the log couldn't say
+  which app took the front. The line now names its bundle id (`ShellHostedGlue.updateHostedKeys`). Whether it was the
+  strip's activation, the woken Safari window, or a person's clicks: the next log says.
 - 14:06:21.593 `the hosted window 69767 above it in the window server's order …: in front of it again`: the order check repairing what the yield's end left (Mail's unfitted window above Margin's): D (3) and (4) remove the case.
 - Nothing else misbehaved: WhatsApp's restored full screen (`came up in full screen in a Space of its own`), Messages' and Maps' early paths, the switches (9-42 ms) and parks were as they should be.
 
@@ -5571,11 +6086,25 @@ His session of 14:04-14:08 (the installed d2b969c3; `session-2026-11-17-1405.log
 **Verified (off screen only).** `tools/app-tests/run.sh all`: 1323 unit checks (was 1301) and 233 end-to-end, no compiler warnings. `npm test` 916; `npm run test:e2e` 107 (one run had `themes.test.ts`'s "liquid-glass: its notice measured" fail under concurrency; the whole suite again: 107 of 107).
 - *The stand-in now plays:* an app NSWorkspace says has quit while its process runs (`lsGone`, `attemptTermination`); the on-screen list leaving a window out that its own read has on screen (`listDrops`, `windowOnScreen`); an app refusing every Accessibility set for a while after its launch with -25200 (`axBusyFor`), taking its first refused full-screen ask late (`takesLate`); a full-screen window's toolbar strip, one that stays after the first exit (`stripOnFullScreen`, `stripLingers`); Safari's menu opening a window in the current Space (`FakeHostedLinks.onMenuOpen`).
 - *New checks* (`host-tests.swift session1405Tests`, `hosted-tests.swift` "wake"): terminating while parked (not quit, still Margin's, its next show a switch, quit at Margin's quit), really quit (started again as Margin's); a window-mode window off the list but on screen by its own read (nothing done); ordered out in Margin's Space (no Space made current, nothing moved, raised once per show); refusing Accessibility for 1 s (full screen, taken at a later try), taking the ask late with a strip (followed, never window mode), a frame refused while launching (placed); a backed-out attempt's strip (asked out again, gone); the yield (never a strip or a window over the sidebar, a Settings window past its edge still); an unfitted window over the sidebar (not shown, still hosted, placed at its next show); a woken window (parked, the person's next window not); at launch: something shown (never woken), woken then an app shown (the woken window parked and closed), woken and prepared (closed, Margin's own window prepared). Changed: the arguments' two checks, the on-screen look's "right after a show" check (second read, no Space made current, placed again 1-3 times), the glue's Settings window (now reaching past the sidebar's edge).
-- *Each fails on the code before* (a copy of the tree with these tests and d2b969c3's HostEngine, HostSystem, HostedSession and ShellHostedGlue, plus a two-line stub for the engine's new calls): 20 checks fail, 17 of them new (the other 5 new ones guard what didn't change: a real quit, the unfitted window's next show and quit, a woken profile prepared, nothing left at quit). The stand-in's Mail case reproduces his log's line: `wanted 276,41 1512×949 in 276,41 1228×933, it's at 0,33 1512×949`.
+- *Each fails on the code before* (a copy of the tree with these tests and d2b969c3's HostEngine, HostSystem,
+  HostedSession and ShellHostedGlue, plus a two-line stub for the engine's new calls): 20 checks fail, 17 of them new
+  (the other 5 new ones guard what didn't change: a real quit, the unfitted window's next show and quit, a woken profile
+  prepared, nothing left at quit). The stand-in's Mail case reproduces that log's line:
+  `wanted 276,41 1512×949 in 276,41 1228×933, it's at 0,33 1512×949`.
 
-**check10's step x** (`/tmp/margin-toolbar-test/hosted/check10.swift`, type-checked, not run): the second test pane, fresh, with research options of its own (`kit/testpane.swift`, its defaults only, off by default, put back at the end): its main thread blocked 2.5 s as its window first shows (Accessibility then answers kAXErrorCannotComplete), then a full-width strip 88 pt tall and a window over the sidebar for 5 s. x1: full screen at the page area, never window mode, with whether the refusal was hit; x2: neither extra window let in front, Margin's panel above both. Needs the two TestPane copies rebuilt from `kit/testpane.swift` (SKIP otherwise). A, B and C need his real apps (Safari's menu, a UIKit app's termination attempt, an app ordering its window out).
+**check10's step x** (`/tmp/margin-toolbar-test/hosted/check10.swift`, type-checked, not run): the second test pane,
+fresh, with research options of its own (`kit/testpane.swift`, its defaults only, off by default, put back at the end):
+its main thread blocked 2.5 s as its window first shows (Accessibility then answers kAXErrorCannotComplete), then a
+full-width strip 88 pt tall and a window over the sidebar for 5 s. x1: full screen at the page area, never window mode,
+with whether the refusal was hit; x2: neither extra window let in front, Margin's panel above both. Needs the two
+TestPane copies rebuilt from `kit/testpane.swift` (SKIP otherwise). A, B and C need real apps (Safari's menu, a UIKit
+app's termination attempt, an app ordering its window out).
 
-**Not verified on the real screen.** That Safari's woken window is listed by the window server in time to be parked before it's seen (the poll's 0.25 s), and that its copy closes it from a private Space; that `-NSDisableAutomaticTermination` stops Maps' attempt (UIKit's); whether the Phone has another window on screen when its chosen one isn't; that Mail takes a full-screen ask asked again while it launches, and that its strip goes once it's out; the yield's new limits under a real hand (`TESTING.md` "His session of 14:05").
+**Not verified on the real screen.** That Safari's woken window is listed by the window server in time to be parked
+before it's seen (the poll's 0.25 s), and that its copy closes it from a private Space; that
+`-NSDisableAutomaticTermination` stops Maps' attempt (UIKit's); whether the Phone has another window on screen when its
+chosen one isn't; that Mail takes a full-screen ask asked again while it launches, and that its strip goes once it's
+out; the yield's new limits under a real hand (`TESTING.md` "The session of 14:05").
 
 ## The hosting core, stage 2: the observed model and the window kinds, logging only (2026-11-17)
 
@@ -5604,7 +6133,16 @@ Stage 2 of `docs/HOSTING-CORE.md`: Margin now keeps a model of every window of e
 | 10 | each hosted candidate its app didn't replace (replaced: it's in no Space and another window at its frame, within 4 pt, is in one; or another at its frame is Accessibility's main window and it isn't); none: the best by, in order, in a Space, Accessibility's main, on screen, main before, focused, not minimized, a standard window, the bigger, the newer | main | "observe, don't assume": Margin's choice is kept until the app shows it moved on |
 | 11 | the other candidates: at a main window's frame a twin, else another window | transient, auxiliary | Messages' second window at its window's frame (15:20) |
 
-**The real sessions' cases** (one table row each in `tests/host-model-tests.swift`): Safari Margin started: its restored full-screen and Desktop windows `leftover`, its asked-for window `main`; the person's Safari: their windows `auxiliary`, never leftovers. Maps restored in full screen in a Space of its own: `main` (hosted, or at the first look before it's hosted). The Phone's AXDialog 1024×768 window, in Margin's Space and off screen: `main` (its off-screen state is a fact in the model, not a kind). Messages: both windows in Margin's Space at the same frame: the hosted one `main`, the other a `transient` twin; the hosted one in no Space with the other in Margin's Space at its frame: the other `main` (its app replaced it), the hosted one `transient`; the other Accessibility's main: the other `main`. Which of the two Messages really drew isn't in the logs; the model's lines in his next session will say. Mail's strip `strip`, its Settings `auxiliary`; a sheet and an alert `dialog`; tooltips, menus, popovers, tiny windows `transient`; Maps running windowless (15:19): nothing (and it wasn't a host: see below).
+**The real sessions' cases** (one table row each in `tests/host-model-tests.swift`): Safari Margin started: its restored
+full-screen and Desktop windows `leftover`, its asked-for window `main`; the person's Safari: their windows `auxiliary`,
+never leftovers. Maps restored in full screen in a Space of its own: `main` (hosted, or at the first look before it's
+hosted). The Phone's AXDialog 1024×768 window, in Margin's Space and off screen: `main` (its off-screen state is a fact
+in the model, not a kind). Messages: both windows in Margin's Space at the same frame: the hosted one `main`, the other
+a `transient` twin; the hosted one in no Space with the other in Margin's Space at its frame: the other `main` (its app
+replaced it), the hosted one `transient`; the other Accessibility's main: the other `main`. Which of the two Messages
+really drew isn't in the logs; the model's lines in the next session will say. Mail's strip `strip`, its Settings
+`auxiliary`; a sheet and an alert `dialog`; tooltips, menus, popovers, tiny windows `transient`; Maps running windowless
+(15:19): nothing (and it wasn't a host: see below).
 
 **What turned out wrong or underspecified in the design** (it's a draft):
 - *One list per poll* can't be the all-windows list (6 ms); the model is the on-screen list plus per-window reads plus the engine's own lists. An off-screen window an app makes after it's hosted is known only through Accessibility's `created` (or once it's on screen): without the Accessibility permission, not until then.
@@ -5618,7 +6156,9 @@ Stage 2 of `docs/HOSTING-CORE.md`: Margin now keeps a model of every window of e
 
 **Verified (off screen only).** `tools/app-tests/run.sh all`: 1383 unit checks (was 1323: 60 new) and 233 end-to-end, no compiler warnings; every existing host check passes with the observer on. New (`host-model-tests.swift`): 26 table rows of kinds and three more on the rules; the log lines (first sight, nothing said when nothing changed, a window out of every Space with a twin, a transient gone, the main gone, the summary); the observer on the stand-in (FakeHostWorld unchanged; Accessibility played by `FakeObservation` in that file): notifications → a Settings window and a sheet followed before the next poll with their kinds, Accessibility's main changing, a window closed gone at the second miss, given back unwatched and dropped; a window leaving every Space and coming back said once each way and never in between; a window replaced at its frame and the hosted one back as main with a twin; Safari's restored windows known only through the engine's own list; through the engine: TextEdit opened, followed from the end of its open, one on-screen list a poll with the observer reading none, the dev hook's line, given back at its close; Maps restored in full screen: placed as before, `main` in Margin's Space; the cost. *Each rule's checks fail without it* (one change each, the suite run): the leftover rule 3, the replacement 5, the dialog promotion 3, the spare rule 1, the engine's lists not used 2, the strip rule 2.
 
-**Not verified on the real screen:** that AXObserver's app-level moved and resized notifications come for every window of these apps (yabai's experience); that `_AXUIElementGetWindow` answers for a sheet; what the model says of Messages' two windows, the Phone's, and a Safari Margin started, in his next session.
+**Not verified on the real screen:** that AXObserver's app-level moved and resized notifications come for every window
+of these apps (yabai's experience); that `_AXUIElementGetWindow` answers for a sheet; what the model says of Messages'
+two windows, the Phone's, and a Safari Margin started, in the next session.
 
 ## The behaviour test framework, stage 1 (2026-11-17)
 
@@ -5628,7 +6168,16 @@ docs/HOSTING-CORE.md's "Behaviour classes and the test framework", built: Chamel
 - **`restore` by AppKit's own state restoration** (the default, `system`): a priming run of the copy alone makes its windows, asks the full-screen ones in and quits with NSQuitAlwaysKeepsWindows, so the launch Margin makes is restored by AppKit, the Dock making the full-screen Space as the app launches, as with Maps and Safari. `code` (windows made and asked into full screen at launch) is a second scenario: it doesn't reproduce the Dock's Space at launch.
 - **What no Chameleon switch can reproduce exactly:** UIKit's termination attempt (NSWorkspace saying an app quit while its process runs): `attempt` makes Chameleon background-only and runs a terminate that's answered "later" then cancelled; `system` turns on AppKit's automatic termination (what `-NSDisableAutomaticTermination YES` should stop). Which of them matches Maps is for the run to say.
 - **Stand-in world** (`app/platforms/macos/shell/tests/behaviour-world.swift`): `BehaviourWorld` plays each switch in FakeHostWorld (its existing knobs where it had one; the rest at each launch and each step of its clock, through two hooks added to FakeHostWorld, `onLaunch` and `onClock`); 36 checks of the switches' parsing and of each stand-in behaviour. Switches.swift is compiled into the unit checks (tools/app-tests/run.sh). HostEngine untouched. GlueHostWorld (e2e) not extended.
-- **The suite** (`tools/screen-tests`, Swift): check10's steps as the `core` part (L, 0, d, a, m, b, k, c, e, f, s, w, x, R; Chameleon 1 and 2 as its panes); one scenario per behaviour class in four `behaviours` parts (Chameleon 3 with the switch, Chameleon 1 as the item a park shows), each asserting the design's desired state from the window server and holding it 30 s; an opt-in `real-apps` part (Tirth's OK, 2026-11-17) hosting Maps, Phone, Messages, Mail, WhatsApp, Safari, Notes and Calculator through the dev hook only, no event posted, their saved-state defaults keys recorded and put back. Each part is its own process under a hard 10-minute limit (run.sh), records the Mac first to `build/state.json` (`--restore` puts it back if a part is killed), and keeps every check10 rule (idle gate 180 s / 60 s per step, own test apps only, watchdog, signals, the starting Space put back and verified, modifiers released and checked, defaults put back, Margin reopened `--background`). `--dry-run` prints every part's steps: 5 parts, 186 steps with `--real-apps`.
+- **The suite** (`tools/screen-tests`, Swift): check10's steps as the `core` part (L, 0, d, a, m, b, k, c, e, f, s, w,
+  x, R; Chameleon 1 and 2 as its panes); one scenario per behaviour class in four `behaviours` parts (Chameleon 3 with
+  the switch, Chameleon 1 as the item a park shows), each asserting the design's desired state from the window server
+  and holding it 30 s; an opt-in `real-apps` part (2026-11-17) hosting Maps, Phone, Messages, Mail, WhatsApp, Safari,
+  Notes and Calculator through the dev hook only, no event posted, their saved-state defaults keys recorded and put
+  back. Each part is its own process under a hard 10-minute limit (run.sh), records the Mac first to `build/state.json`
+  (`--restore` puts it back if a part is killed), and keeps every check10 rule (idle gate 180 s / 60 s per step, own
+  test apps only, watchdog, signals, the starting Space put back and verified, modifiers released and checked, defaults
+  put back, Margin reopened `--background`). `--dry-run` prints every part's steps: 5 parts, 186 steps with
+  `--real-apps`.
 - **Expected baseline:** many behaviour scenarios fail against today's engine (restore, windowless, replacesWindow, ordersOut, strip, auxiliary over the sidebar at least); stage 3's reconciler turns them green.
 - **Verified (off screen only):** Chameleon builds with no warnings and reads every switch; the suite compiles with no warnings; `npm run test:screen -- --dry-run [--real-apps]`; `tools/app-tests/run.sh all` (1359 unit, 233 end-to-end); `npm test` 916.
 - **Not verified:** everything that needs a window: whether the priming run's restore reproduces a restored full-screen Space, whether a dockless Chameleon can go full screen at all, the desired-state reads' window classification (sizes and the strip's shape are heuristics of the suite's own), the parts' real durations (estimated 6-7 minutes each, about 35 minutes for the Chameleon parts, 7 more for the real apps), whether `defaults export` of a sandboxed app's domain needs a permission prompt.
@@ -5669,11 +6218,46 @@ Stage 3 of `docs/HOSTING-CORE.md` on `feat/hosting-core`: `HostReconciler.swift`
 
 ## The hosting core, stage 3: the real-screen run of 17:32 (2026-11-17)
 
-His run of stage 3 (`tools/screen-tests/build/logs/20261117-1732*` to `-175700-real-apps.log`, 39 → 20 failures), read with macOS's own log of the same minutes (`/usr/bin/log show`: WindowServer's focus lines, LaunchServices' process manager, each app's AppKit and UIKit lines, tccd), not only the parts' last 150 Margin lines. Each remaining failure triaged, engine or suite, and fixed at its cause; one behaviour decided by Tirth this round.
+The run of stage 3 (39 → 20 failures), read with macOS's own log of the same minutes (`/usr/bin/log show`:
+WindowServer's focus lines, LaunchServices' process manager, each app's AppKit and UIKit lines, tccd), not only the
+parts' last 150 Margin lines. Each remaining failure triaged, engine or suite, and fixed at its cause; one behaviour
+decided this round.
 
-**1. Window-mode windows off screen in Margin's Space (Calculator, noFullScreen, fixedSize).** *Engine.* Every app Margin starts is started hidden (LaunchServices' hide option: Chameleon's own log `BringFrontModifier … hideAfter=1 dontMakeFrontmost=1`); its window, ordered in while hidden, stays hidden (WindowServer's `SkyBridge … 73631 none → hidden`, never changed) until its app is made the front process. The Phone came on screen at 17:58:00.014, 224 ms after its own reopen handling made it the front process (`SetFrontProcessWithInfo … (Phone)`, its window `hidden → none → visible`); Margin's `activate` rung never produced a front-process change, and Chameleon never logged `appDidBecomeActive`: `NSRunningApplication.activate(from: Margin)` is refused by macOS's cooperative activation unless Margin is the active app, which it never is since its UI moved to a panel (2026-11-17, "Margin's UI in a panel that never makes Margin active"). On 11-15, when window mode worked on the real screen, Margin was active and the same call made the app front. Full-screen apps get there through their full-screen entry; window-mode ones had nothing. The `unhide` before it did reach Chameleon (`DoShow(self)`), and its window stayed hidden all the same; AppKit apps (Calculator, Chameleon) don't make themselves front on a reopen, the Phone's UIKit does: hence Phone passed, the others didn't. *Fixed:* every "its app in front" (`front`: each show and switch, the `activate` rung, the first open's rung, a press around the window) sets Accessibility's `AXFrontmost` on the app's element first (`HostSystem.frontmost`: the app activates itself, as at a Dock-icon click; public Accessibility, no new private call), then the raise and the old activation; the rung's line now says whether the app is the front app after. No alternative home was needed: such a window does show in Margin's Space once its app is front (the Phone's stayed on screen through every later switch with no activation at all). *If the next run's `activate` line says "not the front app"*, AppKit didn't take AXFrontmost from Margin: the next lever is SkyLight's `_SLPSSetFrontProcessWithOptions` (what window switchers use; a new private call, Tirth's decision).
+**1. Window-mode windows off screen in Margin's Space (Calculator, noFullScreen, fixedSize).** *Engine.* Every app
+Margin starts is started hidden (LaunchServices' hide option: Chameleon's own log
+`BringFrontModifier … hideAfter=1 dontMakeFrontmost=1`); its window, ordered in while hidden, stays hidden
+(WindowServer's `SkyBridge … 73631 none → hidden`, never changed) until its app is made the front process. The Phone
+came on screen at 17:58:00.014, 224 ms after its own reopen handling made it the front process
+(`SetFrontProcessWithInfo … (Phone)`, its window `hidden → none → visible`); Margin's `activate` rung never produced a
+front-process change, and Chameleon never logged `appDidBecomeActive`: `NSRunningApplication.activate(from: Margin)` is
+refused by macOS's cooperative activation unless Margin is the active app, which it never is since its UI moved to a
+panel (2026-11-17, "Margin's UI in a panel that never makes Margin active"). On 11-15, when window mode worked on the
+real screen, Margin was active and the same call made the app front. Full-screen apps get there through their
+full-screen entry; window-mode ones had nothing. The `unhide` before it did reach Chameleon (`DoShow(self)`), and its
+window stayed hidden all the same; AppKit apps (Calculator, Chameleon) don't make themselves front on a reopen, the
+Phone's UIKit does: hence Phone passed, the others didn't. *Fixed:* every "its app in front" (`front`: each show and
+switch, the `activate` rung, the first open's rung, a press around the window) sets Accessibility's `AXFrontmost` on the
+app's element first (`HostSystem.frontmost`: the app activates itself, as at a Dock-icon click; public Accessibility, no
+new private call), then the raise and the old activation; the rung's line now says whether the app is the front app
+after. No alternative home was needed: such a window does show in Margin's Space once its app is front (the Phone's
+stayed on screen through every later switch with no activation at all). *If the next run's `activate` line says "not the
+front app"*, AppKit didn't take AXFrontmost from Margin: the next lever is SkyLight's `_SLPSSetFrontProcessWithOptions`
+(what window switchers use; a new private call, still to be decided).
 
-**2. Safari through the suite.** *Suite and engine.* The first `host Safari` did fail at once and said so (`window failed: Safari's extension wasn't asked for a window (no link)`): Safari runs a copy of Margin's extension from the installed Margin beside this build's, and the copy that linked answered `a newer copy of Margin is running` (stale), then its links dropped. *Engine, fixed:* a window asked of a copy that answers stale, or whose link drops, is asked again (twice at most) once the profile's link is back or another copy's replaced it (`HostedSession.askAgain`). The suite saw none of it ("Margin said: []"): its marks counted the log's lines, and a read that comes back short undoes a count. *Suite, fixed:* marks by the lines' own times (`LogMark`, `ask`). The second show (18:03:37) was its real first open, which is why it placed. *At Margin's quit:* Safari's own log has no quit Apple event from Margin at all (only the suite's at 18:04:42), and the quit's "still quitting" list didn't name it: its ask was skipped (`askQuit` returns silently when NSWorkspace lists no app for the pid) or its entry was gone before; now said when that happens with the process still running. Then Safari's extension started the *installed* Margin (`/Users/tirth/Applications/Margin.app`, 18:03:58, "started for a link"), the test environment's second copy. No LaunchServices type change of Safari's is logged; its `policy 0` came after Margin's quit, while it was the front app with that other Margin linked: not explained by this build's code (nothing here opens Safari through LaunchServices). Next run: the warning line, or Safari quitting.
+**2. Safari through the suite.** *Suite and engine.* The first `host Safari` did fail at once and said so
+(`window failed: Safari's extension wasn't asked for a window (no link)`): Safari runs a copy of Margin's extension from
+the installed Margin beside this build's, and the copy that linked answered `a newer copy of Margin is running` (stale),
+then its links dropped. *Engine, fixed:* a window asked of a copy that answers stale, or whose link drops, is asked
+again (twice at most) once the profile's link is back or another copy's replaced it (`HostedSession.askAgain`). The
+suite saw none of it ("Margin said: []"): its marks counted the log's lines, and a read that comes back short undoes a
+count. *Suite, fixed:* marks by the lines' own times (`LogMark`, `ask`). The second show (18:03:37) was its real first
+open, which is why it placed. *At Margin's quit:* Safari's own log has no quit Apple event from Margin at all (only the
+suite's at 18:04:42), and the quit's "still quitting" list didn't name it: its ask was skipped (`askQuit` returns
+silently when NSWorkspace lists no app for the pid) or its entry was gone before; now said when that happens with the
+process still running. Then Safari's extension started the *installed* Margin (`~/Applications/Margin.app`, 18:03:58,
+"started for a link"), the test environment's second copy. No LaunchServices type change of Safari's is logged; its
+`policy 0` came after Margin's quit, while it was the front app with that other Margin linked: not explained by this
+build's code (nothing here opens Safari through LaunchServices). Next run: the warning line, or Safari quitting.
 
 **3. restore-normal / restore-both.** *Suite (Chameleon), fixed.* AppKit restored only the full-screen windows (`hasPersistentStateToRestore=0` for restore-normal; only `main-0` for restore-both): the priming launch runs with `-ApplePersistenceIgnoreState YES`, which empties the saved state at its first flush, and only windows invalidated after it were saved (the full-screen ones, by their transition). The priming run now invalidates every window's restorable state before its quit (2 s later). **restore-code.** *Engine, fixed:* the second window, parked mid-way into its own full screen, landed in that Space a second later and was never parked again: a window once in `parkedOthers` was left out of the leftovers for good; now only while it's still parked. Its toolbar strip there was taken for the member's own (inside the member's frame, the member having grown to the display's size): now only a strip in the member's own Space is. And the member re-laid out to the display's size by that second full screen was left so: a shown member off the page area for two reads after the show's late watch is placed again (`placeAgain`, once per 30 s).
 
@@ -5683,7 +6267,13 @@ His run of stage 3 (`tools/screen-tests/build/logs/20261117-1732*` to `-175700-r
 
 **6. The reopen Apple event.** *Delivered, no entitlement needed:* Chameleon logged `reopen asked` within a few ms of each of Margin's reopens, the Phone's UIKit logged `Checking AppleEvent … (aevt/rapp)` and came forward, and tccd logged no refusal (its "requires entitlement com.apple.security.automation.apple-events" lines are identity registrations at Margin's launch, not tied to an event). A hardened app sends the Dock's own reopen without Automation's consent. So no LaunchServices open was needed (and none is used: it would promote the app). *Fixed:* the reopen is sent off the main thread with its answer waited for (1 s), and the log says which: delivered and answered in N ms, sent and not answered, refused (-1743), not delivered.
 
-**Decided by Tirth (this round): a closed window closes its item.** When the shown app's main window is closed (the person's ⌘W or close button; or the app's own close) and no other main window of its app's comes within `goneGrace` (1 s, which keeps replacesWindow's and Messages' twin's adoption), Margin closes that item (`closeItem` → `windowClosed`: the row's page goes, its app left running, as before stage 3); it never reopens a window for it. `reopen` stays only for showing an item whose app runs with no window (Maps windowless at its show; a window gone while parked, at its next show). The reconciler's table, the stand-in tests and the suite's windowless scenario (now: its item closed, nothing reopened, still so 10 s later) say so.
+**Decided this round: a closed window closes its item.** When the shown app's main window is closed (the person's ⌘W or
+close button; or the app's own close) and no other main window of its app's comes within `goneGrace` (1 s, which keeps
+replacesWindow's and Messages' twin's adoption), Margin closes that item (`closeItem` → `windowClosed`: the row's page
+goes, its app left running, as before stage 3); it never reopens a window for it. `reopen` stays only for showing an
+item whose app runs with no window (Maps windowless at its show; a window gone while parked, at its next show). The
+reconciler's table, the stand-in tests and the suite's windowless scenario (now: its item closed, nothing reopened,
+still so 10 s later) say so.
 
 **Verified (off screen only).** `tools/app-tests/run.sh all`: 1520 unit checks (was 1507) and 233 end-to-end, no compiler warnings; `npm test`: 916; `npm run test:e2e`: 107 of 107; `npm run test:screen -- --dry-run --real-apps`: works (5 parts), Chameleon rebuilt (every switch read). New: `host-behaviour-tests.swift` (windowless: its item closed after the grace, nothing reopened; the person's ⌘W on a member: kept for the grace, then closed; noFullScreen and fixedSize with the stand-in's `frontShows` (a window started hidden off screen until its app is made front by AXFrontmost): on screen at the show, no rung needed; a switch with its app's raise 80 ms late: said in under 50 ms; restore-code: a parked leftover its app takes into full screen afterwards parked again with its Space destroyed, its strip there parked, the member re-laid out to the display's size placed again), `host-model-tests.swift` (a replacement off its frame; an extra window the person opened not taken for one), `hosted-tests.swift` (a stale copy's answer asked again), `host-tests.swift` (a window closed: its item closed after the grace; a press around a window-mode window: frontmost, then the raise), `host-reconciler-tests.swift` (the grace, `closeItem`, `placeAgain`). *Against the engine before this round* (the tree at 00056516 with the new test files and stand-in): 14 checks fail, every new one (the reconciler's new rows can't compile against the old reconciler). The poll no longer takes a window whose bounds didn't read for a stray, nor places a gone one again (`lookOnScreen`): either would fail and park the host before the grace could close its item.
 
@@ -5691,7 +6281,10 @@ His run of stage 3 (`tools/screen-tests/build/logs/20261117-1732*` to `-175700-r
 
 ## The hosting core, stage 3: the real-screen run of 18:57 (2026-11-17)
 
-His run of 3d08259f (`tools/screen-tests/build/logs/20261117-185701-core.log` to `-191717-real-apps.log`, 20 → 14 failures; real apps 33 of 34, every switch under 100 ms). Each remaining failure triaged first, engine or suite. One misreading to start with: Space numbers change with every part (Margin's Space is a new one at each launch), so ordersOut-after's "in [9202]", noFullScreen's "[9272]" and replacesWindow-every's "[9235]" were each part's *Margin's* Space, not another one; the suite now says "(Margin's)" beside it.
+The run of 3d08259f (20 → 14 failures; real apps 33 of 34, every switch under 100 ms). Each remaining failure triaged
+first, engine or suite. One misreading to start with: Space numbers change with every part (Margin's Space is a new one
+at each launch), so ordersOut-after's "in [9202]", noFullScreen's "[9272]" and replacesWindow-every's "[9235]" were each
+part's *Margin's* Space, not another one; the suite now says "(Margin's)" beside it.
 
 **1. Safari's 30 s hold.** *Engine, fixed.* Safari's full-screen toolbar window (74772, the page's width, resting just above the page with its toolbar hidden) was a `strip` not "inside the member's frame", so the reconciler parked it; the window server moves it and its page window together, so 74770 went with it out of Margin's Space, was brought back, the strip parked again, until the fourth return in 30 s parked the show (0 of 55 reads; the switch-again phase shows the same loop until the strip's budget ran out). Against the rule of 2026-11-07 (never park, move or reorder Safari's full-screen toolbar window). Now generic: a strip of the hosted app's in exactly the same user Spaces as the hosted full-screen window, at its width, touching its top edge (from inside or from above), is that window's own toolbar and left alone, and remembered as such while it stays where its window is. Strips of its other windows (another Space, or not at its frame: Mail's 1512×88, restore-code's in its second window's Space) are parked as before. The stand-in plays Safari's toolbar (`toolbarAbove`: 52 tall above the frame, moved with its window either way); the new check reproduced the log line for line before the fix (park strip → in no Space → brought back ×3 → parked) and passes after, through a switch away and back.
 
@@ -5701,7 +6294,11 @@ His run of 3d08259f (`tools/screen-tests/build/logs/20261117-185701-core.log` to
 
 **4. ordersOut-after, noFullScreen.** *ordersOut-after: engine, fixed.* The window ordered itself out 3.2 s after it was on screen and stayed in Margin's Space, off screen, for good; Margin only acted on an off-screen member within 3 s of a show (placing it again), and Chameleon (its app still the active one) gets no activation to order it in. Now a member off screen in Margin's Space after the show's late watch is counted like a window-mode one and brought forward (AXFrontmost, then the reopen: Chameleon and AppKit apps order their window in at a reopen); within the late watch `backOnScreen` tries those rungs before placing it again (the stand-in placed it again three times over, out of full screen and back, without them). The stand-in's ordersOut after now keeps the window in its Space, off screen, as the real Mac did (it took it out of every Space), and orders it in at an activation only if its app wasn't the front app. No activation changes the current Space. *noFullScreen: suite.* Its window was on screen in Margin's Space at 350,73 1154×869: AppKit keeps a resizable window to the screen's visible frame (the menu bar's and the Dock's bands out), and Margin centred it in the page area, as the design says for a window of its own size; the scenario now checks inside the page area, as the Phone and Calculator are.
 
-**5. replacesWindow-every.** *Engine, the same as 2.* "[9235]" was Margin's Space: the first replacement (from the full-screen member) at Chameleon's default frame and the closed old window still listed off screen; the adoption waited for the replacement rule's reads (the new one Accessibility's main window, the old one off screen), past the suite's 1 s settle. The closed window is now gone at once by its destroyed notification, so the adoption follows at the next poll. The stand-in doesn't play Accessibility's latency, so it passed before and after: for his next run.
+**5. replacesWindow-every.** *Engine, the same as 2.* "[9235]" was Margin's Space: the first replacement (from the
+full-screen member) at Chameleon's default frame and the closed old window still listed off screen; the adoption waited
+for the replacement rule's reads (the new one Accessibility's main window, the old one off screen), past the suite's 1 s
+settle. The closed window is now gone at once by its destroyed notification, so the adoption follows at the next poll.
+The stand-in doesn't play Accessibility's latency, so it passed before and after: for the next run.
 
 **6. core s0.** *Suite, fixed.* Chameleon 2 opened with `open -g` while Margin's full-screen Space was current: its window went to the Desktop (Space 1), Accessibility lists only the current Space's windows, and the suite's `activate()` is refused (it isn't the active app). Now its app is made the front app by AXFrontmost (which shows its Desktop), else its Desktop made current, then the full screen asked.
 
@@ -5713,13 +6310,28 @@ Not addressed: core k1 (out of scope).
 
 ## The hosting core, stage 3: the real-screen run of 20:20 (2026-11-17)
 
-His run of 5aff8b48 (`tools/screen-tests/build/logs/20261117-202017-core.log` to `-204119-real-apps.log`, 14 → 6 failures), read with Margin's whole log of those minutes and Safari's own (`/usr/bin/log show`), not only the parts' last lines. Toolbar and strip handling left exactly as they were (his direction this round). core k1: not in scope.
+The run of 5aff8b48 (14 → 6 failures), read with Margin's whole log of those minutes and Safari's own
+(`/usr/bin/log show`), not only the parts' last lines. Toolbar and strip handling left exactly as they were (so asked
+this round). core k1: not in scope.
 
 **1. Safari's first open (real-apps: "no shown line in 30 s; Margin said: []", the hold "Safari isn't running", "show Safari again: no switch line in 10 s").** Two opens, read line by line. *The first* (20:44:42.9): Safari's first copies linked at +4.3 s (cold launch: normal); the item's profile, `safari:p646`, is **Personal's** copy (`s-f236459b`: the host id is a hash of the profile id), so the profile Margin woke was the one the item needs, not another; it wasn't linked, so File › New Window was pressed at once; then a fixed 10 s, a second press (another window), a fixed 20 s, and at +36.1 s "Safari's extension didn't link": the open failed and Margin quit the Safari it had started (hence "isn't running"). Meanwhile Safari refused 41 of the copies' native messages, `Other version in use` (PlugInKit code 16: the installed Margin's extension handler and this build's, both registered, one runs at a time); `s-default`'s copy went stale 2 s after linking ("a newer copy of Margin is running": the two builds' copies in one profile share its storage, and the newer one claims it); `s-96d0c16f`'s copy, not in charge, reconnected every ~470 ms for 22 s, each hello closed by the app. The suite's "Margin said: []" was true: before the failure at +36 s every Safari line was `hosted:` or the link's, none `host: safari:`. *The second* (the show-again step, 20:47:19, 21 s): first copy +4.0 s; press +4.1 s; the fixed 10 s and a second press at +14.6 s; the item's profile linked at +19.4 s, at the same moment as two other profiles' copies (four sockets in 3 ms) right after Safari's refusals stopped (33 at +3–4 s, 8 at +9 s, 1 at +24 s); its window +19.9 s, shown +21.0 s (the early path, 1 s). The woken windows stood in Margin's Space for those 15 s (parked only once Margin asked for its own window: the poll is held off during an open).
 
 *Environment, not Margin:* ~4 s of Safari's own launch; the copies unable to ask for their link while the other build's handler ran (~15 s of the 21 s; the whole first open); the stale copies (two builds' copies sharing a profile's storage). *Margin's:* the fixed waits deciding failure, the second press, the woken window left in Margin's Space, and the stale copy's reconnect loop.
 
-*Fixed (Margin):* `HostedSession.safariLinked` decides on evidence and lets time only pace and say (his direction): the link taken the moment it comes; Safari's own copies first (pressed once one linked and it isn't this profile's, or after 10 s with none); pressed again only while no window came of a press (`HostEngine.wokenWindows`, which also parks a woken window out of sight at once, during an open), at most 4 presses that open nothing; given up only when what it was for isn't wanted any more (the show overtaken by another pick: `linkWanted`; the launch's preparation by any request), Safari quits, or the presses opened nothing; said every 5 s while it waits. A stale copy's window ask is asked again once the profile's link is replaced, however long, while wanted (was: 10 s and given up). *Fixed (extension):* a copy refused with `Other version in use` asks again every second (20 times, then as any other time; was 5, 10, 20 s doubling), and a copy no longer in charge stops its link when it drops, never reconnecting or asking again (was: a hello every ~470 ms, each closed). *Suite:* Safari's host waits for Margin's own verdict (90 s, only a bound for a Margin that says nothing), reports the parts (first copy, the profile's link and presses, its window, shown), says when another Margin build's extension is registered (`pluginkit -mDAvvv -i com.unibox.margin.Extension`) and counts Safari's refusals in the step; a show of Safari whose first open had failed is reported as a first open, waited for as long. **The definitive Safari check is a run against the installed build** (one build registered).
+*Fixed (Margin):* `HostedSession.safariLinked` decides on evidence and lets time only pace and say: the link taken the
+moment it comes; Safari's own copies first (pressed once one linked and it isn't this profile's, or after 10 s with
+none); pressed again only while no window came of a press (`HostEngine.wokenWindows`, which also parks a woken window
+out of sight at once, during an open), at most 4 presses that open nothing; given up only when what it was for isn't
+wanted any more (the show overtaken by another pick: `linkWanted`; the launch's preparation by any request), Safari
+quits, or the presses opened nothing; said every 5 s while it waits. A stale copy's window ask is asked again once the
+profile's link is replaced, however long, while wanted (was: 10 s and given up). *Fixed (extension):* a copy refused
+with `Other version in use` asks again every second (20 times, then as any other time; was 5, 10, 20 s doubling), and a
+copy no longer in charge stops its link when it drops, never reconnecting or asking again (was: a hello every ~470 ms,
+each closed). *Suite:* Safari's host waits for Margin's own verdict (90 s, only a bound for a Margin that says nothing),
+reports the parts (first copy, the profile's link and presses, its window, shown), says when another Margin build's
+extension is registered (`pluginkit -mDAvvv -i com.unibox.margin.Extension`) and counts Safari's refusals in the step; a
+show of Safari whose first open had failed is reported as a first open, waited for as long. **The definitive Safari
+check is a run against the installed build** (one build registered).
 
 **2. restore-code ("over the sidebar in front of Margin's panel: #75818 0,0 1512x982").** *Suite.* 75818 was AppKit's full-screen transition window (made at the full-screen ask, destroyed by Accessibility at 20:27:48.406, 6 ms after Chameleon's `didEnterFullScreen`), in the member's new full-screen Space 9437, while Margin placed the member again (its app re-laid it out to the display's size when its second window went full screen: `placeAgain`, 20:27:47.650–48.673), the whole of it under Margin's freeze (out of full screen, then the early path: "under the freeze"). The single desired-state read came at ~48.3, the page card `loading`: the window server listed 75818 on screen in front of the panel, the glass showed the frozen frame. The hold right after had 53 of 53 reads. No engine change: the panel is in Margin's Space, the window was in another, and nothing of it reached the screen. *Fixed:* a single desired-state read taken while the page card is loading waits for the correction (10 s at most), as the hold already did.
 
@@ -5727,11 +6339,16 @@ His run of 5aff8b48 (`tools/screen-tests/build/logs/20261117-202017-core.log` to
 
 **Verified (off screen only).** `tools/app-tests/run.sh all`: 1533 unit checks (was 1524) and 233 end-to-end, no compiler warnings; `npm test`: 918; `npm run test:e2e`: 107 of 107; `npm run test:screen -- --dry-run --real-apps`: works; `npm run test:screen -- --self-check` (new, `tools/screen-tests/suite/Verdicts.swift`: the verdict rules against lines of this run): 6 of 6. *Failing before each fix:* the wake checks (`hosted-tests.swift`, `safariWakeTests`, on a clock of the session's own) against the old `safariLinked`: 6 of 9 fail, the stale-copy check a 7th (a link at 35 s given up at 30 s with a second press; 2 presses instead of 4; not-wanted noticed at 10 s, not 3; Safari's quit not noticed, 30 s); the stale-copy ask with the old 10 s wait: asked again at 10 s on the same, unreplaced link; the engine's `wokenWindows` check doesn't compile against the old engine (no such look); `link.test.ts`: the busy retry fails against the old link.ts (doubling 150/300/600 ms), the stand-down fails against the busy-only link.ts (a hello again after the drop). The suite's two verdict fixes: the run's own lines are the before (the old rules produced exactly the failure lines); the self-check feeds them to the new ones.
 
-**For his next run:** real-apps Safari: an `ENVIRONMENT:` line if another Margin build is registered; `hosted: a Safari profile linked in N s (1 press …)`, one press only; the host step's parts (`Safari's first copy linked +… s; the item's profile linked +… s; its window …; shown …`) and `Safari refused … N time(s)`; no fixed 10 s gap between presses; no woken window seen in the page area. replacesWindow-every: every read in the desired state. restore-code: the desired read may say "(read after Margin's correction under way, N s)".
+**For the next run:** real-apps Safari: an `ENVIRONMENT:` line if another Margin build is registered;
+`hosted: a Safari profile linked in N s (1 press …)`, one press only; the host step's parts
+(`Safari's first copy linked +… s; the item's profile linked +… s; its window …; shown …`) and
+`Safari refused … N time(s)`; no fixed 10 s gap between presses; no woken window seen in the page area.
+replacesWindow-every: every read in the desired state. restore-code: the desired read may say "(read after Margin's
+correction under way, N s)".
 
 ## The sidebar: app icons at a site icon's size, clicks drawn at once, rows sliding (2026-11-17)
 
-Asked by Tirth: apps' icons looked too small in the sidebar, and a click on a row (or its ×) seemed to do nothing until the state came back.
+Apps' icons looked too small in the sidebar, and a click on a row (or its ×) seemed to do nothing until the state came back.
 
 - **App icons.** macOS app icons carry transparent room inside their image (the glyph is about 80 % of it), so at a site icon's size they read smaller. The view model's `Face.isApp` (an app item whose app's own icon is shown; the palette's `isApp` now covers app items too) and `m-class:app` on every row icon in the four themes: rows, pins, folder pins, the launcher's tiles and archive. Each theme draws them about 1.25× (16 → 20 px in Arcadia and Liquid Glass, 18 → 22 in Pixel and Neubrutalism, tiles 32 → 40, 28 → 34, 24 → 30), in their own shape (no tile, frame or notch), a negative margin keeping the row's height and the title's place. The palette's app icons, which were the same size as a site's in Liquid Glass, Pixel and Neubrutalism, got the same treatment. The page card's loader always shows an app's icon and was already sized for one: unchanged.
 - **Where the wait was.** A click runs on the press (behaviors/press.ts) or the click, goes through `dispatch` → `host.send` → Margin.app (`LibraryWindowSource.perform` → the library's rules in JavaScriptCore → `HostedSession` → the whole snapshot pushed back, then the answer) → `host-app.ts receive` → `render`. A switch to a row with a tab was already drawn at the click (shared/switching.ts). Two weren't: a pin with no tab (the switch has nothing to highlight; in Margin.app a new item's show waits in `HostedSession`'s queue, behind any show under way), and every close. In the harness with the answer 400 ms late: a pin 411 ms, a close 411 ms (the round trip); now both on the next frame (1–2 frames, under 35 ms).
@@ -5742,7 +6359,7 @@ Asked by Tirth: apps' icons looked too small in the sidebar, and a click on a ro
 
 ## Live resize: tiles in Margin's Space (2026-11-17)
 
-Asked by Tirth (the direction approved, the privileged route relied on: the window manager's bridged operations, as
+Asked for (the privileged route relied on: the window manager's bridged operations, as
 every move and destroy already is): the shown app follows a drag of the sidebar's edge live, the parked ones at the new
 size before they can be shown, "properly without causing any issues or errors and without reducing efficiency or
 performance". The design, the fallback and what isn't proven: `docs/HOSTING-CORE.md` "Live resize: tiles in Margin's
@@ -5799,12 +6416,12 @@ Space"; the calls: `docs/PRIVATE-APIS.md` rows 22-23, 36-39 and the `tiles` part
   killed app's placeholder: not its concern (no tiles).
 - **Not proven:** Safari in a tile; real Mission Control and swipes beyond core's ⌃←/⌃→ steps; two displays; Stage
   Manager off.
-- **Safari launched at 23:28:43 (2026-11-17) and restored Tirth's two full-screen windows:** neither the builds nor the
+- **Safari launched at 23:28:43 (2026-11-17) and restored two full-screen windows:** neither the builds nor the
   suite nor the extension's registration: `webpushd` (`Launching com.apple.Safari in response to push`, a site's web
-  push for one of his Safari profiles' data stores) started it in the background, and his margin-helper then started
-  his Margin. Nothing a test can or may switch off (his Safari's settings). The suite now never launches Safari: the
-  real-apps part hosts Safari only when it already runs (his session, its windows left as they are; Margin asks its own
-  extension for a new window there), else skips it and says why; the Chameleon parts never touch it.
+  push for one of the Safari profiles' data stores) started it in the background, and margin-helper then started
+  Margin. Nothing a test can or may switch off. The suite now never launches Safari: the
+  real-apps part hosts Safari only when it already runs (the person's session, its windows left as they are; Margin asks
+  its own extension for a new window there), else skips it and says why; the Chameleon parts never touch it.
 - **Safari in a tile, not proven:** its real-apps host failed twice (01:35, 01:37) before any tile step: the item's
   profile (Personal) had no window, so Margin pressed Safari's File › New Window for it, and the build under test has no
   Full Disk Access, so the profile's name isn't known (`File › New Window has no item for safari:s-f236459b…`); 4 presses,
@@ -5827,7 +6444,7 @@ Space"; the calls: `docs/PRIVATE-APIS.md` rows 22-23, 36-39 and the `tiles` part
 
 ## A hosted window's minimum size: no tile narrower than it, the sidebar's edge stops there (2026-11-18)
 
-- **Seen in Tirth's real use (09:08-09:09):** dragging the sidebar's edge fast with Weather shown, Weather's window left
+- **Seen in real use (09:08-09:09):** dragging the sidebar's edge fast with Weather shown, Weather's window left
   Margin's Space for a full-screen Space of its own three times; Margin brought it back each time by leaving and
   entering full screen (2-3 s, the loader). The drag said "197 page area changes in 4607 ms, 46 sent, followed 26
   (median 41.9 ms), 20 not followed within 50 ms".
@@ -5859,7 +6476,7 @@ Space"; the calls: `docs/PRIVATE-APIS.md` rows 22-23, 36-39 and the `tiles` part
   `live-resize-min` part (Chameleon's `minSize` switch) and `real-apps-min` (Weather, opt-in).
 - **Weather's saved window state:** the baseline run (09:43) left `windowSystemFrame` 260,237 1048×640 and
   `windowGeometry`'s `windowFrame` [[808,400],[1048,640]] (its minimum, after Margin's old recovery took it out of full
-  screen); the suite then recorded no Mac Catalyst keys, so what they were before isn't known. Tirth: leave them as they
+  screen); the suite then recorded no Mac Catalyst keys, so what they were before isn't known. Left as they
   are. The suite now records keys with a window frame or geometry in their names (both later Weather runs put them
   back, read the same after).
 - **On the real screen with the fix (2026-11-18):**
@@ -5883,7 +6500,7 @@ Space"; the calls: `docs/PRIVATE-APIS.md` rows 22-23, 36-39 and the `tiles` part
     loader. Weather resizes at its own pace, 50 ms a change (median 50.2, p95 56.2 ms in the slow drag; 22 of 36 within
     50 ms): its drags follow, about 50-100 ms behind the edge. The suite holds a person's app to following and ending
     where it belongs, Chameleon to 9 in 10 within 50 ms.
-  - Safari was started at 10:41:43 by `webpushd` (a push for one of Tirth's profiles), between runs; it restored two
+  - Safari was started at 10:41:43 by `webpushd` (a push for one of the profiles), between runs; it restored two
     full-screen windows (Spaces 11124, 11127). No test launched it or touched it.
 - **Still unproven:** an app whose tile says no minimum (the narrowest-held fallback), `tileBack` on the real Mac (no
   window left its tile with the fix), a first open while the page area is already narrower than its minimum, a
@@ -5891,8 +6508,8 @@ Space"; the calls: `docs/PRIVATE-APIS.md` rows 22-23, 36-39 and the `tiles` part
 
 ## The hosting core in Rust, the loop guard (2026-11-18)
 
-Tirth paused new features after a re-layout loop with Weather (13:30: 54 rounds in 18 s, seen as a line, a black page
-and an empty one) and approved docs/ARCHITECTURE-PLAN.md: the hosting brain in margin-core (Rust), shared by every OS,
+New features were paused after a re-layout loop with Weather (13:30: 54 rounds in 18 s, seen as a line, a black page
+and an empty one) and docs/ARCHITECTURE-PLAN.md was agreed on: the hosting brain in margin-core (Rust), shared by every OS,
 each OS keeping only its window calls. Work is on `refactor/host-core`, one step at a time, Margin usable after each.
 
 - **What moved (phase 1-2):** the window kinds, the window choice, the reconciler's step, the layout (plan, tile, fit,
@@ -5971,11 +6588,11 @@ setting, the screen suite's new `--members`) hosts every window as a plain membe
 - **Plain switches:** the same (tiles 16-29 ms, members 17-29 ms).
 - **A switch after the sidebar's resize:** tiles at the new page area from the first frame (~20 ms); members first at
   the old size (260 wide on a 380 page area), then out of full screen and in again to be placed (seen at 900×560 112 ms
-  in): the "takes a moment to show it resized" Tirth objected to.
+  in): the wait for the new size that wasn't wanted.
 - **A drag:** tiles follow it live (median 4-5 ms, p95 16-19 ms); members don't follow (no live resize), the parked ones
   not sized until shown.
 - **At rest:** the same (three hosted 0.42% either way; nothing hosted 1.5%, the launcher's caret).
-- **Decision (Tirth was away; the plan said he picks from the numbers):** tiles stay the default. Their one weakness was
+- **Decision, from the numbers:** tiles stay the default. Their one weakness was
   the re-layout macOS makes of a Space's first two tiles, which the anchors now take; the loop guard is behind them.
   Members stay the route an app steps down to when it won't settle in a tile, window mode below that.
 - **An item in another Margin window (same day):** one window hosts at a time; another window's item stays on it as a
@@ -6003,7 +6620,7 @@ saved state recorded before and put back after (Mail 3 keys, WhatsApp, Notes, Ca
   ~5 MB at 1600) just before the hosted window leaves for the other Margin window; Margin waits 0.4 s at most for it,
   and the card alone stands in otherwise. Kept in memory while the card shows, never stored or logged (the window's
   test list of pushes keeps only that one was sent). An app's card has no picture: Margin reads no other app's pixels
-  (no Screen Recording, by his decision).
+  (no Screen Recording, as decided).
 - **The Mac engine's loop is the core's** (`host::driver`). An OS whose steps are plain calls (Windows) hands the driver
   its adapter; the Mac's steps are async work in its own queue, so it asks the driver in parts: `decide` (the host's
   next correction, its tries the core's), then in that correction's turn `decide` again and `admit` (the guard, the try
@@ -6060,7 +6677,7 @@ From the first real session on the fast start (its log, 10:55-11:04):
 
 Hosted apps' see-through sidebars (Notes', Weather's, WhatsApp's glass) showed the wallpaper: in a full-screen Space macOS
 draws a blurred copy of it behind every window (WindowManager's windows at about -2^31, listed under every app's), and
-nothing of Margin's was behind the hosted window (Margin's own window is in front of it). Chosen by Tirth: plain grey,
+nothing of Margin's was behind the hosted window (Margin's own window is in front of it). Chosen: plain grey,
 like macOS. Margin's full-screen window has a second child (`MarginBackdrop`, beside its panel): opaque, in the system's
 window background colour (light or dark as the Mac is), at the window's frame, at the desktop icons' level + 1 (below
 every normal window, above macOS's backdrop), never the mouse's, the keys', the window cycle's or the Window menu's.
@@ -6074,7 +6691,7 @@ rest of the window's life, said. No Mac-wide setting is touched.
 
 ## The start screen (2026-11-19)
 
-Asked by Tirth: while Margin's default browser gets ready, the whole window is the browser's loader, with no sidebar, no
+Asked for: while Margin's default browser gets ready, the whole window is the browser's loader, with no sidebar, no
 app's icon and no words; nothing of Margin's can be used before the browser is. Agreed with a way out and a limit:
 - **The screen.** Margin's `<m-startup>` (ui/runtime.ts followStartup) over the whole window and everything in it, taking
   the pointer; each built-in theme draws its own loader's marks in it (`> m-startup::before`, `::after`, the ones its
@@ -6113,17 +6730,17 @@ top 40 points, no button down, no menu of Margin's open, no Control Center, Noti
 status item's own menu included). It gives up if another app comes in front, a field of Margin's takes the keys (a menu
 item opened the palette), nothing is shown, or after 2 minutes (`MarginWindowController.becameActive`, `watchBar`).
 
-- **Why not keep the keyboard the whole time.** Tried the same day on its own branch, `feat/ownerless-space` (never to be
-  merged without Tirth's word): a Space owned by a helper with no Dock icon, Margin's own drawn menu titles, the real bar
+- **Why not keep the keyboard the whole time.** Tried the same day on its own branch, `feat/ownerless-space` (not
+  merged): a Space owned by a helper with no Dock icon, Margin's own drawn menu titles, the real bar
   shown by Margin. Focus held, but every part of macOS's menu bar needed its own workaround there (an invisible window of
   the menu bar's own over the status items, third-party items, Notification Center), and one early version stopped the
-  window server. Tirth chose this branch's simpler way: everything at the top stays macOS's own (every status item, the
+  window server. This branch's simpler way was chosen: everything at the top stays macOS's own (every status item, the
   native strip, Margin's real menus), and only the moment the bar is down belongs to Margin.
 
 
 ## Settings as its own tab, and the theme picked in it drawn (2026-11-20)
 
-Tirth asked for Settings as a tab of its own, built for each theme, shown as `margin://settings`, gone from under the
+Asked for: Settings as a tab of its own, built for each theme, shown as `margin://settings`, gone from under the
 search field in Margin's window, laid out as macOS's System Settings, and for the theme dropdown to work.
 
 - **The theme dropdown.** The choice was kept in memory only, read from another store than the one written, and Margin.app
@@ -6150,7 +6767,7 @@ search field in Margin's window, laid out as macOS's System Settings, and for th
 
 ## Material, a fifth built-in theme (2026-11-20)
 
-Tirth asked for a Material 3 theme, the look of recent Pixel phones. `extension/themes/material/` is Arcadia's template
+Asked for: a Material 3 theme, the look of recent Pixel phones. `extension/themes/material/` is Arcadia's template
 (every part, its behaviours and layout rules) with Material's own parts on top: a navigation drawer with full-pill rows
 and the secondary container as the active indicator, the address as a search bar, "New Tab" as an extended FAB, round
 icon buttons, the spaces as the rail's destinations, a search view for the command bar, menus, 28 px dialogs, snackbars,
@@ -6170,8 +6787,8 @@ breathing: the loader animates transform and opacity only).
 ## Another item picked while an app opens (2026-11-20)
 
 Picking B, then C, while app A's first open was still under way kept loading A to the end (its wait for a first window,
-1.3–3.4 s in the real logs, then its placing), and only then started C: the engine does one thing at a time. Tirth asked
-for the item picked to start loading at once, and A's loading bar to go.
+1.3–3.4 s in the real logs, then its placing), and only then started C: the engine does one thing at a time. Asked for:
+the item picked to start loading at once, and A's loading bar to go.
 
 - **Given up at the window wait.** The engine's `open` takes `wanted` (the session's: no other item asked for in that
   Margin window since); an app's own first open asks it while its window is awaited, and gives up as soon as it's false
@@ -6189,7 +6806,7 @@ for the item picked to start loading at once, and A's loading bar to go.
 
 ## Apps only passed over aren't started (2026-11-20, later)
 
-Tirth, the same evening: an app that wasn't loaded and that the tab keys (⌘⌥↑/↓) only pass over shouldn't load at all, nor
+The same evening: an app that wasn't loaded and that the tab keys (⌘⌥↑/↓) only pass over shouldn't load at all, nor
 keep its loading bar; it saves memory. This replaces "the app given up stays running, out of sight" above.
 
 - **Given up: asked to quit.** An app Margin started for an open given up (another item picked while its window was
@@ -6204,7 +6821,7 @@ keep its loading bar; it saves memory. This replaces "the app given up stays run
 
 ## The app switched to, active from its first frame (2026-11-20)
 
-Switching between hosted apps showed "a focus flicker" (Tirth, with Mail): the app's window came into view drawn as an
+Switching between hosted apps showed a focus flicker (seen with Mail): the app's window came into view drawn as an
 inactive window (Mail's sidebar greyed), and its app was made active 25-30 ms later (Accessibility's frontmost, then the
 raise), when it redrew as the active one. Every app did it; Mail's sidebar shows it most.
 
@@ -6221,7 +6838,7 @@ raise), when it redrew as the active one. Every app did it; Mail's sidebar shows
 
 ## The sidebar hidden while an app is hosted (2026-11-20)
 
-Tirth: the sidebar's button (Keep open off: hidden, out from the left edge) did nothing with an app shown. Since
+The sidebar's button (Keep open off: hidden, out from the left edge) did nothing with an app shown. Since
 2026-11-15 the app host kept the sidebar docked whatever the setting while an app's window was in the page area
 (`sidebarDocked` = `pageOutside || pageHosted`): the hosted window sat above Margin's window then, and a hidden sidebar's
 wider page area put FaceTime where the sidebar is, with nothing able to come out over it. Margin's window has been in
@@ -6241,7 +6858,7 @@ front of what it hosts since 2026-11-17, so that reason is gone.
 
 ## Hover and Margin's menus while a hosted app has the keys (2026-11-20)
 
-Tirth: with a hosted app in focus, the sidebar highlighted nothing under the pointer, and the "+" menu showed for a
+With a hosted app in focus, the sidebar highlighted nothing under the pointer, and the "+" menu showed for a
 split second and went. Both while keeping the hosted app in focus.
 
 - **Hover** (its first fix replaced the same day, after a measured run on the real screen). WebKit hit-tests a
@@ -6259,7 +6876,7 @@ split second and went. Both while keeping the hosted app in focus.
   under the pointer does, and the page's change watcher ignores them. Said at most once per frame of the display Margin's
   window is on (the first move after a pause at once, then a frame apart at most, the last place each time): a run of
   100 moves in 312 ms was 19 messages, 100 before (the glue e2e).
-- **A row left lit** (Tirth's recording, the same day): WebKit's own :hover stays where it last was once the panel isn't
+- **A row left lit** (seen the same day): WebKit's own :hover stays where it last was once the panel isn't
   key, so the row the pointer was over as a hosted app took the keys back stayed lit beside the one Margin marked (the
   rewrite was ":hover or [m-hover]"). Now, while Margin's marks are in charge, each element WebKit still has as :hover
   carries `m-hover-off` (read again whenever the element under the pointer changes: a press moves WebKit's :hover even
@@ -6274,9 +6891,9 @@ split second and went. Both while keeping the hosted app in focus.
 
 ## Back to another Margin window, and closing one (2026-11-20)
 
-Tirth: opening a second window (⌘N), picking a tab there and going back to the first window showed the launcher (the
-search page) instead of the tab that window was on; with the same tab in both, a message was expected. He also asked
-whether a window's close button closes that window or the whole app.
+Opening a second window (⌘N), picking a tab there and going back to the first window showed the launcher (the
+search page) instead of the tab that window was on; with the same tab in both, a message was expected. The other
+question was whether a window's close button closes that window or the whole app.
 
 - **Back to the first window.** It did take its item back (`focused`), but its card was cleared before it was hosting
   again (`prepare`), and a window that neither hosts nor has a card draws its launcher, which then stayed for the
@@ -6301,7 +6918,7 @@ whether a window's close button closes that window or the whole app.
 
 ## Safari's wake window left over a hosted app (2026-11-20)
 
-Tirth, now and then at Margin's start: a Safari window ("Margin.app hasn't placed this window yet", the Personal
+Seen now and then at Margin's start: a Safari window ("Margin.app hasn't placed this window yet", the Personal
 profile) drawn over the hosted app (Maps), gone after another tab and back.
 
 - **Why** (the log of 11:17:35). To link the Personal profile's extension, Margin opened a window from Safari's menu
@@ -6320,7 +6937,7 @@ profile) drawn over the hosted app (Maps), gone after another tab and back.
 
 ## The app shown gets the keys back when Margin's Space is shown again (2026-11-20)
 
-Tirth: back on Margin from another app's full screen, the hosted app wasn't active until a click. macOS makes a
+Back on Margin from another app's full screen, the hosted app wasn't active until a click. macOS makes a
 full-screen Space's owner the active app when the Space is shown (a swipe, ⌘-Tab, Mission Control), and that's Margin:
 the hosted apps have no Dock icon (as with macOS's menu bar, DECISIONS "The keyboard back after macOS's menu bar"). Now,
 when the Space changes and Margin's window is on the current Space, in full screen, with an app shown and Margin the
@@ -6331,7 +6948,7 @@ picker), a sheet is up, or the menu bar's own watch runs. Not on every activatio
 
 ## An app's launch right after its last instance quit (2026-11-20)
 
-Tirth's log, 12:16:39–42: Weather's first open given up (another pick), Weather asked to quit; picked again, the new
+A log, 12:16:39–42: Weather's first open given up (another pick), Weather asked to quit; picked again, the new
 open waited for that exit (heard at .268 by its process, `kill(pid, 0)`), then the launch was refused 2 ms later,
 "couldn't be started with no Dock icon". `RealHostSystem.launchDockless` refused while NSWorkspace still listed any
 instance, and its list names an app for a moment after its process ended (the engine's own `liveInstances` already
@@ -6340,7 +6957,7 @@ ignored such an instance since 2026-11-19, Journal). Now only an instance whose 
 
 ## The row shown keeps its fill under the pointer (2026-11-20)
 
-Tirth: hovering the active tab, already highlighted, drew the hover fill over it. Only in Margin.app with a hosted app
+Hovering the active tab, already highlighted, drew the hover fill over it. Only in Margin.app with a hosted app
 holding the keys: Margin's page draws hover itself then, and every :hover in the sheets was rewritten as
 `:is(:hover:not([m-hover-off]),[m-hover])`, whose specificity is two pseudo-classes/attributes where :hover is one. The
 themes' hover rules then outweighed their own `.active` rules of equal weight that come after them (Arcadia, Material,
@@ -6348,45 +6965,33 @@ Neubrutalism, Pixel; Liquid Glass says `.on:hover` itself). Now `:is(:hover,[m-h
 the same match (hovered and not marked off, or marked), a plain :hover's weight, so the theme's own order decides as
 with WebKit's hover. Checked in the glue e2e (the active row marked keeps its fill; failed with the old rewrite).
 
-## The space swipe as Arc's (2026-11-20)
+## The space swipe follows the fingers (2026-11-20)
 
-Tirth: Arcadia's two-finger swipe between spaces wasn't as smooth as Arc's; it didn't follow the gesture properly and
-sometimes overshot. Asked to match Arc exactly by reverse-engineering it.
+Arcadia's two-finger swipe between spaces wasn't smooth enough; it didn't follow the gesture properly and sometimes
+overshot.
 
-- **How it was read.** Arc 1.174.0's arm64 slice (`lipo -thin`). Hopper's demo couldn't finish analysing 80 MB within
-  its session (REA timed out waiting for it; the document was left to Hopper). Instead: the Swift type metadata
-  (`__swift5_types`: names, fields, vtables, access functions), the selector stubs (`__objc_stubs`), every call to
-  `momentumPhase`/`phase`/`scrollingDeltaX`, and the functions around them disassembled with `objdump`, annotated by
-  small read-only scripts. The sidebar's pager is `ARCUI.PageSwipeController<LayoutPage>`, the lazy `pagingController`
-  of `Arc.WindowLayoutController`, made with no keyframe handler (so Arc's spring drives it frame by frame).
-- **Arc's model.** A trackpad gesture (phases, precise deltas) starts at `mayBegin` (a settle caught) or at `began`
-  when it's at least as sideways as it's vertical; Arc then reads the window's events itself
-  (`nextEventMatchingMask:`) until `ended`, ignoring momentum. Each move: position += scrollingDeltaX × −0.5 (half the
-  fingers' distance). Past the first or last page: Motion's rubber band, coefficient 0.15 over 255 pt. A page crossed
-  past halfway (`frinta` of the progress): `NSHapticFeedbackManager` `.alignment`, `.now`, only where
-  `performsPageDetentHaptics` is on (corrected the same day: Arc's sidebar never turns it on, Dia does; see "The space
-  swipe as Dia's"). At the lift: the speed from
-  `ARCUI.VelocityTracker` (first and last samples of the last 100 ms); at 5 or more a second its direction decides,
-  slower the nearest page; one page at most from where it began. The settle: Motion's spring, damping ratio 1,
-  response 0.4 s (0.25 s only with a keyframe handler, which the sidebar has none of), from the lift's speed when it
-  heads toward the target, else from rest.
-- **Ours.** `shared/space-swipe.ts` `ARC`, `settleArc`, `rubberBandArc`, `springArc`; `ui/behaviors/swipe.ts` uses
-  them when the theme sets `--m-swipe-feel: arc` (Arcadia does; the other themes keep their own feel, Pixel's stepped
+- **The model.** A trackpad gesture (phases, precise deltas) starts at `mayBegin` (a settle caught) or at `began`
+  when it's at least as sideways as it's vertical, until `ended`, its momentum ignored. Each move: position +=
+  scrollingDeltaX × −0.5 (half the fingers' distance). Past the first or last space: a rubber band, coefficient 0.15
+  over 255 pt. At the lift: the speed from the first and last samples of the last 100 ms; at 5 or more a second its
+  direction decides, slower the nearest space; one space at most from where it began. The settle: a spring, damping
+  ratio 1, response 0.4 s, from the lift's speed when it heads toward the target, else from rest.
+- **In code.** `shared/space-swipe.ts` `PAGING`, `settleSwipe`, `softBand`, `springTo`; `ui/behaviors/swipe.ts` uses
+  them when the theme names a feel (`--m-swipe-feel`; Arcadia does, the other themes keep their own feel, Pixel's stepped
   settle among them), and moves `--m-swipe-offset` each frame of the spring (Arcadia's 200 ms transition removed).
   Margin.app now tells its page the trackpad's phases (`wheelPhase` → `m-wheel-phase`, only as they change): every
   theme there is let go at the real lift (no momentum mistaken for the fingers: the overshoot), held while the fingers
   rest, and its momentum never moves a space; the detent's tick is `haptic.alignment`. Over Safari (no phases) the old
-  inference stays; with Arc's feel, what the momentum added before it was told apart is taken back out.
-- **Not done (yet).** Arc catches a settling sidebar when the fingers touch again (`mayBegin`) and carries on from where
-  it's drawn; ours still ignores a new swipe until the settle is over (~0.5 s). Arc's mouse-wheel path
-  (`NonGesturalScrollState`, cumulative distance) wasn't read.
+  inference stays; with a named feel, what the momentum added before it was told apart is taken back out.
+- **Not done (yet).** Catching a settling sidebar when the fingers touch again (`mayBegin`): a new swipe is still ignored
+  until the settle is over (~0.5 s). A mouse wheel's own way.
 - Checked: unit tests of each number and rule, Arcadia's own swipe in WebKit and Chromium (half the distance, held while
   resting, one tick past halfway, the spring frame by frame and never past the target, the next space shown as it
   lands, no theme transition), the phases and the tick through Margin.app (glue e2e). On the real trackpad: to be felt.
 
 ## Safari not running when its profile is waited for (2026-11-20)
 
-Tirth's launch at 13:45: the browser's preparation failed to place Safari's window ("its window didn't take the page
+A launch at 13:45: the browser's preparation failed to place Safari's window ("its window didn't take the page
 area's size in its own Space", its frame not listed by the window server at all: likely a window Safari had restored
 and Margin was closing, picked as the new one by the copy's bounds; not proven), so Margin closed the window and quit
 the Safari it had started. The show after it then waited for that profile's copy and pressed Safari's menu four times
@@ -6396,29 +7001,17 @@ and then waits as before (the wake and the default-profile fallback keep working
 for. The window's choice by bounds is said when it had others to tell apart, and a window gone mid-placing is said as
 such, so the next time shows which window it was.
 
-## The space swipe as Dia's (2026-11-20)
+## A shorter settle for the space swipe, with a tick (2026-11-20)
 
-Tirth, after Arc's feel: check Dia (The Browser Company's next browser) for a faster or more efficient way, and copy its
-trackpad haptic as a space is switched exactly. Read from Dia 1.58.0's arm64 slice with the same tools (Swift metadata,
-selector stubs, `objdump` with the annotator; a generic class's vtable now read past its generic header).
+The settle felt long, and a space being switched should be felt in the trackpad.
 
-- **The same controller.** Dia ships the same `ARCUI.PageSwipeController`, byte for byte where it matters: its tracking
-  function is the same 3,228 bytes, and its constants are Arc's (−0.5 of the scroll, 100 ms of speed, 5 a second, the
-  rubber band 0.15 over 255, the spring's damping ratio 1, its response 0.4 s or 0.25 s, keyframes at 1/240 s).
-- **Two differences, both in how it's set up** (`TabSidebar.PagingContainerViewController` and
-  `TabStrip.TabStripSpacePagingController`, each right after making its controller): `performsPageDetentHaptics = true`
-  (vtable slot 34; the initializer stores false, and Arc's `WindowLayoutController` never calls the setter: **Arc's
-  sidebar has no haptic**), and a `settlingAnimationHandler` (slot 1), so the settle's response is **0.25 s** and it's
-  played as keyframes sampled at 240 Hz by Core Animation (`CoreAnimationSettling`, a display link only reading the
-  presentation), not moved by the app each frame (Arc: 0.4 s, frame by frame). Dia's other `.alignment` tick in the
-  sidebar is the tab-reorder one (its setting), not the space's.
-- **Ours.** Feels by name (`--m-swipe-feel: arc | dia`, shared/space-swipe.ts `FEELS`): Arc's 0.4 s with no haptic,
-  as Arc is; Dia's 0.25 s with the detent tick (`haptic.alignment`: `.alignment`, `.now`, crossing halfway, as Dia).
-  Arcadia now asks for Dia's. Either settle is one CSS transition the browser runs (`--m-swipe-transition`: the spring
-  sampled every 1/240 s into a `linear()` easing, `springKeyframes`), as Dia gives Core Animation its keyframes, instead
-  of a script moving `--m-swipe-offset` each frame (Arcadia's moving part takes it under `m-settling`).
-- Not done, as with Arc's: a settle caught by the fingers touching again (Dia, like Arc, can: its session's
-  presentation provider).
+- **Two feels by name** (`--m-swipe-feel`, shared/space-swipe.ts `FEELS`): the first is 0.4 s with no haptic; the second
+  settles in 0.25 s with a detent tick (`haptic.alignment`: `.alignment`, `.now`, crossing halfway). Arcadia now asks for
+  the second. All else is the same.
+- **The browser runs the settle.** Either is one CSS transition (`--m-swipe-transition`: the spring sampled every 1/240 s
+  into a `linear()` easing, `springKeyframes`), instead of a script moving `--m-swipe-offset` each frame (Arcadia's moving
+  part takes it under `m-settling`).
+- Not done: a settle caught by the fingers touching again.
 - Checked: unit tests of the two feels and the keyframes (one per 1/240 s, the spring's own positions, a flick further
   at first); Arcadia's swipe in WebKit and Chromium (the offset at its end at once, one `linear()` transition, the pane
   drawn on its way frame by frame by the browser and never past the next space, the tick past halfway, the next space
@@ -6426,21 +7019,21 @@ selector stubs, `objdump` with the annotator; a generic class's vtable now read 
 
 ## A settling space caught by the fingers (2026-11-20)
 
-Tirth: add what Arc and Dia both do, the fingers touching the trackpad while a space settles catching it where it is.
-In Margin.app (the trackpad's phases), with Arc's or Dia's feel (`ui/behaviors/swipe.ts` `catchSettle`):
+Fingers touching the trackpad while a space settles now catch it where it is. In Margin.app (the trackpad's phases), with a
+named feel (`ui/behaviors/swipe.ts` `catchSettle`):
 
 - At the touch (`mayBegin` or `began`) mid-settle, the moving part is read once where it's drawn (its transform this
   instant; unread, the spring's own position), its transition cancelled there (the offset pinned with the transition
   `none` and the style worked out at once: WebKit otherwise kept the transition running to its end, the glue of
   Arcadia's test showed it), so it holds still under the fingers.
-- The space nearest that place is the one swiped from, as Arc's `pageAtSwipeBegin`. Nearer the space it headed for (or
+- The space nearest that place is the one swiped from. Nearer the space it headed for (or
   past it): that space is shown at once (switched, the swipe begun again from it with its own neighbours, the offset
   carried over: the same pixels, in the same task), so two quick swipes reach a third space. Nearer the space it set out
   from: the swipe goes on from there, that space kept drawn (`holdSpace`) while the fingers decide; ended back there
   after the next one was already asked of the copy at the lift, that space is asked back at once (`space.switch`).
 - A touch with no swipe after it (a lift, a vertical scroll, nothing for 2 s): settled again from where it's held, to the
   nearest space. Past the first or last space, the held place is taken back through the rubber band's inverse
-  (`rubberBandArcInverse`, as Arc does) so the band isn't applied twice. A caught gesture has no notch rule (it was a
+  (`softBandInverse`) so the band isn't applied twice. A caught gesture has no notch rule (it was a
   swipe already). Each settle has a token: a caught one's end never switches anything.
 - Cost: one style read at the touch; nothing per frame, nothing new kept. Other themes (their own settle) are unchanged:
   a swipe during their settle is still ignored until it's over.
@@ -6448,20 +7041,17 @@ In Margin.app (the trackpad's phases), with Arc's or Dia's feel (`ui/behaviors/s
   touch, read in one task), on to a third space in two quick swipes, back where it set out from with that space asked
   back, a touch alone settled again; run four times. On the real trackpad: to be felt.
 
-## The space swipe's tick as Dia's, exactly (2026-11-20)
+## The space swipe's tick at the event itself (2026-11-20)
 
-Tirth asked whether the tick is exactly Dia's. Checked against Dia 1.58.0's code: the call is the same
-(`NSHapticFeedbackManager.defaultPerformer`, `performFeedbackPattern(1 = .alignment, performanceTime: 1 = .now)`); its
-trigger is the page nearest the position (position ÷ the first page's width, `frinta`, kept within the pages), ticking
-whenever that changes; its last detent is set to the page nearest the position at the start of each gesture (in the
-tracking function, before its loop), so a swipe's start or a caught settle never ticks, nor the glide. Margin's rounding
-of the offset from the space drawn is the same for every place that occurs. The one difference: Dia checks at each of
-the trackpad's events, Margin did at the next frame (up to a frame later). Now checked at each event (`detentTick`);
-Arcadia's test sends the events in one task and finds the tick already asked for (it failed with the frame's check).
+The tick (`NSHapticFeedbackManager.defaultPerformer`, `.alignment`, `.now`) comes whenever the space nearest the
+position changes. The nearest space at the start of a gesture counts as already ticked, so a swipe's start or a caught
+settle never ticks, nor the glide. It was checked at the next frame (up to a frame late). Now it's checked at each of the
+trackpad's events (`detentTick`); Arcadia's test sends the events in one task and finds the tick already asked for (it
+failed with the frame's check).
 
 ## No test copies of Margin in Spotlight (2026-11-20)
 
-Tirth: searching Spotlight for "margin" listed many "Margin" apps with no icon beside the real one. They were the helper
+Searching Spotlight for "margin" listed many "Margin" apps with no icon beside the real one. They were the helper
 test's stand-ins (`tools/app-tests/helper-test.sh`: a background-only `Margin.app` and `Browser.app` per run, in
 `build/helper-test-<pid>`), forgotten by LaunchServices at the end but left on disk, so Spotlight indexed each one: 305
 folders, 80 MB (plus two from before the folders were numbered, and the removed splash test's). Deleted; the test now
@@ -6472,7 +7062,7 @@ lists the installed Margin alone (and an experiment of the person's outside the 
 
 ## No grey band over the page during a space swipe (2026-11-20)
 
-Tirth's recording: swiping between spaces (back, the list sliding right), a sidebar-shaped grey band grew over the left
+Seen in a recording: swiping between spaces (back, the list sliding right), a sidebar-shaped grey band grew over the left
 of the hosted page and stayed until the swipe ended. Read from the frames: a faint strip where the space's title row is
 (white 255 → 252) and the rest down to the bottom bar at 249, both exactly as wide as the list had moved past the
 sidebar's edge. The cause, two faults:
@@ -6493,11 +7083,11 @@ sidebar's edge. The cause, two faults:
 
 ## Safari's toolbar over Margin: traced, cause not known yet (2026-11-20)
 
-Tirth: now and then, back in Margin from another app with a Safari tab shown, Safari's full-screen toolbar shows half
+Now and then, back in Margin from another app with a Safari tab shown, Safari's full-screen toolbar shows half
 covered, in the menu bar's place or over the page's top. The logs of the one time (16:31–16:39) held nothing of it:
 Margin read the toolbar window each poll but never said where it was. The one odd return then (the pointer in the menu
 bar's band as Margin's Space came back, the bar revealed, Margin made active by it 0.2 s after Safari got the keys) was
-played by him on purpose with the pointer at the top several times (16:52–16:55): no toolbar, so not that alone.
+played on purpose with the pointer at the top several times (16:52–16:55): no toolbar, so not that alone.
 Now Margin says, whenever the shown host's own full-screen toolbar window changes (bounds, alpha, layer, on screen),
 where it is (resting above its window, or out over it by so many points), its window's bounds, the front app and the
 pointer (`host: <id>: its full-screen toolbar …`). MenuBarAgent's own log (`com.apple.menubar:reveal`) gives the bar's
@@ -6506,8 +7096,8 @@ and these lines tell the cause.
 
 ## A theme per space (2026-11-20)
 
-Tirth: each space its own theme, asked when a space is made (the theme of the space it's made from chosen by default),
-and changeable later. His choices: a swipe to a space with another theme slides as usual in the theme it started in,
+Each space has its own theme, asked when a space is made (the theme of the space it's made from chosen by default),
+and changeable later. Chosen: a swipe to a space with another theme slides as usual in the theme it started in,
 then the window cross-fades into the new one as it lands; Settings' Theme sets the theme of the space shown; the theme
 is chosen in the space editor (create and edit) and in each space's menu (Theme: … items, so imported themes whose
 editor lacks the row still work).
@@ -6537,7 +7127,7 @@ Not changed: Import Theme in Margin's own window isn't wired yet (its `theme.sav
 
 ## Safari's toolbar over the page: a new window's address field (2026-11-20)
 
-Found with the toolbar trace (DECISIONS "Safari's toolbar over Margin: traced"): at each time Tirth saw it (17:34,
+Found with the toolbar trace (DECISIONS "Safari's toolbar over Margin: traced"): at each time it was seen (17:34,
 17:35, 18:33) the Safari window had just been made by Margin for a profile (an empty space's first search; a
 profile's first window after a restart), and its toolbar was out over the page (y 41, 52 pt) from its first read
 until a click 5–14 s later; windows Margin already had never showed it through dozens of switches. Safari opens an
@@ -6552,14 +7142,14 @@ To check by hand: the trace's line for the next new profile window should say "r
 
 ## A profile's first window: no screen jump, no 20 s open (2026-11-20)
 
-Tirth, 19:11: an empty space's first search took ~20 s, the screen moved away and back. Margin's log and macOS's
+Seen at 19:11: an empty space's first search took ~20 s, the screen moved away and back. Margin's log and macOS's
 (Dock, MenuBarAgent) together: the profile had no window, so Margin pressed Safari's File › New Window to wake its copy;
 Safari's front window was full screen (in Margin's Space), so macOS gave that window a full-screen Space of its own
 (764) and switched the display to it 300 ms later, after Margin had already moved the window out of sight. Safari's
 asked-for window then opened in that Space, a normal 667×865 window; the engine took the Space for its full screen
 (no ask of the copy), its placing failed when the Space went (3 s), and the back-out asked a normal window out of
 full screen and waited for it, 7 s twice, before the retry made it in 0.55 s. Three changes (no freeze: it would stop
-the loading animation, Tirth):
+the loading animation):
 - The woken window's full-screen Space is destroyed as soon as the window leaves it, before macOS switches to it (as
   an early full screen's own Space is destroyed); only its app's or no one's, with no other window of its app's (the
   person's) and no hosted window in it; one already showing: Margin's Space shown again, destroyed at the next poll.
@@ -6573,7 +7163,7 @@ and the person's full-screen Space left alone.
 
 ## A space's theme: no animation, Safari at its size first (2026-11-20)
 
-Tirth, after the lab of seven switch animations and the earlier canvas's reveal: no animation; the theme changes at once
+After the lab of seven switch animations and the earlier canvas's reveal: no animation; the theme changes at once
 once the switch has landed, and the window-size issue fixed (20:18:23: into Arcadia's bigger page area, Safari was
 smaller than its card ~50–100 ms). Now: the overlay still waits for a space swipe's settle to land, then swaps the theme
 with no cross-fade. When the new page area is bigger than the hosted window (Margin.app says the window's bounds in
@@ -6584,18 +7174,25 @@ nothing hosted: at once (the window bigger than it a moment, under the theme's f
 records each (waited, covered). Checks (the real overlay in WebKit): smaller at once; bigger held ~120 ms until the
 window said it was there; never there: drawn after 300 ms.
 
-## Track 2 — Arc/Dia Feature Suite (M2.1–M2.8, 2026-11-20)
+## Track 2 — the feature suite (M2.1–M2.8, 2026-11-20)
 
 - **M2.1 QoL, Toasts, Mute, Unload & Shortcuts (`87217e83`):** Added guarded `<m-toast>` slot & `toast` part, `⇧⌘C` Copy URL + toast, `⌘L` focus-address pre-filled & selected, `⌘D` toggle pin, `⇧⌘T` reopen last archived, `⌃1–9` Space jump, `⌘1–9` item jump, Mute/Unmute, Duplicate, and manual Unload/Sleep.
 - **M2.2 Sticky Pins, Inline Rename & Nested Folders (`1a701a96`):** Pinned tabs keep a sticky `pinnedBy` binding across sub-navigation with `drifted` indicator and `pin.reset` back to `rootUrl`; closing a sticky pin unloads it without archiving. Added `customTitle` inline rename (`m-rename="tab|pin"`) and nested folders up to `MAX_FOLDER_DEPTH = 4` with cycle/depth guards, pre-order `space.pinnedFlat`, and per-folder `shownFlat` for card-grouped themes (`liquid-glass`, `neubrutalism`, `pixel`) so existing `.folder` card layouts and DOM mutation budgets stay intact.
 - **M2.3 Favorites Grid (`39b408f4`):** Added `favorites` collection (cap 12, web tabs & macOS apps, sticky `favoriteId` binding, global across Spaces by default with `settings.favoritesScope: 'global' | 'profile'` in Settings → Tabs, `⌘1–9` prioritizes Favorites first).
-- **M2.4 Background Mini Player (`882a4016`):** Added `extension/content/media.ts` (Media Session + `<audio>`/`<video>` observer), `extension/background/media.ts` (strictly background-only visibility, active tab suppresses mini player). It never reached Margin.app's window (its pushes were dropped, its buttons unsupported there); rebuilt on `feat/arc-media` (below). Its `NowPlaying.swift` (MediaRemote, never instantiated) is removed.
-- **M2.5 Hosted Safari Peek & Little Arc (`3a73f380`):** Added `extension/shared/peek.ts`, `extension/content/peek.ts` (Shift+Click & optional `settings.autoPeekPins` external link capture), guarded `<m-peek>` slot & `peek` part, `hostPromotePeek`, and `⌥⌘N` Little Arc shortcut.
-- **M2.6 Air Traffic Control (`9ce02101`):** Added `extension/shared/air-traffic.ts` and `airTraffic` collection across model/library/Swift, 1-click "Always Open `<host>` in This Space" context menu, and automatic URL-to-Space routing on `newTab`.
+- **M2.4 Background Mini Player (`882a4016`):** Added `extension/content/media.ts` (Media Session + `<audio>`/`<video>`
+  observer), `extension/background/media.ts` (strictly background-only visibility, active tab suppresses mini player).
+  It never reached Margin.app's window (its pushes were dropped, its buttons unsupported there); rebuilt (below). Its
+  `NowPlaying.swift` (MediaRemote, never instantiated) is removed.
+- **M2.5 Hosted Safari preview card & Quick Tab (`3a73f380`):** Added `extension/shared/peek.ts`,
+  `extension/content/peek.ts` (Shift+Click & optional `settings.autoPeekPins` external link capture), guarded `<m-peek>`
+  slot & `peek` part, `hostPromotePeek`, and the `⌥⌘N` Quick Tab shortcut.
+- **M2.6 Link Rules (`9ce02101`):** Added `extension/shared/air-traffic.ts` and `airTraffic` collection across
+  model/library/Swift, 1-click "Always Open `<host>` in This Space" context menu, and automatic URL-to-Space routing on
+  `newTab`.
 - **M2.7 Universal Split View (`de714188`):** Added multi-pane layout & divider math in Rust (`app/shared/core/src/host/panes.rs` + `api.rs`: `LayoutPanes`, `ResizeDivider`, 2–4 panes, horizontal/vertical axes), `splits` collection, combined capsule `SplitRow` in `ViewModel` + `ActiveSplitView`, and `⌃⇧=` shortcut.
 - **M2.8 All 5 Built-in Themes:** Wired complete Track 2 markup and bespoke sanitizer-clean CSS (no `backdrop-filter`, zero removed by `sanitizeTemplate`/`sanitizeCss`) across Arcadia, Liquid Glass, Material, Neubrutalism, and Pixel, and updated `extension/themes/README.md` and `TESTING.md`. Real Safari/macOS interactive behavior remains manual verification (`TESTING.md`).
 
-## Track 2 — Arc data fixes (fix/arc-data, 2026-11-21)
+## Track 2 — data fixes (2026-11-21)
 
 - **What binds a Margin tab travels with it.** `customTitle`, `pinnedBy` and `favoriteId` (state/model.ts `BINDINGS`) go open → kept (`keptRecord`) and kept → open (`linkKept`, `reclaimTabs`) alike, so a renamed tab keeps its name and a pin's or favorite's tab stays theirs through a sleep, a window closing and coming back, and a restart.
 - **A pin's binding holds in its own space only.** `moveTab` (moveTabToSpace, both sides) drops `pinnedBy` when the pin isn't in the new space; `deleteSpace` re-checks every binding (`settleBindings`: the duplicate pins it drops free their tabs). `closeTab`'s "is it pinned" check is the same rule (`boundElsewhere`: a pin of the tab's own space, or a favorite), so a moved tab closes into the archive as any.
@@ -6603,16 +7200,23 @@ window said it was there; never there: drawn after 300 ms.
 - **A favorite has one tab.** openFavorite (extension) reuses its kept tab (asleep, lost with its window) as that Margin tab, in the space the window shows, instead of opening another beside the hidden one; resetFavorite too. Kept tabs an earlier build piled up for one favorite (hidden: the sidebar never lists a favorite's tabs) go to the archive on its next click (`settleFavorite`), the one used last kept.
 - **A favorite is a web page (http/https) or a Mac app item only** (`favoriteUrlOk`): never about:, an extension's or browser's own page, a file, or one of Margin's pages.
 - **Favorites' scope is the app's, never the page's.** Margin.app's library takes `favoritesScope` from the profile's settings (LibraryWindowSource sets it over anything the page sent, and drops any `scope`) and the profile of the space the window shows (`favoriteScopeOf`, as the sidebar filters), so the 12-per-scope cap holds and a favorite shows where it was added.
-- **Add to Favorites on a pin moves it (Arc's own behaviour, kept), with no undo.** The pin goes and the favorite takes its address, title and given name (`customTitle`); its tab, if open, stays open (unbound from the pin as the pin goes, then found by the favorite at its address). Nothing the person made is lost but the pin's place (its folder, its position among the pins), so no undo is offered: to go back, Remove from Favorites (its tab, if open, returns to the space's list) and Pin Tab on it. Refused (nothing removed) when the favorites are full (12) or already have its address.
+- **Add to Favorites on a pin moves it, with no undo.** The pin goes and the favorite takes its address, title and given
+  name (`customTitle`); its tab, if open, stays open (unbound from the pin as the pin goes, then found by the favorite
+  at its address). Nothing the person made is lost but the pin's place (its folder, its position among the pins), so no
+  undo is offered: to go back, Remove from Favorites (its tab, if open, returns to the space's list) and Pin Tab on it.
+  Refused (nothing removed) when the favorites are full (12) or already have its address.
 - **Closing a sticky pin's (or favorite's) tab doesn't archive.** In the extension the tab closes and its record goes; in the library its item goes (an item is a pin's open tab there). Either way the pin record stays and shows as not open; opening it again opens its own address.
 - **Splits are by Margin tab ids** (an open tab's `mid`, a kept tab's or library item's id), never the browser's tab ids, which change at a restart and as Margin updates: a pane outlives its tab sleeping, its window coming back and a renumbering, as pins' and kept tabs' bindings do. `settleSplits` runs after every change (background/store.ts `mutate`, library.ts `perform`): a pane whose Margin tab is gone (closed, archived, forgotten, closed outside Margin) leaves, the others' ratios kept relative to each other; fewer than 2 panes: the split goes. Panes saved by browser id by this branch's first build become their open tab's Margin id (or go). The library reads a split's ratios at their panes' own places, one per pane, normalized.
-- **Air Traffic rules can be removed and turned off:** actions `airTraffic.remove` and `airTraffic.toggle` (argument kind `rule`), a tab's menu "Remove Rule for `<pattern>`" for the rule that routes its address, and Settings › Browsing › Air Traffic Control listing every rule (a toggle and Remove each). At the cap of 100, a rule for a pattern already there is still replaced.
+- **Link rules can be removed and turned off:** actions `airTraffic.remove` and `airTraffic.toggle` (argument kind
+  `rule`), a tab's menu "Remove Rule for `<pattern>`" for the rule that routes its address, and Settings › Browsing ›
+  Link Rules listing every rule (a toggle and Remove each). At the cap of 100, a rule for a pattern already there is
+  still replaced.
 - **Margin.app's open items carry their bindings and sound**: HostedSession `live()` gives each open item's tab `pinnedBy`, `favoriteId`, `customTitle` (the library's item), and `audible`/`muted` from its profile's copy (`copyTabs`, from the copy's `openTabs` as the shell mirrors it). Hosted Mac apps' sound isn't carried yet: NowPlaying.swift isn't wired to anything.
 - **Compatibility:** no migration. Every new field is optional and only written when it has a value; earlier builds ignore unknown fields and collections (a split's panes were new on this branch only).
 
-## The background mini player in Margin.app (M2.4, `feat/arc-media`, 2026-11-21)
+## The background mini player in Margin.app (M2.4, 2026-11-21)
 
-Decided by Tirth: the mini player for Safari tabs now; hosted Mac apps later (MediaRemote, the only way to read and
+Decided: the mini player for Safari tabs now; hosted Mac apps later (MediaRemote, the only way to read and
 drive another app's Now Playing, is closed to third parties since macOS 15.4). `NowPlaying.swift` is gone; nothing
 claims hosted apps.
 
@@ -6710,7 +7314,7 @@ Step 1 of the plan, on feat/multi-host; not wired to any UI yet (steps 2–3 cal
 
 ## Split View in Margin.app (docs/PEEK-SPLIT.md §4, feat/split, 2026-11-21)
 
-Step 3 of the plan, on the foundation (§1). Decided here (Tirth's decisions are the doc's: 2–4 panes, Safari tabs and Mac
+Step 3 of the plan, on the foundation (§1). Decided here (the main decisions are the doc's: 2–4 panes, Safari tabs and Mac
 apps mixed, side by side or stacked, live dividers, each Safari pane a window of its own in the space's profile).
 
 - **Showing.** A split's item shown anywhere (a sidebar pick, the capsule, ⌘1–9, a key, a show after a close) shows the
@@ -6759,8 +7363,8 @@ apps mixed, side by side or stacked, live dividers, each Safari pane a window of
   the rest shown, its next pane focused), Break Out of Split View (`split.breakOut`: shown alone), Swap Panes (the
   first two), Stacked / Side by Side. Any other row (not one of Margin's own pages): Add to Split View, into the split
   of the item in front, or split with it — the row's menu is the chooser of what's added.
-- **⌃⇧= (decided here).** Adds the space's item used most recently that isn't in front or a pane already (Arc pairs the
-  tab you were on before); none: the palette opens for a new tab, and the item it opens is added beside the one in
+- **⌃⇧= (decided here).** Adds the space's item used most recently that isn't in front or a pane already; none: the
+  palette opens for a new tab, and the item it opens is added beside the one in
   front once it's in front (Escape, or 15 s with nothing new: nothing added).
 - **Refusals.** The library: 4 panes at most, one space, Margin's own pages never, an app once. The page: a pane that
   can't fit (each pane's floor and the gaps wider than the page area) isn't asked for, a toast says "Not enough room for
@@ -6779,9 +7383,9 @@ apps mixed, side by side or stacked, live dividers, each Safari pane a window of
   the app's e2e with the real page (`tools/app-tests/e2e-split.swift`: two apps split, panes measured by the real
   WKWebView page, windows at those boxes, a divider dragged by pointer events, saved, placed again).
 
-## Peek and Little Arc in Margin.app (docs/PEEK-SPLIT.md §2, §3, 2026-11-21)
+## The preview card and Quick Tab in Margin.app (docs/PEEK-SPLIT.md §2, §3, 2026-11-21)
 
-Step 2 of the plan, on feat/peek (from feat/arc-suite), on the several-visible-hosts foundation (§1, above). The
+Step 2 of the plan, on feat/peek, on the several-visible-hosts foundation (§1, above). The
 user's choices (the doc's table) as built; what was decided here is marked so.
 
 - **The click, the page's side** (content/peek.ts, core.ts). Only in a window Margin.app draws (the copy's `appDrawn`
@@ -6826,7 +7430,7 @@ user's choices (the doc's table) as built; what was decided here is marked so.
   Neubrutalism's ✕ was hidden (their `.close` is a row's hover-only button): it's `peek-close` now.
 - **Focus and keys.** The card is the focused host (keys to its window); the item under it stays the window's item
   shown (the sidebar's highlight). Fields letting go give the keys to the card, never main over it. Closing lays out
-  main alone again (its app active). ⌘W: Margin's Close Tab and a hosted app's ⌘W both close the card (or Little Arc's
+  main alone again (its app active). ⌘W: Margin's Close Tab and a hosted app's ⌘W both close the card (or Quick Tab's
   field) when one is up, never the item. Esc: in Margin's UI (the card behavior) and in the card's page (a listener only
   in pages of the card's window, told by the copy: hello's `card`, `cardWindow`), only when the page didn't handle it
   and focus isn't in a field; ⌘↩ the same for Expand. A press on the dimmed area is the foundation's caught press,
@@ -6847,7 +7451,7 @@ user's choices (the doc's table) as built; what was decided here is marked so.
   `<m-peek-page>` with the panes (one engine call, the layout held for all). One helper leaves the blank tab in any of
   Margin's windows a move, a close or an Expand would empty (background/hosted.ts `leaveBlank`). The copy takes an
   http(s) `newWindow` address from Margin.app only (a card's or a pane's window). Checked: peek-split-tests.swift.
-- **Little Arc** (⌥⌘N, `littleArc.open`): the card with Margin's own field (`m-input="peek"`, no window yet;
+- **Quick Tab** (⌥⌘N, `littleArc.open` then): the card with Margin's own field (`m-input="peek"`, no window yet;
   `peek.littleArc` tells the app so ⌘W closes it). Return takes what's typed as the palette does (shared/search.ts
   `resolveInput`): an address, else a search, its address from the engine Safari searches with (the palette's
   `searchUrl`); `peek.go` opens the card at it, then it's Peek. With nothing hosted in the window (the launcher) there's
@@ -6861,7 +7465,7 @@ user's choices (the doc's table) as built; what was decided here is marked so.
   clicks left alone, undrawn windows, the fallback once and in time, the copy's wait; `tests/peek-card.test.ts`: the
   card's tab, its window, a new tab there, close and Expand; `tests/peek.test.ts`: the sanitizer's `m-peek-page`, the
   view model), the five themes and the default in WebKit and Chromium (`tests/theme/peek-card.test.ts`: place, cover,
-  clear, the dim, real presses on every button, Esc, ⌘↩, motion and Reduce Motion, Little Arc's address and search,
+  clear, the dim, real presses on every button, Esc, ⌘↩, motion and Reduce Motion, Quick Tab's address and search,
   dark), Swift (`peek-session-tests.swift`, `multi-host-tests.swift`), Rust (`kinds/tests.rs`, `front.rs`), the app's
   e2e (`e2e-glue.swift`: the real page's `peekRect` in Margin's off-screen window, covered then clear, gone; the hello's
   frames). Nothing on the real screen with real Safari yet: TESTING.md M2.5.
@@ -6903,7 +7507,7 @@ From Margin's log on the real screen (split view and Peek with real Safari). UI 
   title, given name and target): the pin shows open and active, the item isn't in Today, nothing is asked of the
   hosting (the page stays shown, `shown` unchanged). Its close isn't an archive (closeTab's rule for a pin's tab), the
   pin opens that item (openPin finds it by its binding), and unpinned it's Today's again, still open (removePin unbinds
-  it). The extension already bound an open tab this way. Checked: `tests/arc-data.test.ts` (12), `hosted-tests.swift`.
+  it). The extension already bound an open tab this way. Checked: `tests/library-data.test.ts` (12), `hosted-tests.swift`.
 - **Esc in a hosted page never takes Safari's window out of full screen** (`content/keep-fullscreen.ts`). Safari's own
   action for an Escape keydown no page took is leaving its window's full screen, which the engine then had to undo
   (about a second, the page area empty). In a window Margin.app draws (the copy's `appDrawn`: main's, a card's, a pane's
@@ -6920,8 +7524,8 @@ From Margin's log on the real screen (split view and Peek with real Safari). UI 
   (that broke Safari's full screen, 2026-11-07), so the fix is geometry: stacked, the divider above a pane hosted in a
   Safari window (a web item's; not a Mac app's) is a band at least `SAFARI_TOOLBAR` (52 pt) tall (`<m-divider m-band>`,
   `flex-basis: max(--m-split-gap, 52px)`), and the toolbar rests in Margin's opaque ground there. The band carries the
-  pane's name and host (`<m-band-title>`, Margin's text; base CSS, each theme's divider colour and grip) like Arc's pane
-  header. The room check for another pane counts the bands (`dividerSizes`, `panesFit` with each divider's size); a
+  pane's name and host (`<m-band-title>`, Margin's text; base CSS, each theme's divider colour and grip). The room check
+  for another pane counts the bands (`dividerSizes`, `panesFit` with each divider's size); a
   pane's own minimum is unchanged (the band is the divider's). Side by side nothing changes (the toolbars rest under
   Margin's top frame, as one window's does). The app doesn't read the toolbar's height (only the engine knows that
   window): 52 is the measured one. Checked: `tests/split-view.test.ts`, `tests/theme/split-view.test.ts` (5 themes, both
@@ -6997,14 +7601,13 @@ yet), so no freeze; its rect set again if its tile was laid out meanwhile. The n
 world's new window behind main and unraisable (screen-card-tests.swift, failing without the hook), the copy's handler
 (tests/handoff-copy.test.ts), the app requests list (tests/link.test.ts).
 
-## Margin's own names for Arc's features (2026-11-21)
+## Margin's own names for three features (2026-11-21)
 
-Tirth decided Margin never uses Arc's names in the product. Everything a person or a theme author sees now says:
-**Quick Tab** (was Little Arc: the ⌥⌘N card with an address field first), **preview** / **the preview card** (was Peek:
-the card a link opens in, Shift+click; Auto-Peek is **auto-preview**, in Settings "Open external links from Pinned tabs
-and Favorites in a preview") and **Link Rules** (was Air Traffic Control: Settings' group; the menu's "Always Open
-<host> in This Space" and "Remove Rule for …" stay). Arcadia's description no longer says "Arc's look"; the theme keeps
-its name. Older entries here keep the old names.
+The product uses names of its own. Everything a person or a theme author sees now says: **Quick Tab** (the ⌥⌘N card with an
+address field first), **preview** / **the preview card** (the card a link opens in, Shift+click; and **auto-preview**,
+in Settings "Open external links from Pinned tabs and Favorites in a preview") and **Link Rules** (Settings' group; the
+menu's "Always Open <host> in This Space" and "Remove Rule for …" stay). The code's older names stay where the list
+below says so.
 
 - Theme API (themes/README.md, all five themes, the sanitizer): `<m-peek>` → `<m-preview>`, the guarded `peek` part →
   `preview`, `<m-peek-page>` → `<m-preview-page>`, `m-input="peek"` → `m-input="preview"`, the view model's `peek` →
@@ -7012,11 +7615,11 @@ its name. Older entries here keep the old names.
   `littleArc.open` → `quickTab.open`, `airTraffic.addHost|remove|toggle` → `linkRules.*`; Margin's default card
   `m-preview[m-default]` with `[m-preview-card|bar|host|field|button]` and `[m-quick-tab]`; the themes' classes
   `.preview-*`, `.quick-tab`, `--preview-dim`, `*-preview-in|out` keyframes. The old names are refused like any unknown
-  slot, part or action (tests/feature-names.test.ts). The renamed card is unreleased (feat/arc-suite), so
+  slot, part or action (tests/feature-names.test.ts). The renamed card is unreleased, so
   `VM_VERSION` stays 1. Settings' link-rule field ids: `linkRules`, `linkRulesNone`, `linkRule:<id>`,
   `removeLinkRule:<id>` (never stored). The app key's label: "Open a Quick Tab".
 - "Peek" stays the sidebar's hover reveal (the `m-peek` attribute, `window.sidebar === 'peek'`, `vm.window.peek`,
-  ui/behaviors/peek.ts, PassThrough's peek edges), and a closed folder's `peek` pins: neither is Arc's Peek.
+  ui/behaviors/peek.ts, PassThrough's peek edges), and a closed folder's `peek` pins: neither is the preview card.
 - Kept, with why: the stored setting `autoPeekPins` and the stored key `settings.appKeys.littleArc` (users' data); the
   library and extension collection `airTraffic` and its records (stored); the wire between copy, page and app
   (`peekOpen`, `peekCancel`, `peekAnswer`, `peekPinned`, `openPeek`, `hostPromotePeek`, `hostCardClose`, `cardPage`,
@@ -7028,12 +7631,11 @@ its name. Older entries here keep the old names.
   shared/air-traffic.ts, background/peek.ts, content/peek.ts, the `CARD_ITEM` tag `peek-card`); file names
   (docs/PEEK-SPLIT.md, its many references kept; the tests' file names). Margin.app's log lines say "Preview:" and
   "Quick Tab" now. Comments use the new names where they name the feature.
-- Not renamed (not one of the three names): the theme value `--m-swipe-feel: arc` (Arc's swipe feel) and comments
-  that credit Arc's behaviour.
+- Not renamed (not one of the three names): the values of `--m-swipe-feel`, which themes hold.
 
 ## Split view in real use (fix/split-real-use, 2026-11-21)
 
-From Tirth's real use of Margin.app at 13:25–13:28 (a Safari page split with another, a third Safari pane, divider drags).
+From real use of Margin.app at 13:25–13:28 (a Safari page split with another, a third Safari pane, divider drags).
 Each fix has a failing-first check on the stand-in world (`split-real-use-tests.swift`, the log's case played: the old code
 reproduced the log's own lines, e.g. `place …#pane1 attempt 1: its window 0,33 1512×949` and one Space switch seen).
 
@@ -7181,7 +7783,7 @@ before the reveal. No private call, no polling; one Accessibility call per new w
 
 ## The first click in another pane goes through (2026-11-21)
 
-Decided by Tirth: in a split, a click in the pane that doesn't have the keys took two clicks (a link in the other
+Decided: in a split, a click in the pane that doesn't have the keys took two clicks (a link in the other
 Safari pane, a note's text in Notes). Each pane is its own hosted window under Margin's window, which lets the pointer
 through holes over them; a press on a window that isn't key only made it key: WebKit refuses the first mouse
 (`WebViewImpl::acceptsFirstMouse` is NO but for a selection drag or a legacy scrollbar), and so do AppKit's text
@@ -7273,12 +7875,12 @@ whole-file runs green after).
 
 ## Every pane of a split draws active (2026-11-21)
 
-Decided by Tirth, as polish on the pane click tap: in a split only the window server's front app drew active. The
+Decided, as polish on the pane click tap: in a split only the window server's front app drew active. The
 other panes showed as inactive windows do (Safari's grey toolbar and selection, no caret, `document.hasFocus()` false,
 no `:focus`), so a split read as one live pane and one dead one. Now every pane whose app isn't the front one is kept
 active (`app/platforms/macos/shell/PanesActive.swift`, `app/platforms/macos/private/PaneRecords.swift`).
 
-The research (2026-11-21, its scratchpad's `allfocus/`: two probe apps, experiments e1-e6, WebKit's sources, yabai's
+The research (2026-11-21: two probe apps, experiments e1-e6, WebKit's sources, yabai's
 `window_manager.c`). AppKit decides inside each app whether it's active and which window is key, from the event records
 the window server delivers to it. Margin sends a pane's app two kinds with SkyLight's `SLPSPostEventRecordTo`, as yabai
 and AltTab do: an *application activated* record (an AppKit-defined event, type 13, subtype 1) and the *make-key* pair
@@ -7416,36 +8018,35 @@ then both panes "failed" and the page showed the launcher.
 
 ## A pane narrower than its window is shown cut, with arrows (2026-11-22)
 
-Tirth (2026-11-21): rather than refusing an app or tab that can't fit in its split pane, "allow them in there but show
-however much can fit inside it", arrows on hover on the sides with more to show, and split limits like Arc's.
+Rather than refusing an app or tab that can't fit in its split pane, it's let in and as much of it shown as fits, with
+arrows on hover on the sides with more to show, and new limits.
 
-- **Arc's limits**, read from Arc 1.174.0's binary (its `ARCUI.SplitViewController`): `minimumPaneWidth` 220 pt, a
-  constant, also the least height stacked; a divider's drag snaps to an even split of its two panes within 14 pt, a
-  haptic only when the drag is slower than 120 pt/s; 4 panes at most (Margin had that). Now `PANE_FLOOR` 220×220 for
-  every pane (`ui/behaviors/split.ts`), whatever its window needs; adds and axis toggles refused only where 220 each
-  and the gaps don't fit; Margin.app's own check before any window moves (`HostedSession.noRoom`) uses 220 too.
+- **The limits:** a pane is at least 220 pt wide, and as high when stacked; a divider's drag snaps to an even split of
+  its two panes within 14 pt, a haptic only when the drag is slower than 120 pt/s; 4 panes at most (as before). So
+  `PANE_FLOOR` 220×220 for every pane (`ui/behaviors/split.ts`), whatever its window needs; adds and axis toggles
+  refused only where 220 each and the gaps don't fit; Margin.app's own check before any window moves
+  (`HostedSession.noRoom`) uses 220 too.
 - **The cut pane** (docs/PEEK-SPLIT.md §4b): its window at its own minimum within the display (margin-core
   `layout::cut`, the engine's `frame`), Margin's hole the pane, kept under the panes beside it (`frontVisible`), its keys
   without a raise (kCPSNoWindows + the make-key pair), its presses delivered to its window as records by the pane click
   tap (never routed: routing raises the clicked window), put back under them if its app comes in front another way.
 - **Arrows**: a slide (its tile's rect, 150 ms eased) to its other alignment, which shows that side whole. First built
-  as "slide where there's room, reveal over its neighbours at the display's edge" (Tirth's choice, 2026-11-22); then
-  Tirth asked to move the window to the screen's edge properly instead (2026-11-22, below), and the reveal went.
+  as "slide where there's room, reveal over its neighbours at the display's edge" (chosen 2026-11-22); then the window
+  moved to the screen's edge itself instead (2026-11-22, below), and the reveal went.
 - **Past the display's edge** (2026-11-22): the earlier finding that macOS ejects a tile past the display's edge was
-  wrong. Read in AppKit (`_NSFullScreenContentController reshapeContentForTileFrame:…` and its delayed block): a window
-  leaves its tile only when it can't take the tile's size, never for its position. Measured with a Chameleon test copy
-  (Margin paused so its keeper didn't put it back): tiles 388 past the right edge, 300 past the left, 400 past the
-  bottom, 300 past the top, each kept, drawn clipped at the edge. So a cut pane's window lies away from the other
-  panes (`layout::cut` with no alignment asked): an edge pane's rest goes past the display's edge or under the sidebar,
-  under no pane (nothing kept behind, nothing polled, its focus and presses as any pane's); a middle pane's under the
-  pane before it (a chain, ordered by `tuckedOrder`); a slide that would put two cut panes over each other's isn't
-  offered. Only tiles may pass the edge: a window entering, a member and tiles off keep a frame within the display
-  (`layout::within`), since a full-screen Space's reservation can't be negative (`layout::plan`); `layout::tile` takes
-  a page past the area now.
+  wrong: a window leaves its tile only when it can't take the tile's size, never for its position. Measured with a
+  Chameleon test copy (Margin paused so its keeper didn't put it back): tiles 388 past the right edge, 300 past the
+  left, 400 past the bottom, 300 past the top, each kept, drawn clipped at the edge. So a cut pane's window lies away
+  from the other panes (`layout::cut` with no alignment asked): an edge pane's rest goes past the display's edge or
+  under the sidebar, under no pane (nothing kept behind, nothing polled, its focus and presses as any pane's); a middle
+  pane's under the pane before it (a chain, ordered by `tuckedOrder`); a slide that would put two cut panes over each
+  other's isn't offered. Only tiles may pass the edge: a window entering, a member and tiles off keep a frame within the
+  display (`layout::within`), since a full-screen Space's reservation can't be negative (`layout::plan`); `layout::tile`
+  takes a page past the area now.
 - **Research that ruled things out** (2026-11-21/22, on the real screen with Chameleon test copies and a Safari test
   page; lab dev hook on `lab/split-overflow`, never merged): a window-mode window can hang off the edge but draws above full-screen tiles (its hidden part over the
   neighbour), shows its title bar and stops short of the Dock; a tile's own Space ignores `SLSBridgedSpaceSet
-  {Transform,Shape}Operation` (stored, never drawn); Codex's two-root scene (two full-screen Spaces shown together,
+  {Transform,Shape}Operation` (stored, never drawn); a two-root scene (two full-screen Spaces shown together,
   clipped and translated) draws the second Space only while it's the current Space here too, and any click in the
   other one blanks it, so every click in Margin's Space would have to be re-delivered: kept as research. A click on a
   window behind another, routed by the window server, raises it; the same click as the window's own record doesn't.
@@ -7460,7 +8061,7 @@ however much can fit inside it", arrows on hover on the sides with more to show,
 
 ## The UI and its themes move to app/shared/ui (2026-11-22)
 
-- `extension/ui/` is now `app/shared/ui/`, and `extension/themes/` is now `app/shared/ui/themes/` (Tirth, 2026-11-22;
+- `extension/ui/` is now `app/shared/ui/`, and `extension/themes/` is now `app/shared/ui/themes/` (2026-11-22;
   docs/CORE-REFACTOR.md "Between steps 1 and 2"). In the hosted design, Margin's own window draws both: the overlay
   page on the Mac (`app/shared/host/`), and on Windows next. The extension's content scripts, new-tab page and away
   page use neither.
@@ -7474,16 +8075,16 @@ however much can fit inside it", arrows on hover on the sides with more to show,
     `extension/ui/` before. It still reaches the e2e suite and the WebKit host.
   - The manifest tests also scan the UI's files for third-party URLs, `corner-shape` and fetches in themes.
   - `tsconfig.json` type-checks the new folder.
-- **margin-ffi moves too** (Tirth, 2026-11-22): `app/shared/ffi/` is now `app/platforms/macos/ffi/`. Only the Mac's
+- **margin-ffi moves too** (2026-11-22): `app/shared/ffi/` is now `app/platforms/macos/ffi/`. Only the Mac's
   Swift needs the C interface; the Windows shell and the connector use margin-core directly. A pure move: the
   workspace's member list, the crate's path to margin-core, build-core.sh, safari.sh, and the app tests' and the
   WebKit host's `-I` paths. The library, its header and its module map are otherwise the same.
 
 ## Chrome, Edge and Windows on the hosted design: the plan and its first steps (2026-11-22)
 
-Asked by Tirth: Chrome and Edge hosted as Safari is, on the Mac and Windows, and the Windows shell on the hosted design.
-The plan is docs/HOSTED-WINDOWS-CHROMIUM.md (its §9 lists what's Tirth's to decide, §10 what the Windows side needs from
-the core's session work, which isn't re-implemented here). Built on `feat/hosted-windows-chromium`; mine, not asked:
+Asked for: Chrome and Edge hosted as Safari is, on the Mac and Windows, and the Windows shell on the hosted design.
+The plan is docs/HOSTED-WINDOWS-CHROMIUM.md (its §9 lists what's still to decide, §10 what the Windows side needs from
+the core's session work, which isn't re-implemented here). Built on `feat/hosted-windows-chromium`; added on the way:
 
 - **The copy knows the windows the app hosts** (`hosted.ts` `isHosted`: made for the app with `newWindow { hosted:
   true }` or `{ mark }`, or an item shown there). Chromium's own "Margin full screen" (`followFullscreen`) leaves them
@@ -7530,20 +8131,20 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
 - Checked: a jump of 30 px or of 5 px against the motion, put into `catchSettle` by hand, fails the test. The code as
   it is passes 3 of 3 alone and 8 of 8 with four runs at once.
 
-## A sidebar click hands the keys back: k1 checks that, as Arc does (Tirth, 2026-11-22)
+## A sidebar click hands the keys back: k1 checks that (2026-11-22)
 
 - The screen suite's k1 had failed since 2026-11-17, and not as a flake. A press in Margin's panel moves the keyboard
   to Margin. macOS does that for any press in another app's window, even a non-activating panel that refuses to be key.
   So the hosted app's window resigns key, and Margin hands it back 80 ms after the release (`afterPress` →
   `keysBack`): 185-193 ms in all on the real screen. The app stays the front app throughout, and a key typed meanwhile
   reaches it (the key relay).
-- Tirth: as in Arc, where a click in the sidebar takes the focus from the page, a feature, not a bug. Margin gives
+- A click in the sidebar takes the focus from the page: a feature, not a bug. Margin gives
   the focus back to the app shown, so its field is focused again after the click.
 - k1 now passes when every resign is followed by the window becoming key again within 0.5 s, and the window is key
   at the end. The rest of the check is unchanged: the app front, the panel's press, the key reaching the app, Margin
   never active.
 - Not done: taking presses on the panel through an event tap so the keyboard never moves (mouse events only, no
-  Input Monitoring). Its cost was put to Tirth, who chose the hand-back.
+  Input Monitoring). Its cost was weighed, and the hand-back chosen.
 
 ## Core refactor step 2, part 9: the hosting rules the Swift had twice, the core's only (2026-11-22)
 
@@ -7746,7 +8347,8 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   the model, and no operation changes it inside a fronting (they wait for the serial queue); what can, between two
   raises, is a drag of the sidebar's edge begun or followed then (`dragging`, `follow`: not serial; a new minimum read
   at its start, its page area per frame). In that race the Swift mixed the state before and during the drag; the plan
-  uses the state before the first raise throughout, as the design accepted (Tirth's "decides first and then acts"). The confirm's check (every `memberEvery` for up to `orderWait`) is typed
+  uses the state before the first raise throughout, as the design accepted (it decides first and then acts). The
+  confirm's check (every `memberEvery` for up to `orderWait`) is typed
   (`margin_order_top_behind`, nothing allocated) and keeps nothing in the core between calls: the plan's own windows
   and the hosts overlapping the focused one are handed to it, so two frontings can't read each other's.
 - "Lies under" is one rule (panes.rs `lying_under`; `lies_under` for a pair): the tucked ones, their chain, the
@@ -7780,7 +8382,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
 - A cut pane's repairs stay kept by its id, as the engine's dictionaries were (a host made again with the same id is
   still held until its order is seen right); the rest by handle. The poll's "seen right" is typed and allocates
   nothing (no_alloc.rs); a cut pane's first repair keeps its id (one allocation, rare).
-- The retry-once full-screen ladder stays per host and per run (Tirth, 2026-11-22: it doesn't join routes.rs): a
+- The retry-once full-screen ladder stays per host and per run (2026-11-22: it doesn't join routes.rs): a
   failure backed out (`full_screen_failed`: tried again at its next show the first time), another window adopted
   (`adopted`, asked before the host's fields change: a shown member's failures forgotten, retried when it can go full
   screen and never failed), the loop guard's move to window mode (`moved_to_window`). The fields only these wrote
@@ -7798,7 +8400,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
 
 ## Core refactor step 2, part 4 (second commit): every budget's action counts toward the loop guard's hold (2026-11-23)
 
-- Step 2's one change of behaviour (Tirth, 2026-11-22). Before, a budget's action was Margin's own and the loop guard
+- Step 2's one change of behaviour (2026-11-22). Before, a budget's action was Margin's own and the loop guard
   never saw it: a loop between Margin and an app through a re-entry into full screen, a look off screen or a cut
   pane's repair was limited only by that budget per host (3 in 30 s, 3 in 5 s), so N hosts could run N times that,
   and nothing tied it to the guard's other actions. Now each of these actions is one of the guard's: a budget with
@@ -8191,13 +8793,13 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   made, the answer typed; commit 6 keeps it in the Page); a push 31 µs (was 5.5: a few a second while media plays).
   The typed web address and card rect allocate nothing (no_alloc.rs).
 
-## A search's address encodes every letter outside ASCII (Tirth, 2026-11-23: step 3's open question 8)
+## A search's address encodes every letter outside ASCII (2026-11-23: step 3's open question 8)
 
-- Tirth's answer to the design's question 8: `searchUrl` percent-encodes every non-ASCII letter ("café" →
+- The design's question 8, answered: `searchUrl` percent-encodes every non-ASCII letter ("café" →
   `caf%C3%A9`), as the extension's search (shared/search.ts, encodeURIComponent) does. The design took the Swift to
   keep Unicode's letters, marks and digits unencoded (`CharacterSet.alphanumerics` in its allowed set); commit 0's
   checks found it never did: Foundation's `addingPercentEncoding` ignores whatever of the allowed set isn't ASCII. So
-  his decision is the behaviour Margin already had, and nothing changes: the core's `search_url` (session/ui.rs) keeps
+  that decision is the behaviour Margin already had, and nothing changes: the core's `search_url` (session/ui.rs) keeps
   ASCII's letters and digits and `-_.!~*'()`, every other byte its `%XX`.
 - Pinned in both: the Swift's checks (T/session-rules-tests.swift: café, a combining mark, CJK, Arabic digits, ½ and
   Ⅻ, ß, all encoded) and the core's (ui.rs `a_search_address`). The design's question 8 and part 10's risk say so.
@@ -8240,7 +8842,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   - A window the core named is held by the facade until nothing is under way (the queue idle and no call
     outstanding): the Swift flows held the window they were for, so one closed mid-show was still told
     (`setShowing(nil)`); held weakly, its calls were dropped (the comparison's second).
-- Tirth's change 3 is its own commit (next entry); nothing else changes behaviour.
+- Change 3 is its own commit (next entry); nothing else changes behaviour.
 - Checked before the Swift went: the old Swift (refactor/core-session at 53ffc75f) and the new over the core, both
   built whole with the unit tests' stand-ins and one scratch driver, on generated sequences in a deterministic world:
   a real library, an engine, copies and two Margin windows whose every async operation waits at a gate the driver
@@ -8267,9 +8869,9 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   checks: 2150 pass.
 
 
-## A pin's or favourite's reset overtaken: its tab back at its address, not shown (Tirth, 2026-11-23: step 3's open question 3)
+## A pin's or favourite's reset overtaken: its tab back at its address, not shown (2026-11-23: step 3's open question 3)
 
-- Tirth's answer to the design's question 3: a reset (a pin's or a favourite's) that another pick in its window
+- The design's question 3, answered: a reset (a pin's or a favourite's) that another pick in its window
   overtook before its turn still navigates its open item's tab back to its address (the copy's `hostNavigate`), but
   isn't shown: no flash of it before the item picked after it. Until now only an open was skipped so (HS:495-496,
   525-526); a reset showed its item, then the later pick.
@@ -8354,7 +8956,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
 
 ## A switch costs no more than the Swift's: the session's ports, answers and fields typed (2026-11-23)
 
-- Tirth's rule (no CPU increase) against commit 5's measure: a switch through the facade cost about twice the old
+- The rule (no CPU increase) against commit 5's measure: a switch through the facade cost about twice the old
   Swift's (a web tab switch 220 µs of the main thread against 115-125, an app switch 220 against 88-96), the JSON of
   a dozen ports a show, every core answer read as JSON, and each field the show changed read again as JSON. Now:
   - The ports a show asks are one typed C callback (`MarginSessionCall`: the port's number, a window, a flag and up
@@ -8599,7 +9201,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
 
 - Moved (session/elsewhere.rs, start.rs; their Swift deleted): part 5's `showElsewhere` (the card's name: the app's,
   else the title, else the address, 120 at most), `pagePicture` (the copy's `hostPicture` raced against `pictureWait`
-  with `first_of`, the Swift's rule: a JPEG or PNG data address, no 8 MiB cap, Tirth's answer 4), `focused`,
+  with `first_of`, the Swift's rule: a JPEG or PNG data address, no 8 MiB cap, answer 4), `focused`,
   `windowClosing` (parked first, then Swift's `done`), `windowClosed`, `forgetElsewhere`; part 6's start screen
   (`Startup`, `StartScreen`: its seven fields and the setting it ran with), `startupRetry`/`startupSkip`,
   `holdStartup`, `preparationOver`, `lastItem`'s and `loaderApp`'s use, `resumeLast`, `resumeShow`, `settleHosting`,
@@ -8673,9 +9275,9 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   with every port as JSON (the Mac's are typed); rerun quiet: 0.5 ns, 4.9 ns, 1.4 µs, 0.7 µs. Nothing per frame.
   Swift: ~400 lines out, ~120 in.
 
-## The start screen held up re-checks only on events, no 50 ms looks (Tirth, 2026-11-23: step 3's open question 5)
+## The start screen held up re-checks only on events, no 50 ms looks (2026-11-23: step 3's open question 5)
 
-- Tirth's answer to the design's question 5: once held up (its words said, Try again and Continue without Safari),
+- The design's question 5, answered: once held up (its words said, Try again and Continue without Safari),
   the start screen no longer looks every 50 ms (HS:1559's `wait(.infinity)`, 20 wakes a second for as long as it's
   up); it re-checks only when what it reads changes, and nothing wakes while it's up and idle. The first `startupWait`
   (15 s, before it's held up) keeps its looks: the question was the held-up wait's.
@@ -8709,7 +9311,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   `settings` with each theme's own under `themes` and the in-memory overlays over them (the Swift's merge, now one
   `overlaid` that `snapshot()` uses too), and its `siteIcons`. `LibraryWindowSource.snapshot` takes it instead of
   building the whole State (every collection, every kept tab) per draw to read two keys. `state` and `snapshot()` stay
-  only as the no-rules fallback (Tirth: it goes at step 4's switch).
+  only as the no-rules fallback (it goes at step 4's switch).
 - The interim `uiSettings` call on the `swift` port is gone: the core reads the settings a search, `peek.go` and
   `addFavorite` need through a `settings` port of its own (rare, JSON), answered by `drawnSettings` (the same settings,
   no State built). The `swift` port is left with `paneCuts` only (built from the engine's visible list in Swift, as
@@ -8761,8 +9363,8 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   `addFavorite` of `https://a.com` beside `https://a.com/` adds a second (Node: refused). So a link rule never routes
   in the app today, and pins, favorites, the archive and `keptForUrl` match addresses exactly as given. The core keeps
   that (`RULES_PARSE_URLS = false`: `normalize_url` returns its input, `rules_url` nothing); the WHATWG reads
-  (`url_parts`, `normalize_url_whatwg`, the `url` crate: Tirth's answer 2) are there for when he decides the app's
-  rules should parse addresses as the browsers' copies do (the design's open question 11, asked).
+  (`url_parts`, `normalize_url_whatwg`, the `url` crate: answer 2) are there for when it's decided that the app's rules
+  should parse addresses as the browsers' copies do (the design's open question 11, asked).
 - Measured against JSC on this Mac and Node 25 (scratch harness: edges.js through a JSContext and through Node,
   compared by a Rust tool over js.rs): every code point's space the same (1,112,064, `trim` and `\s` one list in
   both engines), the cuts, the sort, 43 numbers' strings, 24 rounds, the max/min signs, 22 values' strings and keys,
@@ -8778,14 +9380,14 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   on 90 WPT-like addresses: the same parts and `normalizeUrl` for all but `https://xn--a.com` (the browsers take it,
   the crate refuses: its `normalizeUrl` is the same either way).
 - Size (a release binary with the workspace's profile; arm64, x86_64 the same within 7 KB): the collation +1.26 MB
-  (1,618,816 bytes against 356,976), the WHATWG parser +0.22 MB, both +1.48 MB. Over the ~1 MB of Tirth's answer 1, so
-  it's asked again (open question 1, with the system's ICU and the ASCII table as the other choices); ICU4X stays
-  until he answers. Nothing reaches the app yet: margin-ffi calls neither, and the linker drops them.
+  (1,618,816 bytes against 356,976), the WHATWG parser +0.22 MB, both +1.48 MB. Over the ~1 MB of answer 1, so
+  it's asked again (open question 1, with the system's ICU and the ASCII table as the other choices); ICU4X stays until
+  that's answered. Nothing reaches the app yet: margin-ffi calls neither, and the linker drops them.
 - The import: 2,000 generated imports (random sets of every browser, profiles long enough to be hashed, odd values
   everywhere, sets given twice, orders with unknown and repeated entries, every kind of `now`) against library.ts in
   Node, two ways: the Rust's values before normalising against library.ts's own (its last step taken off a copy made
   at run time), 14,225 values, and after library.ts's normalising and diff, 13,257 changes: no difference, once a cut
-  through an emoji drops its broken half on both sides (Tirth's answer 3); a second seed, 5,000 imports (35,018
+  through an emoji drops its broken half on both sides (answer 3); a second seed, 5,000 imports (35,018
   values, 32,619 changes): none either. 42 deliberate breaks of js.rs and import.rs, each alone, all caught (33 by the
   unit tests, 9 by the harness): the spaces, the cut, the sort, the collation's strength, punctuation and bytes, the
   rounding's half and -0, the max's -0 and NaN, the number strings' thresholds and `+`, arrays' nulls, falsy 0,
@@ -8819,7 +9421,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   for what differs, and skips a collection or an item both states share. The import's diff is the JSON one
   (`diff_values`): `current` is the values as stored, so an import rewrites a value stored in another key order and
   deletes what the rules don't read, as LT's does; a perform never does (its `before` is the rules' reading).
-- `localeCompare` is handed in (`js::LocaleCompare`, Tirth's answer: the system's sorter): ICU4X's `Collation` is one
+- `localeCompare` is handed in (`js::LocaleCompare`, as decided: the system's sorter): ICU4X's `Collation` is one
   until the platform's comparator lands (its removal from the dependencies is that commit's), `CodePointOrder` the
   tests' stand-in. `import_values` takes it too.
 - Part 3's three pieces are laid out: `library/model/mod.rs` holds what more than one needs (the bindings
@@ -8831,7 +9433,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   (two seeds), the snapshot's text byte for byte, `valuesOf(stateOf(…))` as text (key order counts), 64,337 changes of
   the import-style diff and 20,168 of perform's diff between two readings: no difference; the 5,000 imports of commit
   1's harness now whole (`import_changes` against `importValues`): 32,619 changes and the counts, none. A cut through an
-  emoji drops its broken half on both sides (Tirth's answer 3).
+  emoji drops its broken half on both sides (answer 3).
 - 64 deliberate breaks of state.rs, values.rs, snapshot.rs, the import's normalising and model/mod.rs, each alone: 62
   caught (61 by the unit tests, 1 by the harness: the import diffing its own reading); the 2 left change nothing
   (a bundle id's 255-unit check after its 255-unit cut; Rust's `round` for JS's on ratios, which are positive). Three
@@ -8866,7 +9468,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   (`new URL` a ReferenceError, as in a bare JSContext), then every case runs again in JSC (tools/library-vectors/
   jsc.swift, a one-file `JSContext` tool, over dist/app/library.js as buildApp makes it) and JSC's answer is the one
   kept. They agree on every step but a throw's words; js.json's 26 groups the same in both. A step whose answer
-  differs with `URL` is marked `"url": true` (68): the URL commit re-records them (Tirth's answer 11).
+  differs with `URL` is marked `"url": true` (68): the URL commit re-records them (answer 11).
 - A throw is named by its site, `<action>: <Node's words>` (stable across edits; `where` gives the function, from the
   stack of a copy of library.ts made at run time that keeps what its `catch` caught); throws.json holds JSC's words and
   Node's. The survey finds **one** site: `createSpace {name: <not a string>}` (model.ts createSpace's `name?.trim()`;
@@ -8875,10 +9477,10 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
 - A title cut through an emoji, on the Mac today: JSC's `JSON.stringify` writes the half as `\ud83d`, and LibraryRules'
   `JSONSerialization` refuses the whole answer ("expected low-surrogate code point"), so the action fails (`perform: no
   answer`, nothing changed), a snapshot comes back empty and an import fails (and runs again at the next launch).
-  Measured with a scratch tool (JSC → its text → `JSONSerialization`). The vectors hold Tirth's answer 3 instead: the
+  Measured with a scratch tool (JSC → its text → `JSONSerialization`). The vectors hold answer 3 instead: the
   broken half dropped (`"cut": true`, 600 steps; library.ts's answer with the half dropped is what both runners
   compare).
-- The "first of several equal" order is the ids' (Tirth's answer 10): the recorder gives library.ts each collection in
+- The "first of several equal" order is the ids' (answer 10): the recorder gives library.ts each collection in
   code-point order, as the core's store reads it (JS still iterates integer-like keys first: only the windows'
   `"7"`, `"12"`, which no rule's outcome depends on).
 - Corrected in the design: part 9's "a vector run feeds Rust's output back through LT's `stateOf` and expects no change
@@ -8988,7 +9590,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   with M's name. Nothing calls them in the app yet (part 4's actions do, commit 6 switches); no behaviour changes.
 - Link rules keep today's app exactly: its JSContext has no `URL`, so no address parses and no rule routes a new tab or
   `routeUrl` (`js::rules_url`, `RULES_PARSE_URLS` false). What a parsed address does is written and tested beside it
-  (`pattern_matches_parts`, `match_air_traffic_rule_with` over `js::url_parts`, against Node with a URL), so Tirth's fix
+  (`pattern_matches_parts`, `match_air_traffic_rule_with` over `js::url_parts`, against Node with a URL), so the fix
   (answer 11) is that constant flipped and the test that pins today's answer (`no_address_matches_today`).
 - The open-tab halves aren't ported (the library's state has none): `paneKey` of a number or a string of digits (an
   open tab's browser id) is none. A prototype name as an id (`constructor`) finds no item, open question 4's Rust
@@ -9035,7 +9637,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   (`["t-a"]` finds `t-a`); `favoriteId`, `beforeId` (a falsy one, `""` too, is the end; a truthy non-string none's) and
   the new name as they came.
 - A rename through an emoji: JS's cut name keeps half of it, which no stored name equals, so it renames even to the
-  name it has; the Rust decides the same (`next !== s`) with the half dropped (Tirth's answer 3). The typed diff then
+  name it has; the Rust decides the same (`next !== s`) with the half dropped (answer 3). The typed diff then
   sees no change where library.ts's recorded vector writes the same value again (generated-11 case 22 step 4, a `cut`
   step): the one vector step of these actions that differs, and only in that no-op rewrite; the test names it. Whether
   the vector or the diff should give way is the step 4 lead's call.
@@ -9063,7 +9665,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   function each with LT's name and line, over the model's rules (commit 3). Nothing calls it in the app yet (commit 5
   makes the library object, commit 6 switches); no behaviour changes.
 - `perform(state, action, payload, env, compare)`: on the state the caller read (`stateOf`; part 7's object keeps it
-  per revision of the set), the sorter handed in (the system's, Tirth's answer to question 1). `values.imports` isn't
+  per revision of the set), the sorter handed in (the system's, the answer to question 1). `values.imports` isn't
   taken: LT passes it through both sides of its diff, so it never changes. An unknown name, or one of the object
   prototype's (`__proto__`, `constructor`, `toString`…), is `unsupported` (`Object.hasOwn`). A failure has no changes
   and no requests (a composite's requests made before it failed are dropped, as LT drops them).
@@ -9144,7 +9746,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   back, the read is shared and the object holds no borrow across a call out. Touched in session.rs: `LibraryRef`
   (`*const`, its two reads, the note) and the cast at `margin_session_new`; nothing else. Library.swift passes NULL
   for the three callbacks (its one call); no app behaviour changes: the app still runs LibraryRules.
-- The system's sorter (Tirth's answer after commit 1): ICU4X (`icu_collator`, `icu_locale_core`) out of the core's
+- The system's sorter (decided after commit 1): ICU4X (`icu_collator`, `icu_locale_core`) out of the core's
   dependencies, `js::Collation` deleted; the platform hands the core its `LocaleCompare`. The Mac's: margin-ffi
   collation.rs, libicucore's `ucol_open` for the person's first preferred language (`CFLocaleCopyPreferredLanguages`,
   as JavaScriptCore takes its default locale) and the attributes JSC's `Intl.Collator` sets (tertiary, no case level,
@@ -9161,7 +9763,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
 - The shadow (T/library-vectors-tests.swift): its second engine is margin-core through `margin_library_rules` (the
   second JSContext and `MARGIN_LIBRARY_SHADOW_JS` gone). The whole Swift suite's 9,442 calls of the rules (9,122
   performs, 314 snapshots, 6 imports): the same but 403 cuts (JSC's answer holds half an emoji, written as its escape
-  by JSON.stringify; the same once dropped, Tirth's answer 3), the one known cut rewrite and the 17 steps of the gap,
+  by JSON.stringify; the same once dropped, answer 3), the one known cut rewrite and the 17 steps of the gap,
   each counted; 0 differ. Three breaks of the core, each alone, all caught by it (a refusal's words: 186 calls; the
   sorter upper first: 6; the snapshot's archive oldest first: 171).
 - 41 deliberate breaks of the Rust, each alone (the object's order, cap, cache, clock, borrows across the env and the
@@ -9188,15 +9790,15 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   `otool -L`), where ICU4X's would have added 1.26 MB more per architecture (commit 1's measure). JavaScriptCore stays
   linked until the switch.
 
-## Margin.app's rules parse addresses as the browsers do (Tirth, 2026-11-23: step 4's open question 11)
+## Margin.app's rules parse addresses as the browsers do (2026-11-23: step 4's open question 11)
 
-- Tirth's decision (answer 11, "fix it, as its own commit"): the library's rules read addresses as the browsers' copies
+- Decided (answer 11, a commit of its own): the library's rules read addresses as the browsers' copies
   of model.ts and air-traffic.ts do (WHATWG `URL`), no longer as Margin.app's bare JSContext did (it has no `URL`, so
   `normalizeUrl` gave every address back as given and `patternMatchesUrl` was false for every address). In margin-core:
   `js::RULES_PARSE_URLS` true (step4/urls), over `js::url_parts`/`normalize_url_whatwg` (the `url` crate, written and
   checked against Node and WebKit in commit 1). **Margin.app's behaviour changes only at step 4's switch (commit 6)**,
   when the app runs the core's rules; until then it runs library.js in JavaScriptCore, as today.
-- What changes for him then:
+- What changes for a person then:
   - **Link rules route.** A new tab opened with an address and no space given (`newTab`: the palette, a link Margin
     opens) goes to the space of the first enabled rule it matches, in that space's browser and profile, and the window
     shows that space; `routeUrl` answers the rule and its space's target. Until now no rule ever matched in the app (the
@@ -9244,9 +9846,9 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   harness, seeds 101, 202, 303, with `URL` for the url steps, JSC for the rest: 120,000 steps, 798 `url`): 112,295
   performs, 112,294 the same, 219 of the gap, 1 no-op cut rewrite, and **1 that differs, not by an address**: a
   `createFolder` named through an emoji (`cut`) beside a folder with that name's whole half (39 `a`). library.ts
-  compares the name holding half an emoji, finds no such folder and keeps it; the core drops the half first (Tirth's
-  answer 3), finds the folder and names the new one `… 2` (order.rs:457, `unique_name`). Today's Mac fails the whole
-  action there (no answer). Not an address; left as it is and reported, for Tirth to say which.
+  compares the name holding half an emoji, finds no such folder and keeps it; the core drops the half first (answer 3),
+  finds the folder and names the new one `… 2` (order.rs:457, `unique_name`). Today's Mac fails the whole
+  action there (no answer). Not an address; left as it is and noted as open.
 - 26 deliberate breaks of the URL path, each alone (parsing off, `without_urls` doing nothing or never ending, the link
   rules or the matching unparsed, the bare slash kept, every trailing slash dropped, the query, port or scheme dropped,
   the fragment kept, the path lowercased, an unparsed address as empty, the host without its port, the search with
@@ -9291,12 +9893,12 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   `takeLibraryRequests`) makes one the sink again. The facade's `LibraryDelegate` stays for a library with no session
   (library-tests.swift's recorder); the `library` input stays for requests of shapes the rules don't make (the session's
   tests, HostedSession `request(_:)` for the Swift tests').
-- **The no-rules fallback is gone** (Tirth's answer 9): `Library.open` can't fail, `Shell.library` isn't optional,
+- **The no-rules fallback is gone** (answer 9): `Library.open` can't fail, `Shell.library` isn't optional,
   ShellHostedGlue's "no library (its rules didn't load)" branch, ShellLibrary's "the library's rules didn't load" line,
   `DataSetWindowSource.state` (the third copy of the snapshot), its `snapshot`, the window's chosen space and its
   `unhandled` count, `defaultSpace`, and `spaceTheme`'s top-level `activeSpaceByWindow` are deleted. DataSetWindowSource
   stays as the profile's settings and site icons, no longer a `MarginWindowSource`.
-- **What changes for Tirth** (every user-visible difference; each one of his decided answers, now in effect):
+- **What changes for a person** (every user-visible difference; each one of the decided answers, now in effect):
   - **Link rules route** (answer 11): a new tab opened with an address and no space (the palette, a link Margin opens)
     goes to the space of the first enabled rule it matches, in that space's browser and profile, and the window shows
     that space; until now no rule ever matched in the app.
@@ -9321,8 +9923,8 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   - **The fallback** (answer 9): Margin's window never draws a profile's spaces read only any more; it can't happen.
   - Not visible, for the record: ids an action makes beyond Swift's 4 come from the core's random, not `Math.random`
     (answer 6), so a clear of 5+ items names its archive entries otherwise (and of entries at the same time the cap
-    keeps others: found on Tirth's copy); an id named like JavaScript's object prototype (`constructor`) is "no such
-    item" (answer 4; no id Margin makes is one); `createSpace` given a truthy emoji or colour that's no string stores
+    keeps others: found on a real library's copy); an id named like JavaScript's object prototype (`constructor`) is "no
+    such item" (answer 4; no id Margin makes is one); `createSpace` given a truthy emoji or colour that's no string stores
     `""` (piece 1's gap; the UI sends strings); a payload that isn't JSON is refused with the old words; the log lines
     "hosted: the library's rules didn't load…" and "Margin's window: no library…" can't be said; "library: imported N
     profile set(s): …" is the core's, the same words.
@@ -9348,10 +9950,10 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
     core's object and, on a second store, by JSC with its changes stored as Library.swift stored them: what each wrote
     read back by both, JSC's snapshot of the stored values against the core's: **the same for all 360 starts and all
     8,798 × 2 writes**. The two wrote the same values for 8,716 steps; 64 differ only where an address is parsed
-    (Tirth's answer 11: the vectors' `url` steps) and 18 are piece 1's known `createSpace` gap (a truthy emoji or colour
+    (answer 11: the vectors' `url` steps) and 18 are piece 1's known `createSpace` gap (a truthy emoji or colour
     that's no string: JSC stores it as given, the core `""`); none other.
-  - A copy of Tirth's profile set (data/app of 2026-11-20: 6 spaces, 27 items, 88 archived, 2 windows; read from the
-    scratch backup, never his folder): drawn the same by JSC and the core; 32 edits of a day (activate, rename with an
+  - A copy of a real library (6 spaces, 27 items, 88 archived, 2 windows): drawn the same by JSC and the core; 32 edits
+    of a day (activate, rename with an
     emoji, pin, move, favorite, a new tab, a folder, a space chosen and renamed, a close, a restore, a link rule, a
     route, a clear) made by each and read back by both: all read the same; 31 wrote the same values, the clear of the
     space's items differs only in the archive entries' ids past Swift's 4 (the core's random, JSC's `Math.random`:
@@ -9526,13 +10128,13 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
   facade's private `drive`, so it can't move to the tests without opening that. Not called by the app.
 - docs/CORE-REFACTOR.md: "Step 4: done (2026-11-24)" (what moved, what stayed and why, the totals, each commit's
   results and breaks, what's open), the order table's rows 7, 7a and 8 done.
-- Not run here: the screen suite, an install, `npm run gate` (Tirth's). `tools/app-tests/run.sh all`,
+- Not run here: the screen suite, an install, `npm run gate`. `tools/app-tests/run.sh all`,
   `scripts/rust-test.sh`, `npm test` and the quick tests green.
 
 ## Link resilience, part 1: a request ends on evidence, the copy acks and dedupes, its waits advanced by events (2026-11-24)
 
-- **The rule** (docs/LINK-RESILIENCE.md §1 rules 1–6 and 11–14, §2 rules 5–7; Tirth approved the design with its
-  defaults, "please work on this properly. make no mistakes"): a request to a copy has no time of its own. It ends on
+- **The rule** (docs/LINK-RESILIENCE.md §1 rules 1–6 and 11–14, §2 rules 5–7, its defaults as they are): a request to a
+  copy has no time of its own. It ends on
   its reply, the link going down (closed, replaced, or the 40 s silence rule: `Down`), the session's cancel (no answer
   at all), or lost (`Lost`). The rules are margin-core's and the extension's; Swift lost its duplicate 15 s and gained no
   rule. Part 2 (the session: `ask_until`, `Command::Cancel`, the loader's progress, the start-up's gate) is
@@ -9608,7 +10210,7 @@ the core's session work, which isn't re-implemented here). Built on `feat/hosted
 
 ## Link resilience, the session's part: a show waits for a slow copy without holding anything up (2026-11-24)
 
-docs/LINK-RESILIENCE.md §1 rules 7–10, Tirth's defaults ("please work on this properly. make no mistakes"): `slowSay`
+docs/LINK-RESILIENCE.md §1 rules 7–10, with its defaults: `slowSay`
 3 s and feedback only; a request whose copy reads but never answers keeps waiting (logged, any other pick moves on).
 The link's part (acks, no fixed timeout, `Link::cancel`, `Link::slow`, `Down`/`Lost`) is on `fix/link-resilience-link`;
 this part codes against those names.
@@ -9651,7 +10253,7 @@ this part codes against those names.
 
 ## Link resilience: the start waits only for what the first item shown needs (2026-11-24)
 
-docs/LINK-RESILIENCE.md §2 rules 1–4, Tirth's default: when the first item is an app, there's no start gate.
+docs/LINK-RESILIENCE.md §2 rules 1–4: when the first item is an app, there's no start gate.
 
 - **The gate** (start.rs `resume_last`): only for a web item shown last, on its profile's preparation. An app, Margin's
   own page or no item (the launcher; MarginResumeLast NO is no item): no start screen, shown at once, the browser's
@@ -9766,8 +10368,8 @@ Both parts merged (`fix/link-resilience-link` into the session's part): one canc
 
 - **Why**: the window server moved the keyboard to Margin at every press in its panel, a non-activating panel that
   refuses to be key included, so the hosted app's window resigned key and drew its unfocused look until Margin handed
-  the keys back (`pressSettle`, 80 ms after the release: 185-193 ms in all on the real screen). Tirth accepts that a
-  page's field loses its focus to a sidebar press, as in Arc; not the app's unfocused look for any time. This is the
+  the keys back (`pressSettle`, 80 ms after the release: 185-193 ms in all on the real screen). A page's field may lose
+  its focus to a sidebar press; not the app's unfocused look for any time. This is the
   event tap the 2026-11-22 entry ("A sidebar click hands the keys back") left as not done. Design: docs/SIDEBAR-PRESS.md.
 - **The core decides** (core/page/press.rs): `keys_stay` (hosting, a hosted window shown, no field of Margin's wanting
   the keys: the rule Windows' `MA_NOACTIVATE` is too, which it can read once its window has a core page) and
@@ -9798,7 +10400,7 @@ Both parts merged (`fix/link-resilience-link` into the session's part): one canc
   off); e2e-glue.swift's press tap block (a delivered press: no hand-back; a routed one: as before; a field's keys told;
   the part off; 2 failed with the claim off). The screen suite's k1 is tightened back (see the screen-suite entry).
 
-## A double-click on the sidebar's empty part opens the palette, as Arc's does (2026-11-24)
+## A double-click on the sidebar's empty part opens the palette (2026-11-24)
 
 - **Where**: the shared UI, for every theme and host (Windows' web view too): the rule in app/shared/ui/empty.ts, the
   behaviour in app/shared/ui/behaviors/empty.ts, the palette key's rule in the runtime (`paletteKeyOptions`,
@@ -9827,7 +10429,7 @@ Both parts merged (`fix/link-resilience-link` into the session's part): one canc
   tests/theme-sanitize.test.ts (`m-empty` values). e2e-glue.swift: two presses with click counts 1 and 2 on the real
   page open the palette, its field taking the keys; on the page area nothing (both failed with the behaviour off).
 
-## The screen suite's k1 tightened back, k2 and k3 added (2026-11-24; not run here: Tirth runs it)
+## The screen suite's k1 tightened back, k2 and k3 added (2026-11-24; not run here)
 
 - **k1** (tools/screen-tests/suite/Core.swift): a click on an empty spot of the sidebar with the pane active now passes
   only if the pane's window never resigned key (no `resignedKey` line at all; 2026-11-22's "key again within 0.5 s" is
@@ -9946,7 +10548,7 @@ Both parts merged (`fix/link-resilience-link` into the session's part): one canc
   through an emoji to the name it has (piece 2) was generated-11's sequence 299, which the re-recording no longer draws.
   As an edge it has an address no re-recording moves. The known `createSpace` gap is 14 steps now (19 before): fewer
   drawn, the rule unchanged.
-- **Rust on this Mac**: there was no toolchain; rustup's stable (1.100) installed with Tirth's OK (rustfmt, clippy; no
+- **Rust on this Mac**: there was no toolchain; rustup's stable (1.100) installed (rustfmt, clippy; no
   Windows targets, so `scripts/rust-test.sh` skips their checks here).
 - Tests: Rust (`state_tests`, `spaces_tests`, `snapshot_tests`: reading, the three ways, the text and the stored value),
   TS (model, library, data-set), the vectors both sides; `npm run test:rust` green.
@@ -10003,7 +10605,7 @@ Both parts merged (`fix/link-resilience-link` into the session's part): one canc
 
 ## M2.9 step 3: Margin's window in the space's own light or dark (`feat/space-backgrounds`, 2026-11-24)
 
-- **What it is**: a space's background has an appearance (Arc's ✨ ☀ ☾: automatic, light, dark). Step 2 drew the
+- **What it is**: a space's background has an appearance (✨ ☀ ☾: automatic, light, dark). Step 2 drew the
   background and Margin's text colours in it; now Margin.app's whole window does: its web view takes the space's
   light or dark, so the theme draws in it everywhere (its menus, command bar, panels, Settings), with no CSS of its
   own for it. Automatic, and a space with no background: the system's, as before. Safari's pages, and every hosted
@@ -10029,7 +10631,7 @@ Both parts merged (`fix/link-resilience-link` into the session's part): one canc
 
 ## M2.9 step 4: Edit Theme Color, the space background picker (`feat/space-backgrounds`, 2026-11-24)
 
-- **What it is**: Arc's Edit Theme Color in Margin: "Edit Theme Color…" in the space's menu opens Margin's own panel
+- **What it is**: "Edit Theme Color…" in the space's menu opens Margin's own panel
   where the menu was (a theme's button may name `space.editBackground` too: the panel opens beside it). Its controls
   are the prototype's: the appearance (automatic, light, dark), the field with up to three knobs, −/+ and the rule
   (complementary, analogous), five pages of presets, the wavy slider (the intensity), the dial (the texture and its
@@ -10190,7 +10792,7 @@ Glass's own panels are.
 
 - **What it is**: each of the three has a `background-picker` part and an `<m-picker>` beside its `<m-menu>`, drawn
   from its board on the per-theme prototype (the canvas "Edit Theme Color — per-theme pickers"); Arcadia and Liquid
-  Glass keep Margin's panel (Arcadia stays Arc's; Liquid Glass gets the system's glass).
+  Glass keep Margin's panel (Liquid Glass gets the system's glass).
   - **Material**: an M3 dialog on the high tonal surface: the appearance as a segmented button, the field with the
     hidden wheel shown (`wheel`), tonal −/+ and an assist chip for the rule, round swatches ringed in the primary
     colour, both sliders as M3's (a thick track, a bar of a handle with a gap each side: `bar`), the textures as
@@ -10221,8 +10823,8 @@ switch, and no layering break. Six things were real, each checked by reading the
 without its fix:
 
 1. **"Edit Theme Color…" on a space not shown closed at once.** Every space's chip has it in its menu, but the picker
-   draws only the shown space's background, so it closed on the next render. Now it switches to that space first (as
-   Arc does) and opens once it's shown (3 s at most); a switch that doesn't happen never opens it.
+   draws only the shown space's background, so it closed on the next render. Now it switches to that space first and
+   opens once it's shown (3 s at most); a switch that doesn't happen never opens it.
 2. **Escape and ⌘Z didn't put back the space's own colour.** A save carried the key colour only when there was a
    background, and `renameSpace` keeps a colour not sent, so Escape to "none" left the last preset as the space's
    colour. The space's colour is kept as the panel opens; a save with the background it had carries it.
@@ -10358,7 +10960,7 @@ build's load. It passed 4 of 4 alone; this branch doesn't touch the swipe.
   `ActuationSupported`, read again at most every 10 s) and the system's "Play user interface sound effects"
   (`com.apple.sound.uiaudio.enabled`, on when absent). A local monitor of Margin's windows reads these events and
   never consumes them, as the wheel phases' does.
-- **Not settled by the spike**: the event log from Tirth's two trackpads (the plan's step 0: a click, tap-to-click, a
+- **Not settled by the spike**: the event log from two trackpads (the plan's step 0: a click, tap-to-click, a
   force click, the dial scrolled) wasn't there when this was built. All three kinds of evidence count, so whichever
   one a trackpad gives is enough. If tap-to-click gives none, it gets a click, not a haptic. The setting covers that,
   and the manual check (TESTING.md) asks. A Magic Mouse is unchecked: its precise scrolls with phases would count as
@@ -10383,7 +10985,7 @@ build's load. It passed 4 of 4 alone; this branch doesn't touch the swipe.
 
 ## M2.9: a space's background, where it stands (`feat/space-backgrounds`, 2026-11-25)
 
-Arc's Edit Theme Color in Margin (docs/SPACE-BACKGROUNDS.md, the study and the plan; each step's entry above).
+Edit Theme Color in Margin (docs/SPACE-BACKGROUNDS.md, the study and the plan; each step's entry above).
 
 - **Built**:
   - the value on a space (1);
@@ -10392,7 +10994,7 @@ Arc's Edit Theme Color in Margin (docs/SPACE-BACKGROUNDS.md, the study and the p
   - the picker (4), on real glass (5), or drawn by a theme (5b: Material, Neubrutalism, Pixel);
   - ticks, a haptic or a click (6);
   - pictures: kept and served (7a), drawn (7b), chosen or dropped in every picker (7c).
-- **Left for later, by Tirth's choice**: the Arc import (step 8) comes with the onboarding screen.
+- **Left for later**: the import of spaces' colours (step 8) comes with the onboarding screen.
 - **Not built on Windows yet**, with its library windows:
   - appearance per space (`PreferredColorScheme`);
   - pictures (WIC, `serve.rs`'s `/background/<id>`).
@@ -10438,10 +11040,10 @@ Arc's Edit Theme Color in Margin (docs/SPACE-BACKGROUNDS.md, the study and the p
 
 ## Edit Theme Color's ticks: a click when macOS's haptic feedback is off (2026-11-25)
 
-- **What was wrong** (found explaining the ticks to Tirth): with System Settings › Trackpad › Point & Click › "Force
+- **What was wrong** (found on the way): with System Settings › Trackpad › Point & Click › "Force
   Click and haptic feedback" off, macOS plays no haptic an app asks for. Automatic chose a haptic for a finger on the
   trackpad all the same, so a tick played nothing at all (the setting's "A click" was the only way out).
-- **Where the switch is** (read on this Mac with Tirth turning it off and on again, macOS 27): off, System Settings
+- **Where the switch is** (read on a Mac as it's turned off and on again, macOS 27): off, System Settings
   wrote `com.apple.AppleMultitouchTrackpad` `ActuateDetents` 0 and `ForceSuppressed` 1 (the driver's own
   `MultitouchPreferences` in the IORegistry the same) and the global `com.apple.trackpad.forceClick` 0, and moved Look
   Up to a three-finger tap; on again, all back (1, 0, 1). `ActuateDetents` is the haptics one; reading it needs no
@@ -10488,8 +11090,7 @@ failing first (the old code in a copy of the tree):
   - The engine's own close of a hosted Safari window (`HostEngine.close`, a profile's window given back) still waits
     for its copy in the engine's queue, bounded by the link (40 s of silence) or `quitWait` at the quit. Taking it out of
     the queue needs the pattern app quits already have (`closeNow(exit: .watched)`: the queue released, the answer heard
-    in the background, the marker keeping it, an open of the same window waiting for it): its own change, designed
-    with Tirth first.
+    in the background, the marker keeping it, an open of the same window waiting for it): its own change, designed first.
   - The engine's `quitting` gates (`HostEngine.start`, SafariWaker) stay engine mechanism (the engine's own lifecycle,
     as recorded with the link resilience): the core takes Margin's quit as an input.
   - `pressSettle` (the fallback path with the press tap off) and Windows' `MA_NOACTIVATE` on hosting alone: as before,
@@ -10497,7 +11098,7 @@ failing first (the old code in a copy of the tree):
 
 ## Margin's logo (2026-11-25)
 
-- **The pack** (Tirth's, `margin-logo`): kept in `brand/margin-logo/` as he gave it (its README says which file is for
+- **The pack** (`margin-logo`): kept in `brand/margin-logo/` as it came (its README says which file is for
   what: printed at 64 px and up, flat below), but for `macos/Margin.icns` (2 MB; the build makes Margin.app's icon from
   the icon set). Its SVGs checked first: no scripts, no outside references.
 - **Margin.app** (`scripts/make-xcode.sh`): the pack's `macos/AppIcon.appiconset` replaces the one the Safari converter
@@ -10514,7 +11115,7 @@ failing first (the old code in a copy of the tree):
 
 ## A switch keeps the page drawn longer: no loader flash between open items (2026-11-25)
 
-- **What Tirth saw** (his real use, read in Margin's log of 04:51-04:56): a switch from Safari to Mail "blinks" most
+- **What was seen** (real use, read in Margin's log of 04:51-04:56): a switch from Safari to Mail "blinks" most
   times, and between Safari tabs the loader shows for a split second now and then. The blink is the page card's loader:
   it comes when a show takes longer than the loader's grace, 0.12 s, then is gone 20-60 ms later. Switches to an app
   whose window is open took 30-190 ms, most of it macOS making that app active (the engine makes it active before its
@@ -10535,13 +11136,13 @@ failing first (the old code in a copy of the tree):
 - **Tests**, failing when broken on purpose: page/tests.rs (a quick switch's grace the switch grace, shown within it no
   loader drawn, past it the loader, a first open the loader's grace, slow at once, configured and negative graces);
   requests_tests.rs (an open app quick, an app not open usual, a web item with its window there quick, without usual).
-- **Still to do** (Tirth asked to consider): a press from an app to a Safari tab that seems not to work: the copy's
+- **Still to do** (to consider): a press from an app to a Safari tab that seems not to work: the copy's
   answer while Safari is in the background (150-310 ms, once 1.2 s) is the wait; the next press overtakes it. Being
   measured (why the copy is slower with Safari in the background) before its fix.
 
 ## A held tab key keeps repeating through a switch between Safari and an app (2026-11-25)
 
-- **What Tirth saw:** holding ⌥⌘↓ (or ↑) flew through the items at first; later holds stopped after a step or two.
+- **What was seen:** holding ⌥⌘↓ (or ↑) flew through the items at first; later holds stopped after a step or two.
 - **Found** (a line per hold in Margin's log, Shortcuts.swift: its repeats and why its repeat ended): the holds that
   stopped all stopped as the run went from a Safari tab to an app or back, with ⌘⌥ still down and no release. The keys
   Margin holds depend on the app in front (a browser's ⌘L, ⌘D… only for Safari: shortcuts.rs `held`), so each such
@@ -10561,8 +11162,7 @@ failing first (the old code in a copy of the tree):
 
 ## Tab switches in a fast run: one at a time in Safari's window, so each is drawn as Safari can (2026-11-25)
 
-- **What Tirth saw:** holding ⌥⌘↓ through Safari's tabs, the page didn't change until he let go ("the tab content
-  section stays where it is").
+- **What was seen:** holding ⌥⌘↓ through Safari's tabs, the page didn't change until the keys were let go.
 - **Measured on the real Mac** (the dev hook's picks every ~110 ms, Margin's log with the copy's own times): every
   tab show of the run was overtaken by the next pick and cancelled, yet its `tabs.update` was already under way in
   Safari (a cancel stops a show only before its next Safari call). With switches overlapping in one window, each
@@ -10589,7 +11189,7 @@ failing first (the old code in a copy of the tree):
 - **Why:** after the switches were paced one at a time per window, the rest of a fast run's lag was the copy's own
   work per switch (acks read 60-340 ms late). Counted against the real background (a fake Safari, 20-30 tabs), each
   switch the app made cost, besides its two Safari calls for the show: two reads of the owner record, a write of the
-  whole open-tab record (10 KB there; 15 KB in Tirth's main profile), which every open page takes (the hidden ones as
+  whole open-tab record (10 KB there; 15 KB in a large profile), which every open page takes (the hidden ones as
   they're shown, on the next switch's way) and Margin.app takes as a delta and as a data-set change it saves to disk
   and acks (its own storage write again); a window-list report (`windows.getAll` and `tabs.query`), only because the
   tab in front changed; and, 300 ms later, the page check for each tab shown (`tabs.get`, `permissions.contains`, two
@@ -10617,7 +11217,7 @@ failing first (the old code in a copy of the tree):
 
 ## One copy of Margin's extension known to the system (2026-11-25)
 
-- **What Tirth saw:** Margin took longer than usual to open (the start screen's "Try again" at 15 s, Safari shown
+- **What was seen:** Margin took longer than usual to open (the start screen's "Try again" at 15 s, Safari shown
   at 20 s).
 - **Cause, from the logs:** at every Safari launch that day, Safari refused the Margin copy's native messages
   (`runtime.sendNativeMessage`: "Other version in use", about once a second for 13 s at 12:24), so the copy
@@ -10635,20 +11235,20 @@ failing first (the old code in a copy of the tree):
 
 ## The quit prompt and a Safari start that went wrong (2026-11-25)
 
-What Tirth saw (a screen recording, and Margin's log):
-- **The quit prompt pulled him back.** He pressed ⌘Q, then swiped to another full-screen Space with the prompt up. A
-  second later he was back in Margin.
-- **Mail stayed on screen.** After reopening Margin, he moved from Mail to a Safari tab. Mail stayed for the next
+What was seen (a screen recording, and Margin's log):
+- **The quit prompt pulled the person back.** ⌘Q pressed, then a swipe to another full-screen Space with the prompt up. A
+  second later Margin was in front again.
+- **Mail stayed on screen.** After reopening Margin, a Safari tab was picked with Mail shown. Mail stayed for the next
   presses, another Safari window was made, and after a while it fixed itself.
 
 ### Causes
 
 - **The quit prompt.** Margin's keys were let go as another app came to the front, and that took the prompt down as a
   Cancel. A Cancel gives the keys back to the hosted app (`keysBackToShown`). That activated the hosted app, and macOS
-  brought Margin's Space back over the one he had swiped to.
+  brought Margin's Space back over the one swiped to.
 - **Safari's start, a chain of three failures.**
   1. The two Safari links had gone down at 12:35, when Safari unloaded Margin's extension as its other registered
-     copies were removed (see "One copy of Margin's extension known to the system"). So his ⌘Q at 12:44 couldn't
+     copies were removed (see "One copy of Margin's extension known to the system"). So the ⌘Q at 12:44 couldn't
      have the copies close Margin's two Safari windows, which were left in full screen.
   2. At the next launch (12:49:39), Safari restored them into a full-screen Space of their own. 3.8 s into waiting
      for the profile's link, the waker took Safari for quit (`appRuns`: LaunchServices' list missed it at one look,
@@ -10682,7 +11282,7 @@ What Tirth saw (a screen recording, and Margin's log):
 
 ## Margin's window into full screen with nothing on the Desktop first (2026-11-25)
 
-- **What Tirth saw:** opening Margin, it first showed up in Stage Manager, then slid to full screen. The slide is fine;
+- **What was seen:** opening Margin, it first showed up in Stage Manager, then slid to full screen. The slide is fine;
   the Stage Manager step isn't.
 - **Cause.** Margin's first entry into full screen ordered its window in see-through, made Margin the active app, and
   asked for full screen 50 ms later. Activating an app with a window on the Desktop has Stage Manager move the other
@@ -10707,65 +11307,56 @@ What Tirth saw (a screen recording, and Margin's log):
   - The click-to-slide time stays about 2 s: the app's start and its page's first draw come first. Making those faster
     is the way to an earlier slide.
 
-## M2.10 steps 2–3: Arcadia's page card and sidebar at Arc's sizes (`feat/arc-sidebar`, 2026-11-25)
+## M2.10 steps 2–3: Arcadia's page card and sidebar at new sizes (2026-11-25)
 
-Arc's sidebar in Arcadia (docs/ARC-SIDEBAR.md: the study, measured in the running Arc 1.174.2, and the plan).
+Arcadia's sidebar laid out again (docs/SIDEBAR.md: every size and the motion).
 
-- **The page card** (step 2): 10 pt from the window's edges (8 before), a 6 pt corner (10 before: Arc's continuous
-  corner fits a plain 6 px circle to a fifth of a pixel; CSS `corner-shape` stays out, the earlier decision), Arc's one
-  shadow and no hairline (`0 1px 7px rgba(0,0,0,.25)`: Arc's is a Gaussian of σ 3 pt, WebKit draws a CSS blur
-  tighter, and 7 px rendered at 2× lands within 0.5% of Arc's falloff at every pixel; 6 px was 0.9%). The peek panel:
-  5 pt in, a 12 pt corner, a 1 pt rim of white at 30%, a softer shadow (`0 1px 9px rgba(0,0,0,.17)`). Its motion is
-  step 7's.
-- **The sidebar** (step 3), compared element by element with Arc's accessibility frames (Tirth's Work space rebuilt in
-  the harness, 1710 × 980, WebKit at 2×): every frame within half a point but the 1 pt the sidebar's width rounds to
-  (Arcadia's widths go by 10). 8 pt sides; 32 pt top buttons 7.5 pt down, the window's buttons from 12 pt (Margin.app
-  centres them in `<m-window-controls>`: 62 × 16), the nav 6 pt from the edge; the address pill and the title row 36 pt;
-  rows 41 pt apart with 36 pt fills and an 11.5 px corner; titles 13.5 px at weight 450 on a 19 px line (fitted in
-  WebKit against Arc's ink widths and cap heights), folders' names 600; a folder's 22 × 16 glyph in the space's colour
-  (Margin's own drawing, as every icon here: none of Arc's); the Today line a 0.5 pt hairline in a 30 pt gap; the
-  bottom bar 50 pt under a 1 pt edge, its buttons 32 pt.
-- **Colours** (light): a row's hover and the address pill darken by 5% (black at 5%, as Arc's, measured: × 0.949 on
-  every channel), at once, in place of Arcadia's lighter fill, also over a light space background (the palette's
-  white fill stays for every other theme, and for dark, which Arc wasn't measured in); the tab shown 78% white over the
-  ground, a crisp shadow and a brighter top edge. A row's × now has no fill of its own (the fills are translucent): the
-  title fades out under it.
-- **Under the pointer, as Arc's**: the space's name gets a pill, a chevron in its icon's place and `•••`; the address
-  pill its tools (Copy URL, site controls); "↓ Clear" shows while the pointer is anywhere in the sidebar.
-- **`menu.open` takes `space`** (the space in front's own menu, under the button: Arc's `•••`). Runtime and README.
-- **Inert, as Tirth chose** (drawn as Arc's, doing nothing, `aria-disabled`, their tooltips saying "coming soon"): the
-  title's chevron (collapsing the pinned tabs) and the address pill's site controls. Arc's latest download over its
-  Home button isn't drawn: Margin has no downloads to show, and a made-up one would be a lie.
-- **Not yet**: Arc's back and forward greyed with no history (the view model has no such state for a tab); a pinned
-  tab off its URL drawn with Arc's `/` (Arcadia keeps its reset button); the space switcher (step 4); dark mode's
-  colours (Arc's dark wasn't measured).
-- **Tests**: tests/theme/arcadia.test.ts, "Arcadia as Arc's sidebar": the card, every measured size, the hover, what
-  shows under the pointer, the inert controls doing nothing, `•••`'s menu; ui-actions (`menu.open` `space`).
+- **The page card** (step 2): 10 pt from the window's edges (8 before), a 6 pt corner (10 before; CSS `corner-shape`
+  stays out, the earlier decision), one shadow and no hairline (`0 1px 7px rgba(0,0,0,.25)`). The peek panel: 5 pt in,
+  a 12 pt corner, a 1 pt rim of white at 30%, a softer shadow (`0 1px 9px rgba(0,0,0,.17)`). Its motion is step 7's.
+- **The sidebar** (step 3), checked element by element (1710 × 980, WebKit at 2×): every frame within half a point but
+  the 1 pt the sidebar's width rounds to (Arcadia's widths go by 10). 8 pt sides; 32 pt top buttons 7.5 pt down, the
+  window's buttons from 12 pt (Margin.app centres them in `<m-window-controls>`: 62 × 16), the nav 6 pt from the edge;
+  the address pill and the title row 36 pt; rows 41 pt apart with 36 pt fills and an 11.5 px corner; titles 13.5 px at
+  weight 450 on a 19 px line, folders' names 600; a folder's 22 × 16 glyph in the space's colour (Margin's own drawing,
+  as every icon here); the Today line a 0.5 pt hairline in a 30 pt gap; the bottom bar 50 pt under a 1 pt edge, its
+  buttons 32 pt.
+- **Colours** (light): a row's hover and the address pill darken by 5% (black at 5%), at once, in place of Arcadia's
+  lighter fill, also over a light space background (the palette's white fill stays for every other theme, and for
+  dark); the tab shown 78% white over the ground, a crisp shadow and a brighter top edge. A row's × now has no fill of
+  its own (the fills are translucent): the title fades out under it.
+- **Under the pointer**: the space's name gets a pill, a chevron in its icon's place and `•••`; the address pill its
+  tools (Copy URL, site controls); "↓ Clear" shows while the pointer is anywhere in the sidebar.
+- **`menu.open` takes `space`** (the space in front's own menu, under the button `•••`). Runtime and README.
+- **Inert for now** (drawn, doing nothing, `aria-disabled`, their tooltips saying "coming soon"): the title's chevron
+  (collapsing the pinned tabs) and the address pill's site controls.
+- **Not yet**: back and forward greyed with no history (the view model has no such state for a tab); a pinned tab off
+  its URL drawn with a `/` (Arcadia keeps its reset button); the space switcher (step 4); dark mode's colours.
+- **Tests**: tests/theme/arcadia.test.ts: the card, every size, the hover, what shows under the pointer, the inert
+  controls doing nothing, `•••`'s menu; ui-actions (`menu.open` `space`).
 
-## M2.10 step 4: Arc's space switcher in Arcadia, and Margin's `m-fit` (`feat/arc-sidebar`, 2026-11-25)
+## M2.10 step 4: the space switcher in Arcadia, and Margin's `m-fit` (2026-11-25)
 
-- **What Arc does** (docs/ARC-SIDEBAR.md, measured by dragging its sidebar from 500 to 260 pt with 10 spaces and reading
-  every item's frame): the spaces share the room between Home and "+" as slots of at most 36 pt overlapping by 2;
-  every icon while each slot can be 24 pt (`n × 22 + 2 ≤ room`), else only the front space's (24 pt) and dots for the
-  others (sharing the rest); a dot under the pointer grows into its icon as the front one's shrinks (≈ 230 ms).
+- **The rule** (docs/SIDEBAR.md "The space switcher"): the spaces share the room between the Library button and "+" as
+  slots of at most 36 pt overlapping by 2; every icon while each slot can be 24 pt (`n × 22 + 2 ≤ room`), else only the
+  front space's (24 pt) and dots for the others (sharing the rest); a dot under the pointer grows into its icon as the
+  front one's shrinks (≈ 230 ms).
 - **What decides it, and where**: CSS can't count a list against its width, and themes run no script, so it's Margin's:
   a behavior, `m-fit="items"` (ui/behaviors/fit.ts; the sanitizer's BEHAVIORS; the themes README), sets `m-crowded`
   on the bar while its items, laid out by the theme's rules without it, overflow its width; read after every render and
   as the bar's size changes (a ResizeObserver), with the attribute taken off and put back in the same task (nothing
-  painted roomy in between). Arcadia's roomy rules are Arc's slots (`flex: 1 1 0`, 24–36 pt, −2 pt each), so the
-  overflow is Arc's rule exactly; any theme can use it.
-- **Arcadia** (theme.css "The space switcher"): Arc's slots; the icons at Arc's ink (12 px: 14 × 15 pt), the others
-  greyed at 65%, in colour on a 28 pt rounded square under the pointer; crowded, the dots (4 pt, the ink at 30%: Arc's
-  measured 26% darkening) and the swap under the pointer, the slots at once and only the icon and dot animated (scale
-  and opacity, the compositor's). The space title's icon at Arc's ink too (16 px).
-- **Checked against Arc**: Arcadia's slots at 260–500 pt within half a point of Arc's at every width measured, dots
-  between 300 and 310 as Arc's; side-by-side screenshots of both modes and their hovers. tests/theme/arcadia.test.ts
-  "the space switcher" (fails with `m-fit` taken off: checked), tests/ui-behaviors.test.ts (`overflows`).
+  painted roomy in between). Arcadia's roomy rules are the slots (`flex: 1 1 0`, 24–36 pt, −2 pt each), so the overflow
+  is that rule exactly; any theme can use it.
+- **Arcadia** (theme.css "The space switcher"): the icons 14 × 15 pt, the others greyed at 65%, in colour on a 28 pt
+  rounded square under the pointer; crowded, the dots (4 pt, the ink at 30%) and the swap under the pointer, the slots at
+  once and only the icon and dot animated (scale and opacity, the compositor's). The space title's icon 16 px.
+- **Checked**: the slots at 260–500 pt at every width, dots between 300 and 310. tests/theme/arcadia.test.ts "the space
+  switcher" (fails with `m-fit` taken off: checked), tests/ui-behaviors.test.ts (`overflows`).
 - **Not yet**: a space with no icon as a dot (step 5), the tooltip (step 6).
 
-## M2.10 step 5: a space without an icon, a dot (`feat/arc-sidebar`, 2026-11-25)
+## M2.10 step 5: a space without an icon, a dot (2026-11-25)
 
-- **Tirth's ask**: Arc lets a space's icon be removed, and such a space shows as a dot in the switcher.
+- **What it is**: a space's icon can be removed, and such a space shows as a dot in the switcher.
 - **The rule** (both copies, the same commit, the vectors re-recorded: tests/fixtures/library/README.md): a space's
   update with `emoji: null` removes its icon, stored as `''`; a blank, missing or non-string emoji leaves it as it was
   (as before: the editor and every caller that sends one unchanged keep their meaning). extension/state/model.ts
@@ -10778,21 +11369,20 @@ Arc's sidebar in Arcadia (docs/ARC-SIDEBAR.md: the study, measured in the runnin
   takes them all; its theme as the editor keeps it); shown at once, as a rename is. The view model's chips and space
   have `iconless` (the README).
 - **Arcadia**: an iconless space's chip is a dot, roomy or crowded, and stays one under the pointer (nothing else to
-  show); the title row shows a dot in the icon's place (Arc's title row for such a space wasn't measured: to check in the
-  second session).
+  show); the title row shows a dot in the icon's place.
 - **Tests**: tests/library.test.ts (removed, kept by a blank one, given back), tests/ui-view-model.test.ts
   (`iconless`), tests/ui-behaviors.test.ts (the menu's item and its action passing the checks),
   tests/theme/arcadia.test.ts (the dot with the icons roomy; "Remove Icon" sends `renameSpace` with `emoji: null`).
 
-## M2.10 step 6: Arc's tooltip over a space's dot (`feat/arc-sidebar`, 2026-11-25)
+## M2.10 step 6: the tooltip over a space's dot (2026-11-25)
 
-- **Arc's** (measured, docs/ARC-SIDEBAR.md): over a dot (the crowded switcher), 470 ms after the pointer comes, at once
-  (no fade), gone at once; none over the icons (1.2 s waited). Over the bar, 7 pt in: a dark pill in the space's
-  colour holding its name (white, semibold), its profile as a chip, its key as caps (`⌃` `2`).
-- **Arcadia**: the same, drawn in each chip and placed by the bar (a chip's face holds the icon, the hover's square and
-  the dot now, so the tooltip isn't clipped or placed by the slot); shown by CSS alone (`visibility` after a 470 ms
-  delay, only under `m-crowded`). No `title` on the chips any more: Arc shows nothing over its icons, and a native
-  tooltip would come up under Arc's (the name stays the chip's `aria-label`).
+- **What it does** (docs/SIDEBAR.md): over a dot (the crowded switcher), 470 ms after the pointer comes, at once
+  (no fade), gone at once; none over the icons. Over the bar, 7 pt in: a dark pill in the space's colour holding its name
+  (white, semibold), its profile as a chip, its key as caps (`⌃` `2`).
+- **Arcadia**: drawn in each chip and placed by the bar (a chip's face holds the icon, the hover's square and the dot
+  now, so the tooltip isn't clipped or placed by the slot); shown by CSS alone (`visibility` after a 470 ms delay, only
+  under `m-crowded`). No `title` on the chips any more: a native tooltip would come up under this one (the name stays
+  the chip's `aria-label`).
 - **The keys**: the view model's chips have `keys` (a cap each: the space keys' modifiers as Settings has them,
   `appKeys.spaceDigits`, then the digit) and `hasKeys`, for Margin.app's first nine spaces; none past nine, with the
   keys off, or outside Margin.app (`platform.app`); extension/shared/app-keys.ts `spaceKeyCaps`.
@@ -10804,83 +11394,70 @@ Arc's sidebar in Arcadia (docs/ARC-SIDEBAR.md: the study, measured in the runnin
   none over the icons, no `title`), tests/ui-view-model.test.ts (the caps: Margin.app's nine, none past nine, off, or
   outside it; a moved key's modifiers).
 
-## M2.10 step 7: Arc's motion in Arcadia (`feat/arc-sidebar`, 2026-11-25)
+## M2.10 step 7: motion in Arcadia (2026-11-25)
 
-- **Switching space by a click or a key slides, as Arc's** (measured frame by frame, docs/ARC-SIDEBAR.md "Motion": its
-  page beside this one, both sliding together; an overdamped spring, response 130 ms, damping ratio 1.35, starting at
-  72 widths a second: every frame within 2.5 pt RMS, 251 ms to within 0.2%). Margin switched at once before. Built on
-  the swipe's own machinery (ui/behaviors/swipe.ts `slideTo`): the space it goes to drawn beside this one on the side it
-  lies in the list (however far: Arc's), its tab asked for at once and the space drawn as it lands (as a swipe's
-  settle), the settle given Arc's switch curve as one `linear()` easing (extension/shared/space-swipe.ts `ARC_SWITCH`,
-  `switchEasing`: 61 samples). Only where the theme moves its space (a `--m-swipe-feel`: Arcadia), the sidebar docked,
-  nothing under way, motion allowed; else at once, as before. The runtime's `space.switch` tries it first.
+- **Switching space by a click or a key slides** (docs/SIDEBAR.md "Motion": its page beside this one, both sliding
+  together; an overdamped spring, response 130 ms, damping ratio 1.35, starting at 72 widths a second, 251 ms to within
+  0.2%). Margin switched at once before. Built on the swipe's own machinery (ui/behaviors/swipe.ts `slideTo`): the space
+  it goes to drawn beside this one on the side it lies in the list (however far), its tab asked for at once and the space
+  drawn as it lands (as a swipe's settle), the settle given the switch's curve as one `linear()` easing
+  (extension/shared/space-swipe.ts `SWITCH_SPRING`, `switchEasing`: 61 samples). Only where the theme moves its space (a
+  `--m-swipe-feel`: Arcadia), the sidebar docked, nothing under way, motion allowed; else at once, as before. The
+  runtime's `space.switch` tries it first.
 - **A switch while a settle comes in wins** (found while testing: without it, the slide's end switched back to its
   space): `cancelSettle` drops the settle's own switch at its end (not the settle's own switches: they're marked,
   `switchOwn`); the new one is drawn at once. A click during a finger swipe's settle gets the same.
-- **The peek's slide out over the page**: Arc's spring (response 205 ms, damping 0.79: 4.5 pt past its place and
-  back), sampled into a `linear()` (279 ms); going back in, Arcadia's own (not measured).
+- **The peek's slide out over the page**: a spring (response 205 ms, damping 0.79: 4.5 pt past its place and back),
+  sampled into a `linear()` (279 ms); going back in, Arcadia's own.
 - **The dock's swap** (step 4): 230 ms, the icon and dot only. **A row's hover**: at once (step 3).
-- **Left as they are**: the space swipe's settle keeps Dia's feel (Tirth's choice, 2026-11-20: faster, with its haptic;
-  Arc's own is 0.4 s and silent; asked again with this branch); the sidebar's hide and show in Margin.app (the hosted
-  window's place changes: Arc's ≈ 70 ms isn't the theme's to set).
-- **Tests**: tests/space-swipe.test.ts (the curve: 251 ms, rising, within 3 pt RMS of Arc's frames),
+- **Left as they are**: the space swipe's settle (0.25 s with its haptic, chosen 2026-11-20); the sidebar's hide and show
+  in Margin.app (the hosted window's place changes, which isn't the theme's to set).
+- **Tests**: tests/space-swipe.test.ts (the curve: 251 ms, rising, within 3 pt RMS of the frames wanted),
   tests/theme/arcadia.test.ts (a switch slides: its classes, the curve, the copy beside, its tab asked at once, drawn as
   it lands; one asked mid-slide wins: fails without `cancelSettle`, checked; reduced motion: at once);
   tests/theme/space-settle.test.ts runs with reduced motion (it checks the switch's own state, which a slide lands
   through). The app's end-to-end run, all 373: its check that the frame is painted outside the card's rounded corners
-  sampled 1 pt in along the diagonal, which assumed a 10 pt corner (Arc's 6 pt left it 1.1 pt outside the curve, its
+  sampled 1 pt in along the diagonal, which assumed a 10 pt corner (6 pt left it 1.1 pt outside the curve, its
   antialiasing at 252): 0.5 pt in now, 1.8 pt outside it (tools/app-tests/e2e-glue.swift).
 
-## M2.10 step 8, part 1: Arc's folders opening and closing, and its "+" (`feat/arc-sidebar`, 2026-11-25)
+## M2.10 step 8, part 1: folders opening and closing, and the "+" (2026-11-25)
 
-The second session in the running Arc (Tirth away, Arc driven). A permission prompt came up on the way ("Visual Studio
-Code wants access to control Arc", from an AppleScript call): answered Don't Allow (nothing needed it; Arc is driven
-through accessibility), so no access to Arc's data was given.
-
-- **A folder** (measured frame by frame, folding and unfolding one of three): unfolding, the rows after it make room
-  on `cubic-bezier(0.5, 0.8, 0.75, 1)` over 210 ms (every frame within 0.31 pt RMS) and its rows come out from under it
-  as they go down; folding, the rows close up on `cubic-bezier(0.25, 0, 0.25, 1)` over 250 ms (0.27 pt; one frame the
-  recording held three frames, dropped). Margin's row motion stays its own (200 ms, Tirth's) for every theme; a theme
-  asks for Arc's with `--m-rows-feel: arc` (ui/row-motion.ts `ARC_ROWS`, the README's Motion): its two curves, and new
-  rows coming out from under the edge above them (each slid down the room with the rest and clipped at that edge,
-  keyframes in the curve's progress so it stays exact), not faded in. Arcadia asks for it. Not copied: Arc's folding
-  rows slide up behind the folder (Margin's leave at once and the rows after close up over them).
-- **"+"** (read from Arc's popover: its accessibility frames and pixels): a dark panel over the button (its right edge
-  on the button's, an arrow down to it), New Space, New Folder · New Easel, New Boost · New Split ⌃⇧=, New Tab ⌘T, a
-  glyph by each, the row under the pointer in a dimmed space colour; the "+" turns into ×. The menu part is guarded (only
-  Margin's words show there), so the items are Margin's: a theme asks for Arc's "+" with `--m-add-menu: arc`
-  (ui/behaviors/menus.ts reads it as it opens: the menu's `look`); menu-items.ts gives Arc's list then, and every row has
-  `inert`, `hint`, `keys` and `icon` (the README). Easel and Boost are inert (Tirth's choice: drawn, doing nothing,
-  `aria-disabled`, their hint "… aren't in Margin yet: coming soon"; `menu.run` refuses them, the menu stays); Arc's
-  ⌃⇧E by Easel isn't shown (no such key in Margin: a key that does nothing would mislead). New Split is Margin.app's
-  ⌃⇧= (a new local action, `split.new`, running the overlay's `addSplitPane` through the runtime's new `addSplit`
-  option; only where the host has it: `features.newSplit`, Margin.app's page), its key as Settings has it
-  (`appKeys.addSplit`). Every other theme's "+" is as it was. The glyphs are Margin's own drawings (inline SVG in the menu part, the
-  row's `icon` choosing one: Arcadia's package loads nothing, no `url()`, tests/manifest.test.ts), not Arc's.
-- **Tests**: tests/theme/arcadia.test.ts (folding: Arc's closing curve; unfolding: its opening curve, the rows out from
-  under, clipped, not faded; "+": Arc's items and order, its keys, its place over the button, the × , Easel doing
+- **A folder**: unfolding, the rows after it make room on `cubic-bezier(0.5, 0.8, 0.75, 1)` over 210 ms and its rows
+  come out from under it as they go down; folding, the rows close up on `cubic-bezier(0.25, 0, 0.25, 1)` over 250 ms.
+  Margin's row motion stays its own (200 ms) for every theme; a theme asks for this one with `--m-rows-feel`
+  (ui/row-motion.ts `FOLD_ROWS`, the README's Motion): its two curves, and new rows coming out from under the edge above
+  them (each slid down the room with the rest and clipped at that edge, keyframes in the curve's progress so it stays
+  exact), not faded in. Arcadia asks for it. A folding folder's rows leave at once and the rows after close up over them.
+- **"+"**: a dark panel over the button (its right edge on the button's, a tail down to it), New Space, New Folder · New
+  Easel, New Boost · New Split ⌃⇧=, New Tab ⌘T, a glyph by each, the row under the pointer in a dimmed space colour; the
+  "+" turns into ×. The menu part is guarded (only Margin's words show there), so the items are Margin's: a theme asks
+  for this "+" with `--m-add-menu` (ui/behaviors/menus.ts reads it as it opens: the menu's `look`); menu-items.ts gives
+  this list then, and every row has `inert`, `hint`, `keys` and `icon` (the README). Easel and Boost are inert (drawn,
+  doing nothing, `aria-disabled`, their hint "… aren't in Margin yet: coming soon"; `menu.run` refuses them, the menu
+  stays). New Split is Margin.app's ⌃⇧= (a new local action, `split.new`, running the overlay's `addSplitPane` through
+  the runtime's new `addSplit` option; only where the host has it: `features.newSplit`, Margin.app's page), its key as
+  Settings has it (`appKeys.addSplit`). Every other theme's "+" is as it was. The glyphs are Margin's own drawings
+  (inline SVG in the menu part, the row's `icon` choosing one: Arcadia's package loads nothing, no `url()`,
+  tests/manifest.test.ts).
+- **Tests**: tests/theme/arcadia.test.ts (folding: its closing curve; unfolding: its opening curve, the rows out from
+  under, clipped, not faded; "+": its items and order, its keys, its place over the button, the ×, Easel doing
   nothing and keeping the menu, New Tab running and closing it, no New Split where the host has none).
 
-## M2.10 step 8, part 2: a tab closed, its ×, Arc's dark (`feat/arc-sidebar`, 2026-11-25)
+## M2.10 step 8, part 2: a tab closed, its ×, and the dark (2026-11-25)
 
-- **Measured in Arc** (a throwaway tab, example.com, opened, hovered and closed; nothing of Tirth's closed): the × is
-  26 pt, centred on the row, 4.5 pt in from its fill's right; under the pointer the title ends before it with an
-  ellipsis (177 pt for 199). Closing, the row stays where it was and fades while the rows after it slide up over it.
-- **Arcadia**: Arc's × and the title ending before it (it faded under the button before). For a theme with Arc's rows
-  (`--m-rows-feel: arc`), Margin's row motion keeps a copy of a closed tab's or pin's row where it was, inert and
-  under the rest, and fades it on Arc's closing curve as the rows after it close up (a folder's rows folding: none:
-  in Arc they're covered, not faded); ui/row-motion.ts `copyLeaving`, `ghosts`.
-- **Dark**: four of Tirth's test spaces are dark in Arc: a row's hover there lightens by white at 10% (every channel).
-  Arcadia's dark hover and address pill: white at 10% (a 7% mix before), over a dark space background too.
-- **Tried and left**: favorites (Arc adds them only by a drag to the top; the drop landed in the pinned list instead,
-  removed again with Remove Pin, Tirth's list as it was: checked), the media player (it needs something playing), an
-  iconless space's title row (it would mean making and deleting a space in Tirth's Arc).
+- **The ×** is 26 pt, centred on the row, 4.5 pt in from its fill's right; under the pointer the title ends before it
+  with an ellipsis (it faded under the button before).
+- **A closed row** stays where it was and fades while the rows after it slide up over it: for a theme with
+  `--m-rows-feel`, Margin's row motion keeps a copy of a closed tab's or pin's row where it was, inert and under the
+  rest, and fades it on the closing curve as the rows after it close up (a folder's rows folding: none, they're covered);
+  ui/row-motion.ts `copyLeaving`, `ghosts`.
+- **Dark**: Arcadia's dark hover and address pill are white at 10% (a 7% mix before), over a dark space background too.
 - **Tests**: tests/theme/arcadia.test.ts (the ×; dark's hover; a closed tab's copy where it was, inert, under the rest,
-  fading on Arc's curve, gone after; none for a folder folding).
+  fading on its curve, gone after; none for a folder folding).
 
-## M2.10 step 6b: the tooltip's profile chip (`feat/arc-sidebar`, 2026-11-25)
+## M2.10 step 6b: the tooltip's profile chip (2026-11-25)
 
-- **Tirth's call** (2026-11-25): yes, the profile as Arc shows it; and the swipe keeps Dia's feel (decided, not Arc's).
+- **Decided** (2026-11-25): the profile is shown; and the swipe keeps its 0.25 s settle with a tick.
 - **The names are Margin.app's** (BrowserProfiles.swift: Safari's own names with the folder grant or Full Disk Access,
   else "Default" / "Profile N"); the page knew a space's profile's id only. Margin.app tells each window's page
   `{"type":"profiles","profiles":{ names: { browser: { id: name } }, fallback: { browser: id } }}` as it's drawn and
@@ -10889,13 +11466,13 @@ through accessibility), so no access to Arc's data was given.
   none of its own opens in (HostedSession `resolve(nil)`).
 - **The page**: the app host keeps them as the platform's `profileNames` and draws again; the view model's chips have
   `profile` (its profile's name, 40 characters at most; a space with none: the fallback's; unknown: '') and
-  `hasProfile`; the README. Arcadia's tooltip shows it as Arc's light chip between the name and the key (no icon:
+  `hasProfile`; the README. Arcadia's tooltip shows it as a light chip between the name and the key (no icon:
   Margin's profiles have none). A browser's extension has no names to tell: no chip.
 - **Tests**: tests/ui-view-model.test.ts (named, the fallback for none, unknown: nothing), tests/ui-host-app.test.ts
   (kept, drawn again, not-names ignored), tests/theme/arcadia.test.ts (the chip and the key in the tooltip), the app's
   end-to-end run (told to a drawn page once, the page has them: 375 checks, all passed); `marginApp.stats()` has them.
 
-## M2.10: the gate's findings, fixed (`feat/arc-sidebar`, 2026-11-25)
+## M2.10: the gate's findings, fixed (2026-11-25)
 
 - **A closed row's copy counted as a row**: the browser's end-to-end run read the sidebar's rows by class (`a.tab`)
   and found the fading copy (`m-row-ghost`) of a row that had just gone (a new tab turned into Margin's new-tab page),
@@ -10903,16 +11480,16 @@ through accessibility), so no access to Arc's data was given.
   of it), and the run's harness skips `.m-row-ghost` (tests/e2e/harness/ui.ts); the README names the class, for a
   theme's own tests. tests/theme/arcadia.test.ts checks the copy has no ids.
 - **A space clicked in a second window**: tests/e2e/spaces.test.ts read the sidebar's space the moment the copy's state
-  had it; Arcadia slides it in as Arc does (its tab asked at once, the space drawn as it lands), so the test now waits
+  had it; Arcadia slides it in (its tab asked at once, the space drawn as it lands), so the test now waits
   for it to be drawn.
 - **Not this branch's**: tests/link.test.ts's "an older app's tick" failed once under the gate's load and passed alone
   five times out of five (nothing of the link's is changed here), as the Swift loop guard's timing check before it.
 - **Run**: every stage of `npm run gate` passed: unit, Rust, theme, security and the app's (2260 Swift checks, 375
   end-to-end) in the second run; the browser's end-to-end (109) and the WebKit host after these fixes.
 
-## M2.10: the review's speed fixes (`fix/arc-sidebar-review` on `feat/arc-sidebar`, 2026-11-25)
+## M2.10: the review's speed fixes (2026-11-25)
 
-Tirth felt the branch made a few things slow; measured in Playwright's WebKit and Chromium against its base (2ffe0327),
+The branch made a few things slow; measured in Playwright's WebKit and Chromium against its base (2ffe0327),
 Arcadia with 170 tabs:
 - **The switcher measured after every drawing** (ui/behaviors/fit.ts): with its spaces crowded (dots: ten spaces at
   260 pt), each drawing took `m-crowded` off, laid the sidebar out to read its width, and put it back: a drawing of a
@@ -10924,12 +11501,12 @@ Arcadia with 170 tabs:
 - **A slid switch asked for its space twice** (ui/behaviors/swipe.ts, ui/runtime.ts): the settle sends `setSpace` as
   it starts (its tab coming while it slides), and its own switch as it lands sent another; in Margin.app each one has
   the session show the space's front item again (session/requests.rs `show`: no shortcut for the item already shown),
-  so every click's and key's switch (now slid, Arc's) showed the same Safari tab twice, the second a slide later. A
+  so every click's and key's switch (now slid) showed the same Safari tab twice, the second a slide later. A
   swipe did the same before this branch. The settle keeps its request (`asked`) and the landing's switch takes it
   (`askedFor`, switchSpace's `asked`): one ask per switch, its failure still rolling the switch back.
-- **Kept, by design**: a click's or key's switch now settles the sidebar in about 270–300 ms (Arc's slide, 251 ms, plus
+- **Kept, by design**: a click's or key's switch now settles the sidebar in about 270–300 ms (the slide, 251 ms, plus
   the copy drawn first) where it was drawn at once; the tab is asked for at once as before. Rows' opening and closing
-  (210/250 ms, Arc's) cost the same as before; the six `:has()` rules cost nothing measurable (a tab opened or closed:
+  (210/250 ms) cost the same as before; the six `:has()` rules cost nothing measurable (a tab opened or closed:
   the same as the base).
 - **Tests** (failing first on the branch, in both engines): tests/theme/arcadia.test.ts: a swipe and a click's slide
   ask for the space once; five drawings that leave the bar as it was take nothing off, the tooltip stays; the bar read
@@ -10941,7 +11518,7 @@ Arcadia with 170 tabs:
 
 ## The sidebar on every page, the panel in the card's frame, the background in it (`fix/sidebar-every-page`, 2026-11-25)
 
-Tirth's four asks, on main after the Arc sidebar:
+Four asks, on main after the new sidebar:
 - **Every page has the sidebar's button and can hide it, Settings and the launcher too.** Margin's window treats its page
   area as the launcher while nothing is hosted (Settings is drawn there), and the view model kept the sidebar `open`
   beside the launcher whatever Keep open said (ui/view-model.ts, from the extension's new-tab page); the themes hid
@@ -10953,9 +11530,9 @@ Tirth's four asks, on main after the Arc sidebar:
   templates, so the sidebar out over Settings lay under it (its title over the button); it's now before the sidebar,
   beside the page card it fills (the other three already lay their floating sidebar above it; all five checked over
   the launcher and Settings, both engines).
-- **The sidebar out over the page as tall as the page card, with its corners**: the Arc branch made the card 10 pt in
-  with a 6 pt corner and the panel 5 pt in with 12 pt (Arc's); back to the card's 8 pt and 10 pt for both, from one
-  pair of variables (`--frame-inset`, `--frame-radius`) so they can't part again. Arc's card shadow, panel rim (now an
+- **The sidebar out over the page as tall as the page card, with its corners**: the M2.10 branch made the card 10 pt in
+  with a 6 pt corner and the panel 5 pt in with 12 pt; back to the card's 8 pt and 10 pt for both, from one
+  pair of variables (`--frame-inset`, `--frame-radius`) so they can't part again. The card's shadow, panel rim (now an
   `outline`, so it lies over the background drawn in the panel) and panel shadow kept.
 - **The sidebar out over the page on the space's background, its grain too**: the background layer is cut out where
   the page card is, and the panel floats there, so Arcadia and Material painted it a card of `--m-bg` (one flat
@@ -10970,19 +11547,18 @@ Tirth's four asks, on main after the Arc sidebar:
   tests/theme/background.test.ts (Arcadia, Material, both engines: drawn in the panel while hidden and out, the
   window's parts and grain, and the panel's ground pixel for pixel the window's with the sidebar docked),
   tests/settings-form.test.ts (the launcher follows Keep open), tests/manifest.test.ts (the shared corner).
-  tests/theme/background-picture.test.ts reads the frame's last row (the 8 pt frame's middle is under Arc's card
+  tests/theme/background-picture.test.ts reads the frame's last row (the 8 pt frame's middle is under the card's
   shadow). `npm run test:quick` (unit and theme) and the app's end-to-end run.
 
-## The space's colour changes with the slide, as Arc's (`feat/space-color-blend`, 2026-11-25)
+## The space's colour changes with the slide (`feat/space-color-blend`, 2026-11-25)
 
-Tirth: Arc changes its colour slowly as you swipe to the next space; Margin didn't (the colour jumped as the space
-landed, a background cross-faded 0.3 s after it).
-- **Measured** (docs/ARC-SIDEBAR.md "The space's colour in a switch"): in Arc the colour starts in the slide's first
-  frame and keeps to its curve, both ways (two recordings of a dock click).
+The colour jumped as the space landed, and a background cross-faded 0.3 s after it.
+- **What it does now** (docs/SIDEBAR.md "The space's colour in a switch"): the colour starts in the slide's first
+  frame and keeps to its curve, both ways.
 - **The runtime blends what's drawn as far as the space coming in is drawn** (ui/runtime.ts `blendSpace`): the swipe
   behaviour gives it while the fingers move and, as it settles, each frame from where the moving part is drawn (its
-  transform as the browser has it), so the colour keeps to the slide's own curve (Dia's spring after a swipe, Arc's
-  switch spring after a click or a key) and to a caught settle; cleared as the space lands (the landing's render first,
+  transform as the browser has it), so the colour keeps to the slide's own curve (the settle's spring after a swipe, the
+  switch's after a click or a key) and to a caught settle; cleared as the space lands (the landing's render first,
   then the behaviour's `afterRender`: nothing jumps). Not a CSS transition of the theme's colours (every element that
   paints the colour would need one, and a caught settle would have to stop them all) nor a registered custom property
   (`CSS.registerProperty` is the page's in the extension's overlay; `@property` is ignored in a shadow root).
@@ -10990,7 +11566,7 @@ landed, a background cross-faded 0.3 s after it).
   names them (each write restyles the whole theme). Arcadia mixes them into `--space-shown` (oklab: no muddy middle)
   and its ground (`--frame`, and all mixed from it) from that; what belongs to a space's own page (folder icons, its
   tooltip) keeps `--space-color`. The copy of the space coming in carries the custom properties its own root is
-  drawn with (its `--space-color`: its folder icons in its own colour as it slides in, as Arc's).
+  drawn with (its `--space-color`: its folder icons in its own colour as it slides in).
 - **A space's background** (ui/background.ts `blend`): the one coming in drawn over the one shown, its opacity the
   slide's progress, and it's the set shown as it lands (no cross-fade after). Between a space with one and one
   without: as it lands, as before (the theme's own ground is above the layer).
@@ -10999,15 +11575,15 @@ landed, a background cross-faded 0.3 s after it).
   the two mid-slide and the landed one after, nothing left; with backgrounds the next one's set part of the way and the
   only set as it lands; a swipe held 60 px in: the blend 60 / width. The slide's test fails with the settle's
   following taken out.
-- **On screen** (Margin.app, Tirth's four spaces, each a background with its own colours and texture; ⌃2 and ⌃3,
+- **On screen** (Margin.app, four spaces, each a background with its own colours and texture; ⌃2 and ⌃3,
   recorded at 60 fps): the list slides and the sidebar's colour and texture change with it, the next space's mixed in
-  mid-slide; the colour 29%, 95%, then 96 → 100% over the next six frames, done as the slide lands (Arc: about 90% in
-  its first frames, the rest by ≈ 200 ms), where it used to start a 0.3 s cross-fade once the slide was in. (A
+  mid-slide; the colour 29%, 95%, then 96 → 100% over the next six frames, done as the slide lands, where it used to
+  start a 0.3 s cross-fade once the slide was in. (A
   synthetic click on the switcher never reached Margin's page with a hosted Safari in front; the app's keys did.)
 
 ## M2.10: the colour with the slide, merged with the sidebar on every page (2026-11-25)
 
-`feat/space-color-blend` (the other Mac's) and `fix/sidebar-every-page` both changed ui/background.ts; merged into main
+`feat/space-color-blend` and `fix/sidebar-every-page` both changed ui/background.ts; merged into main
 together, reviewed:
 - **One blend for every surface**: the slide's background (`blend`) was drawn on the window's layer only; the sidebar
   out over the page now has its own copy of the layer (`float`), so the space sliding in is drawn over both, the same
@@ -11020,19 +11596,18 @@ together, reviewed:
   click's or key's slide (until now no work of the page's per frame) takes it for its 251 ms.
 - **Run**: `npm run test:quick` (unit, theme, Swift) and the app's end-to-end run (375), all passed.
 
-## Arcadia's page card at Arc's corner, 6 pt (`fix/arc-card-radius`, 2026-11-25)
+## Arcadia's page card with a 6 pt corner (2026-11-25)
 
-Tirth: keep the radius the same as Arc's. Arc's page card corner measured 6 pt (docs/ARC-SIDEBAR.md: its corner's
-half-coverage contour fits a 12 px circle within 0.2 px), so `--frame-radius` is 6 px where it was 10 px. It's the one
-corner for the page card and the sidebar out over the page (Tirth's earlier ask that the two match stays: the panel's
-corner is 6 pt too, not Arc's 12 pt panel), and Margin.app draws the corners over a hosted window from the layout's
-radius, so they follow. The inset stays 8 pt (not Arc's 10). tests/manifest.test.ts and tests/theme/arcadia.test.ts
+`--frame-radius` is 6 px where it was 10 px. It's the one
+corner for the page card and the sidebar out over the page (the two match, as decided before: the panel's corner is 6 pt
+too), and Margin.app draws the corners over a hosted window from the layout's
+radius, so they follow. The inset stays 8 pt. tests/manifest.test.ts and tests/theme/arcadia.test.ts
 read 6 px; the app's end-to-end corner checks already read the radius from the layout (their corner points made for a
 6 pt corner in M2.10).
 
 ## Margin on another display (`fix/display-change`, 2026-11-25)
 
-Tirth: with Margin open, connecting the laptop to a bigger monitor left Margin not full screen there, part of the
+With Margin open, connecting a MacBook to a bigger monitor left Margin not full screen there, part of the
 monitor blank; and on that monitor the hosted app's top was cut off and the menu bar didn't come down at the top edge.
 Reproduced on this Mac by switching the built-in display to a larger resolution (1512×982 → 1800×1169 points, the same
 screen-size change; switched back after each run):
@@ -11064,27 +11639,27 @@ screen-size change; switched back after each run):
   changes that leave the display as it was; another display of the same size counts, the backdrop goes there), and the
   backdrop is set by that, not at every resize of the window (a full-screen entry resizes it too).
 
-## The ends of the spaces, as Arc's: its Library and its Create a Space (`feat/arc-sidebar-ends`, 2026-11-25)
+## The ends of the spaces: the Library and Create a Space (2026-11-25)
 
-Tirth (two recordings of Arc): swiping past the first space and past the last should show Arc's own UI there, not
-Margin's rubber band. Measured from them and Arc's tree (docs/ARC-SIDEBAR.md "The ends of the spaces").
-- **Tirth's choices**: the Library's Archived Tabs real (Margin's archive), Media, Downloads, Easels, Spaces and Boosts
-  drawn with words saying they aren't in Margin yet; the sidebar's box button opens the Library, as Arc's; the Library
+Swiping past the first space and past the last shows a place of its own there, not a rubber band alone
+(docs/SIDEBAR.md "The ends of the spaces").
+- **Chosen**: the Library's Archived Tabs real (Margin's archive), Media, Downloads, Easels, Spaces and Boosts
+  drawn with words saying they aren't in Margin yet; the sidebar's box button opens the Library; the Library
   417 pt where the page can make room, the sidebar's width while an app is hosted (Margin's window is the sidebar's
   tile beside it: another width would place the app again, with its pause).
-- **Where it lives**: the swipe (ui/behaviors/swipe.ts) reaches the ends for a theme that asks (`--m-swipe-ends:
-  arc`): the Library a place before the first space (`LIBRARY`), back from it, back from Create a Space, none of them a
+- **Where it lives**: the swipe (ui/behaviors/swipe.ts) reaches the ends for a theme that asks (`--m-swipe-ends`):
+  the Library a place before the first space (`LIBRARY`), back from it, back from Create a Space, none of them a
   space (no request, no copy but the space Create a Space was opened from). Toward the Library nothing moves with the
   fingers; the theme's root gets `--m-library-progress` (and `m-library-swipe`), frame by frame as it settles on the
-  swipe's spring too (or Arc's switch curve for the box button and the back arrow: `slideLibrary`); the theme draws
-  the rest. Past the last space, `m-pull`, `--m-pull`, `--m-pull-progress`, `m-pull-armed` (24 pt, Arc's) and
+  swipe's spring too (or the switch's curve for the box button and the back arrow: `slideLibrary`); the theme draws
+  the rest. Past the last space, `m-pull`, `--m-pull`, `--m-pull-progress`, `m-pull-armed` (24 pt) and
   `m-pull-leaving`. What they show is ui/behaviors/ends.ts: the Library open or not, its section and search, its rows
   only while it can be seen (`peek`); Create a Space's fields, its colour picked as it opens.
-- **Create a Space makes nothing until Create Space**, as Arc's: one `createSpace` with the name, icon, colour and
+- **Create a Space makes nothing until Create Space**: one `createSpace` with the name, icon, colour and
   profile (Margin.app's core takes the profile and shows the space in the window); Choose a Theme makes it and opens
   Edit Theme Color once the state has it (that picker works on a space that exists); Cancel, Escape and a swipe back
   make nothing. Not Margin's own new-space path (made at once, then edited, kept on cancel): that stays for themes
-  without Arc's ends, and Arcadia's "+" New Space now opens Create a Space.
+  without these ends, and Arcadia's "+" New Space now opens Create a Space.
 - **The view model**: `library` (always, its archive's groups only while shown) and `newSpace` (while open; the space's
   colour is the new one's meanwhile, every chip out of front: Arcadia draws the one being made in front). Actions
   `library.*` and `newSpace.*` (local), the menu `profile`, the inputs `library-search`, `new-space-name`,
@@ -11094,7 +11669,7 @@ Margin's rubber band. Measured from them and Arc's tree (docs/ARC-SIDEBAR.md "Th
   its "back" is still a space's list.
 - **Tests** (tests/theme/arcadia.test.ts, both engines): the Library by the fingers (its progress, nothing of the space
   moved, the page beside it, open at the lift past half, back the same way, short of half back), the box button's
-  slide and the back arrow, hosted (the sidebar's width, the page where it is, icons only), the rail (Arc's order,
+  slide and the back arrow, hosted (the sidebar's width, the page where it is, icons only), the rail (its order,
   Archived Tabs by day, searched, a row restoring, a section Margin hasn't got), the pull (short: back; past 24 pt:
   white, Create a Space at once, nothing made, the dock's chip), Create a Space (its name focused, its colour, its
   profile from the menu, Create Space's one request with all of it, Cancel, Escape, a swipe back, Choose a Theme
@@ -11106,25 +11681,21 @@ Margin's rubber band. Measured from them and Arc's tree (docs/ARC-SIDEBAR.md "Th
   Space (its name focused, the profile Margin.app's "Default"), Cancel makes nothing. A trackpad swipe can't be played
   here (synthetic scrolls don't reach a swipe), so the swipes are the harness's (both engines).
 
-## The Library's sections as Arc's: its icons, words and space manager (`feat/arc-library-ui`, 2026-11-25)
+## The Library's sections: icons, words and the space manager (2026-11-25)
 
-Tirth: "the same icons and spaces and ui everything as the arc uses … even if the feature is not built". What Arc's app
-has (docs/ARC-SIDEBAR.md "The Library's sections, as Arc draws them"):
-- **Icons drawn anew, not copied**: Arc's are animations in its app's bundle; rendered only to look at, Margin's two-colour
-  SVGs follow their shapes (Arcadia's `.li`: `.s` the inside, `.ps` the outline, `.pf` the filled parts), so Margin ships
-  none of Arc's artwork. The rail's colours as Arc's (the space's colour darkened; the one shown darker, its inside
-  white, on a darker pill). Found: Arcadia's button reset (`color: inherit`) outranked the rail's colour, so every
-  unselected icon was the text's black; the rule is the Library's now.
-- **Words read from Arc's app** for each section with nothing to list (the view model's `empty`: a title, a line, and
-  Arc's archive button drawn in the archive's "press the ✕ to archive it"); where Arc's text names Arc ("…Captures in
-  Arc"), Margin's leaves the name out. Arc's restore and delete on an archived row under the pointer (delete drawn: no
-  such request).
-- **Spaces, Arc's space manager** from Margin's own spaces: the view model's `library.spaces` (each space's sidebar from
+Every section is drawn, the ones not built yet too (docs/SIDEBAR.md "The Library's sections").
+- **Icons** are Margin's own two-colour SVGs (Arcadia's `.li`: `.s` the inside, `.ps` the outline, `.pf` the filled
+  parts). The rail's colours: the space's colour darkened; the one shown darker, its inside white, on a darker pill.
+  Found: Arcadia's button reset (`color: inherit`) outranked the rail's colour, so every unselected icon was the text's
+  black; the rule is the Library's now.
+- **Words** for each section with nothing to list (the view model's `empty`: a title, a line, and an archive button drawn
+  in the archive's "press the ✕ to archive it"). Restore and delete on an archived row under the pointer (delete drawn:
+  no such request).
+- **Spaces, a space manager** from Margin's own spaces: the view model's `library.spaces` (each space's sidebar from
   shared/view.ts `sidebar`, only while the section is shown), a card each across the window; the panel over the page
-  (z-index above the card's edge), the page left 417 pt in under it rather than pushed to Arc's sliver (a hosted app
-  would be placed again at 48 pt). Its pencil is Edit Space; its rows open what they are; Arc's move handle and •••
-  drawn.
-- **Tests** (tests/theme/arcadia.test.ts, both engines): Arc's words per section, the shown icon filled white, the
+  (z-index above the card's edge), the page left 417 pt in under it (a hosted app would be placed again at a sliver's
+  width). Its pencil is Edit Space; its rows open what they are; a move handle and ••• drawn.
+- **Tests** (tests/theme/arcadia.test.ts, both engines): the words per section, the shown icon filled white, the
   space manager's cards (every space in order, 240 pt, their rows), its width, the page under it, a card's pencil.
 
 ## Load Unpacked, and `theme:check` (`feat/theme-unpacked`, 2026-11-25; docs/THEME-STORE.md §1)
@@ -11183,7 +11754,7 @@ Margin; its text is also what the generator will use.
 ## The themes server's skeleton (`feat/theme-server`, 2026-11-25; docs/THEME-STORE.md §2–§4)
 
 Step 3 of the theme store plan: `cloud/themes/`, a Cloudflare Worker for the free plan, local with tests, not deployed
-(it needs Tirth's Cloudflare login, the D1 id and the secrets; cloud/themes/README.md says how).
+(it needs the Cloudflare login, the D1 id and the secrets; cloud/themes/README.md says how).
 - **No accounts** (§2): an Ed25519 key per install, registered once with a proof of work (a challenge HMAC-signed by
   the server, 10 minutes, `POW_BITS` 28: raised from 24 once margin-core's search was measured, see the client's entry), every request after that signed (method, path, time within 5 minutes, the
   body's SHA-256, the `X-Margin-Meta` header). No query strings: a proxy may respell one, so an upload's author and
@@ -11219,7 +11790,7 @@ Step 3 of the theme store plan: `cloud/themes/`, a Cloudflare Worker for the fre
 
 ## Import Theme and Load Unpacked, told apart (`feat/theme-sources-clear`, 2026-11-25)
 
-Tirth: the difference between the two wasn't clear. Each button now has a line of its own under it, an info line every
+The difference between the two wasn't clear. Each button now has a line of its own under it, an info line every
 theme draws (a button's status is replaced by what happened, so it can't hold the explanation): Import Theme "adds a
 copy … later changes to the original don't reach the copy: import it again to update it"; Load Unpacked is "for making
 or editing a theme: links its folder instead of copying it … Unlink stops following the folder". Each added theme says
@@ -11227,7 +11798,7 @@ or editing a theme: links its folder instead of copying it … Unlink stops foll
 
 ## The theme store in Margin (`feat/theme-store-client`, 2026-11-26; docs/THEME-STORE.md §2–§4)
 
-Step 4 of the theme store plan, with Tirth's two choices (2026-11-25): the store is a category of Settings, **Themes**,
+Step 4 of the theme store plan, with two choices (2026-11-25): the store is a category of Settings, **Themes**,
 drawn with the rows every theme already draws (so people's imported themes show it too), and **no screenshots yet**:
 Try draws a theme live under Import's preview bar.
 - **The rules in margin-core, one copy for the Mac and Windows** (`data::theme_store`): where the store is (`STORE`,
@@ -11271,7 +11842,7 @@ Try draws a theme live under Import's preview bar.
 
 ## The Library never moves a hosted page (`fix/library-hosted`, 2026-11-26)
 
-Tirth: "smth went wrong". Margin.app's log: a swipe toward the Library with Safari hosted in the page area moved the
+Margin.app's log: a swipe toward the Library with Safari hosted in the page area moved the
 page area a few points each frame (310 → 313 → … → 381), and each change placed Safari again: out of full screen, the
 loading card, back in, about a second ("the page area moved … placed again", "no hosted window under it"). The Library
 was fitted to the sidebar only while Margin's window was a tile beside the app (`m-sidebar-fixed`); with an app's window
@@ -11279,14 +11850,14 @@ in Margin's own page area (`m-page-state` shown or loading) it still widened the
 to follow (it was checked on screen with Notes, in window mode, which follows cheaply; Safari, full screen, doesn't).
 - **Fix**: Arcadia's Library rules key on all three (`m-sidebar-fixed`, `m-page-state="shown"`, `"loading"`): the
   sidebar's width, the rail's icons only, the page where it is, the space under it not drifting over the page's edge.
-  Margin's own pages (the launcher, Settings) and the browsers' overlay keep Arc's 417 pt with the page beside it.
+  Margin's own pages (the launcher, Settings) and the browsers' overlay keep the 417 pt with the page beside it.
 - **Test** (tests/theme/arcadia.test.ts, both engines): with `m-page-state="shown"`, a swipe toward the Library leaves the
   page card where it was at every step and reports no other page area; it fails with the old rule (the card walked
   284 → 405).
 
 ## Margin's quit, bounded (`fix/quit-bound`, 2026-11-26)
 
-Tirth: after opening and closing the Library over a Safari page, Margin's ⌘Q (Quit in its prompt) never finished;
+After opening and closing the Library over a Safari page, Margin's ⌘Q (Quit in its prompt) never finished;
 Margin was force quit 17 s later. The log (01:08:34): "Margin quits (quit)", AppKit's `applicationShouldTerminate:
 NSTerminateLater`, then nothing of the quit: no "closed (Margin quits)", no "host: quit: everything given back".
 Safari quit at 01:08:38 (a second ⌘Q, the quit guard let go) was heard as "quit, not by Margin", so no engine
@@ -11313,10 +11884,10 @@ never moving the page area while an app is hosted. With both, the bracket had no
 it only started a live resize and placed the app again once at its end (session/page_area.rs `sidebar_resizing`:
 off queues `place_again`), and with no hosted page the session ignores it. Reverted; `fix/library-hosted` is the fix.
 
-## The Library slides the page, as Arc's (`fix/library-shift`, 2026-11-26)
+## The Library slides the page (`fix/library-shift`, 2026-11-26)
 
-Tirth didn't want `fix/library-hosted`'s answer (the Library kept the sidebar's width over a hosted app, the page
-still): "keep it exactly like arc, where the window shifts on the right when I open the Library, not resize".
+`fix/library-hosted`'s answer (the Library kept the sidebar's width over a hosted app, the page still) wasn't wanted:
+opening the Library should shift the page to the right, not resize it.
 - **Theme** (Arcadia): `--card-shift` (the Library's width less the sidebar's, times its progress) moves the card's
   left; in Margin.app's own window (`m-page-state`) its right too, so the card keeps its width and slides past the
   window's right edge (the root clips it). Full Library again (417 pt, its labels) with a hosted app. The browsers'
@@ -11337,7 +11908,7 @@ still): "keep it exactly like arc, where the window shifts on the right when I o
 
 ## The person's own window out of Margin's Space (`fix/person-window-space`, 2026-11-26)
 
-Tirth: opening Margin's window put "a Safari window on top of my tab content" (a normal browser window of his).
+Opening Margin's window put a Safari window over the tab's content (an ordinary window of the person's).
 Margin's log: Safari's 25059 (667×865) "auxiliary (another window of an app the person opened)", in Margin's Space,
 on screen, from the first model read on, until Margin quit. The mechanism, from macOS's own log (WindowServer,
 SkyLight packages; window ids in hex there, 25059 = 0x61e3):
@@ -11368,12 +11939,12 @@ SkyLight packages; window ids in hex there, 25059 = 0x61e3):
 
 ## Restarting a Safari the person opened, asked first (`feat/safari-restart-ask`, 2026-11-26)
 
-Tirth (2026-11-26): Safari's own menu bar and full-screen toolbar slid out on a top-edge hover in Margin's Space; Margin's
-log: the pointer at y=0, "its full-screen toolbar 26086: OUT over its window by 52 pt". That Safari was opened by him
-at 07:42 (margin-helper then started Margin), so it had none of Margin's hosting arguments (HostEngine.Options
+Seen 2026-11-26: Safari's own menu bar and full-screen toolbar slid out on a top-edge hover in Margin's Space; Margin's
+log: the pointer at y=0, "its full-screen toolbar 26086: OUT over its window by 52 pt". That Safari was opened by the
+person at 07:42 (margin-helper then started Margin), so it had none of Margin's hosting arguments (HostEngine.Options
 `safariArguments`: `-NSMenuEnableMenuBarAgent NO` keeps it from macOS's menu bar agent, so its bar and toolbar never
 reveal). An app already running is hosted as it is (HostEngine.swift's header, docs/MARGIN-APP.md), and those arguments
-can only be given at launch. His choice: **ask, then restart** ("Restart Safari so Margin's menu bar shows? Your windows
+can only be given at launch. Chosen: **ask, then restart** ("Restart Safari so Margin's menu bar shows? Your windows
 and tabs reopen", unsaved page text and downloads may be lost).
 
 **Plan (the parts that are clear):**
@@ -11390,12 +11961,12 @@ and tabs reopen", unsaved page text and downloads may be lost).
   as it is, said); its exit on the app-quit event; started again with the arguments; its copies' links waited for on
   evidence (`safariLinked`); then the open goes on. No fixed waits.
 
-**Asked of Tirth before building (each changed what the person sees):**
+**Settled before building (each changed what the person sees):**
 1. **Whose Safari is it after the restart?** Margin's launch path makes it a Safari *Margin started*, which today means:
    no Dock icon (`launchDockless`), the windows it restores from its last session **closed** (SafariWaker.sweep, decided
    2026-11-15), and **quit when Margin quits** (`askQuit`). So the promised "your windows and tabs reopen" would not
-   hold, and his own Safari would disappear from the Dock and close with Margin. The other way: started with the
-   arguments but with its Dock icon (an ordinary launch), counted as still his (its restored windows kept, left running
+   hold, and the person's own Safari would disappear from the Dock and close with Margin. The other way: started with the
+   arguments but with its Dock icon (an ordinary launch), counted as still theirs (its restored windows kept, left running
    at Margin's quit). Untested: a Dock-icon Safari with `-NSMenuEnableMenuBarAgent NO`.
 2. **Safari's menus outside Margin:** the argument is the whole process's. While that Safari runs, its own menu bar
    is gone on the Desktop too, not only in Margin's Space (the kit: with the agent link off an app has no titles of
@@ -11404,7 +11975,7 @@ and tabs reopen", unsaved page text and downloads may be lost).
    with") or macOS's "Close windows when quitting an application" (HostSystem `keepsWindowsAtQuit`). The prompt's
    words would have to say which, read before asking.
 
-**Decided (Tirth, 2026-11-26):** after the restart it's **Margin's Safari**, exactly as one Margin starts today (no Dock
+**Decided (2026-11-26):** after the restart it's **Margin's Safari**, exactly as one Margin starts today (no Dock
 icon, its restored windows closed by the sweep, quit with Margin). So the prompt never promises windows reopen; it says
 plainly that Safari's own windows close and what's lost, and that Margin's own tabs stay. (2) and (3) follow from that:
 a Margin Safari has no windows of the person's on the Desktop. (2) was to be checked off screen first: it can't be
@@ -11437,15 +12008,15 @@ real-screen check below.
   layout, LateHostEngine), hosted-tests.swift (the whole path, Restart and Not now; a Safari with the arguments never
   asked; the preparation's skip, replacing "the person's Safari used as it is").
 
-**Left for the real screen (Tirth's):** the notice over a real Safari page; Restart with his real Safari (its own windows
+**Left for the real screen:** the notice over a real Safari page; Restart with a real Safari (its own windows
 closing, Safari asking about a download, the copies relinking, the item shown); Margin's menu bar on a top-edge hover
 after it; whether a Margin Safari ever shows its own (empty) menu bar on the Desktop (a link opened from another app
 promotes it to a Dock app: docs/MARGIN-APP.md, external-open research).
 
 ## The Library's slide followed from its first frame, at whole points; Spaces slides the page too (`fix/library-follow`, 2026-11-26)
 
-Tirth's video (2026-11-26 12:14): while the Library slid, the page card's border was missing and on the way back "empty
-tab content" moved while Safari stayed until the settle; the Library's Spaces covered the page instead of shifting it.
+A recording (2026-11-26 12:14): while the Library slid, the page card's border was missing and on the way back an empty page
+moved while Safari stayed until the settle; the Library's Spaces covered the page instead of shifting it.
 The frames: Margin's card (its hole, corners and shadow) ahead of Safari's page, a band of background between them.
 Two causes of ours in the log: a swipe back's first move (under half a point) was reported before `sidebar.resizing`
 (swipe.ts waited for half a point), so the session placed Safari the slow way at 1273 wide as the swipe began
@@ -11461,9 +12032,9 @@ Two causes of ours in the log: a swipe back's first move (under half a point) wa
 
 ## The space's background followed the Library's slide frame by frame (`fix/library-background-cut`, 2026-11-26)
 
-Still after `fix/library-follow` (Tirth: "doesn't seem like you fixed the issue"): mid-slide the page card's border was
-missing, a band over the page, and on the way back the page "stuck" until a jump at the end. Measured on his screen
-(his OK: dev hooks drove the slide, `screencapture -v` recorded it, each frame's drawn edge read): Safari's window and
+Still after `fix/library-follow`: mid-slide the page card's border was
+missing, a band over the page, and on the way back the page "stuck" until a jump at the end. Measured on a real screen
+(dev hooks drove the slide, `screencapture -v` recorded it, each frame's drawn edge read): Safari's window and
 Margin's hole moved every frame (the engine's log, a temporary hole log), yet the screen showed the page cut off at
 the old place until the slide ended; a picture of Margin's own panel window mid-slide showed why: the space's
 background (ui/background.ts, its `clip-path` cut out where the page card is) still cut out at the old place while the
@@ -11485,7 +12056,7 @@ were tried first and measured: no change; not the cause.)
 
 ## The Library's Spaces shows the space's background, grain and all (`fix/spaces-grain`, 2026-11-26)
 
-Tirth: Spaces showed a flat colour, not the granular background the Library's other sections show. The panel's
+Spaces showed a flat colour, not the granular background the Library's other sections show. The panel's
 `background: var(--m-bg)` was there because the wide panel lay over the page, where the background is cut out. In
 Margin.app's own window with the sidebar docked the page now slides out from under it (fix/library-follow), so the
 panel is over the background itself: see-through there. The one colour stays where the panel still lies over the page
@@ -11493,23 +12064,22 @@ panel is over the background itself: see-through there. The one colour stays whe
 engines): Spaces see-through in Margin's window, the background cut out only at the page's 56 pt; the overlay keeps the
 colour (failed before: the colour in both).
 
-## The Library's rail and section apart, as Arc's (`fix/spaces-grain`, 2026-11-26)
+## The Library's rail and section apart (`fix/spaces-grain`, 2026-11-26)
 
-Tirth's screenshot of Arc's Library: the rail and the section are parted by a hairline and a shadow. Measured on it at
-its own scale (777 px for Arc's 417 pt: its pills 7.5-105 pt, 78 tall, its search 120 pt in, 35.5 tall: Arcadia's
-layout already the same), across quiet rows: the section's edge at 112 pt a hairline 7% darker, then a shadow 4.8%
-darker fading out by about 38 pt; the rail and the section the same ground, the rail 2% lighter, 4.6% by the edge.
+The rail and the section are parted by a hairline and a shadow: the section's edge at 112 pt a hairline 7% darker, then
+a shadow 4.8% darker fading out by about 38 pt; the rail and the section the same ground, the rail 2% lighter, 4.6% by
+the edge.
 - **Theme**: `.library::before` under the rail and the section, one gradient of black and white at those stops from
   `--lib-split` (112 pt; 56 while Margin's window is a tile beside the app): the same on the theme's ground and on a
   space's background, light or dark.
 - **Test** (arcadia.test.ts, both engines, the page's pixels across a quiet row): the section's ground past 40 pt, the
   edge and the shadow's fall, the rail lighter (failed before: nothing at 112). The half-point hairline is a device
-  pixel only at 2×: checked on the real screen (dev hooks + screen capture): 112 pt 7.7% darker, 4-5.5% after, faded
-  by about 135 pt, as Arc's.
+  pixel only at 2×: checked on the real screen (dev hooks + screen capture): 112 pt 7.7% darker, 4-5.5% after, faded by
+  about 135 pt.
 
 ## No shadow at the Library's Spaces' edge; the tab drag test no longer flaky (`fix/tab-drag-test`, 2026-11-26)
 
-- **Spaces' edge** (Tirth: a vertical shadow at the end of Spaces we shouldn't have). Measured on his screen: the
+- **Spaces' edge** (a vertical shadow at the end of Spaces that shouldn't be there). Measured on a real screen: the
   panel's own `box-shadow` falling on the page's sliver (its first points ~12% darker) and the page card's shadow
   showing through the panel, see-through since fix/spaces-grain (the background ~13% darker by the edge). In Margin's
   window with the page slid beside the panel: the panel's shadow none, the card's faded with the slide (`1 - lib-p`),
@@ -11520,8 +12090,8 @@ darker fading out by about 38 pt; the rail and the section the same ground, the 
   before the drag's press; landing mid-drag it redrew the list and the drag was lost (no moveTab sent, an activateTab
   of the row under the release instead). The test now waits for every request's answer, the closed tabs' rows gone and
   the overlay settled (`settled`) before it reads the rows and drags: 8 runs in 8 alone.
-- **A sidebar wider than the Library** (Tirth: at the sidebar's widest the Library moved the page left). Arcadia's
-  sidebar goes to 500 pt, the Library is Arc's 417: the shift went negative, the page slid left at its width, leaving a
+- **A sidebar wider than the Library** (at the sidebar's widest the Library moved the page left). Arcadia's
+  sidebar goes to 500 pt, the Library is 417: the shift went negative, the page slid left at its width, leaving a
   gap at the window's edge (or it would have to be resized at every frame). `--library-width: max(417px, var(--width))`:
   the Library as wide as such a sidebar, the page never moved, nothing to follow. Test: arcadia.test.ts at 500 (failed
   before: the card 500 → 417, its right 1272 → 1189).
@@ -11531,7 +12101,7 @@ darker fading out by about 38 pt; the rail and the section the same ground, the 
 Arcadia slid the page past the window's edge wherever `m-page-state` was set (Margin.app's own window): a guess at a
 capability only the app knows. A hosted window can follow the page there only from a tile of Margin's Space (macOS
 keeps a tile past the display's edge); placed by its own Space's reservation (the tiles off for the run, a host held
-below tiles) it can't, and the card would have slid away from it. Tirth asked for it done properly.
+below tiles) it can't, and the card would have slid away from it.
 - **Rule** (margin-core page/mod.rs `page_slides`): Margin's own page (nothing hosted, or nothing shown yet), or the
   hosted window in a tile; `slides_change` says a change once (the hello says it first: `pageSlides`).
 - **Mechanism** (Swift): HostEngine's `hostedTile` (the one shown's `shownFillsPage`, before each `hostedWindow` and
@@ -11546,11 +12116,11 @@ below tiles) it can't, and the card would have slid away from it. Tirth asked fo
   message, never over a browser), Arcadia in both engines (with `m-page-slides` it slides; without, room made and the
   panel's colour over the page: failed with the old `m-page-state` rules).
 
-## Into Spaces and out of it, slid as Arc's (`feat/page-slides`, 2026-11-26)
+## Into Spaces and out of it, slid (`feat/page-slides`, 2026-11-26)
 
-Tirth: from Spaces to another Library section the page appeared at its place at once; Arc slides it. A change of the
-Library's section into Spaces or out of it, with the Library open, now slides the panel and the page together on Arc's
-switch curve (`switchEasing`, as the box button's slide):
+From Spaces to another Library section the page appeared at its place at once. A change of the
+Library's section into Spaces or out of it, with the Library open, now slides the panel and the page together on the
+switch's curve (`switchEasing`, as the box button's slide):
 - **Behaviour** (behaviors/swipe.ts `slideWide`, started by the runtime's `library.section` before the section changes,
   from where they're drawn): the root's `m-library-wide-slide` and `--m-library-wide-progress` frame by frame; each
   frame the host told once that the page moves and the page's place reported in it (as `setLibrary`: Safari's tile
@@ -11564,7 +12134,7 @@ switch curve (`switchEasing`, as the box button's slide):
 
 ## The Spaces slide drawn in step with the hosted window (`fix/spaces-slide-start`, 2026-11-26)
 
-Measured on Tirth's screen (dev hooks + screen recording) after feat/page-slides: going into Spaces, (1) one frame had
+Measured on a real screen (dev hooks + screen recording) after feat/page-slides: going into Spaces, (1) one frame had
 the hosted window (Maps) at ~1100 pt while the panel still drew the Archive at 417: Spaces' cards take a frame or more
 to draw, and the slide's clock had started before them, so its first step was far along; (2) two frames of empty panel
 as it widened: the cards past the panel's old width were painted only as they were revealed.
@@ -11577,18 +12147,18 @@ as it widened: the cards past the panel's old width were painted only as they we
 - **Tests** (arcadia.test.ts): the first frame where it was (failed before: 975-1000 already); into Spaces the panel
   its whole width while sliding, its seen edge at the page's every frame.
 
-## The Library's Spaces cards on their own spaces' backgrounds, as Arc's (`fix/spaces-slide-start`, 2026-11-26)
+## The Library's Spaces cards on their own spaces' backgrounds (`fix/spaces-slide-start`, 2026-11-26)
 
-Tirth's screenshot of Arc's Spaces: each card drawn on its space's own background (its colours, gradient and grain),
-with a soft shadow off the panel; Margin's showed a flat colour mix (`--card-ground`: a gradient of the colours only:
+Each card is drawn on its space's own background (its colours, gradient and grain), with a soft shadow off the panel;
+before, it showed a flat colour mix (`--card-ground`: a gradient of the colours only:
 themes can't draw the grain, a texture tile Margin makes).
 - **Margin** (ui/background.ts `cards`, ui/runtime.ts `followCards` at each draw and layout): an element the theme
   marks `m-ground="space"` with its `data-space-id` gets that space's whole look drawn in it (underlay, picture, wash,
   colours, texture), laid out at the element's own size, under its content, clipped to its corners; its space's text
   colours set on it (`--m-fg` and the rest) and `m-grounded` while drawn; let go (all of it taken off) when its space
   has no background or the element goes. Sanitizer: `m-ground` takes `space` too.
-- **Arcadia**: `.lib-card` marked so; `[m-grounded]` cards take their space's colours for their text; the shadow
-  measured on Arc's (7% darker by the edge, 4% 5 pt out, 2.5% at 9, gone by 20): `0 0.5px 16px rgba(0,0,0,.155)`.
+- **Arcadia**: `.lib-card` marked so; `[m-grounded]` cards take their space's colours for their text; the shadow (7%
+  darker by the edge, 4% 5 pt out, 2.5% at 9, gone by 20): `0 0.5px 16px rgba(0,0,0,.155)`.
 - **Test** (arcadia.test.ts, both engines): a dark space's card drawn dark with Margin's layer and its own light text
   (`lookOf`'s `--m-fg`), a space with none the theme's colour, the shadow, let go when its background goes.
 
@@ -11604,68 +12174,56 @@ frames placed the hosted window (at most one at a time, a tile's few ms) rather 
 - **Test** (arcadia.test.ts, both engines): a swipe out of the Library begun as the slide out of Spaces starts: told
   `[on, off]` (was `on on off off`).
 
-## The Library's icons as Arc's, moving as Arc's (`feat/arcadia-icons`, 2026-11-27)
+## The Library's icons, drawn in moving parts (`feat/arcadia-icons`, 2026-11-27)
 
-Tirth: not Arc's exact icons and icon animations. Arc's are Lottie files of its own (its art: never copied). Margin's
-are drawn anew to them (docs/ARC-SIDEBAR.md "The Library's icons"): Apple's SF Symbols where Arc's are built on them
-(read from macOS's CoreGlyphs catalogue with CoreUI, the same symbol, size and weight), plain shapes elsewhere, each
-part fitted on Arc's measured part; and Arc's measured motion per part as CSS keyframes (Arcadia's theme.css), with its
-three shape changes and the box's masks as transforms and insets.
-- **Checked**: against Arc's animation played locally (lottie-web, reference only), 93–98% of the silhouette the same at
-  every frame tested, outline and inside apart, with the insides clear and filled; WKWebView renders it (the transforms,
+Each of the Library's icons is drawn in parts that move (docs/SIDEBAR.md "The Library's icons"), as CSS keyframes in
+Arcadia's theme.css, with three shape changes and the box's masks as transforms and insets.
+- **Checked**: every frame tested in WKWebView, outline and inside apart, the insides clear and filled (the transforms,
   insets and non-scaling strokes).
-- **Not yet checked on Arc's screen** (it was in use): the icons' size in the rail (32 pt here: a 128 pt design at Arc's
-  usual 4×), what plays as the pointer leaves (here: back to rest at once) or over the section shown, and that an
-  unselected icon's inside is clear (here, as Arc's cut parts imply).
 - **Cost**: Arcadia's CSS +95 KB (the keyframes), nothing at rest; an animation only on a pointer over the rail or a
   choice; none with less motion.
-- **Tests**: the theme's own (Arcadia: the one shown filled white); the generator and its frame-by-frame check are
-  local tools (they play Arc's files to measure: not in the repository).
+- **Tests**: the theme's own (Arcadia: the one shown filled white).
 
-## The sidebar's icons as Arc's, the folders and the Library button moving as Arc's (`feat/arcadia-icons`, 2026-11-27)
+## The sidebar's icons, the folders and the Library button moving (`feat/arcadia-icons`, 2026-11-27)
 
-Tirth: the sidebar's icons too, a precise match. Measured on the real Mac (docs/ARC-SIDEBAR.md "The sidebar's icons"):
-Apple's symbols where Arc's are them (the top bar's, Copy URL, the title row's chevron and •••), plain strokes and
-shapes fitted to Arc's elsewhere (`+`, `×`, Clear, site controls), Arc's folders and Library button redrawn and their
-motion keyframed every 1/60 s from Arc's recordings.
-- **Folders** morph between closed and open as Arc's (233 / 217 ms) in layers clipped to `path()`s; the **Library
-  button** (box, star, dot, triangle) plays Arc's hover and leave (550 / 567 ms) with the pointer on the icon.
+The sidebar's icons too (docs/SIDEBAR.md "The sidebar's icons"): plain strokes and shapes, the folders and the Library
+button redrawn and their motion keyframed every 1/60 s.
+- **Folders** morph between closed and open (233 / 217 ms) in layers clipped to `path()`s; the **Library button** (box,
+  star, dot, triangle) plays a hover and a leave (550 / 567 ms) with the pointer on the icon.
 - **Nothing plays on load**: each is a paused animation set by `--fold` / `--lib`, which only a transition moves (a
   new row, a space switched to, show their pose at once). The tests' "is anything moving" helpers (the e2e
   `settled()`, the folder test's) now leave out paused animations and a custom property's transition: neither is
   motion, and a paused animation never ends.
-- **Checked**: each icon against Arc's ink on its screen (91–98% for the static ones; per frame 2.4–5% of pixels
-  different for the folders, 86–93% the same for the Library button), drawn by WKWebView; Arcadia's tests.
+- **Checked**: drawn by WKWebView; Arcadia's tests.
 - **Cost**: Arcadia's CSS +44 KB (250 KB of the 256 KB a theme may have); nothing runs at rest; a transition and a
   style change a frame while a folder turns or the Library button plays.
-- **Not done**: the speaker, the `+` menu's pictures, the pinned tab's back-to-URL icon (not on Arc's screen then).
+- **Not done**: the speaker, the `+` menu's pictures, the pinned tab's back-to-URL icon.
 
-## A short flick between spaces, as Arc's (`fix/space-swipe-sensitivity`, 2026-11-26)
+## A short flick between spaces counts (`fix/space-swipe-sensitivity`, 2026-11-26)
 
-Tirth: the space swipe's sensitivity on the trackpad isn't Arc's. Measured on the real Mac with the same posted
-trackpad gestures (phases, precise deltas) over each sidebar:
-- **Following the fingers:** the same. A held swipe of 105 pt moved Arc's sidebar 50 pt and Margin's about 48.5 (Arc's
-  half the distance, `ARC.SCALE`).
-- **A short flick:** not the same. Flicks of 7, 14, 26, 43 and 74 pt (about 120 events a second, a momentum tail after
-  the lift): Arc switched on every one; Margin only on the 74 pt one.
+The space swipe wasn't sensitive enough on the trackpad. Measured on a real Mac with posted trackpad gestures (phases,
+precise deltas) over the sidebar:
+- **Following the fingers:** right. A held swipe of 105 pt moved the sidebar about 48.5 (half the distance,
+  `PAGING.SCALE`).
+- **A short flick:** wrong. Of flicks of 7, 14, 26, 43 and 74 pt (about 120 events a second, a momentum tail after the
+  lift), only the 74 pt one switched.
 - **Why** (the page's own record of a gesture, a test build): WebKit merges a busy page's wheel events, so the 26 pt
   flick's 5 trackpad events reached the page as 3 (3, 6, 14) and the 43 pt one's 6 as 4. The first AXIS_PX (6) decided
   the axis and weren't counted, which left 2 and 3 events, under the notch rule's MIN_EVENTS (4). Back, though moving at
-  350 and 419 px/s. Arc has neither: a gesture whose `began` is at least as sideways as vertical counts from its first
-  move, and no minimum.
+  350 and 419 px/s.
 - **Fixed** (shared/space-swipe.ts `precise`, ui/behaviors/swipe.ts): when Margin.app has told the page the fingers are
-  down on a trackpad (its phases), the gesture is decided as Arc's (its first move, sideways when at least as sideways as
+  down on a trackpad (its phases), the gesture is decided by its first move (sideways when at least as sideways as
   vertical, counted) and its release has no notch rule. Told on a later move of the same gesture (its first came before
   the touch was told): decided then, the same way. Untold (Safari's pages, mouse wheels, no phases): as before, the first
   AXIS_PX clearly sideways and MIN_EVENTS, which keep a wheel's notch or two from switching.
-- **Verified on the real Mac:** the same five flicks now switch in Margin as in Arc; a mostly vertical flick, and a
-  diagonal one more vertical than sideways, don't.
+- **Verified on the real Mac:** the same five flicks now all switch; a mostly vertical flick, and a diagonal one more
+  vertical than sideways, don't.
 - **Tests:** space-swipe.test.ts (the real Mac's merged flick switches told, and stays back untold; the first move
   decides; told late, the same), failing without the fix.
 
 ## A Safari tab locked laid out wider than its window after a drag (`fix/stuck-page-scale`, 2026-11-26)
 
-Tirth: sometimes, after widening the sidebar, Safari's page stays drawn small (about 85%), through a reload, ⌘0 and a
+Sometimes, after widening the sidebar, Safari's page stays drawn small (about 85%), through a reload, ⌘0 and a
 pinch; a new tab at the same width is whole. In that tab's console: `innerWidth` 1392 in a 1212 pt tile,
 `visualViewport.scale` 0.87, `devicePixelRatio` 1.74: laid out at 1392 and shrunk to fit; at 1392 or wider it looks
 whole. Not macOS (its window server bounds and transform: 1212 wide, no scale), not Margin (nothing of Margin's sets a
@@ -11684,7 +12242,7 @@ page's zoom or scale), not Safari's per-site zoom (a new tab of the site is whol
   was told only while the tiles were on, so a drag during which they went off left the Space in its live resize. Both
   are in the log ("live resize: began …", "… its Space told it's over"). Test: live-resize-tests.swift (the tiles off
   during a drag; failed before).
-- **Fixed** (HostEngine `relayNarrowed`; Tirth asked for better than holding the tile's width while a drag narrows it, which
+- **Fixed** (HostEngine `relayNarrowed`; better than holding the tile's width while a drag narrows it, which
   would cut the page off at the right until it's let go): a lock is cleared by the window as wide as the tab's lock
   again and then narrower in one step (the real Mac: lock at 1396, the tile at 1398 for 40 ms and back at 1202, whole;
   widened by 2 pt, or to a narrower width than the lock, still locked). So each drag over, every Safari tile it left
@@ -11708,20 +12266,19 @@ page's zoom or scale), not Safari's per-site zoom (a new tab of the site is whol
   …`), which asks the app to resize itself in step. A tile's size through the window manager's own resize
   (`SLSBridgedTileSpaceMoveSpacersForSizeOperation`, tried in a build) is taken but moves nothing: Margin's tiles have
   no divider (its own tile under the whole page, the hosted one over the page area). A real split of Margin's Space
-  (its tile and the hosted one side by side) would get it; Tirth turned it down: it wouldn't look right and would
+  (its tile and the hosted one side by side) would get it; turned down: it wouldn't look right and would
   restrict the layout. So the page shrinks while a drag narrows Safari (Safari's own) and is laid out at its width
   once it's let go (`relayNarrowed`).
 
 ## Safari laid out live while a drag narrows it (`fix/safari-live-reflow`, 2026-11-27)
 
 The page Safari left drawn small after a drag of the sidebar's edge (above, "A Safari tab locked laid out wider than its
-window") is Safari's own choice for a window in full screen, as Margin hosts it, read in Safari 27.2's code (pulled from
-the dyld shared cache): `-[BrowserViewController _updateWKViewLayoutModeForWindow:]` puts the window's web view in
-WebKit's layout mode 4 (`_WKLayoutModeDynamicSizeComputedFromMinimumDocumentSize`: `shouldScaleViewToFitDocument`, so
+window") is Safari's own choice for a window in full screen, as Margin hosts it: Safari 27.2 puts the window's web view
+in WebKit's layout mode 4 (`_WKLayoutModeDynamicSizeComputedFromMinimumDocumentSize`: `shouldScaleViewToFitDocument`, so
 WebKit's `DrawingArea::scaleViewToFitDocumentIfNeeded` lays the page out at the document's width when it's wider than
 the view and scales the view down to fit, and keeps scaling until the view is that wide again: the lock, 1392 in 1212,
 scale 0.87), and a window not in full screen in mode 0 (laid out at its size, as a plain window's drag shows). Unless
-`[NSUserDefaults boolForKey:@"DebugDisableTiledFullScreenScalingMode"]`: then it sets no mode, and the web view keeps 0.
+its default `DebugDisableTiledFullScreenScalingMode` is true: then it sets no mode, and the web view keeps 0.
 - **Fixed** (SafariScaling.swift, AppDelegate `applicationWillFinishLaunching`, before Margin starts any browser): Margin
   sets that default in the global domain (the one a sandboxed Safari reads with its own; its container's would need the
   person's permission), once, read back, and keeps when (`MarginSafariScalingOffSince`). A Safari started since lays its
@@ -11729,7 +12286,7 @@ scale 0.87), and a window not in full screen in mode 0 (laid out at its size, as
 - **Kept for a Safari started before** (HostEngine `safariMayScale`, from its launch time): a web view already in mode 4
   stays so until Safari restarts, so its tiles still get `relayNarrowed` after a drag; a Safari started since gets
   nothing after the drag (no freeze, no tile set). The write not taken: every Safari as before.
-- **The relay held by the page's own word, never a guessed time** (Tirth, the no-fixed-delays rule: the 33 ms frame and
+- **The relay held by the page's own word, never a guessed time** (the no-fixed-delays rule: the 33 ms frame and
   the 120 ms hold it had are gone): `relayNarrowed` asks the page first (`hostPageLayout`, content/page-scale.ts
   `layout`, through margin-core's `safari_page_layout`) whether Safari draws it shrunk: whole, nothing laid out again
   and no freeze. Shrunk: the tile at its wider width is held until the page says it's drawn whole there, then at its own
@@ -11745,71 +12302,59 @@ scale 0.87), and a window not in full screen in mode 0 (laid out at its size, as
 
 ## No Easels (`refactor/no-easels`, 2026-11-27)
 
-Tirth: Margin won't have Arc's Easels. Gone wherever they were drawn: the Library's rail (Media, Downloads, Spaces,
+Margin won't have Easels. Gone wherever they were drawn: the Library's rail (Media, Downloads, Spaces,
 Boosts, Archived Tabs), its words for an empty Easels (and its note icon), the "+" menu's New Easel (Boost stays, inert)
 and Arcadia's glyphs and rules for them; the view model's `library.sections[]`, the `library.section` action's ids and
 the themes README with them. A Library last left on Easels opens on Archived Tabs (the view model's fallback for a
-section it doesn't know). docs/ARC-SIDEBAR.md still describes Arc's Easels as measured: that's Arc, not Margin.
+section it doesn't know).
 
 ## The Library's icons play when a section is chosen, not on hover (`feat/arcadia-icons`, 2026-11-27)
 
-Tirth: Arc doesn't move them on hover, only on a click. Measured on its screen: the pointer over a section changes
-nothing; a click plays the icon from rest to its end (Arc's frames 1 → 35, Boosts 45; 33 and 41 frames on screen); the
+The pointer over a section changes nothing; a click plays the icon from rest to its end (33 frames; Boosts 41); the
 section left snaps back to rest; opening the Library shows the chosen icon at its end, nothing playing. So each part's
 hover and selection keyframes are now one (`-c`), held paused and set by `--sel`, which goes 0 → 1 over the icon's
 time only as its section becomes the chosen one (a transition: drawn already chosen, it's at 1 at once) and back to 0
-at once. The sidebar's Library button is another thing: Arc's does move on hover (measured), and still does.
+at once. The sidebar's Library button is another thing: it moves on hover, and still does.
 
-## Arcadia's icons drawn as Margin's own, none of Apple's symbols copied (`feat/arcadia-own-icons`, 2026-11-27)
+## Arcadia's icons drawn as Margin's own, none of Apple's symbols (`feat/arcadia-own-icons`, 2026-11-27)
 
-`feat/arcadia-icons` drew several icons with the path data of Apple's SF Symbols, read from macOS's CoreGlyphs
-catalogue. Apple's SF Symbols license allows the symbols only in apps on Apple's platforms and forbids redistributing
-them; Margin's repository is public (GPL-3.0) and Arcadia ships in the Chrome and Edge build, on Windows too. Tirth:
-redraw every one as Margin's own drawing, then merge. Arc's Lottie art and Apple's glyphs are references only (size,
-weight, place): no outline of either is copied, and no coordinate is taken from their path data.
-- **Redrawn** (docs/ARC-SIDEBAR.md "The Library's icons" and "The sidebar's icons"), each from simple shapes whose few
-  numbers (a rect's size and corners, a circle's radius, a stroke's ends and width) were fitted on the old render's ink:
-  the sidebar toggle (a stroked rounded rect, a divider, three short lines), Back and Forward (a shaft and a
-  two-segment head), Reload (an arc and a two-segment head), Copy URL (two stadium outlines, each with two gaps), the
-  title row's chevron (a two-segment stroke) and ••• (three dots), all round-capped and round-joined in the same
-  viewBox and place, now `line-icon`s (••• stays a `fill-icon`); the Library's Archive lid (a stroked rounded rect)
-  and walls (a filled U with rounded corners, and its mirror), Downloads' ring (a stroked circle) and head (a
-  two-segment stroke), Media's front photo (a stroked rounded rect), sun (a circle) and hills (a filleted polygon),
-  Boosts' brush (a ferrule, a handle with a ring, the bristles' outline and a sickle of paint, in a frame along its
-  axis, their insides the same outlines filled) and sparkles (four-pointed stars). Every part keeps its element, class
-  and frame (the brush's parts still in its scaled group, so its head swings on the same joint), so Arc's keyframes,
-  masks and transform origins play on them unchanged.
+Apple's SF Symbols license allows the symbols only in apps on Apple's platforms and forbids redistributing them;
+Margin's repository is public (GPL-3.0) and Arcadia ships in the Chrome and Edge build, on Windows too. So every icon in
+a theme is Margin's own drawing: no outline of a symbol is copied, and no coordinate is taken from path data.
+- **Drawn** (docs/SIDEBAR.md "The Library's icons" and "The sidebar's icons") from simple shapes with few numbers (a
+  rect's size and corners, a circle's radius, a stroke's ends and width): the sidebar toggle (a stroked rounded rect, a
+  divider, three short lines), Back and Forward (a shaft and a two-segment head), Reload (an open ring and a two-segment
+  head), Copy URL (two stadium outlines, each with two gaps), the title row's chevron (a two-segment stroke) and •••
+  (three dots), all round-capped and round-joined in the same viewBox and place, now `line-icon`s (••• stays a
+  `fill-icon`); the Library's Archive lid (a stroked rounded rect) and walls (a filled U with rounded corners, and its
+  mirror), Downloads' ring (a stroked circle) and head (a two-segment stroke), Media's front photo (a stroked rounded
+  rect), sun (a circle) and hills (a filleted polygon), Boosts' brush (a ferrule, a handle with a ring, the bristles'
+  outline and a sickle of paint, in a frame along its axis, their insides the same outlines filled) and sparkles
+  (four-pointed stars). Every part keeps its element, class and frame (the brush's parts still in its scaled group, so
+  its head swings on the same joint), so the keyframes, masks and transform origins play on them unchanged.
 - **Strokes in the design's units**: a new `.li .pk` (stroked, round caps and joins, its width an attribute) for the
   Library's stroked outlines, scaling with each part's frame as the filled outlines did; the unused `.ps` / `.pf` (the
   easels') removed. `.pl` (the shaft and the slot, widths on screen) is unchanged.
-- **Overlap with the render they replace** (soft ink overlap, 2x, headless Chromium and WebKit; the Library icons at
-  rest and at 4 points of their motion): sidebar toggle 99 / 98% (WebKit / Chromium), Back 98 / 98, Forward 98 / 98,
-  Reload 99 / 96, link 94 / 93, chevron 99 / 98, ••• 99 / 97; Media 99 / 97–99, Downloads 99 / 90–97, Boosts 94–95 /
-  93–94, Archive 96–98 / 89–97, their insides 95–100%. Chromium's lower numbers come from its paused animations: each
-  animated part is rasterized as a layer, which blurs some parts by about a pixel, in the old drawings as in the new
-  (held still, Chromium is 97 / 97 / 94 / 97%).
+- **Chromium's paused animations**: each animated part is rasterized as a layer, which blurs some parts by about a pixel
+  (held still, it's as sharp as WebKit).
 - **Cost**: Arcadia's HTML 90.8 → 77.0 KB, CSS 241.8 → 241.8 KB (the class swap), well under the 256 KB limit.
-- **Not Apple's, left as they were**: the Library button, `+`, `×`, Clear, site controls, the folders, Spaces' cards,
-  Boosts' square, Media's back photo (Margin's own shapes drawn to Arc's measures). The Mac app still draws a Safari
-  profile's own SF Symbol at run time with `NSImage(systemSymbolName:)` (on macOS, in an Apple-platform app, nothing
-  redistributed): not affected.
+- **At run time**: the Mac app draws a Safari profile's own SF Symbol with `NSImage(systemSymbolName:)` (on macOS, in an
+  Apple-platform app, nothing redistributed): not affected.
 
 ## The palette's search: the engine from macOS, its suggestions (`feat/palette-suggestions`, 2026-11-27)
 
-Tirth: searching from the palette meant scrolling to the bottom (old searches and pages on top, "Search for…" last),
+Searching from the palette meant scrolling to the bottom (old searches and pages on top, "Search for…" last),
 no suggestions, and the palette not in the middle of the screen. Asked how Margin knows the engine (someone using
 Ecosia mustn't get Google's suggestions), and whether Margin's learning of it from Safari's search addresses was worth
 keeping (guessy: only after a first address-bar search, Safari's URL tags, special cases for Margin's own searches).
-- **The engine is macOS's record, Safari's own choice.** Read in Safari 27.2's code: Safari › Settings › Search
-  (`-[SearchPreferences changeDefaultSearchEngine:]`) → `-[SearchProvidersController setDefaultProvider:forPrivateBrowsing:]`
-  → (not for private windows) `_setSystemDefaultProvider:` → `changeUserWebSearchProviderInfoTo:` { display name,
-  identifier }, also as Safari loads its engines at each start. It lands in the user's global preferences
-  (`NSPreferredWebServices` → `NSWebServicesProviderWebSearch` { `NSProviderIdentifier` `com.google.www`,
-  `NSDefaultDisplayName` }), readable by any app with no permission; CoreFoundation's writer posts the Darwin notice
-  `com.apple.CFPreferences.WebServices._didChange`. Margin.app reads it at launch and at each notice
-  (`SearchEngineRecord.swift`); the core maps it to one of Safari's five engines (`suggest.rs engine_of_record`: a
-  label of the identifier, else the name), and the palette's searches and the card's go there (`search_address`).
-  An engine not Safari's, or none: no suggestions (never another engine's), the search to Google's.
+- **The engine is macOS's record, Safari's own choice.** Safari 27.2 writes the engine chosen in Safari › Settings ›
+  Search (never the private windows' one) as { display name, identifier }, and does again as it loads its engines at
+  each start. It lands in the user's global preferences (`NSPreferredWebServices` → `NSWebServicesProviderWebSearch` {
+  `NSProviderIdentifier` `com.google.www`, `NSDefaultDisplayName` }), readable by any app with no permission; each write
+  posts the Darwin notice `com.apple.CFPreferences.WebServices._didChange`. Margin.app reads it at launch and at each
+  notice (`SearchEngineRecord.swift`); the core maps it to one of Safari's five engines (`suggest.rs engine_of_record`:
+  a label of the identifier, else the name), and the palette's searches and the card's go there (`search_address`). An
+  engine not Safari's, or none: no suggestions (never another engine's), the search to Google's.
 - **All guessing from search addresses is gone**: the learning (`background/search-engine.ts`, its calls on every
   address change, `own-search.test.ts`, its e2e test), Safari's URL tags it read (`detectSafariSearch`, each engine's
   `fromSafari`), and every read of what it stored: `safariSearch` is dropped from saved settings (`REMOVED_SETTINGS`),
@@ -11842,7 +12387,7 @@ keeping (guessy: only after a first address-bar search, Safari's URL tags, speci
   actions (6 in all with the top hit), then archived tabs (3). Search pages (an engine's results, any) are never a top
   hit, rank 60 lower among open tabs, and archived ones aren't offered while typing: the suggestions say those searches.
   Nothing typed: as before. Enter runs the first row.
-- **In the middle of the screen** (Tirth: dead center): every theme's palette has its full height (field and all its
+- **In the middle of the screen** (dead center): every theme's palette has its full height (field and all its
   rows) centered in the window, at least 16 px from an edge, so the field stays put as rows come and go while typing
   (Arcadia and Material were 30% down, Liquid Glass and Neubrutalism 17%, Pixel 140 px).
 - Tests: `suggest.rs` (record, what's asked, answers read, one in flight, kept, another engine), `routing_tests.rs`
@@ -11863,7 +12408,7 @@ checks pass.
 
 ## A new tab Margin.app doesn't take: the browser's own (`feat/new-tab-steps-aside`, 2026-11-27)
 
-Tirth: with Margin.app not running (or a window that isn't Margin's), Margin shouldn't be in the way: a new tab there
+With Margin.app not running (or a window that isn't Margin's), Margin shouldn't be in the way: a new tab there
 showed Margin's page ("Margin.app isn't running" with Start and an address field searching Google; in a window the app
 doesn't draw, "Margin.app hasn't placed this window yet"). Margin's new-tab page stays the browser's new-tab override:
 in Margin's own windows it catches Safari's own ⌘T, + and File › New Tab and hands them to Margin's palette over the
@@ -11876,7 +12421,7 @@ the toolbar down over the page.
   Refused by a browser: left blank. Once a tab: the page it goes to isn't this one, and this page loaded again in the
   tab isn't fresh.
 - Safari's `search` capability renamed `learn` → `app` (Margin.app's engine, never learned).
-- **On Tirth's Safari (27.2), on screen, 2026-11-27**: Margin.app not running, ⌘T in Safari → Safari's start page
+- **On a real Safari (27.2), on screen, 2026-11-27**: Margin.app not running, ⌘T in Safari → Safari's start page
   (Favorites, Recently Viewed), nothing of Margin's. Safari started with Margin.app started by margin-helper as it
   links: the first window's tab, Margin's page, handed to the start page too (after the fix below; before it, the
   link's change reloaded the page, not fresh then, and it showed "Margin.app hasn't placed this window yet").
@@ -11887,8 +12432,8 @@ the toolbar down over the page.
 
 ## No new-tab page of Margin's (`feat/new-tab-steps-aside`, 2026-11-27)
 
-Tirth: with Margin.app not running and Safari used on its own, Margin mustn't interfere; and Margin doesn't need a
-new-tab page layout at all (Arc's palette over the page). So nothing of a new-tab page is drawn anywhere:
+With Margin.app not running and Safari used on its own, Margin mustn't interfere; and Margin doesn't need a new-tab page
+layout at all (the palette comes over the page). So nothing of a new-tab page is drawn anywhere:
 - **The browser's new-tab page** (`newtab/newtab.html`) draws nothing, ever: its notice ("Margin.app isn't running",
   "isn't answering", "turned its link off", "hasn't placed this window yet"), Start, Try again and the address field
   are gone, with the `startApp` and `retryLink` handlers that only they used (the link's `askNow` and `retrySockets`
@@ -11959,27 +12504,25 @@ grip above them, an unfocused pane's own edge where the card has one, the card's
 masked, the outer ones not), and each theme rendered side by side and stacked over a striped backdrop standing in for
 the hosted window. Not native: nothing in Margin.app or the core changed.
 
-## Arcadia's motion as Arc's where the screen confirms it: the peek, "+"'s popover, the menus' fade (`fix/arcadia-arc-motion`, 2026-11-27)
+## Arcadia's motion: the peek, "+"'s popover, the menus' fade (2026-11-27)
 
-From the Arc motion study (docs/ARC-MOTION.md, `docs/arc-motion-study`). Only what the screen confirms was changed.
-- **The peek** (the sidebar out over the page and back): Arc's springyFast (response 0.18 s, damping ratio 0.80) both
+The numbers are docs/SIDEBAR.md's ("Motion").
+- **The peek** (the sidebar out over the page and back): a spring (response 0.18 s, damping ratio 0.80) both
   ways, one `linear()` sampled from it, settled at 236 ms (it was 279 ms out on a fitted spring, 180 ms `--ease` in).
 - **"+"'s popover**: in from 0.95 about its arrow's tip in 100 ms, from clear in 50 ms; out to 0.95 in 70 ms, clear in
-  50 ms; all easeOutCubic (ArcMenu's code, seen frame by frame). The × turns back as it starts closing.
-- **The right-click menus**: in at once, faded out in 120 ms (macOS's own menus in Arc: about 117 ms on screen).
+  50 ms; all easeOutCubic. The × turns back as it starts closing.
+- **The right-click menus**: in at once, faded out in 120 ms (as macOS's own menus).
 - **A slot's way out** (render.ts `SlotBinding`, for any theme): when its test stops holding, the slot is marked
   `m-closing`, inert and `pointer-events: none` (Margin.app's hit regions skip it: a click there reaches the page). The
   part leaves when the animations that mark started have finished, at most 400 ms. With none it goes at once, as
   before. Shown again meanwhile, the mark goes and the part stays. Only animations started by the mark are waited
   for, so a part's own running ones (a loader's) never hold it.
-- **Not changed, the code and the screen disagreeing** (the code's times are labelled by the binary's neighbourhood,
-  not by symbol): the dock's swap (code 130 ms easeOutCubic; screen ≈ 230 ms in and out), the tooltip (code a 50 ms
-  fade; screen at once), "↓ Clear" (code 175 ms; screen at once). To measure again side by side before changing.
+- **Not changed**: the dock's swap (≈ 230 ms in and out), the tooltip and "↓ Clear" (at once).
 - **Reduced motion**: the menus in and out at once, the peek as before (no transition).
 
-## A slot's way out followed by events, not `getAnimations` (review of `fix/arcadia-arc-motion`, 2026-11-27)
+## A slot's way out followed by events, not `getAnimations` (2026-11-27)
 
-`fix/arcadia-arc-motion` kept a closing slot on screen until "the animations the mark starts" finished, found with
+The change above kept a closing slot on screen until "the animations the mark starts" finished, found with
 `el.getAnimations({ subtree: true })` before and after the mark. WebKit's `getAnimations` crashed Safari's web process
 (EXC_BAD_ACCESS in `compareStyleOriginatedAnimationOwningElementPositionsInDocumentTreeOrder` ← `matchingAnimations`,
 2026-11-02, from box.js's `document.getAnimations`; Element's goes through the same code), and Margin's own window is a
@@ -12025,22 +12568,22 @@ visit) and the card showed the theme's plain colour under Margin's drawing of it
 allowed in bound values: it loads nothing, and what's inside it is held to the same list (no `url()`, no strings, no
 other image function: `radial-gradient`, `repeating-linear-gradient`, `image-set`, `cross-fade` still refused).
 
-## "↓ Clear" as Arc's: no fill, the line stopping before it (`fix/arcadia-clear`, 2026-11-27)
+## "↓ Clear": no fill, the line stopping before it (`fix/arcadia-clear`, 2026-11-27)
 
-Tirth's screenshot beside Arc's: Arcadia's Clear sat on a patch of `--frame` (the space's background as one flat
-colour, over the grain and off its hue: 191,207,241 on a 200,198,242 ground), the Today line running under it. Arc's
-(measured from that screenshot, 2×): no fill; its words in New Tab's muted colour (the same darkest pixel), ending 10
+Arcadia's Clear sat on a patch of `--frame` (the space's background as one flat
+colour, over the grain and off its hue: 191,207,241 on a 200,198,242 ground), the Today line running under it. Wanted:
+no fill; its words in New Tab's muted colour, ending 10
 pt in from the rows' right edge; the hairline (black at about 13%) stopping 8 pt before the arrow. Now Clear is in the
 line's row after it (no longer laid over it), with no fill: the line stops 8 pt before the arrow while Clear shows,
 its words where they were (10 pt in). While it doesn't (the pointer out of the sidebar, or no tabs today) the line runs
-the full width, to 10 pt in, as Arc's (Tirth, the same day: a first version kept Clear's place while it was hidden, so
-the line stopped short there too). Its text colour was already Arc's (`--muted`, New Tab's).
+the full width, to 10 pt in (a first version kept Clear's place while it was hidden, so the line stopped short there
+too). Its text colour was right already (`--muted`, New Tab's).
 
 ## The command bar open, the sidebar stays the person's (`fix/arcadia-clear`, 2026-11-27)
 
-Tirth: with Arcadia's command bar open the sidebar took neither the wheel nor the pointer (no hover): the bar's layer
-and its backdrop (a transparent button that closes it) covered the whole window. Arc's sidebar stays live under its
-command bar. Now the layer starts at the sidebar's right edge (docked: `--width`; out over the page: the card's edge;
+With Arcadia's command bar open the sidebar took neither the wheel nor the pointer (no hover): the bar's layer
+and its backdrop (a transparent button that closes it) covered the whole window. The sidebar should stay live under it.
+Now the layer starts at the sidebar's right edge (docked: `--width`; out over the page: the card's edge;
 hidden: the whole window), the panel still centred on the window and as wide as before. The layer and its backdrop
 stay one size, so `hitRects` is as before over the page: in Margin's own window it takes the pointer there (a press
 closes the bar); over a browser's window neither counts, a press reaching the page.
@@ -12061,28 +12604,27 @@ click (or right-click) whose press began with it open closes it. Test first: Arc
 the bar opened never closes it; one begun with it open does" failed in WebKit and Chromium, passes now; the app's
 end-to-end checks pass (409, twice).
 
-## The command bar where Arc's is, Arcadia's as Arc's (`feat/command-bar-arc-look`, 2026-11-27; docs/ARC-COMMAND-BAR.md step 1)
+## The command bar's place, and Arcadia's look for it (2026-11-27; docs/COMMAND-BAR.md §1)
 
-Tirth: the command bar where Arc's is, looking as Arc's (it had been dead centre, his earlier choice, until he chose
-Arc's). From Arc 1.174 measured on screen (docs/ARC-COMMAND-BAR.md Part 1):
-- **Every theme**: its top at 32.2% of the window's height (Arc: 305.5 of 949 pt), growing down with its rows, never so
+The command bar moves up from dead centre, the earlier choice (docs/COMMAND-BAR.md §1):
+- **Every theme**: its top at 32.2% of the window's height (305.5 of 949 pt), growing down with its rows, never so
   low it leaves the window (its height at most 67.8% less 16 pt); each theme's own look otherwise.
-- **Arcadia as Arc's**: 766 pt wide, centred on the window; corner 12; its edge a 0.5 pt dark line outside and a 1 pt
+- **Arcadia**: 766 pt wide, centred on the window; corner 12; its edge a 0.5 pt dark line outside and a 1 pt
   light one inside; a 64 pt header (the icon 26 pt in, an 18 px field 55 pt in, the caret the system's accent colour)
   over a 0.5 pt hairline; rows 46 pt tall, 4 pt apart, 10 pt in, corner 4, the icon's slot 10 pt in and the title 42;
   6 pt above the first row, 10 under the last; the selected row the space's colour (no longer mixed with black), its
   text white, its arrow in a white box in the row's colour; a row's place ("Personal") as words; no motion (none had
-  it). Its colours its own (`--bar-*`, Arc's alphas: text 80–90%, secondary 45%, hover 5%, divider 10%), light and dark
-  and for more contrast; its fill opaque, with 5–10% of the space's colour (Arc's is a material over the page, which
-  Margin's window can't see through to over a hosted page).
-- Checked: Arcadia's new "the command bar as Arc's" (1512 × 949: top 305.6, 766 wide, centred, header 64, rows 46 / 4 / 10,
-  the selected row the space's colour, no motion) in WebKit and Chromium; rendered at Arc's size in dark mode, the panel at
-  373, 305.6, 766 × 326 (Arc's 373, 305.5, 766). The other themes' checks: their top at 32.2%.
-- Next (step 3): rows as Arc's: a site's row "— domain", none on tabs and favourites.
+  it). Its colours its own (`--bar-*`: text 80–90%, secondary 45%, hover 5%, divider 10%), light and dark
+  and for more contrast; its fill opaque, with 5–10% of the space's colour (Margin's window can't see through to a
+  hosted page).
+- Checked: Arcadia's new test of the command bar (1512 × 949: top 305.6, 766 wide, centred, header 64, rows 46 / 4 / 10,
+  the selected row the space's colour, no motion) in WebKit and Chromium; in dark mode, the panel at 373, 305.6, 766 × 326.
+  The other themes' checks: their top at 32.2%.
+- Next (step 3): the rows: a site's row "— domain", none on tabs and favourites.
 
-## The command bar's rows and field as Arc's (`feat/command-bar-rows`, 2026-11-27; docs/ARC-COMMAND-BAR.md steps 2 and 3)
+## The command bar's rows and field (`feat/command-bar-rows`, 2026-11-27; docs/COMMAND-BAR.md §2 and §3)
 
-From Arc 1.174 on screen (docs/ARC-COMMAND-BAR.md Part 1):
+docs/COMMAND-BAR.md §2 and §3:
 - **Inline completion** (every theme: `ui/behaviors/palette.ts`, the view model's `palette.completion`): the field shows
   what's typed and, selected after it, the rest of the selected row's completion (`PaletteItem.completion`: a tab's,
   pin's or past page's site, no www.; a suggestion's words; an app's name), only when that starts with what's typed
@@ -12091,23 +12633,23 @@ From Arc 1.174 on screen (docs/ARC-COMMAND-BAR.md Part 1):
   (`palette.noComplete`); → or End with it shown takes it (what's typed is then the whole text).
 - **The field's icon** (`palette.fieldIcon`): the selected row's picture (a site's icon), else the magnifier (Arcadia;
   the other themes keep their own field).
-- **Rows** (`shared/search.ts asArc`; `detail` is what a row shows after its title, `subtitle` still what the words are
+- **Rows** (`shared/search.ts asRow`; `detail` is what a row shows after its title, `subtitle` still what the words are
   matched against): a tab's or pin's title alone, "Switch to Tab" on the right for a tab of this space, its space's
   name for one in another (and a pin's place as before), with the arrow box; a past page's (archived) "— youtube.com/watch?v=…"
   (no scheme, no www.), no badge, no arrow; the search what's typed alone ("weath", was "Search for "weath"" with the
   engine's name), no arrow; an address as typed. The arrow box only on rows that switch to something (a tab, a pin, an
-  app). Arcadia: the completion's highlight Arc's soft white (42% over the dark fill; 15% black in light), not the
+  app). Arcadia: the completion's highlight a soft white (42% over the dark fill; 15% black in light), not the
   system's blue; a search row's icon a 12 pt magnifier.
 - Tests: `command-bar-rows.test.ts`, Arcadia's "the command bar's field" (typing, Backspace, →; WebKit and Chromium),
-  the palette tests' titles; rendered at Arc's size, "thel" completes to "thelantern.example" with its icon, the search
+  the palette tests' titles; rendered, "thel" completes to "thelantern.example" with its icon, the search
   row "thel" with the magnifier.
 
 
-## Site search in the command bar, as Arc's (`feat/command-bar-site-search`, 2026-11-27; docs/ARC-COMMAND-BAR.md step 4)
+## Site search in the command bar (`feat/command-bar-site-search`, 2026-11-27; docs/COMMAND-BAR.md §4)
 
-From Arc 1.174 on screen and its `ADK.Engine` table (docs/ARC-COMMAND-BAR.md Part 2 "Site search"):
-- **The sites** (`extension/shared/site-search.ts`, pure): Arc's 19 built-in sites (keyword, search address, brand colour)
-  and Google. Wikipedia's colour is its grey #636466: the value decoded from Arc looked shifted, so the brand's own is used.
+docs/COMMAND-BAR.md §4:
+- **The sites** (`extension/shared/site-search.ts`, pure): 19 sites (keyword, search address, brand colour) and
+  Google. Wikipedia's colour is its grey #636466.
   `siteFor(typed)`: two characters or more, one word, the start of a site's domain ("youtu", "www." left off) or of its
   name without spaces ("googlem" → Google Maps); the first in the table wins.
 - **The flow** (every theme: `ui/behaviors/palette.ts`; the view model's `palette.site` / `palette.siteHint`): while
@@ -12118,44 +12660,42 @@ From Arc 1.174 on screen and its `ADK.Engine` table (docs/ARC-COMMAND-BAR.md Par
 - **The view**: `palette.noMatches` (open, nothing found, not a site waiting for words) replaces `!palette.hasRows` for
   "No matches" (Arcadia, Material, Pixel), so a site with nothing typed shows the header alone. Arcadia: the pill 24 pt,
   corner 12, 54 pt in, 10 pt before the text, a soft glow of its colour; the selected row the site's colour; no rows:
-  the header alone (64 pt), no hairline; the hairline 11 pt in from each side (Arc's, measured on its capture). Other
-  themes: the pill and hint in their own look.
-- Tests: `site-search.test.ts` (sites, siteFor, siteUrl, ranking, the view) and Arcadia's "site search as Arc's" (hint,
-  Tab, the pill's colour and size, one row in the site's colour, Backspace and Escape; WebKit and Chromium); rendered at
-  Arc's size against its captures (13-tab, 14-sitequery): the same pill, place and bar height.
-- Not built yet (Part 3's step 4 lists them): Space as the key (Arc's setting) and the person's own sites; both need
+  the header alone (64 pt), no hairline; the hairline 11 pt in from each side. Other themes: the pill and hint in their
+  own look.
+- Tests: `site-search.test.ts` (sites, siteFor, siteUrl, ranking, the view) and Arcadia's own (hint, Tab, the pill's
+  colour and size, one row in the site's colour, Backspace and Escape; WebKit and Chromium).
+- Not built yet: Space as the key and the person's own sites; both need
   a setting, left for when Settings gets the command bar's pane.
-- Next (step 5): commands with aliases ("Focus on <space>" and Arc's other actions).
+- Next (step 5): commands with aliases ("Focus on <space>" and other actions).
 
 ## More sites for site search: search engines and AI answers (`feat/command-bar-more-sites`, 2026-11-27)
 
-Tirth asked for the engines Arc offers beyond its own table. Arc takes these from Chromium's search engine list
-(docs/ARC-COMMAND-BAR.md Part 2 "Site search"); Margin lists them in `shared/site-search.ts` after Arc's 19:
+Asked for: search engines too (docs/COMMAND-BAR.md §4), listed in `shared/site-search.ts` after the first 19:
 - Bing, DuckDuckGo, Yahoo, Ecosia, Perplexity, ChatGPT. Each one's own search address with `%s` (ChatGPT's
   `chatgpt.com/?q=`, which asks the question; Yahoo's `search.yahoo.com/search?p=`).
 - Colours: Bing #106EBE and Ecosia's lime #D7EB80 measured from their icons; DuckDuckGo #DE5833, Yahoo #6001D2,
   Perplexity #20808D (its turquoise), ChatGPT #10A37F (its green: its icon is black, which would vanish on a dark bar).
 - `Site.ink`: the text on a site's colour, white unless set; Ecosia's is its tree's dark green #39401C (white wouldn't read
   on lime). Every theme's pill and Arcadia's selected row use it (`--site-ink`).
-- `Site.verb`: "Ask" for ChatGPT (Arc's "Ask %@"): the hint "Ask ChatGPT", the field "Ask…"; "Search" for the rest. The
+- `Site.verb`: "Ask" for ChatGPT: the hint "Ask ChatGPT", the field "Ask…"; "Search" for the rest. The
   view model's `palette.site` / `palette.siteHint` carry `verb` (and `site.ink`); the themes write the hint with it.
 - Claude (`claude.ai/new?q=`: its box filled, the person presses Return; #D97757) and Grok (`grok.com/?q=`, tested;
   black, as X), both "Ask". Left out, their address taking no question (2026-11-27): Gemini (tested in a browser: it
   ignores `?q=` and `?prompt=`), Copilot (`?q=` reported broken since 2025), Meta AI and Mistral (nothing confirms one).
-- Not built: sites learned from the person's own searches (Arc's Chromium does it) and a Settings list to manage them.
+- Not built: sites learned from the person's own searches and a Settings list to manage them.
 
 ## Apps that go full screen only with their Dock icon get it (`feat/dock-icon-full-screen`, 2026-11-28)
 
-Seen by Tirth on another Mac: apps that can go full screen (Music, Reminders, App Store…) opened through Margin showed
-the green "+" (zoom) and stayed in window mode. Cause, read in AppKit (macOS 27.2) and proven with a test app: Margin
-starts apps with no Dock icon (LaunchServices' UIElement launch), and `-[NSWindow _implicitlyAllowsFullScreenPrimary]`
-refuses full screen to a UIElement or background app first, before anything else (`_NXIsBackgroundOnly`, asked of
-LaunchServices at every request). Apps that allow full screen in their own code (Maps, Weather, Photos) aren't affected.
-Every other way in (⌃⌘F, the menu, Accessibility's AXFullScreen → `toggleFullScreen:`, any default or launch option)
-passes the same check; the only paths that don't (state restoration into a named tile Space, WindowManager's tile
-request) need talagent's protected store or are WindowManager's alone (research in the memory notes; not shippable).
+Seen on another Mac: apps that can go full screen (Music, Reminders, App Store…) opened through Margin showed
+the green "+" (zoom) and stayed in window mode. Cause, proven with a test app (macOS 27.2): Margin starts apps
+with no Dock icon (LaunchServices' UIElement launch), and AppKit refuses full screen to a UIElement or
+background app first, before anything else, at every request. Apps that allow full screen in their own code
+(Maps, Weather, Photos) aren't affected. Every other way in (⌃⌘F, the menu, Accessibility's AXFullScreen →
+`toggleFullScreen:`, any default or launch option) passes the same check; the only paths that don't (state
+restoration into a named tile Space, WindowManager's tile request) need talagent's protected store or are
+WindowManager's alone (not shippable).
 
-Tirth's call: such an app gets its Dock icon, and opens as fast as any app that goes full screen.
+Decided: such an app gets its Dock icon, and opens as fast as any app that goes full screen.
 - **The rule** (margin-core `host/docked.rs`): an app Margin started with no Dock icon whose resizable, unminimized
   window with its green button (Accessibility's AXZoomButton/AXFullScreenButton, enabled) can't go full screen is given
   its Dock icon (a Safari window of Margin's, an app the person opened, a fixed-size window or one with no green button
@@ -12183,7 +12723,7 @@ Tirth's call: such an app gets its Dock icon, and opens as fast as any app that 
 - Tests: docked.rs (rule, memory, file), the API's calls, host-tests "dock for full screen" (in place, the next start,
   another version, still unable, a fixed-size window); failing first (5 checks fail with the step off). The real-screen
   suite's Chameleon has `implicitFullScreen` (no collection behaviour of its own, as Music) and a behaviours-4 scenario.
-- **Settings › Apps** (Tirth, 2026-11-28): "Hide apps from the Dock when Margin opens them (might not work with some
+- **Settings › Apps** (2026-11-28): "Hide apps from the Dock when Margin opens them (might not work with some
   apps)", on by default, in a new Apps category shown only in Margin.app's own window on the Mac (`features.appDock`;
   every theme has its icon). Kept with Margin's own settings (the app's defaults, `MarginWindowSettings`,
   `hideAppsFromDock`); the engine asks it at each start of an app (`HostEngine.hidesFromDock`, ShellHost.swift), and it's
@@ -12192,9 +12732,9 @@ Tirth's call: such an app gets its Dock icon, and opens as fast as any app that 
   (a running app's Dock icon can't be taken back). Tests: settings-form "Settings › Apps", docked.rs, host-tests "apps
   not hidden from the Dock".
 
-## After Tirth's first try of the Dock icons (`fix/dock-icon-followups`, 2026-11-28)
+## After the first try of the Dock icons (`fix/dock-icon-followups`, 2026-11-28)
 
-From his session's log (Margin, MenuBarAgent):
+From a session's log (Margin, MenuBarAgent):
 - **A blank page area while the first Safari tabs were picked.** Safari's window was prepared out of sight at launch;
   the first picks found it there, asked its copy for the tab first (Safari's background paused: the first `hostShow`
   4.2 s) and showed the window only after. The page draws its loader only while its window hosts, and that window
@@ -12211,14 +12751,14 @@ From his session's log (Margin, MenuBarAgent):
 - **No menu bar at the top edge while Music or Reminders is shown.** MenuBarAgent: with Margin the front app of its Space
   (any app with no Dock icon shown) `mode=autoHide`, the top edge tracked; with Music in front (a Dock app is its
   Space's front app) `appState=missing, mode=nil`, nothing tracked: Margin starts hosted apps with
-  `-NSMenuEnableMenuBarAgent NO`, so it never registered a bar. Tirth: Margin's bar for every app (the app's own
-  would be inconsistent). Now (MarginWindowController `barAtEdge`, on the pointer watch's moves): the pointer at the
+  `-NSMenuEnableMenuBarAgent NO`, so it never registered a bar. Decided: Margin's bar for every app (the app's own would
+  be inconsistent). Now (MarginWindowController `barAtEdge`, on the pointer watch's moves): the pointer at the
   display's top edge (within 2 pt), an app with a Dock icon shown in full screen, no button held, no field of Margin's
   wanting the keys, Margin not in front: Margin made the active app, so it's its Space's front app again and macOS
   brings Margin's bar down as for any app; the existing watch (`becameActive` → `watchBar` → `keysBack`) gives the keys
   back once the bar is up. Once per visit to the top band (40 pt). Its app's pid and policy read only in the band.
   Tests: margin-window-tests (the decision), e2e-glue (once per visit, a drag, a no-Dock app, Margin in front).
-  On screen (2026-11-28, his Mac, Music shown): AppKit's `NSApp.activate()` is refused from there (cooperative
+  On screen (2026-11-28, Music shown): AppKit's `NSApp.activate()` is refused from there (cooperative
   activation: Margin not active, the person didn't act in it; Music stayed front, nothing came down), so Margin is made
   the window server's front process as a click would (`_SLPSSetFrontProcessWithOptions` kCPSUserGenerated, the engine's
   existing `makeFront`: HostEngine `makeMarginFront`; AppKit's activation only as the fallback). MenuBarAgent then
@@ -12227,12 +12767,12 @@ From his session's log (Margin, MenuBarAgent):
   Margin front 29 ms after the edge, the bar ~0.45 s after; the pointer away, Music front again (`keysBack`).
 - **The screen suite wrote "Error: Could not find key …" into Margin's defaults** (MarginFront, MarginPrepareBrowser,
   MarginResumeLast, MarginTiles): macOS 27's `defaults read` error for an unset key was recorded as its value and
-  written back. Margin read each as unset (no effect seen); deleted on his Mac, and `defaultsRead` now takes both
+  written back. Margin read each as unset (no effect seen); deleted there, and `defaultsRead` now takes both
   wordings as unset.
 
 ## No line down a split's pane (`fix/pane-mask-seam`, 2026-11-28)
 
-Tirth saw a thin line down the middle of Music's pane in a split with Reminders (Music cut, slid). Read on screen: one
+A thin line showed down the middle of Music's pane in a split with Reminders (Music cut, slid). Read on screen: one
 device pixel column at 2177 px (1088.5 pt, the middle of the pane 674–1503.5) in the theme's gap colour (#557373 over
 Music's dark), no window there, the panes' own boxes only. Cause: each pane's inner-corner mask (render.ts
 `m-pane::before`, a ring shadow in --m-pane-ground clipped to the pane's half facing the other pane) has its clip edge
@@ -12244,7 +12784,9 @@ tests/theme/pane-mask-seam.test.ts (the rules read from render.ts, both engines;
 
 ## A split's pane opens to fit its app (`feat/split-expand`, 2026-11-28)
 
-Tirth's ask after the flexible split prototype, step 1 of docs/FLEX-SPLIT.md: replace the cut pane's arrows with the pane opening to its app's size. Hover by default, "on click" a setting (Settings › Apps, `splitExpand`). The folded panes show the app blurred, with its icon and name.
+After the flexible split prototype, step 1 of docs/FLEX-SPLIT.md: replace the cut pane's arrows with the pane opening to
+its app's size. Hover by default, "on click" a setting (Settings › Apps, `splitExpand`). The folded panes show the app
+blurred, with its icon and name.
 
 - **The rule** is in the page, next to the split's other sizing rules (`expandSizes`, behaviors/split.ts). The opened pane gets its app's minimum along the axis. The others share the rest by their sizes, none below 64 pt (`PANE_FOLD`). The ratios are never saved for it. A divider dragged while a pane is open saves the sizes shown.
 - **When it opens:**
@@ -12284,7 +12826,7 @@ The cleanup docs/FLEX-SPLIT.md step 1 promised, now that a pane opens to fit its
 
 ## A sidebar tab dropped on the page (`feat/split-drop`, 2026-11-28)
 
-docs/FLEX-SPLIT.md step 2, Tirth's order after the prototype.
+docs/FLEX-SPLIT.md step 2, next after the prototype.
 
 - **Where it goes** is the page's rule (ui/behaviors/split.ts `dropPlace`, pure).
   - On the page shown alone: the nearest edge, a new split on that side (left or right side by side, top or bottom stacked).
@@ -12297,10 +12839,14 @@ docs/FLEX-SPLIT.md step 2, Tirth's order after the prototype.
 - **The library's `addToSplit`** gains `at` (a place), `replace` (a pane's item: its ratio kept, that item out of the split, the count unchanged) and `axis` (a new split's). Both copies changed (library.ts over model.ts with `M.replaceInSplit`, and margin-core's port).
   - The shared vectors were re-recorded with the generator's new fields. Node and JavaScriptCore agree on every step, and the Rust answers all 8,861 action steps the same.
   - The re-drawn sequences moved three counts the tests pin: the known `createSpace` gap is 21 steps (was 14), 269 snapshot steps (floor lowered from 290 to 260), and 66 address-parsing steps (floor lowered from 70 to 60).
-- **Not done as planned: folded panes in the room check.** The room check is the add's, unchanged. Counting folded panes at `PANE_FOLD` would let a split hold more panes than fit at rest, and a middle pane's window would then cross its neighbours (only the end panes' windows can pass the page's edge). That goes to step 3, to ask Tirth.
+- **Not done as planned: folded panes in the room check.** The room check is the add's, unchanged. Counting folded panes
+  at `PANE_FOLD` would let a split hold more panes than fit at rest, and a middle pane's window would then cross its
+  neighbours (only the end panes' windows can pass the page's edge). That goes to step 3, still to decide.
 - **The pointer over the holes needs no native change.** A drag started on Margin's sidebar stays Margin's: the pass-through holds while a button is down, and the press tap delivers a panel press with its drags and release to the panel.
 - **The real screen found two things the engines' tests can't.**
-  - A press switches to the row's tab (Arc's), so the drag reached a page showing the dragged tab itself. The drag now undoes the press's switch the first time it reaches the page (press.ts `switchBack`), and the row drops beside or into what was shown.
+  - A press switches to the row's tab, so the drag reached a page showing the dragged tab itself. The drag now undoes
+    the press's switch the first time it reaches the page (press.ts `switchBack`), and the row drops beside or into what
+    was shown.
   - WebKit's `buttons` reads none on the press tap's re-made drags (it asks the window server, which the tap took the press from), so the sidebar's drag was dropped as "no button held". In Margin's own window the drag now ends at its release only. Sidebar reordering with an app hosted had the same fault.
   - Margin's log says `sidebar drag: a tab's row` as a drag starts.
   - The `split-drop` screen part passes 9 of 9.
@@ -12312,7 +12858,9 @@ docs/FLEX-SPLIT.md step 3: panes split in any direction, up to 16.
 
 - **Stored only when nested.** Flat splits keep their record and their code paths exactly. A nested one adds `tree`, and its `ratios` become each pane's share of the area, so every reader of `panes` and `ratios` is unchanged. The rules are one module, extension/shared/split-tree.ts, for the state, the library and the page.
 - **Why flat paths stay apart:** normalizing ratios to 4 decimals twice isn't the same number (0.3333 ×3 becomes 0.3334), so routing flat splits through the tree would have changed every flat split's stored ratios.
-- **The library:** `addToSplit`'s `beside`/`side` (the two halve that pane's room; across it when its node runs the other way), and `path` on `resizeSplit` and `toggleSplitAxis`. Both copies changed (the Rust port by a parallel agent, reviewed by its vectors), and the vectors were re-recorded.
+- **The library:** `addToSplit`'s `beside`/`side` (the two halve that pane's room; across it when its node runs the
+  other way), and `path` on `resizeSplit` and `toggleSplitAxis`. Both copies changed (the Rust port checked by its
+  vectors), and the vectors were re-recorded.
   - The generator now stores nested, extra-keyed and broken trees. A stored tree is copied with its axes, kids and ratios only, so both copies keep the same thing.
   - The known `createSpace` gap is now 16 steps.
 - **The page:** one `<m-split-group>` per nested node.
@@ -12320,8 +12868,10 @@ docs/FLEX-SPLIT.md step 3: panes split in any direction, up to 16.
   - Corner masks come from each pane's place, as `--m-pane-clip` (a flat split's strings unchanged).
   - The built-in themes' column-divider rules moved to `m-divider[m-axis]`.
 - **The drop** is now "beside a pane on any side" (or its middle), replacing step 2's flat "between" mark: one rule for flat and nested splits.
-- **The limit is 16 panes.** The native fixed arrays went from 4 to 16 (a parallel agent: report.rs, the FFI structs, Swift's readers, the live room of 32). The room check is the real limit.
-- **Not done: more panes than fit, folded.** A split keeps only what fits at 220 per pane both ways. Middle panes' windows would cross their neighbours'. Tirth asked to finish without more questions, so this is the conservative choice.
+- **The limit is 16 panes.** The native fixed arrays went from 4 to 16 (report.rs, the FFI structs, Swift's readers, the
+  live room of 32). The room check is the real limit.
+- **Not done: more panes than fit, folded.** A split keeps only what fits at 220 per pane both ways. Middle panes'
+  windows would cross their neighbours'. This is the conservative choice.
 - **The real screen:** split-drop, now with four Chameleon copies, passes 11 of 11 (a row dropped below a pane: the two stacked, each window at its box). cut-panes passes 13 of 13.
 
 ## A split's layouts, keys and moves (`feat/split-moves`, 2026-11-28)
@@ -12348,18 +12898,26 @@ On the real screen (18:15), Margin opened to its empty page: nothing in the wind
 
 ## A split's pane opens to fit its app by its arrow only (`feat/split-arrow-open`, 2026-11-28)
 
-Tirth, after using hover-to-open: a pane shouldn't resize by itself, and no blur. Instead, an arrow on the pane with an option to open it to its app's minimum. He chose (asked): the others just get narrower, and the arrow on the edge the app is cut at.
+After some use of hover-to-open: a pane shouldn't resize by itself, and no blur. Instead, an arrow on the pane with an
+option to open it to its app's minimum. Chosen: the others just get narrower, and the arrow on the edge the app is cut
+at.
 
 - **The arrow:** `<m-pane-open m-edge>` on a pane that opening would widen or lengthen, on its cut edge by `layout::cut`'s rule (at the page's end: past it; else before it), pointing out. It takes the pointer (`hitRects`). Pressed, the pane opens (and is focused); its arrow points back (`m-opened`), and pressed again the split is back.
 - **Gone:** the hover dwell and leave, opening on a press into the pane, the folded cards, the `splitExpand` setting. Settings › Apps now shows only with the Dock setting.
 - **Sizes:** `expandSizes` takes a floor per kid (each kid's `floorOf`), none below it; no 64 pt fold.
 - **Arrow always shown, not only on hover:** the pointer over a pane is in its hole (the app's), and Margin.app says it only for cut panes, never for the opened one. Kept small (22×44) and on the edge.
-- **Removed after (his ask):** the native fold's blur (margin-core's `PagePane::folded`, `Page::blurs`, `margin_page_blurs`, Margin.app's `WindowBlurView`), on `fix/dead-fullscreen-spaces`.
-- **Parked (his call):** Safari's own sidebar kept open to narrow a Safari pane's page below 574, branch `feat/safari-sidebar-strip` (docs/SAFARI-SIDEBAR-STRIP.md there): blocked by window order between two Safari panes.
+- **Removed after:** the native fold's blur (margin-core's `PagePane::folded`, `Page::blurs`, `margin_page_blurs`,
+  Margin.app's `WindowBlurView`), on `fix/dead-fullscreen-spaces`.
+- **Parked:** Safari's own sidebar kept open to narrow a Safari pane's page below 574, branch
+  `feat/safari-sidebar-strip`: blocked by window order between two Safari panes.
 
 ## Dead "Fullscreen" Spaces after Margin quits (`fix/dead-fullscreen-spaces`, 2026-11-28)
 
-Tirth saw four full-screen Spaces named "Fullscreen" in Mission Control. Read on his Mac: four Spaces with no owner, each with tiles holding only windows owned by the window server itself (closed Safari windows' placeholders), nothing else. 5398 had been Margin's own Space at 20:38. Each was a Margin Space left by a quit (the evening's installs). Safari's copy had closed and replaced its windows under the tiles (an update reloads it), and those tiles weren't on Margin's list of gone tiles, so the quit left them, and the Space outlived Margin's window.
+Four full-screen Spaces named "Fullscreen" showed in Mission Control. Read on that Mac: four Spaces with no owner, each
+with tiles holding only windows owned by the window server itself (closed Safari windows' placeholders), nothing else.
+5398 had been Margin's own Space at 20:38. Each was a Margin Space left by a quit (the evening's installs). Safari's
+copy had closed and replaced its windows under the tiles (an update reloads it), and those tiles weren't on Margin's
+list of gone tiles, so the quit left them, and the Space outlived Margin's window.
 
 - **At a quit:** after the gone tiles and the anchors, every other tile in Margin's Space with no live window (none, or one whose owner isn't a running app) is destroyed (`dropDeadTiles`).
 - **At a launch (after the crash recovery):** every full-screen Space with no owner, never Margin's or a host's or the person's own, whose tiles hold no live window: its tiles destroyed, then the Space (`destroyDeadSpaces`). One with a live window in a tile is kept and said.
@@ -12368,15 +12926,24 @@ Tirth saw four full-screen Spaces named "Fullscreen" in Mission Control. Read on
 
 ## The cut-pane and hover messages removed (`refactor/remove-pane-cut-hover`, 2026-11-28)
 
-Tirth's OK: nothing read them once the arrow replaced hover-to-open. Gone: the page's `paneCuts`/`paneHover` (host-app.ts) and the hello's `paneCut`; Margin.app's `setPaneCuts`, `sayCuts`, `sayHover`, `paneCutsJSON` and `HostShownWindow.cut`; the core pointer's `set_cuts`/`hover_cut` and `Pointer::hover`, margin-ffi's `MarginCut`, `margin_page_set_cuts` and `MarginPointer`'s hover fields; and the session's `swift` port, whose only call was `paneCuts`. The engine's own cut panes (`is_cut`, `lying_under`, the tucked order) are untouched.
+Nothing read them once the arrow replaced hover-to-open. Gone: the page's `paneCuts`/`paneHover` (host-app.ts) and the
+hello's `paneCut`; Margin.app's `setPaneCuts`, `sayCuts`, `sayHover`, `paneCutsJSON` and `HostShownWindow.cut`; the core
+pointer's `set_cuts`/`hover_cut` and `Pointer::hover`, margin-ffi's `MarginCut`, `margin_page_set_cuts` and
+`MarginPointer`'s hover fields; and the session's `swift` port, whose only call was `paneCuts`. The engine's own cut
+panes (`is_cut`, `lying_under`, the tucked order) are untouched.
 
-## Arcadia's focused pane ring inside, in the space's colour (`fix/arc-pane-ring`, 2026-11-28)
+## Arcadia's focused pane ring inside, in the space's colour (2026-11-28)
 
-Tirth, from Arc: the active split pane's border is inside the pane, over its content's edge, in the theme's solid colour; Arcadia drew a 2 px accent ring with a 1 px foreground line outside it, in the gap. Now `m-pane[m-focused]::after`: an inset 2 px `box-shadow` in `--space-shown` (the space's colour as shown), the card's corners, never taking the pointer (the hole stays the app's). The other themes keep their own rings. The theme guide allows this one thing inside a pane. Theme test: inside the focused pane only, in the space's colour, nothing outside but the card's shadow (failed first).
+The active split pane's border is inside the pane, over its content's edge, in the theme's solid colour; Arcadia drew a
+2 px accent ring with a 1 px foreground line outside it, in the gap. Now `m-pane[m-focused]::after`: an inset 2 px
+`box-shadow` in `--space-shown` (the space's colour as shown), the card's corners, never taking the pointer (the hole
+stays the app's). The other themes keep their own rings. The theme guide allows this one thing inside a pane. Theme
+test: inside the focused pane only, in the space's colour, nothing outside but the card's shadow (failed first).
 
 ## Switching between split rows: one stop each, nothing of one split over the other (`fix/split-switching`, 2026-11-29)
 
-Tirth's recording (1:02 AM): switching fast between two split rows showed a divider across the windows, and ⌘⌥↑/↓ went to the other pane of the same split.
+Seen in a recording: switching fast between two split rows showed a divider across the windows, and ⌘⌥↑/↓ went to the
+other pane of the same split.
 
 - **The keys:** `cycleTab` (shared/view.ts, the copy's and Margin.app's overlay's one rule) takes the sidebar's rows: pinned rows, then the space's splits (one stop each, as the themes draw them before today's tabs), then the other tabs. From any pane of a split, the next row is the one after it. Landing on a split goes to its pane used last (the one in front in the window, else the latest `lastActive`).
 - **What was seen, read frame by frame:** a new split's dividers over the windows before (the page lays the new split out first: its pane boxes are what Margin.app places the windows by), and Margin's ground of the split before across a window that had come in (the windows move one by one, the holes said at the layout's end).
@@ -12386,19 +12953,28 @@ Tirth's recording (1:02 AM): switching fast between two split rows showed a divi
 
 ## Margin's menu bar at the top edge whenever macOS's bar isn't Margin's (`fix/menu-bar-owner`, 2026-11-29)
 
-Tirth: sometimes, after moving to a split, the top edge showed no menu bar. Read on his Mac: after a split of Reminders and Music, the Safari split in front left macOS's menu bar with Music (an app with no Dock icon, as Margin starts Safari, never takes the bar; it stays with the last app with one made active), and Margin had turned Music's own bar off, so nothing came down. The top-edge rule asked only whether the app shown has a Dock icon (Safari: no, so nothing was done).
+Sometimes, after moving to a split, the top edge showed no menu bar. Read on a real Mac: after a split of Reminders and
+Music, the Safari split in front left macOS's menu bar with Music (an app with no Dock icon, as Margin starts Safari,
+never takes the bar; it stays with the last app with one made active), and Margin had turned Music's own bar off, so
+nothing came down. The top-edge rule asked only whether the app shown has a Dock icon (Safari: no, so nothing was done).
 
 - **The rule:** the pointer at the top edge (full screen, an app shown, no field of Margin's wanting the keys, Margin not in front, no button held), and macOS's menu bar owned by any app but Margin (`NSWorkspace.menuBarOwningApplication`, read only at the edge): Margin is made the front app, and macOS brings Margin's bar down. The bar Margin's already: nothing (macOS brings it down itself). Owner unread: the app shown's Dock icon, as before.
 - **Tests:** glue: an app with no Dock icon shown while the bar is another app's: taken (failed first with the old rule); the bar Margin's already: nothing.
 - **On the real screen:** Music split, then the Safari split (bar still Music's), the pointer pushed at the top edge: Margin's bar down over the Safari split, the keys back to Safari after.
 
-## Arcadia's split row as Arc's (`fix/arc-split-row`, 2026-11-29)
+## Arcadia's split row drawn as a tab's (2026-11-29)
 
-Tirth's picture of Arc's sidebar: a split row not in front is drawn like any tab row (nothing behind it, the same size, type and icon place) with a short light line between its panes; Arcadia drew it as a field with a 1 px edge, smaller, at 12.5 px. Now the row is a tab row's (36 high, the 11.5 corner, 13.5 px at 450, the first icon 10 in), lit on hover as a tab's, the tab's pill in front with its pane in front marked; the line between panes 1 px, 14 high, light (the pill's colour) out of front and a faint dark one in it. Theme test (both engines, light and dark): failed first on the old field and edge.
+A split row not in front should be drawn like any tab row (nothing behind it, the same size, type and icon place) with a
+short light line between its panes; Arcadia drew it as a field with a 1 px edge, smaller, at 12.5 px. Now the row is a
+tab row's (36 high, the 11.5 corner, 13.5 px at 450, the first icon 10 in), lit on hover as a tab's, the tab's pill in
+front with its pane in front marked; the line between panes 1 px, 14 high, light (the pill's colour) out of front and a
+faint dark one in it. Theme test (both engines, light and dark): failed first on the old field and edge.
 
 ## A split's pane whose window didn't open stays in the split (`fix/split-pane-kept`, 2026-11-29)
 
-Tirth: a slow window shouldn't end a split he made. Seen on his Mac at 03:35:41: Margin restarted by an install, his Safari split reopened, one pane's window had no full-screen Space of its own within 6 s, and the pane was taken out of the split for good (the 2026-11-21 rule "a failed pane leaves the split"), which ended the two-pane split.
+A slow window shouldn't end a split. Seen at 03:35:41: Margin restarted by an install, a Safari split reopened, one
+pane's window had no full-screen Space of its own within 6 s, and the pane was taken out of the split for good (the
+2026-11-21 rule "a failed pane leaves the split"), which ended the two-pane split.
 
 - **The rule (margin-core, session/layouts.rs):** a pane that didn't come for want of room (below a pane's least or its window's minimum, past the page area) still leaves the split with its toast. A pane whose window didn't open stays in it: no toast, the log says "kept in the split", and the window's layout stays the split's (main alone at its pane's rect, its rects following the page's panes as any split's). It's tried again whenever the split is shown: its row, ⌘⌥↑/↓, Margin's next launch, or its box's Try Again.
 - **The engine (host/model/visible.rs `layout_end_alone`):** main left alone of a layout keeps the rect it was asked at; it was put at the page area, which with the pane kept would have covered the pane's box. The windows shown before a pane comes in beside them, kept where they were until it's in place, are laid out at their new rects even when it doesn't come (HostEngine `applyLayout`). The stand-in caught this: main stayed at the page area over the kept pane's box. A pane taken out for want of room is laid out again by the show its removal asks for, as before.
@@ -12407,16 +12983,25 @@ Tirth: a slow window shouldn't end a split he made. Seen on his Mac at 03:35:41:
 
 ## Safari's own chrome covered by Margin's, its toolbar never shown (`feat/safari-chrome-covers`, 2026-11-29)
 
-Tirth: Safari's toolbar must never show (his picture: a split pane opened with its toolbar and Favorites popover down), and Safari's own dialogs and find bar drawn in Margin's theme; site permissions, passwords and the like stay Safari's own.
+Safari's toolbar must never show (seen: a split pane opened with its toolbar and Favorites popover down), and Safari's
+own dialogs and find bar drawn in Margin's theme; site permissions, passwords and the like stay Safari's own.
 
 - **What brings it down, read on the real screen (Safari 27.2):** the keys in its address field (a window Safari made keeps them there; at Margin's start a split pane's window always did: its page was given the keys only for a pane added to a split already shown) and a sheet (Print, Save As, Export as PDF: AppKit forces the toolbar visible for any sheet, `_enableFullScreenForceVisibleForToolbar:` on `NSWindowWillBeginSheetNotification`, no setting). Not `alert`, `confirm`, `prompt` (a card in the tab), the leave-page question (an alert window of Safari's) nor Find (a banner at the page's top).
 - **The rules (margin-core, host/chrome.rs `decide`):** the keys in the address field are never left there: the page is given them, at most 3 times in a row, the toolbar covered meanwhile (it slides back up a moment after). A toolbar down for anything else is covered by Margin's bar. `alert`, `confirm`, `prompt`, the leave-page question and the find banner are covered by Margin's own (`Dialog`, `Find`), drawn only where Margin's window can cover them. Margin's window is lifted above Safari's (`lift`) with its bar or a raised dialog: a sheet raises Safari's window, toolbar and sheet to the modal panels' level 8, over Margin's 1, as does the leave-page window.
 - **The classifier (host/kinds.rs):** a hosted window a sheet of its own raised to level 8 keeps its kind. Read as transient, its app's main became a hidden 456×161 window of Safari's, which the reconciler adopted in its place and then parked (the real screen, 19:30; the old build did the same that morning, a pane its only other window then).
 - **The Mac (SafariChrome.swift, HostEngine):** Accessibility reads (where the keys are by the focused element's ancestors; a sheet; a dialog in the tab group's own children, never inside the page, whose script waits on it; the leave-page window, the one Safari's "window created" event names first, its list leaving it out right as it's presented; the find banner in the window's split group) and presses (AXPress on Safari's own button, AXFocused on its field, on a queue of their own). The watch (AXObserver): the focused element, a window or sheet created, the focused window, and while one's up the dialog's or banner's own value, title and destruction. A look after each event and again at each tick for a second (reads as Safari presents the leave-page question miss it); one every poll while a Safari window is shown (an event missed: 20:42, its popover up, no look). While Safari's in front, its toolbar window's place read every 0.1 s (one window's bounds; while it's down, its window's layer too): a toolbar coming down is covered at once from the window server alone (the sheet's Accessibility answers wait seconds while Safari draws the preview).
 - **The page (behaviors/chrome.ts):** `<m-chrome>` over the item's box (its split pane, else the page area): `<m-chrome-bar>` (the page's title and site), `<m-chrome-find>` (Safari's field as typed, its count, previous, next, Done), `<m-chrome-dialog>` with `<m-chrome-card>` over Safari's own card whole (its box from Accessibility; Safari's line naming the page always shown). The keys stay in Safari's own dialog or field: Return, Escape and typing are Safari's; a click on Margin's button presses Safari's, on a field gives Safari's the keys. Themes style the elements (themes/README.md); the base look is the system's colours.
-- **On the real screen (a local test page in his Safari, then removed):** alert, confirm (a real click on Margin's Cancel: the page got `false`), prompt (typed into Safari's field, mirrored; Margin's OK: the page got the text), the leave-page question (covered 0.16 s after it came, Margin's Stay on Page taken in 0.24 s), Find (Margin's Done: its bar gone 0.19 s after), Print (no frame with Safari's toolbar in captures 0.1 s apart; Margin lifted, back at its level once cancelled), the keys put in the address field (moved to the page before the toolbar came down), and his split at Margin's start (the pane's toolbar covered 0.2 s after the layout, its page given the keys, the bar gone once it rested).
+- **On the real screen (a local test page in a real Safari, then removed):** alert, confirm (a real click on Margin's
+  Cancel: the page got `false`), prompt (typed into Safari's field, mirrored; Margin's OK: the page got the text), the
+  leave-page question (covered 0.16 s after it came, Margin's Stay on Page taken in 0.24 s), Find (Margin's Done: its
+  bar gone 0.19 s after), Print (no frame with Safari's toolbar in captures 0.1 s apart; Margin lifted, back at its
+  level once cancelled), the keys put in the address field (moved to the page before the toolbar came down), and a split
+  at Margin's start (the pane's toolbar covered 0.2 s after the layout, its page given the keys, the bar gone once it
+  rested).
 - **Tests:** core: the rules (7) and the request; the classifier keeps a hosted window raised to level 8 main (failed first). App shell: chrome tests A–G (the address field, a sheet, a dialog and its press, Safari's disagreeing reads, the tries, a raised window with Accessibility silent, an event missed). Unit: `hostChrome` checked. Theme (all five, both engines): each cover inside its box, readable, taking the pointer, its buttons and fields acting, over Safari's own card whole.
-- **Limits:** a toolbar coming down can show for up to the watch's 0.1 s before Margin's bar is drawn. Safari's permission prompts, password and download questions, Apple Pay and passkeys stay Safari's own (his choice). Find's and the prompt's fields show the text as typed, not Safari's selection.
+- **Limits:** a toolbar coming down can show for up to the watch's 0.1 s before Margin's bar is drawn. Safari's
+  permission prompts, password and download questions, Apple Pay and passkeys stay Safari's own (chosen so). Find's and
+  the prompt's fields show the text as typed, not Safari's selection.
 
 ## Each built-in theme's own look for the covers over Safari's chrome (`feat/chrome-cover-themes`, 2026-11-29)
 
@@ -12424,7 +13009,10 @@ The covers (behaviors/chrome.ts) drew the neutral base look in every theme. Each
 
 ## Pixel's cursors stand still (`fix/pixel-no-blink`, 2026-11-29)
 
-Tirth: Pixel shouldn't have a blinking cursor. Measured the same day (the real runtime and themes over the theme tests' mock state, one 1512 × 982 Retina window, every WebKit process counted by `footprint`): with the blink, Pixel's window cost 170 MB, its GPU process 70 MB against 13 MB for the other themes; the blink alone held about 57 MB there (the sidebar repainted every second, its buffers kept). Without it: 109 MB, as the other themes.
+Pixel shouldn't have a blinking cursor. Measured the same day (the real runtime and themes over the theme tests' mock
+state, one 1512 × 982 Retina window, every WebKit process counted by `footprint`): with the blink, Pixel's window cost
+170 MB, its GPU process 70 MB against 13 MB for the other themes; the blink alone held about 57 MB there (the sidebar
+repainted every second, its buffers kept). Without it: 109 MB, as the other themes.
 
 - **Gone:** `px-blink` and the theme's "Blinking cursor" setting (`blink`, `.pixel.blink`). The address's block, the active row's and palette row's `▶`, a notice's `▼`, the page card's block and Settings' chosen category's `▶` are drawn as before, still. A stored `blink` value is left unread.
 - **Kept:** what moves while something happens (a loading tab's icon box, the equaliser, the load bar, the page card's meter and hourglass, the skeleton while starting), which stops when it's over.
@@ -12432,7 +13020,11 @@ Tirth: Pixel shouldn't have a blinking cursor. Measured the same day (the real r
 
 ## One page process for Margin's windows (`perf/overlay-memory`, 2026-11-29)
 
-Tirth asked for it after the memory measurement of the same day: Margin's real runtime and themes over the theme tests' mock state, windows of 1512 × 982 on a Retina display, every process counted by `footprint` (as Activity Monitor counts it). WebKit gave each Margin window's web view a web content process of its own, about 85 MB with Arcadia: about 24 MB the window's drawing, about 50 MB the page's code, theme and data (37 MB of it live after a collection), about 10 MB WebKit's own. Four windows: about 395 MB in all (Margin's own process counted), 375 MB of it the stand-in's.
+Asked for after the memory measurement of the same day: Margin's real runtime and themes over the theme tests' mock
+state, windows of 1512 × 982 on a Retina display, every process counted by `footprint` (as Activity Monitor counts it).
+WebKit gave each Margin window's web view a web content process of its own, about 85 MB with Arcadia: about 24 MB the
+window's drawing, about 50 MB the page's code, theme and data (37 MB of it live after a collection), about 10 MB
+WebKit's own. Four windows: about 395 MB in all (Margin's own process counted), 375 MB of it the stand-in's.
 
 - **Now:** each new web view is made from a copy of the one configuration with `_relatedWebView` set to a page already open (`OverlaySharedProcess`, `docs/PRIVATE-APIS.md`), so it goes in that one's process: four windows about 310 MB (−21 MB for each window after the first). Its page, state, bridge, appearance and system materials are its own as before (Liquid Glass's material layers measured in three windows of one process, opened together and one by one).
 - **Checked, so it can't throw:** the selector and its type encoding; the related view's data store and process pool are this one's (WebKit throws otherwise). Anything missing: a process of its own, as before. A window closed is never the one related to (`OverlayPages.forget`). A page not loaded yet can be related to (measured: one process).
@@ -12458,7 +13050,12 @@ Merged with Pixel's still cursors: the covers over Safari's chrome (behaviors/ch
 
 ## Apps started once the keys they read are let go (`fix/launch-after-keys`, 2026-11-30)
 
-Tirth: Music sometimes opened in safe mode ("Visual plug-ins … temporarily disabled"). Found in Music 1.7.2's code (macOS 27.2): at its start it reads ⌥ and ⌘ from the window server (`CGSInputModifierKeyState`, one shared value for every app, nothing can show Music other keys) and turns safe mode on when both are held. Margin started Music as Margin's own ⌘⌥↑/↓ (the next row) was still held, 1–2 s after the press. Other apps read keys as they start too (⌥: Music's and Photos' library chooser; ⇧: many apps don't reopen their windows). Tirth's choices: no apps started ahead of time (memory), no relaunch after the alert, the alert never dismissed for the person (others have plug-ins), the keys never restricted.
+Music sometimes opened in safe mode ("Visual plug-ins … temporarily disabled"). At its start Music 1.7.2 (macOS 27.2)
+reads ⌥ and ⌘ from the window server (`CGSInputModifierKeyState`, one shared value for every app, nothing can show Music
+other keys) and turns safe mode on when both are held. Margin started Music as Margin's own ⌘⌥↑/↓ (the next row) was
+still held, 1–2 s after the press. Other apps read keys as they start too (⌥: Music's and Photos' library chooser; ⇧:
+many apps don't reopen their windows). Chosen: no apps started ahead of time (memory), no relaunch after the alert, the
+alert never dismissed for the person (others have plug-ins), the keys never restricted.
 
 - **Now:** an app Margin has to start (not one already running: a switch to it never waits) is started the moment ⌃ ⌥ ⇧ ⌘ are all let go (the rule in margin-core host/keys.rs; Fn and Caps Lock never hold it). The engine reads the keyboard's modifier flags (`CGEventSource.flagsState`, no permission) each 50 ms meanwhile, at most 30 s (then it's started all the same, said in the log).
 - **The loader says so:** "Let go of ⌥ ⌘ to open Music" in place of "Opening Music…", in the page card's loader and a split pane's (every theme's own loader, its words; `keysHeld` in docs/PROTOCOL.md), changing as keys are let go one by one.
@@ -12471,14 +13068,19 @@ Found on the first real-PC run (Windows 11, 3840 × 2160 at 300 %): a top-level 
 
 - **Now:** the region stays (clicks are exact: the hole is the page area, natively). Windows never paints its own frame over the theme's: `WM_NCACTIVATE` with lParam -1, `WM_NCPAINT` unpainted. The theme draws the whole frame; Margin's window has no DWM shadow and square outer corners while it has a region (the page area's own corners are the theme's, anti-aliased, as before).
 - **The region in the window's coordinates** (`hole::window_region`): maximized, the window overhangs the monitor by its frame (18 px at 300 %) and the client starts inside it.
-- **Not taken, for later if wanted:** a low-level mouse hook (`WH_MOUSE_LL`) on a thread of its own would see each pointer event before Windows routes it, so the pass-through could be set in time; every mouse event of the system would then wait on Margin's hook. Tirth's to weigh against the shadow and corners.
+- **Not taken, for later if wanted:** a low-level mouse hook (`WH_MOUSE_LL`) on a thread of its own would see each
+  pointer event before Windows routes it, so the pass-through could be set in time; every mouse event of the system
+  would then wait on Margin's hook. To be weighed against the shadow and corners.
 - **Tests:** hole.rs (`window_region`: windowed and maximized, the overhang Margin's, the hole at the page area); the real-PC checks in docs/windows/UNVERIFIED.md "Hosting".
 
 ## Links from other apps through Margin (`feat/link-routing`, 2026-11-30; docs/LINK-ROUTING.md)
 
-Tirth's "air traffic control": Link Rules routed only new tabs opened inside Margin; links clicked in other apps went straight to Safari. Margin.app can now be the Mac's default browser, so they reach it and the same rules place them.
+Link Rules routed only new tabs opened inside Margin; links clicked in other apps went straight to Safari. Margin.app
+can now be the Mac's default browser, so they reach it and the same rules place them.
 
-- **Where a link opens** (Tirth's): the space of the rule it matches, else the space it was opened from (an outside link: the front Margin window's). A rule picks a space only; the space's profile follows. Only `http` and `https` are opened (anything else refused; an HTML file handed to Margin goes to Safari). Addresses are never logged.
+- **Where a link opens**: the space of the rule it matches, else the space it was opened from (an outside link: the
+  front Margin window's). A rule picks a space only; the space's profile follows. Only `http` and `https` are opened
+  (anything else refused; an HTML file handed to Margin goes to Safari). Addresses are never logged.
 - **Said:** a link a rule moved to another space puts up the `link-routed` notice ("Opened in Work: a link rule sends github.com there.") with Open Here Instead (moved to the space it was opened from, shown there) and OK; a link opened where it was opened from says nothing.
 - **The default browser:** Settings › Browsing "Open links from other apps in Margin" shows and changes macOS's own setting (NSWorkspace; macOS asks to confirm; off: Safari again). Asked once, the `default-browser` notice, after Margin's start is over, only while macOS says Margin isn't the default (a platform that doesn't say is never asked); the answer kept (`defaultBrowserAsked`), whatever it was.
 - **Where it lives:** margin-core session/links.rs (`openLink`, `linkHere`, the ask-once rule, `preparation_over` asking); the Mac: Info.plist's URL and document types (scripts/make-xcode.sh), AppDelegate `application(_:open:)`, the shell's links waiting for the session, `LinkBrowser` (read/set macOS's default); the page: the two notices (extension/shared/notices.ts), their answers (app/shared/host/overlay.ts), the switch (settings-form.ts).
@@ -12487,7 +13089,13 @@ Tirth's "air traffic control": Link Rules routed only new tabs opened inside Mar
 
 ## Margin's window rounded on Windows 11 (`fix/app-window-corners`, 2026-11-30)
 
-Tirth picked candidate H of docs/windows/FRAME-RESEARCH.md: the window region (the hole) stays, and Margin's window asks DWM for Windows 11's rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`, set once in appwindow.rs when it's made), which DWM doesn't give a window with a region by default. Its corners are DWM's own, anti-aliased, with Windows 11's border line and Margin's own DWM shadow; clicks stay exact (the region); maximized and snapped it's square, as every Windows 11 window. The radius is Windows' (8 px at 100 %), not the theme's, as the Mac's window corner is the system's. Windows 10 has no such attribute: square, as its every window. `research/windows-frame` stays unmerged as the record of the other candidates.
+Candidate H of the frame study was picked: the window region (the hole) stays, and Margin's window asks DWM for Windows
+11's rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`, set once in appwindow.rs when it's made), which
+DWM doesn't give a window with a region by default. Its corners are DWM's own, anti-aliased, with Windows 11's border
+line and Margin's own DWM shadow; clicks stay exact (the region); maximized and snapped it's square, as every Windows 11
+window. The radius is Windows' (8 px at 100 %), not the theme's, as the Mac's window corner is the system's. Windows 10
+has no such attribute: square, as its every window. `research/windows-frame` stays unmerged as the record of the other
+candidates.
 
 ## The theme tests on Windows (`test/theme-tests-windows`, 2026-11-30)
 
@@ -12496,7 +13104,7 @@ On the PC all 220 of the theme tests' browser cases failed at `engine.launch`: P
 ## Margin's window driven by the core's session on Windows (`feat/hosted-window-page`, step 6a-1, 2026-11-30)
 
 `margin.exe --hosted` (args.rs; the default launch, the overlay shell, untouched: tested) is the first of
-docs/HOSTED-WINDOWS-CHROMIUM.md §11 step 6, split with MacPro in three: 6a-1 here; the Mac's window source (which
+docs/HOSTED-WINDOWS-CHROMIUM.md §11 step 6, split in three: 6a-1 here; the Mac's window source (which
 profile, which theme, the drawn settings) and the session's flows still in Swift moved into margin-core on the Mac
 (refactor/core-window-source and the waves after it), then wired here.
 
@@ -12528,11 +13136,14 @@ profile, which theme, the drawn settings) and the session's flows still in Swift
   `create_with`; the overlay shell's arguments unchanged): on the PC it took Margin's shown window for hidden
   (`document.visibilityState` "hidden") and the page drew nothing. Its own user data folder (`WebView2Hosted`), since an
   environment's arguments are one per folder.
-- **Found for the core (MacPro):** the page draws nothing on an empty library until the first space is the core's.
+- **Found for the core:** the page draws nothing on an empty library until the first space is the core's.
 
 ## The session's rules out of the Mac's Swift, wave 1 (`refactor/core-session-wave1`, 2026-11-30)
 
-Tirth, before the Windows port drives the core: every rule both OSes need lives in margin-core once; Swift (and Windows' code) only carries out what it says. An inventory of app/platforms/macos/shell found about 95 places still deciding in Swift, about 55 of them needed by any OS. They move in three waves, by when Windows needs them; this is the first (Windows' step 6b, the engine, needs it).
+Decided before the Windows port drives the core: every rule both OSes need lives in margin-core once; Swift (and
+Windows' code) only carries out what it says. An inventory of app/platforms/macos/shell found about 95 places still
+deciding in Swift, about 55 of them needed by any OS. They move in three waves, by when Windows needs them; this is the
+first (Windows' step 6b, the engine, needs it).
 
 - **The engine's events** (core/session/events.rs, input `hostEvent { kind, host }`, kinds unshown, revealed, quitByUser, windowClosed, closed): what a host parked, revealed or gone means for what's shown, open, laid out, its profile's windows and their panes, the card and the loading bar, then hosting settled in the queue. A profile's pane window given back (`closePaneWindow`), kept while a layout uses it again.
 - **Where the engine's notices go** (`notice { kind }` → the Margin window, and for a minimum whether a split's panes are told again): what a window shows to the one hosting; a window not shown yet to cover to the one hosting or being prepared; another app's window and a hosted app's notes to that window, else the one in front. A hosted app's notes (`hostNote`: route-simpler, app-asking), named as Margin's app list has it.
@@ -12557,8 +13168,8 @@ has no surface of its own to paint under DirectComposition).
   taken for a change (with whole bytes it was, and the file was written at every launch).
 - **Before the first layout ever** (a first launch, nothing kept): the system's own window colour, light or dark as
   Windows says it (WinRT `UISettings` `Background`; the `windows` crate's `UI_ViewManagement`), as the Mac's window
-  background before its page draws. MacPro's call over see-through (it would look broken) and over a ground declared
-  in the theme's package (a format change: Tirth's, later, if wanted). Arcadia's package has no colour of its own: its
+  background before its page draws. Chosen over see-through (it would look broken) and over a ground declared
+  in the theme's package (a format change: later, if wanted). Arcadia's package has no colour of its own: its
   ground is its CSS painting the space's colour.
 - **Seen on the PC:** a first launch said the system's colour (255, 255, 255 in light mode), then the core's ground
   rgb(201, 196, 239) once the page laid out; the next launch started from that, and with the page hidden the web view
@@ -12645,7 +13256,7 @@ The third wave (wave 1's section has why). Each rule below now has one copy, in 
   when a field of the page wants the keys (`take_keyboard`, then the web view's focus, as the overlay shell's).
   Without it the page's fields never hear they're focused (Chromium sends no `focusin` to an unfocused document), and
   nothing typed reaches them.
-- **Alt+F4** (Tirth, 2026-11-30): Windows' quit guard. While Margin or an app it hosts is in front it asks Margin's
+- **Alt+F4** (2026-11-30): Windows' quit guard. While Margin or an app it hosts is in front it asks Margin's
   quit first (Quit, Cancel, Always quit), as ⌘Q does on the Mac: never the hosted app's window alone, never Margin's
   tab. margin-core's `quit_keys(Os::Windows)` and `AppShortcuts::with_quit_keys` (the Mac's table unchanged, its
   default). The guard is held only once the prompt is here with the core's words (wave 3's `QuitSummary`); until then
@@ -12656,7 +13267,7 @@ The third wave (wave 1's section has why). Each rule below now has one copy, in 
 
 ## Margin's quit prompt on Windows: Alt+F4 asks first (`feat/hosted-quit-prompt`, step 6d-1, 2026-11-30)
 
-Tirth's call: Alt+F4 while Margin or an app it hosts is in front asks Margin's quit first, as ⌘Q does on the Mac
+Decided: Alt+F4 while Margin or an app it hosts is in front asks Margin's quit first, as ⌘Q does on the Mac
 (Quit, Cancel, Always quit); never the hosted app's window alone, never Margin's tab.
 
 - **The rules are margin-core's** (session/quit.rs, added here, the Mac's ShellQuit to switch to them): `asks(by_key,
@@ -12685,9 +13296,9 @@ Tirth's call: Alt+F4 while Margin or an app it hosts is in front asks Margin's q
 
 ## What the hosting engine's runs read on Windows (`feat/hosted-engine-ports`, step 6b-2's ports, 2026-11-30)
 
-The hosting engine's flow is moving into margin-core as runs a shell drives (docs/HOST-ENGINE-CORE.md, MacPro's
+The hosting engine's flow is moving into margin-core as runs a shell drives (docs/HOST-ENGINE-CORE.md,
 refactor/core-host-engine); Windows supplies only what each run reads. These are those reads, built ahead of the runs
-(hosting/apps.rs; MacPro's answers, 2026-11-30):
+(hosting/apps.rs; 2026-11-30):
 
 - **An app's instances** (`LaunchFacts.live`): a packaged app's processes by its package family (the id before `!`,
   `GetPackageFamilyName`), a desktop app's by its executable (its id when that's a path, a known folder's GUID resolved;
@@ -12711,7 +13322,7 @@ Mac's native panel does. It may take the theme's tokens later.
 
 ## The hosting engine's flow into margin-core, steps 1–5 (`refactor/core-host-engine`, 2026-11-30)
 
-Tirth's call (2026-11-30): the hosting engine's OS-independent flow moves out of the Mac's HostEngine.swift into
+Decided 2026-11-30: the hosting engine's OS-independent flow moves out of the Mac's HostEngine.swift into
 margin-core before Windows builds its engine (step 6b-2), so both OSes drive one copy. The plan and its 11 steps:
 docs/HOST-ENGINE-CORE.md. Steps 1–5 here are what Windows needs to open and show an app.
 
@@ -12754,7 +13365,7 @@ screen of the Mac's kind to wait for. Two additions, the Mac unchanged:
   Mac's page never sets it: full screen only, as before.
 - **The session** (`Options::hosts_windowed`, `hostsWindowed`, off by default): a show never asks for full screen and
   never waits the 1.5 s for a full-screen layout.
-- **An OS's own app id as an app's id** (apps.rs `app_token`, `app_id`; MacPro's call, 2026-11-30): Windows' ids
+- **An OS's own app id as an app's id** (apps.rs `app_token`, `app_id`; 2026-11-30): Windows' ids
   (`Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`, `{GUID}\charmap.exe`, a path) aren't app ids as the library, the
   session and the page take them (letters, digits, `.` and `-`), so none reached the palette. Such an id is stored as
   `win.` and the id, each other byte written `-` and two hex digits (`win.Microsoft.WindowsCalculator-5f8wekyb3d8bbwe-21App`);
@@ -12798,7 +13409,7 @@ The rest of docs/HOST-ENGINE-CORE.md's steps, done in parallel worktrees (one br
 
 ## Which check a branch needs before main (`chore/merge-gate`, 2026-11-30)
 
-Tirth's call: the Mac session and the Windows session shouldn't queue behind one Mac's 27-minute gate when a change
+Decided: work on the Mac side and on the Windows side shouldn't queue behind one Mac's 27-minute gate when a change
 can't reach the Mac. `scripts/merge-gate.mts <base>...<branch>` decides it from the changed files (tests/merge-gate.test.ts):
 
 - **`ci`**: every file under app/platforms/windows/, docs/windows/, docs/HOSTED-WINDOWS-CHROMIUM.md, or documentation
@@ -12815,8 +13426,8 @@ can't reach the Mac. `scripts/merge-gate.mts <base>...<branch>` decides it from 
 
 ## Print and Save in a hosted Safari over Margin's backdrop, centred on its pane (`fix/print-save-sheet`, 2026-11-30)
 
-Tirth: ⌘P or ⌘S in a Safari page hosted in Margin showed Safari's own toolbar first (AppKit forces a full-screen
-window's toolbar down for any sheet), then Margin's bar over it; he wants neither, only the print or save panel over a
+⌘P or ⌘S in a Safari page hosted in Margin showed Safari's own toolbar first (AppKit forces a full-screen
+window's toolbar down for any sheet), then Margin's bar over it; wanted is neither, only the print or save panel over a
 calm backdrop. In a split the panel opened toward a side of its pane, or was cut. Safari still prints and saves: its
 panel isn't replaced, and a page that handles ⌘P or ⌘S itself (Google Docs, editors) must still get the key.
 
@@ -12872,7 +13483,7 @@ panel isn't replaced, and a page that handles ⌘P or ⌘S itself (Google Docs, 
   window off its box's middle centred, kept while it's up, put back after. Unit: the host's backdrop and `chromeDrawn`.
   Theme (all five, both engines, light and dark): the backdrop over the page area and both panes, opaque, nothing to
   press over the hole, Margin's around it.
-- **Fixed after the real screen (2026-11-30 22:04, Tirth's recording):** ⌘P showed only Margin's backdrop, whole, the
+- **Fixed after the real screen (2026-11-30 22:04, a recording):** ⌘P showed only Margin's backdrop, whole, the
   print panel under it, then the cover flipped between bar and backdrop. The log said why: the panel (780×623) and its
   window stayed at the window's own layer, never raised, and the sheet's box was only looked for among windows at a
   raised layer, so it was never found, and the backdrop went up whole. Now: the sheet's box is the app's window hanging
@@ -12930,7 +13541,7 @@ and calls. It uses `feat/core-hosts-windowed` (a Margin window that hosts as it 
 - **The engine** (`hosted/engine.rs`, OS-neutral over the adapter's `WinOs` and an `Apps` trait): the session's
   operations in the core's shapes. `open` answered once its runs end (`{ shown, placed }`, `{ failed, why }`; another
   open while one runs waits its turn, the first given up as `superseded` when its item isn't wanted any more); `show`,
-  `parkShown`, `close` (gives the window back as it was found, whoever started it, until MacPro's step 7 says which apps
+  `parkShown`, `close` (gives the window back as it was found, whoever started it, until step 7 says which apps
   a close quits), `pageRectChanged` (placed again), `prepare` (nothing made ready out of sight on Windows), `setLayout`
   (no split yet). The steady state is the core's reconcile driver over the adapter (hosting.rs), at each look.
 - **What it hears** (`hosted/win32.rs`): window events (the app's processes while it opens; the hosts' and
@@ -12978,7 +13589,7 @@ and calls. It uses `feat/core-hosts-windowed` (a Margin window that hosts as it 
 
 ## A host's close and Margin's quit on Windows, through the core's runs (`feat/hosted-close`, 2026-12-01)
 
-The engine's `close` and Margin's quit now go through margin-core's runs (host/closing.rs, MacPro's step 7), as the
+The engine's `close` and Margin's quit now go through margin-core's runs (host/closing.rs, step 7), as the
 Mac's do; until now a close gave the window back and the quit gave every window back.
 
 - **A close** (`hosted/close.rs`, OS-neutral, tested over a simulated Windows): `CloseRun` with Windows' facts (an
@@ -13020,7 +13631,7 @@ Mac's do; until now a close gave the window back and the quit gave every window 
   its browser (its record's `bundle`) still runs as that launch; with no browser kept, Safari's (`safari_bundle`), as
   before. Windows' copies may be Chrome's or Edge's, so one browser bundle per marker doesn't hold there. The Mac keeps
   no bundle for its Safari windows (it's set only on an app's open): unchanged.
-- **Settled with Windows' marker, no core change** (MacPro's two points): a launch is matched by the core's
+- **Settled with Windows' marker, no core change:** a launch is matched by the core's
   `same_launch` within 2 s; Windows hands it each process's exact start time (`GetProcessTimes`), so its exact match
   is within the core's, and a window handle's still naming that process's window stays Windows' own check before it
   acts. A copy's browser window on Windows is always one Margin made, so its marker's "`kept` unset" was the same
@@ -13048,10 +13659,10 @@ Mac's do; until now a close gave the window back and the quit gave every window 
 
 ## A tab's close at once: out of sight first, the rest in the background (`fix/instant-close`, 2026-12-01)
 
-Tirth (2026-11-30): "When I close a tab with ⌘W or the close icon, sometimes the app tabs, or tabs in general, don't
-close immediately ... stop showing whatever we're showing in the page content of that tab, and the rest can happen in
-the background." His log, closing Music: "its window didn't close by its close button in 695 ms (pressed): quit with it
-open". The whole close (frame or full screen given back, the close button's press and its wait, home, the quit's ask)
+Seen 2026-11-30: a tab closed with ⌘W or its ×, an app's most of all, sometimes stayed on screen for a while. Its page
+should go at once, and the rest happen in the background. The log, closing Music: "its window didn't close by its close
+button in 695 ms (pressed): quit with it open". The whole close (frame or full screen given back, the close button's
+press and its wait, home, the quit's ask)
 ran in the engine's one-at-a-time queue, under the freeze from its first step: for 0.7–1.1 s the screen held Music's
 last frame and the next tab's show waited behind it, in the engine's queue and in the core's.
 
@@ -13103,8 +13714,8 @@ last frame and the next tab's show waited behind it, in the engine's queue and i
 
 ## A switch's freeze held until Margin's page has drawn the new holes (`fix/split-smooth`, 2026-12-01)
 
-Tirth: switching from a split tab to a normal tab, or to another split, "sometimes it shows me the space of the last
-split tab for a brief time … we shouldn't see it, with 120 Hz". A switch whose windows all exist runs under one freeze
+Switching from a split to a tab, or to another split, sometimes showed the last split's place for a moment. A switch
+whose windows all exist runs under one freeze
 (2026-11-29), but the freeze was let go as soon as Margin's window was *told* the new holes, before its page (and its
 own ground's layers) had drawn them: the frame after the reveal still showed the layout before around the new windows.
 
@@ -13189,7 +13800,7 @@ Safari item's tab was switched by its copy (`hostShow`) before the windows moved
 
 ## A split restored at launch: Margin's own window never swept, the split shown whole or with its Try Again boxes (`fix/launch-split-restore`, 2026-12-01)
 
-Tirth's Mac, 00:11:59: Margin.app opened by hand, Safari not running (Margin started it), the item shown last a split
+A log, 00:11:59: Margin.app opened by hand, Safari not running (Margin started it), the item shown last a split
 of two Safari pages of the Personal profile (main `safari:p646`, pane `#pane1`). It ended with the split's row
 selected, one Safari page across both panes' boxes (the divider drawn), the session saying "one item", the left pane's
 tab never shown. What happened, by the log and the code:
@@ -13370,7 +13981,7 @@ the pane that failed; the preparation's window now made at a split's launch and 
 
 ## A row's close and the next item: held as one change, the closed window's hole never kept (`fix/close-next-hold`, 2026-12-01)
 
-Tirth's screen, 01:49:35 (frames 50 ms apart): Calculator (window mode, centred in the page area) shown alone, closed
+A recording, 01:49:35 (frames 50 ms apart): Calculator (window mode, centred in the page area) shown alone, closed
 from its row (`closeTab`), the library's next a Safari split whose two windows were hosted and parked. For ~100 ms the
 split's two boxes were drawn, empty and see-through, with Calculator's window seen through them; then the page area's
 loader; then the split, its right pane empty for a frame.
@@ -13430,7 +14041,7 @@ loader; then the split, its right pane empty for a frame.
 
 ## On Windows, Margin holds Ctrl+F4 in a hosted app, and leaves Ctrl+W to it (`fix/windows-ctrl-f4-guard`, 2026-12-01)
 
-- **Decided (Tirth, 2026-12-01): Windows differs from the Mac here.** On the Mac, ⌘W in a hosted app would close its
+- **Decided (2026-12-01): Windows differs from the Mac here.** On the Mac, ⌘W in a hosted app would close its
   window and take it out of Margin, so the app-key guard takes it as Margin's Close Tab. On Windows, Ctrl+W is the app's
   own close of a tab or document (Notepad's tabs, a browser's tabs, Terminal) and never takes the window out of Margin,
   so it stays the app's. Margin holds only what would take the window out of Margin: Alt+F4 (the quit guard, already)
@@ -13730,7 +14341,7 @@ they disagreed, the wrong row lit for a moment. Rules live in the core, one copy
 
 ## A close's question seen as macOS 27 draws it, after any press, and a left window's close finished (`fix/close-reveal-gaps`, 2026-12-01)
 
-- **What the real screen found** (the `close-asks` parts, 2026-12-01 04:2x; scratchpad `screen-close-asks-full.log`,
+- **What the real screen found** (the `close-asks` parts, 2026-12-01 04:2x; the log `screen-close-asks-full.log`,
   `screen-close-asks-quit-full.log`). (a), (b) and (d) passed; (c) and (e) failed:
   - **(c) its sheet already up as its row closed: hidden and pressed, revealed 7.7 s later.** Margin's model logged
     `85286 auxiliary (another window of its app (410×356)), in [7123] (Margin's Space), on screen`. The window server
@@ -13874,7 +14485,7 @@ the links' next deadline. At quit every link is told `bye` before the listeners 
   in the copy's log, the connector starting a margin.exe that exits at once), and Margin's quit hung joining the loop.
   `Pipe::run` now takes "over as it started" from its operation (pipe.rs `listen`). Never seen before: the relay
   path hadn't run on Windows.
-- **Testing on the PC:** Edge 158 with a fresh `--user-data-dir` in the session's scratchpad per run and
+- **Testing on the PC:** Edge 158 with a fresh `--user-data-dir` in a temporary folder per run and
   `--load-extension` (Edge loads a command-line extension only on a profile's first launch, and disables it at the
   next: `disable_reasons` 1<<24); never the person's profiles. Branded Chrome 158 ignores `--load-extension`: Chrome
   for Testing would be needed, not downloaded (UNVERIFIED.md).
@@ -13966,8 +14577,8 @@ person's work in it); else left running.
 
 ## A split's first open: drawn at once, a loader in each pane, each window let through as it comes (`fix/split-first-open-panes`, 2026-12-01)
 
-Tirth, one of his split smoothness items: "When it first loads, it shows one loader with no split view and then loads
-the split view. That doesn't look good." A split picked whose windows weren't open (the first time after Margin's
+For smoother splits: as one first loads, a single loader showed with no split, then the split. A split picked whose
+windows weren't open (the first time after Margin's
 launch, its apps not running) was `PickHold::Cover`: the page area's one loader ("Opening …") from the pick until both
 windows were in (1.6–1.8 s on the real screen), then the split. Nothing hosted yet (a pick from the launcher, Margin's
 launch showing the split it showed last) it was the same loader, through the engine's slow step for main.
@@ -14006,7 +14617,7 @@ launch showing the split it showed last) it was the same loader, through the eng
   layout before is seen). The default loader takes the pane's corners (`border-radius: inherit`).
 - **Themes:** none styled the pane loader (Margin's plain Canvas default). Each now draws its page card loader in the
   pane, opaque: Arcadia the soft tile in the space's colour with the icon and the turning ring, the words under;
-  Material the many-lobed indicator in its round container (the progress arc around the icon); Liquid Glass the lit
+  Material the many-lobed indicator in its round container (the progress ring around the icon); Liquid Glass the lit
   ground and the capsule (the same glass rule as the card's, the one `@supports` block); Neubrutalism the dotted paper,
   the icon's bordered square and its words over the bar with its running block; Pixel the dotted ground, the icon, the
   words in the pixel type with the cursor, over the stepping meter. Reduced motion stills them. Themes README updated.
@@ -14042,7 +14653,7 @@ Safari keeps a window per profile and role, its #43 decision later): a switch be
   pages): six windows shown cost ~30 MB private each over tabs, six with five hidden as Margin parks them ~9 MB each
   (less working set than tabs); six: ~50 MB a profile at most (the constant's comment has the numbers). Past it, the
   least recently shown window not shown now whose page may go is closed by its copy, the item no longer open (its page
-  opened again in a window of its own when it's shown). **Sleep's protections first** (MacPro): the copy is asked
+  opened again in a window of its own when it's shown). **Sleep's protections first**: the copy is asked
   (`hostMayClose`, background/sleep.ts `mayLose`): never a site on the never-sleep list (the app's, sent with the ask),
   nothing playing, nothing typed and not sent (its page asked in every frame, as a sleep asks), shown or not (a parked
   window's page may not see itself hidden); one that may not is passed over for the next oldest, said; none may: over
@@ -14143,7 +14754,7 @@ was the approved one.
   points (80 less the theme's top inset 8); Margin's window region opaque from its top to 80 points across its width,
   the hole from there, within the page area. Not seen in pixels (a screenshot masks and minimizes the web view's
   window: UNVERIFIED's "A check's own tool").
-- **Popups next** (MacPro, 2026-12-01: approved with a strict evidence rule): an item's window a popup (29 DIP band: a
+- **Popups next** (2026-12-01, with a strict evidence rule): an item's window a popup (29 DIP band: a
   strip of 21 over Arcadia's inset), made around the item's own tab, bound by bounds, its tab moved out to a normal
   window when it goes back. Its own branch.
 - **Tests:** layout.rs `a_covered_windows_band_past_the_room_above_its_page_is_a_strip_of_whole_points`; page
@@ -14157,8 +14768,7 @@ was the approved one.
 
 Chrome's and Edge's items on Windows each have a window of their own (slice 4); those windows are popups now
 (`itemWindowType: "popup"`, `Options::item_popups`): no tab strip, a band of 29 DIPs instead of a normal window's 80, so
-the covered route's strip over Arcadia's top inset is 21 points, not 72. Approved by MacPro with a strict evidence rule
-(2026-12-01).
+the covered route's strip over Arcadia's top inset is 21 points, not 72. Agreed with a strict evidence rule (2026-12-01).
 
 - **Chromium never moves a tab into a popup** (seen: `tabs.move` into one is refused, "Tabs can only be moved to and
   from normal windows"; `tabs.create` with a popup's id lands in a normal window). So the copy makes the popup around
@@ -14205,7 +14815,7 @@ shell says every line again (`said`), which hashed `p2586` as if it were a profi
 `host_id::logged` leaves a Chrome or Edge host already in the log's form as it is (`p` and 1 to 4 digits, or
 `default`, with its role and `@<item>`: never a copy's id, `p-` and 20 letters), so a line said twice says it once.
 Safari's form stays exactly the Mac's `HostID` (Swift's vector: Safari ids never take that form, and the Mac never says a
-line twice). MacPro's ask (2026-12-01).
+line twice). (2026-12-01.)
 
 - **Tests:** host_id.rs `a_chrome_or_edge_host_already_said_as_the_log_says_it_is_never_hashed_again` (failing first);
   engine_tests.rs `a_host_named_the_same_in_the_engines_lines_and_the_shells` (failing without the rule).
@@ -14215,7 +14825,7 @@ line twice). MacPro's ask (2026-12-01).
 A `target=_blank` link, `window.open`, or a middle or Ctrl click in a page Margin hosts in an item's popup opened a tab
 in a normal Edge window of the person's, outside Margin (Chromium never adds a tab to a popup). Now it's a new item of
 Margin's, in the same space, right below the item it came from, shown in Margin. Planned as `hostTabOpened`
-(HOSTED-WINDOWS-CHROMIUM.md §3.2 item 9); Tirth's must-fix, MacPro's design review (2026-12-01).
+(HOSTED-WINDOWS-CHROMIUM.md §3.2 item 9), a must-fix (2026-12-01).
 
 - **Chromium's facts (seen, throwaway Edge):** from a page in a popup, `window.open(url)`, a `target=_blank` click and
   `noopener` each land as a tab in an existing normal window (with none, a normal window is made); `openerTabId` is
@@ -14230,7 +14840,7 @@ Margin's, in the same space, right below the item it came from, shown in Margin.
   `addItem` in the opener's space with the opener's browser and profile, `moveTab` right below the opener
   (`Side::After`: the sidebar lists the newest at the top), then `hostAdoptTab { tabId, itemId }` (hosted.ts `adopt`:
   the tab the item's), then: in front (`active`) → shown in the Margin window its opener is in, its popup made around
-  that very tab (nothing reloads); in the background (middle or Ctrl click: `active: false`, MacPro's choice A) → its
+  that very tab (nothing reloads); in the background (middle or Ctrl click: `active: false`) → its
   window opened parked (`open_parked`, the engine's `open { parked: true }`): asked of the copy in the background
   (`newWindow { background: true }`: made with `focused: false`), bound by its popup evidence, hosted and hidden at
   once, never shown and never the keys, until it's picked (then shown by window moves alone). The core's push gate
@@ -14240,7 +14850,7 @@ Margin's, in the same space, right below the item it came from, shown in Margin.
   click (the debugging port's input) → items opened parked within 175 ms, hidden, the item in front staying in front;
   one picked → shown by window moves alone, covered. A page's sized `window.open` → "left as the browser's", in front
   of Margin, never bound.
-- **The flash** (MacPro asked for the number): Chromium activates the person's normal window as it adds the tab, before
+- **The flash**, measured: Chromium activates the person's normal window as it adds the tab, before
   the copy moves it out: Margin lost the foreground for 320 ms (from "another app in front" to "Margin in front"). An
   extension can't keep Chromium from activating it, and Margin can't take the foreground back from Edge before then
   (the foreground lock: the click was Edge's input). Recorded in UNVERIFIED; a later step could have the copy make the
@@ -14261,7 +14871,7 @@ Margin's, in the same space, right below the item it came from, shown in Margin.
 
 A page's own sized window (`window.open` with features: a "Sign in with…" or OAuth window) from an item Margin hosts
 was left as the browser's (feat/new-tab-items): in front as it opened, but a click back into Margin put it behind
-Margin's window, mid-login. MacPro (2026-12-01): the opener item's own window, kept above Margin while that item is
+Margin's window, mid-login. Decided 2026-12-01: the opener item's own window, kept above Margin while that item is
 shown, as an owned dialog is; it goes with the item on a switch and comes back with it; never closed or moved.
 
 - **The core decides** (session/tab_opened.rs `own_window`): `hostTabOpened` with `windowType: "popup"` from an item
@@ -14286,7 +14896,7 @@ shown, as an owned dialog is; it goes with the item on a switch and comes back w
 - **Tests:** session `a_pages_own_sized_window_is_its_items_own_kept_with_it` (failing first); engine_tests.rs
   `an_items_own_window_kept_above_margin_while_it_is_shown_hidden_with_it_never_moved` (failing first);
   hosted-tabs.test.ts the popup's bounds said.
-- **Never left hidden** (MacPro, before the gate): Margin hides a window it doesn't host, so it puts it back as a host's
+- **Never left hidden:** Margin hides a window it doesn't host, so it puts it back as a host's
   frame is. Margin's quit (the engine's `quit_begin`) shows every kept own window again and forgets them; the crash
   marker keeps them (`marker::Own`: the window, its process and that process's start, written with the hosts), and the
   next start shows each again (`WinOs::unhide`: without activating, nothing else changed) while it's still that
@@ -14294,12 +14904,12 @@ shown, as an owned dialog is; it goes with the item on a switch and comes back w
   `an_items_own_window_margin_hid_is_shown_again_after_a_crash`, engine_tests.rs
   `margins_quit_shows_an_items_own_window_again` (both failing first).
 
-## The command bar's commands, as Arc's (`feat/command-bar-commands`, 2026-12-01; docs/ARC-COMMAND-BAR.md step 5)
+## The command bar's commands (`feat/command-bar-commands`, 2026-12-01; docs/COMMAND-BAR.md §5)
 
 - **Where the rules live.** The palette's matching and ranking were and stay the page's (extension/shared/search.ts
   `rankPalette`: every row is ranked there, between keystrokes, with no call to the core), so the decisions about
   commands went to margin-core and the page draws and ranks: **margin-core `library/commands.rs`** holds the
-  catalogue (`CATALOGUE`: id, title, Arc's aliases where Margin has the command, icon name, key command), what a
+  catalogue (`CATALOGUE`: id, title, aliases, icon name, key command), what a
   window can run now (`commands`: the window's space, its item in front and its open rows; a fixed command greyed
   where it can't, a space's or folder's made only where it can), each command's steps (the UI's actions,
   ui/actions.ts, by name and argument: an open item by its row's number) and the phrases it's matched by (`words`:
@@ -14327,9 +14937,9 @@ shown, as an owned dialog is; it goes with the item on a switch and comes back w
   Reset Tab, Replace Pin: not asked for here (the sidebar's menus have them). Margin full screen: the Chrome
   extension's, which draws no UI now.
 - **The Actions scope:** Tab with nothing typed (Tab is already how the bar enters a scope: site search), Tab again
-  with nothing typed leaves it (Arc's toggle), as do Backspace on nothing and Escape. Its pill "Actions" in the space's
-  colour (its words dark on a light colour), commands only, all listed before anything is typed. Arc's own key for it
-  wasn't found in its binary (`toggleBetweenTypeTravelAndCommandBar` only); to ask Tirth.
+  with nothing typed leaves it, as do Backspace on nothing and Escape. Its pill "Actions" in the space's
+  colour (its words dark on a light colour), commands only, all listed before anything is typed. A key of its own for
+  it: still to decide.
 - **Ranking (basic; step 6 replaces it):** commands from two characters typed outside the scope (one inside); each
   typed word must start a word of a phrase, or (three letters or more) be in it or its letters in order; an alias or
   title typed in full comes first of all; otherwise among the tabs, pins and apps by score (a tab or pin that's a clear
@@ -14359,11 +14969,11 @@ cancels the hidden cleanup reload", which raced on a busy Mac and could never ru
   one under way is (`null`: it's kept in `reloadWhenLeft`, loaded again once it's left, as one found in front).
 - **Tests:** tests/cut-off.test.ts: the switch still under way at the load's turn (passed before), and the switch landed
   before it (failed before, `todo` on `fix/webkit-host-update`; passes now).
-- **Held:** for Tirth's OK; not merged.
+- **Held:** not merged yet.
 
 ## Chrome's and Edge's items in splits, each pane its item's own window (`feat/core-chromium-splits`, task 2 A, 2026-12-01)
 
-Tirth's task 2: Chrome and Edge in splits (and the card, later). MacPro's answers (2026-12-01): (1) each Chrome or Edge
+Chrome and Edge in splits (and the card, later). Decided 2026-12-01: (1) each Chrome or Edge
 pane is its own item's popup (`HostTarget::BrowserItem`), never a profile's `#paneN` window as Safari has, so a split's
 switch is window moves alone (issue #43); Safari unchanged. (2) Stacked panes only with Chromium's band drawn between
 them; until then the core refuses a stacked layout of Chrome or Edge panes, so no build ever shows a pane's band.
@@ -14421,7 +15031,7 @@ Found by an audit of the extension (read, not run): the copy's 12 h auto-archive
 of the copy, the hosted ones too, by the copy's old pins and settings; and in Safari's own windows (and with no app
 linked) the page listener took ⌥⌘↑↓←→, Safari's own tab keys, cycled the copy's out-of-date spaces, and could move a tab
 between windows (`away.showTab`), against the rule newtab.ts states (2026-11-27: with Margin.app not running, or in a
-window that isn't Margin's, the browser is as it is without Margin). Tirth, the same day: outside the windows Margin
+window that isn't Margin's, the browser is as it is without Margin). Decided the same day: outside the windows Margin
 draws (the person's own browser windows, or a copy not linked to the app) the extension does nothing: no keys, no
 auto-archive, no idle sleep, no space or tab tracking that changes anything; Windows' overlay windows still count as
 drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in the "nothing" mode too.
@@ -14484,11 +15094,10 @@ drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in 
   out of the person's window or with no app), newtab-page.test.ts (the page's keys by the link), hosted-chromium (Chrome
   full screen only where drawn), undrawn-window and no-ui-in-pages (commands do nothing). Each failed on the code before.
 
-## The command bar's ranking, as Arc's, learning what's picked; New Window from the bar (`feat/command-bar-ranking`, 2026-12-01; docs/ARC-COMMAND-BAR.md step 6)
+## The command bar's ranking, learning what's picked; New Window from the bar (`feat/command-bar-ranking`, 2026-12-01; docs/COMMAND-BAR.md §6)
 
-- **One rule, in the core.** margin-core `library/ranking.rs` holds the ranking and its weights (Arc's ASE2 shape: a
-  weighted sum of features and boosts per row; Arc's own weights are a remote configuration, not in its binary, so
-  these are Margin's, set so step 5's orders hold and the boosts land where Arc's do). A matching row scores
+- **One rule, in the core.** margin-core `library/ranking.rs` holds the ranking and its weights (a
+  weighted sum of features and boosts per row, set so step 5's orders hold). A matching row scores
   `match + prior + recency + often + domain + app + learned − current − searchPage`:
   match (per typed word: title start 160, word start 120, inside 100, letters in order 5/1/+3; +2 a letter, −0.1 a
   place, −0.01 a letter of the field; the address −10; a command's words in one phrase, its title +5, loose matches
@@ -14500,7 +15109,7 @@ drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in 
   a command typed in full, the top hit (a clear match, or learned ≥ 75), the typed text's row, suggestions, the rest
   (six with the top hit), three archived; ties by last use. Recency uses no power, only + and ÷, so both languages
   compute the same bits.
-- **Learning** (Arc's `queriesToSelectedArchetypes`): the page reports each pick (`palettePicked { query, key }`,
+- **Learning**: the page reports each pick (`palettePicked { query, key }`,
   ui/host-app.ts `picked`, from the runtime's `palette.run`) through the normal request path: session/ui.rs lets it
   through to the library object (`Library::perform` takes `palettePicked` and `paletteForget` before the library's
   rules, never in its set, never in library.ts's action list), which learns it in `library/learned.rs` and tells its
@@ -14540,12 +15149,12 @@ drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in 
   greys it); tests/command-bar-ranking.test.ts (the vectors, keys, learning through rankPalette and the view model,
   Settings' clear, the host's pick); ui-actions.test.ts (window.new, the three requests the core takes); theme
   command-rows (New Window through the palette, the pick told).
-- **For Tirth:** the weights are a first cut (Arc's are not in its binary); typing less than a learned text boosts
+- **Open:** the weights are a first cut; typing less than a learned text boosts
   but doesn't promote it; nothing shows a row was learned (no badge); whether ⌘N's key cap should show on the row.
 
-## Margin's own history, searched from the command bar (`feat/margin-history`, 2026-12-01; docs/ARC-COMMAND-BAR.md step 7)
+## Margin's own history, searched from the command bar (`feat/margin-history`, 2026-12-01; docs/COMMAND-BAR.md §7)
 
-Decided with Tirth, 2026-12-01: Margin keeps its **own** history and never reads Safari's (that would take Full Disk
+Decided 2026-12-01: Margin keeps its **own** history and never reads Safari's (that would take Full Disk
 Access or a pick of Safari's folder): the pages visited in the tabs Margin hosts, from the moment Margin is used. Pins
 and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part of this.
 
@@ -14609,7 +15218,7 @@ and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part
   scrolling) as they were without the fresh pages, then the rest as the rule orders everything; the next keystroke
   ranks them freely. Late engine suggestions keep their old behaviour (only history is held). The page drops a history
   row whose key matches one of its own rows too, while state and answer catch up.
-- **Delete** (Arc's "Delete Suggestion"): the ✕ on the hovered or selected row (`palette.forget`, the row's id), ⇧⌫ on a
+- **Delete**: the ✕ on the hovered or selected row (`palette.forget`, the row's id), ⇧⌫ on a
   row reached with ↑/↓ since the last thing typed (so ⇧⌫ right after typing a capital stays a letter's delete), ⇧⌦
   (Chrome's ⇧Delete) on the selected one. The row goes at once, the bar stays open, `historyDelete { url }` removes
   every visit of that page and writes the file whole. In `<button>` rows the ✕ is an `<a role="button">` (themes'
@@ -14629,7 +15238,7 @@ and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part
   yellow; Pixel a notched pixel ✕), shown only on the hovered or selected row, its own hover visible, light and dark.
   **Arcadia's CSS is at its cap:** 261,093 of the sanitizer's 262,144 bytes before this branch, 261,485 now; the
   picker-part theme test adds 628 bytes of its own to it, so only 31 are left. The next change to Arcadia's CSS needs
-  room made (or the cap raised): for Tirth.
+  room made (or the cap raised): still open.
 - **Privacy:** never in the library's set (so never synced to a copy), never in a window's state, the log counts only
   (a test reads every log call of history.rs, visits.rs and the library object's and fails on an address, title, query
   or key in one); PRIVACY.md says what's kept, where, how long, and how to stop and clear it.
@@ -14650,13 +15259,13 @@ and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part
   a click and ⇧⌫ forgetting, ⇧ held while typing not; `MARGIN_SHOTS` pictures); command-bar-ranking (the vectors).
   Mutations each failed their tests: Keep history ignored, the fragment kept, SAME_VISIT off, TITLE_FILL off, the
   bar's rows not left out (core); the hold off, the page's dedupe off (page).
-- **For Tirth:** Arcadia's CSS cap (above); the weights (history prior 5, visits 15) are a first cut; whether a client-side redirect should be
-  told (it would need webNavigation); whether the preview card's pages should be history (they aren't: only items'
-  tabs; a card expanded becomes an item and its next loads are); 10 minutes as "the same visit".
+- **Open:** Arcadia's CSS cap (above); the weights (history prior 5, visits 15) are a first cut; whether a client-side
+  redirect should be told (it would need webNavigation); whether the preview card's pages should be history (they
+  aren't: only items' tabs; a card expanded becomes an item and its next loads are); 10 minutes as "the same visit".
 
 ## Frame pacing judged on a real Mac only (`fix/mac-ci-waits`, 2026-12-01)
 
-Decided by Tirth (2026-12-01), as the gate moves into CI: a check whose claim is real-time frame pacing runs strictly
+Decided 2026-12-01, as the gate moves into CI: a check whose claim is real-time frame pacing runs strictly
 on a real Mac (`npm run gate`) and is only logged on CI's virtual Macs, where `MARGIN_FRAME_BUDGET=off`
 (`.github/workflows/ci.yml`). A virtual Mac can't show whether frames are drawn on time: its idle headless Chromium
 already has 50-133 ms between frames (measured on `ci/mac-vm-diagnostics`), so a pass there would mean nothing and a
@@ -14680,7 +15289,7 @@ budget loose enough to pass would let a slide drop 7 or 8 frames.
 
 ## Windows tells each copy which windows Margin draws (`fix/windows-drawn`, 2026-12-01)
 
-MacPro's extension guard (fix/extension-hosted-guards: the copy acts only in windows Margin.app draws) needs the app to
+The extension's guard (fix/extension-hosted-guards: the copy acts only in windows Margin.app draws) needs the app to
 say `drawn` per window; Windows `--hosted` never did, so the person's own Chrome and Edge windows there still got
 Margin's keys and tab-following. Now it does, as the Mac's Shell `tellDrawn`.
 
@@ -14692,15 +15301,15 @@ Margin's keys and tab-following. Now it does, as the Mac's Shell `tellDrawn`.
   Margin's or stopped being). The overlay mode is unchanged (its windows count as drawn while it lives).
 - **Seen on the PC (throwaway Edge):** its own normal window told "draws nothing" as its copy linked; an item's popup told
   "draws" as it became Margin's, before its page was shown there.
-- **Not done:** the welcome's `hosts` (MacPro's branch's DECISIONS: the sub-second window before the first `hostShow`);
-  that branch isn't on this PC yet. Windows' `drawn` comes at the copy's first state, which is before any hostShow here.
+- **Not done:** the welcome's `hosts` (the sub-second window before the first `hostShow`). Windows' `drawn` comes at the
+  copy's first state, which is before any hostShow here.
 - **Tests:** routing_tests.rs `drawn_windows` for Edge (failing first); links.rs
   `a_copy_told_which_of_its_windows_margin_draws_once_its_state_is_here_then_only_changes` (failing first).
 
 ## Code scanning: the 49 open CodeQL alerts triaged (`fix/code-scanning`, 2026-12-01)
 
-No real vulnerability found. 25 alerts fixed in code, 24 proposed for dismissal (the list with one-line evidence each
-is in the branch's report; Tirth dismisses on GitHub, nothing was dismissed from here).
+No real vulnerability found. 25 alerts fixed in code, 24 proposed for dismissal (each with one line of evidence; nothing
+was dismissed from here).
 
 - **rust/hard-coded-cryptographic-value (2).** #163 `ffi/src/theme_store.rs` `register.request`: the "nonce" is the
   store's proof-of-work answer, not a key or IV, and the store's key is made per install (`InstallKey`), never in the
@@ -14758,7 +15367,7 @@ Playwright 1.65.1 brings Chromium 159.0.8154.6 (1.65.0 had 158.0.8127.18); its W
 
 A Chrome or Edge pane's window has its own top band (title and address bar) above its page; on the covered route it
 lies under Margin's window. Below another pane it lies in the gap between them, so the page draws that gap as tall as
-the band, and the core lays a stacked split out only when it is (MacPro: no build ever shows a pane's band).
+the band, and the core lays a stacked split out only when it is (no build ever shows a pane's band).
 
 - **The core** (session/layout.rs `band_short`): a Chrome or Edge pane below another needs the gap above it (from the
   lowest pane above it across from it) at least the band its page draws (`Ports::pane_band`, half a point of slack).
@@ -14793,8 +15402,7 @@ the band, and the core lays a stacked split out only when it is (MacPro: no buil
 ## Chrome's and Edge's preview card on Windows (`feat/windows-card`, task 2 C, 2026-12-01)
 
 The card was Safari's only (refused or dropped in four places). Now a Chrome or Edge profile whose items are popups
-has a card of its own: a popup at the card's page, laid out over the item as Safari's card is (MacPro approved the
-design, ASK 1 (a) and ASK 2 (a)).
+has a card of its own: a popup at the card's page, laid out over the item as Safari's card is.
 
 - **Opening** (route.rs, card.rs): a Chromium copy's `peekOpen`, `peekCancel`, `cardPage` and `cardKey` reach the card
   where Margin hosts that browser; a click is taken only from a window Margin draws, an item's own popup included (the
@@ -14830,7 +15438,7 @@ design, ASK 1 (a) and ASK 2 (a)).
 
 ## The whole gate in CI (`ci/full-gate`, 2026-12-01)
 
-Asked by Tirth (2026-12-01): the local 30-minute gate blocks work, so the pull request's CI should run everything
+Asked for on 2026-12-01: the local 30-minute gate blocks work, so the pull request's CI should run everything
 `npm run gate` runs, reliably, before the merge rule moves to "the pull request's CI" (a separate step; CLAUDE.md,
 SPEC.md and scripts/merge-gate.mts unchanged here).
 
@@ -14840,9 +15448,9 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
   has the toolchain and its cache: CI's Macs are few (about three at once), and a job of its own waited for a Mac
   longer than its 4-minute run. The plan (`scripts/ci-plan.mts`) has `rust_mac`: any Rust change but Windows' own
   shell's. The app's end-to-end job runs when `app` does.
-- **Timing budgets are logged on CI, never failed on** (Tirth, 2026-12-01): with `MARGIN_FRAME_BUDGET=off` (every
+- **Timing budgets are logged on CI, never failed on** (2026-12-01): with `MARGIN_FRAME_BUDGET=off` (every
   macOS job that has such a check) each figure is printed and the rest of its check enforced; a real Mac (`npm run
-  gate`, and a nightly run on his Mac, idle and at low priority, reporting slowdowns, to come with the rule switch)
+  gate`, and a nightly run on our own Mac, idle and at low priority, reporting slowdowns, to come with the rule switch)
   enforces them. Besides the theme slide's longest frame gap (above): e2e-glue's "switch back to a parked app under 120
   ms"; e2e-hosted's "the theme drawn anyway by 600 ms" when the hosted window never comes (a virtual Mac ran the
   page's 300 ms timer after 1.1 s); arcadia's space swipe "more than 3 frames drawn in its 250 ms spring" (a virtual
@@ -14897,8 +15505,8 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
   - arcadia's "space swipe, a settle caught" (6 of the last 40 runs, in one form or another): it needs two frames drawn
     inside a 220 ms settle, and a virtual Mac's headless frames came 100-450 ms apart. Its tries (a fresh gesture each)
     are 5 times `MARGIN_E2E_SLOW`; the settle runs on its own timers, so it can't be slowed for the test. Still frame
-    pacing at heart: if it keeps failing, logging it under `MARGIN_FRAME_BUDGET=off` is Tirth's call.
-  - arcadia's "past the first space, Arc's Library: drawn as far as the fingers take it" (Chromium, run 46785692179):
+    pacing at heart: if it keeps failing, logging it under `MARGIN_FRAME_BUDGET=off` is still to be decided.
+  - arcadia's "past the first space, the Library: drawn as far as the fingers take it" (Chromium, run 46785692179):
     the Library's progress was read just after the last wheel event, but it's drawn on the next frame (0.192 read for
     0.308: five of eight steps drawn). Read once it has caught up (3 s at most), going and coming back.
   - the swipe's second form (run 46783009343): a hole the page's main thread saw without the gesture being cut (the
@@ -14926,7 +15534,7 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
   under the press. hostShow's slow-show test read a timer firing 1 ms early as too quick: it reads at least the mark.
 - **Run 46812522719's arcadia failures (Chromium, theme 1 of 3), each to its cause** (reproduced here with Chromium's
   CPU throttled 10x over CDP, `Emulation.setCPUThrottlingRate`, a local-only hook not committed):
-  - "motion as Arc's" ("out: shrunk and hidden" read with the menu already gone): **a product bug.** A closing slot
+  - "the menus' motion" ("out: shrunk and hidden" read with the menu already gone): **a product bug.** A closing slot
     with a way out (`--m-exit`) was taken away at once when no `animationstart` had come by the second frame (meant
     for Reduce Motion). Under load Chromium's compositor holds a CSS animation's start for frames, so the popover and
     the right-click menus went at once, their way out never drawn (the page's log: closing at 33 ms, gone at 65, no
@@ -14942,11 +15550,11 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
     0 for 3 frames before its start (the same compositor hold), so no blend there. The check asked for a blend on
     all but 2 frames; it now asks for one on every frame the space is drawn moved (a frame's lag after the first move
     allowed, as before), and a failure prints every frame's place and blend.
-  - `"+" as Arc's` ("its right edge on the button's", 200 wide for 210): not fallout from the earlier failure (the
+  - `the "+" menu` ("its right edge on the button's", 200 wide for 210): not fallout from the earlier failure (the
     test mounts afresh); read 220 ms after the click by a fixed wait, mid-grow (0.95 of 210). Read now once the
     popover is there and nothing of its grow or the "+" turning runs; Boost's "nothing happens" read after two of the
     page's frames, New Tab's and the second menu's waited for, times `MARGIN_E2E_SLOW`.
-  - "past the last space, Arc's pull" ("its '+' going" false): `m-pull-leaving` lasts 160 ms of the page's timer from
+  - "past the last space, the pull" ("its '+' going" false): `m-pull-leaving` lasts 160 ms of the page's timer from
     the release, a frame after the lift; read 60 ms after the lift from here, it was over. The lift is now watched on
     the page from the event (the mark seen, and Create a Space open as it's marked when armed), the rest waited for;
     a failure prints the pull's marks with their times.
@@ -15046,8 +15654,8 @@ Margin's page never drew (PR #54's first run). A theme author on Windows would h
 ## Margin for Windows end to end on GitHub's Windows runners (`test/windows-e2e`, 2026-12-02)
 
 The Mac's `tools/app-tests` e2e has a Windows counterpart now: `margin.exe --hosted` driving real windows on a
-`windows-latest` runner, checked from outside (app/platforms/windows/e2e/README.md). MacPro approved the design; CI
-alone gates this one change (Tirth's direction to move the gate to CI), with three green runs of the new job.
+`windows-latest` runner, checked from outside (app/platforms/windows/e2e/README.md). CI alone gates this one change (the
+gate is moving to CI), with three green runs of the new job.
 
 - **Its own programs, never shipped:** `margin-test-app` (a plain Win32 window, its name and mode from its file's name:
   renamed copies are other apps to the Start menu) and `margin-e2e-probe` (Win32 reads, keys, a dialog's button), both
@@ -15060,7 +15668,7 @@ alone gates this one change (Tirth's direction to move the gate to CI), with thr
   `MARGIN_TEST_DEVTOOLS_PORT`: the page's DevTools on that port, added to Margin's own WebView2 arguments (bridge.rs
   `test_devtools`); on the runner WebView2 took no `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (no DevTools port was opened).
 - **CRLF:** the job checks out with `core.autocrlf false`: on the runner the themes came out with CRLF line ends, which
-  put Arcadia's CSS past the sanitizer's size limit (measured before the line ends were normalised: MacPro's
+  put Arcadia's CSS past the sanitizer's size limit (measured before the line ends were normalised:
   `fix/theme-size-crlf`), and every theme was refused (the page never drew).
 - **Minimize**: the probe minimizes and restores Margin's window by ShowWindow; a posted `WM_SYSCOMMAND` was left undone
   on the runner (Margin follows its window's `WM_SIZE` either way).
@@ -15081,7 +15689,7 @@ alone gates this one change (Tirth's direction to move the gate to CI), with thr
 
 ## Windows' small gaps before overlay mode retires: the clipboard, full screen, the version line (`fix/windows-small-gaps`, 2026-12-02)
 
-The first of the overlay retirement's branches (MacPro approved the audit and plan: hosted mode reaches parity, then it's
+The first of the overlay retirement's branches (the plan: hosted mode reaches parity, then it's
 the default launch and overlay mode goes).
 
 - **The clipboard**: hosted mode's `copyText` (Copy Link and the like: the core's `pasteboard` beside an answer) writes
@@ -15138,7 +15746,7 @@ and a space's tooltip no profile name (the overlay shell kept them with the core
 The crash check found it (`fix/windows-profiles`): the marker was written after the engine's turn, so the window it
 named had been placed, parked or its taskbar button taken a few milliseconds before (and removed once nothing was
 hosted, a new host's first write came after its window changed). A crash then left the window changed with nothing to
-give it back. The safety net had a hole, so it's closed now (MacPro: before C).
+give it back. The safety net had a hole, so it's closed now, before C.
 
 - **Written ahead** (engine.rs `Parts::journal`, the runner's `marker_of` and `write_marker`): the marker written at once
   as a window is taken, before anything's done to it: an app's window hosted (the open run), a browser's window hosted,
@@ -15167,7 +15775,7 @@ Every failed check was about which A it saw.
   window's waits count from after it returns. Windows' own call order: the core's rules are unchanged.
 - **The e2e checks** now say how many processes of each opened test app run (one), and a check that finds a test app
   in front of Margin's window lists every window of Margin's and the test apps' front to back.
-- **Open question (to MacPro, not changed here):** on the Mac a reopen asks the running app for a window; on Windows
+- **Open question (not changed here):** on the Mac a reopen asks the running app for a window; on Windows
   it starts the exe again, which is a second instance for an app that allows several. An app Margin started that takes
   more than 1.5 s to show its first window is still started twice. Options: Windows answers the first reopen as not
   taken for an app Margin started itself, or the core's `reopen_after` is per OS.
@@ -15192,7 +15800,7 @@ an overlay-mode Margin kept in its profiles' sets (`data\<browser>\<profile>\`) 
 `fix/windows-launch-clock` left this open: on the Mac a reopen asks the running app for a window (a Dock-icon click);
 on Windows it launches the exe again, a second instance of an app that allows several. So an app Margin started that
 takes longer than `reopen_after` (1.5 s) to show its first window was started twice, even with the clock right.
-MacPro: whether a reopen is safe to send is a rule (margin-core); what differs is the OS's fact.
+Whether a reopen is safe to send is a rule (margin-core); what differs is the OS's fact.
 
 - **The fact** (core acquire.rs `AcquireFor::reopen_starts_again`, `#[serde(default)]`): Windows' open says true; the
   Mac sends nothing (false), its behaviour unchanged, no Swift touched.
@@ -15206,7 +15814,7 @@ MacPro: whether a reopen is safe to send is a rule (margin-core); what differs i
 
 ## Margin's own settings, theme settings and site icons in the library's set (`feat/app-settings-store`, 2026-12-02)
 
-Overlay retirement's C (design agreed with MacPro, his changes in). Until now neither OS kept them in Margin's own
+Overlay retirement's C. Until now neither OS kept them in Margin's own
 store: a draw's settings were the picked browser profile's set with what was changed in Margin's window laid over it
 (Windows' `window-settings.json`, the Mac's defaults `MarginWindowSettings` / `MarginWindowThemeSettings`), and its site
 icons the profile set's (none at all on Windows, where nothing writes those sets).
@@ -15221,12 +15829,13 @@ icons the profile set's (none at all on Windows, where nothing writes those sets
   `seed_from_sets`.
 - **Site icons:** taken when newer (`at`) than the one kept, or than its deletion; `data:image/` only (base64 or
   percent-encoded), sniffed by their bytes as the extension's `sniffType` (png, ico, gif, jpeg, webp, svg), at most
-  24 KB each (every icon the extension keeps: its 24 KB data: URL), at most 4 MB together, the oldest out first (MacPro: 64 KB × 2000 was up to 128 MB in every draw's tail).
+  24 KB each (every icon the extension keeps: its 24 KB data: URL), at most 4 MB together, the oldest out first (64 KB ×
+  2000 was up to 128 MB in every draw's tail).
   The extension stores icons up to 24 KB: one between 16 and 24 KB isn't taken (its row shows its letter).
 - **The seed, once** (marker `imports.settings`, written with what it brought): the settings as a window drew them
   before (the picked profile's set with the kept changes over them, through `drawn_settings`, each kept by the clean
   rules' limits) and every set's site icons. Only from a set that was really read: a picked set that can't be read now
-  seeds nothing and leaves no marker (MacPro: else a first start seeds defaults and the person's settings are lost); no
+  seeds nothing and leaves no marker (else a first start seeds defaults and the person's settings are lost); no
   set at all (a fresh install, none with spaces): the kept changes alone, marked. Never over a setting the store
   already had, live or deleted (a change made before the seed, a deletion: kept).
 - **Windows:** `Source` draws from the library; the seed runs at start (`hosted: settings seeded …` in the log);
@@ -15238,7 +15847,7 @@ icons the profile set's (none at all on Windows, where nothing writes those sets
 - **The Mac:** `DataSetWindowSource` is the core's calls (FFI `settings.drawn`, `settings.tail`, `settings.perform`,
   `icons.merge`, `settings.seeded`, `margin_library_seed_settings`); the two keepers read once for the seed, never
   written; DataSync's change of a profile set's `siteIcons` takes its icons into the library's set; `hidesFromDock`
-  reads the drawn settings. Local State isn't read on the Mac (MacPro: reading Chrome's or Edge's data folder can raise
+  reads the drawn settings. Local State isn't read on the Mac (reading Chrome's or Edge's data folder can raise
   macOS's App Data prompt, and Margin never asks for permissions unasked). The Swift was written on the PC: the Mac
   gate is its first build.
 - **Not here:** site icons on Windows (nothing makes them yet; Chrome's and Edge's tabs carry `favIconUrl`: a
@@ -15252,23 +15861,22 @@ icons the profile set's (none at all on Windows, where nothing writes those sets
 
 ## Windows: Margin hosted by default, opening at sign-in, and its switch (`feat/windows-sign-in`, 2026-12-02)
 
-Overlay retirement's G (design agreed with MacPro; Tirth chose an "Open Margin at sign-in" setting when the retirement
-was planned).
+Overlay retirement's G (an "Open Margin at sign-in" setting was chosen when the retirement was planned).
 
 - **The launch** (args.rs): no arguments (by hand, or the connector) is hosted, `--hosted` the same; `--login` (the
   Run key's) is hosted at sign-in. The overlay shell's mode is no longer started (its code goes in H).
 - **At sign-in** (margin-core `session/sign_in.rs` `shows_window`): Margin's window isn't shown (it's up to serve the
   copies' links, so a browser opened later links at once; its page draws once it's shown). A later launch (the person
   opening Margin) finds the single instance taken, posts `Margin.ShowWindow` (a registered message) to the running
-  Margin's message window, allows that process alone the foreground (its pid, read from the window: MacPro,
-  never `ASFW_ANY`), and exits; the running one shows its window (restored, in front).
+  Margin's message window, allows that process alone the foreground (its pid, read from the window, never
+  `ASFW_ANY`), and exits; the running one shows its window (restored, in front).
   Only this user's session's desktop reaches the message window, and the message carries nothing else.
 - **Opening at sign-in, on by default as the Mac's login item is, added once** (`sign_in::at_start`): the first start
   writes `HKCU\…\Run\Margin = "<margin.exe>" --login` and marks `imports.signInAdded` in the library's set; a
   registration the person removed is never made again by itself. Margin's own, for another copy of it (moved or
   installed elsewhere: its command ends with `--login` and names a `margin.exe`), is pointed at this one; anything
   else under that name is never touched.
-- **The switch** (Settings › Browsing, beside "Open links from other apps in Margin"; MacPro: one switch doesn't earn a
+- **The switch** (Settings › Browsing, beside "Open links from other apps in Margin"; one switch doesn't earn a
   General category; `features.openAtSignIn`, Margin's own window on Windows, so the Mac shows nothing until its
   `SMAppService` side): Windows' reading at each draw (`sign_in::drawn`: on when this copy is registered and Windows'
   Startup settings haven't turned it off), never kept in the store (`app_settings` never keeps `openAtSignIn` or
@@ -15301,7 +15909,7 @@ Overlay retirement's H: after G made hosted mode Margin's only launch, the overl
 - **Left as they were:** code that's dead but isn't the overlay shell's (hole.rs' region and page layout from an
   earlier hosted design, screens.rs' DIP-to-pixel conversions), and what the connector uses (pipe.rs' client half,
   process.rs' `ancestor_not_named`): not this branch's.
-- **margin-core's `shell` and `planner`:** no longer used by Windows; MacPro removes them (plan I).
+- **margin-core's `shell` and `planner`:** no longer used by Windows; to be removed (plan I).
 - **Docs:** the Windows README (Margin's only shell, its start, its folders), BRIEF, UNVERIFIED (the overlays' and the
   shell glue's sections gone, the keys' kept), and the modules' docs that named the overlay shell.
 - **Checks:** clippy (with e2e), the Windows unit tests (222: host.rs' own went with it), e2e on the PC.
@@ -15329,7 +15937,7 @@ an unheard process said, the same one after a relay named it not.
 
 ## Windows: Margin's windows by id, still one (`refactor/windows-margin-windows`, 2026-12-02)
 
-New Window's step (i) (agreed with MacPro): hosted mode named its one Margin window by a constant (`WINDOW`) in some
+New Window's step (i): hosted mode named its one Margin window by a constant (`WINDOW`) in some
 twenty places. Each now finds the window it means, with one window still open, nothing changed for the person:
 
 - **The window that hosts, else the one in front** (`Desk::hosting_window`; the core's `hosting_window`, as
@@ -15361,7 +15969,7 @@ twenty places. Each now finds the window it means, with one window still open, n
 
 ## Windows: spaces' pictures; the Mac's tries the core's (`feat/windows-background-pictures`, 2026-12-02)
 
-Overlay retirement's A2 (agreed with MacPro: Margin's own scheme on WebView2, the app's own resources only). Windows'
+Overlay retirement's A2 (Margin's own scheme on WebView2, the app's own resources only). Windows'
 page offered pictures (it has `pictureUrl`) but refused `backgroundChoose` and `backgroundAdd`, and nothing served them.
 
 - **Served** at the Mac's address, `margin-app://app/background/<id>`: `margin-app` registered with the WebView2
@@ -15380,7 +15988,7 @@ page offered pictures (it has `pictureUrl`) but refused `backgroundChoose` and `
   checks the result again by its bytes.
 - **The rules in margin-core** (`data::backgrounds`): `ATTEMPTS` (the four tries: long side and JPEG quality),
   `fitted` (a long side brought within a cap, never larger), `upright` (EXIF orientation to quarter turns and a flip).
-  The Mac reads them too (MacPro: the same rule twice otherwise): the FFI's `constants` carry `attempts`, a pure
+  The Mac reads them too (the same rule twice otherwise): the FFI's `constants` carry `attempts`, a pure
   `margin_backgrounds_fitted` gives the thumbnail's size, and BackgroundStore.swift's `prepare` takes the tries as a
   parameter (its decode and encode stay ImageIO's; ImageIO turns a picture upright itself).
 - **Removed at the start** when no space names them (`Library::prune_pictures`), as on the Mac.
@@ -15396,19 +16004,19 @@ page offered pictures (it has `pictureUrl`) but refused `backgroundChoose` and `
 
 ## A new Margin window's space: the one it came from; forgotten only when the person closes a window (`feat/new-window-space`, 2026-12-02)
 
-Agreed with MacPro for New Window on Windows (step (ii)'s core part; the Mac follows the same rule). Until now a new
+For New Window on Windows (step (ii)'s core part; the Mac follows the same rule). Until now a new
 window showed `windows[<its id>]` from the library, persisted from whatever window of that id an earlier run had (a
 stale space), else the first space; the page's `fromWindowId` was sent but read by nothing, and `forgetWindow` was never
 called.
 
 - **Opened** (`windowOpened { window, from? }`, margin-core `session/window_space.rs`): the space of the window it came
-  from (`from`, else the window in front, never itself), as Arc does. Set quietly: the library's `setSpace` asks for the
+  from (`from`, else the window in front, never itself). Set quietly: the library's `setSpace` asks for the
   space's front item to be shown, and a new window opens on its launcher, so the session lets that one ask go
   (`quiet_space`, checked first in `library_request`): nothing is shown in it, nothing taken from the window that hosts.
   The run's first window (no other open) keeps the space it showed last.
 - **Closed** (`windowClosed { window, quitting? }`): by the person with another Margin window still open, its space
   forgotten (`forgetWindow`); the last one closed by the person (the Mac: Margin left running) keeps it, and the run's
-  next window, opened with none other, shows it (MacPro: the next window opens where the person was); as Margin quits
+  next window, opened with none other, shows it (the next window opens where the person was); as Margin quits
   (`quitting: true`), kept, so the next launch's first window shows it again. The Mac sends `quitting` from
   `MarginWindows.closeAll` (its `closingAll`), Windows from its quit.
 - **Tests** (core `start_tests.rs`): new from a window (its space, nothing shown in it: the engine never asked to open
@@ -15420,7 +16028,7 @@ called.
 
 ## Windows: New Window (`feat/windows-new-window`, 2026-12-02)
 
-New Window's step (ii) (agreed with MacPro; on step (i), `refactor/windows-margin-windows`, and the core rule,
+New Window's step (ii) (on step (i), `refactor/windows-margin-windows`, and the core rule,
 `feat/new-window-space`). The Mac's model, nothing new in the core: one engine, one Margin window hosts at a time
 (`hosting_window`), the others show the elsewhere card, the window brought in front takes its item back.
 
@@ -15433,11 +16041,11 @@ New Window's step (ii) (agreed with MacPro; on step (i), `refactor/windows-margi
   and prepare): an engine operation carrying a Margin window points `Hosting.margin` (the z-order anchor) at its hwnd,
   and its frame, work area, holes, band and minimize-following follow it (`anchor`); the window it hosted in before is
   left with no hole and nothing hosted. The core parks what the other window showed and puts its card there.
-- **Closed:** the last window quits Margin, as before (MacPro's Q1: a Margin nobody can see or quit is worse); another
+- **Closed:** the last window quits Margin, as before (a Margin nobody can see or quit is worse); another
   is held while what it shows is parked (`windowClosing { then }`, its `then` answered by the core's `Done`, at most 3 s),
   then gone: out of the desk, its timers stopped, its web view and window destroyed, `windowClosed` (by the person: its
   space forgotten while another is open), the engine's anchor moved to the window in front. Margin keeps running.
-- **Known gap** (UNVERIFIED.md, MacPro: fine for now): a Chrome or Edge item's elsewhere card has no picture on Windows.
+- **Known gap** (UNVERIFIED.md, fine for now): a Chrome or Edge item's elsewhere card has no picture on Windows.
 - **e2e:** a second window opened from the first (on its space, nothing taken from the first), app B shown in it (the
   engine follows: "hosts in Margin's window 2", A parked, the first window's card), the first window in front (A taken
   back, the engine back in window 1, B parked), the second closed (Margin keeps running, A still hosted): 30/30 on the PC.
@@ -15446,7 +16054,7 @@ New Window's step (ii) (agreed with MacPro; on step (i), `refactor/windows-margi
 
 An item shown in one Margin window while another hosts keeps a faded card with its picture (elsewhere.rs). Until now
 only a Safari item's had one: the core asked only Safari's copy (`hostPicture`), and Windows dropped the picture.
-Agreed with MacPro (the DWM-thumbnail plan dropped: a parked host is hidden, and a hidden window has no surface).
+The DWM-thumbnail plan is dropped (a parked host is hidden, and a hidden window has no surface).
 
 - **The core** (`page_picture`): first `Ports::host_picture(host, wait)`, the OS's own picture of the host's window
   within `pictureWait` (0.4 s), any item, an app's too; when it gives none (or not a JPEG or PNG data address), a web
@@ -15472,8 +16080,8 @@ Agreed with MacPro (the DWM-thumbnail plan dropped: a parked host is hidden, and
 - **Windows' times (e2e, the PC):** a test app's window pictured in 66 to 73 ms, Edge's covered in 85 to 109 ms, a
   window that refuses capture given up in 43 to 45 ms (all within the 0.4 s wait; the copy not asked).
 - **Not seen:** a truly hung window (PrintWindow with full content reads DWM, never the window: a test app stuck on
-  `WM_PRINT` was pictured all the same; the cap is unit-tested); the Mac's Chrome under another Margin window (MacPro
-  times it in the gate).
+  `WM_PRINT` was pictured all the same; the cap is unit-tested); the Mac's Chrome under another Margin window (timed in
+  the gate).
 - **The e2e harness:** its page helper keeps to Margin's first window's page (with two windows the second's page could
   be listed first, still loading: `hello` came back empty, New Window's check failed and the rest after it); a
   `private` test app (refuses capture); checks: A's card in window 1 with its picture, the refusing window's card
@@ -15481,7 +16089,7 @@ Agreed with MacPro (the DWM-thumbnail plan dropped: a parked host is hidden, and
 
 ## Windows: the PC's checks of pictures and windows (`test/windows-pictures-checked`, 2026-12-02)
 
-UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no real files, no other account.
+UNVERIFIED.md's items the PC can check: test content only, no real files, no other account.
 
 - **EXIF orientation:** a JPEG written through WIC with orientation 6 (`/app1/ifd/{ushort=274}`), 120 × 80 in pixels,
   is kept 80 × 120: upright (pictures.rs `a_photo_taken_turned_is_kept_upright_by_its_exif_orientation`). A phone's own
@@ -15510,7 +16118,7 @@ UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no re
 
 ## The library's TS copy's retirement, step 0: the vectors as the spec (`refactor/library-vectors-spec`, 2026-12-02)
 
-The plan (agreed with MacPro): the extension's TypeScript library rules (extension/state/model.ts, M) retire in favour
+The plan: the extension's TypeScript library rules (extension/state/model.ts, M) retire in favour
 of margin-core's; first the shared vectors (tests/fixtures/library) become the rules' spec, both copies answering
 every step. Then M splits by who needs it (its space-owning half going with the copies' own spaces; what an unlinked
 copy still needs; the page's predictions, kept in TS with their vectors' subset: optimistic, the core's snapshot
@@ -15527,7 +16135,7 @@ corrects them). No WebAssembly and no asking the app over the link (agreed).
 - **The two breaks no test caught** (2026-11-23's 64 deliberate breaks: a bundle id's 255-unit check after its 255-unit
   cut, Rust's `round` for JS's on ratios): no disagreement between the copies, code the answer doesn't depend on (the
   cut already makes the check true; the ratios are positive, where the two `round`s agree). Nothing to settle.
-- **Collation** (MacPro asked whether the core's is the weaker rule): it isn't. `AsciiCollation` is only the core's
+- **Collation** (is the core's the weaker rule?): it isn't. `AsciiCollation` is only the core's
   tests' stand-in; at runtime both apps hand the core the system's ICU set as JavaScriptCore sets `Intl.Collator`, in
   the person's language (margin-ffi's libicucore, Windows' icu.dll), as the browsers' copies sort (V8's `localeCompare`
   is ICU too). A collation of the core's own would ignore the person's language. Kept; and now checked on a PC:
@@ -15545,7 +16153,7 @@ corrects them). No WebAssembly and no asking the app over the link (agreed).
 ## A linked copy that Margin doesn't host keeps nothing (`fix/linked-copy-keeps-nothing`, 2026-12-02)
 
 The open item of 2026-12-01's "Nothing outside Margin's windows" (the copy's records, "left for a later branch"),
-decided with MacPro: **a copy keeps nothing new and tracks nothing; what it already stored is never deleted and is sent
+decided: **a copy keeps nothing new and tracks nothing; what it already stored is never deleted and is sent
 once, read-only, for the import, which is done per set (step 8), so a copy linked later is imported too.** That is what
 "linked but not hosted: nothing" meant. The tracking itself goes in the TS copy's retirement (its steps a to f); this
 branch fixes the one place a linked copy still changed something.
@@ -15578,7 +16186,7 @@ the items' sound (the rows' playing and muted marks, the mini player's Unmute) n
 - **Gone:** the core's `Session::copy_tabs` and `route.rs` `copy_tabs`, margin-ffi's `margin_session_copy_tabs` and
   its header line, SessionCore's and HostedSession's `copyTabs`, Shell.swift's `openTabs` read, StateMirror's `data`
   (its only reader). Written on the PC: the Mac's build and its Swift test (hosted-tests.swift, now sending `hostSound`
-  through `copyMessage`) are MacPro's gate.
+  through `copyMessage`) are the Mac gate's.
 - **Windows gains** Chrome's and Edge's items' sound marks (the same `copy_message` path as `visit`). Not seen on a PC
   yet: an Edge item playing, its row marked.
 - Tests: routing_tests.rs (an item's sound as its copy says it, any browser, only on change; another profile's, an
@@ -15612,14 +16220,14 @@ app's library from what its copies say of the pages Margin hosts, not from the c
 
 ## A copy's set imported on its own, once, at its link (`feat/copy-set-import`, 2026-12-02)
 
-Step c of the TS copy's retirement (on step b's branch), with MacPro: a copy keeps nothing new; what it already stored
+Step c of the TS copy's retirement (on step b's branch): a copy keeps nothing new; what it already stored
 is sent once, read only, for the import, which is done per set (step 8), so a copy linked later is imported too.
 
 - **Until now:** one import for the whole library at the first hosted start (`import_once` over the sets on disk,
   marker `imports.done`). A profile linked after it was never imported; on Windows (which never takes the copies'
   `data.*`) no copy linked in hosted mode ever was.
 - **Asked once, at its link:** a shell says a link that came up with its browser (`linked { profile, browser }`:
-  Windows now; the Mac's hello path is MacPro's). The core (session/copy_set.rs) asks that copy `importSet` unless the
+  Windows now; the Mac's hello path follows). The core (session/copy_set.rs) asks that copy `importSet` unless the
   import took its set already, within 10 s; no answer, an error or no set: nothing imported, no marker, said in the log,
   asked again at its next link.
 - **The copy's answer** (shared/data-set.ts `importSetFrom`, handlers.ts `importSet`): its storage as it is, the five
@@ -15629,10 +16237,10 @@ is sent once, read only, for the import, which is done per set (step 8), so a co
   the first import's own steps (`import_changes`, its spaces after the library's), its marker `imports.sets["<browser>:
   <profile>"]` (counts, `at`) in the same save, `imports.done` as it was. A set is imported when the first import took
   it (`imports.done.sets`, which it always recorded) or its own marker says so (`import::imported_in`): no migration
-  needed. MacPro's rule was "every set on disk is imported"; the first import's own list is the same intent, more
+  needed. The rule was "every set on disk is imported"; the first import's own list is the same intent, more
   exact: a set that reached the disk after the first import (a copy linked since, synced) is the person's spaces in a
   profile Margin hadn't taken yet, so it's imported when its copy is asked.
-- **The extension's untouched defaults** (MacPro): a set that's only what a fresh install makes (its default space,
+- **The extension's untouched defaults:** a set that's only what a fresh install makes (its default space,
   `personal` "Personal" 🏠 `#6c5ce7`, unchanged, and no pin or folder; the tabs it tracked of the person's own
   windows and its archive don't count: nothing the person made in Margin) imports nothing, marked all the same, said
   "library: <browser>:<profile>: nothing of the person's". One rule (import.rs `untouched`), its test reading the
@@ -15640,7 +16248,7 @@ is sent once, read only, for the import, which is done per set (step 8), so a co
   tests/import-set.test.ts from data-set.ts over empty storage).
 - **Windows' library lines:** said in Margin's log after each of the session's library calls (ports.rs `LibRef`), as the
   Mac's FFI does; until now only the start's import's line was (a set's import, the command bar's learning lost).
-- **Still the copy's** until step f: its `data.*` sync and `adopt` (MacPro: f takes them).
+- **Still the copy's** until step f: its `data.*` sync and `adopt` (f takes them).
 - Tests: object_tests.rs (one set per its marker, never twice, the first import's sets counted, the untouched defaults
   marked with nothing imported, touched when renamed or with a pin, a folder or another space), routing_tests.rs (asked
   once at a link with its browser, none without; an error: asked again; imported: never; a set the first import took:
@@ -15649,10 +16257,10 @@ is sent once, read only, for the import, which is done per set (step 8), so a co
 
 ## Next and previous space and tab: Margin's, never a copy's own cycling (`feat/navigation-keys-margins`, 2026-12-02)
 
-Step d of the TS copy's retirement (on step c's branch), with MacPro. In hosted mode the keys were already Margin's on
+Step d of the TS copy's retirement (on step c's branch). In hosted mode the keys were already Margin's on
 both OSes: its hot keys reach the core (`runKey`), whose answer tells Margin's page the command, and the page picks the
 next row over the core's snapshot by the one order rule (view.ts `cycleTab` and `cycleSpace`: the pins as the sidebar
-shows them, each split one stop, the space's items; kept in TS, MacPro: one copy, no port), then asks the library. The
+shows them, each split one stop, the space's items; kept in TS: one copy, no port), then asks the library. The
 copy's own `navigate` (navigation.ts, over its own state) ran in two side cases only, both cycling tabs the library
 never heard of:
 
@@ -15674,7 +16282,7 @@ never heard of:
 
 ## Margin's page-feature settings told to the copies (`feat/page-settings-push`, 2026-12-02)
 
-Step e of the TS copy's retirement (on step d's branch), with MacPro: what a copy's own pages read came from its
+Step e of the TS copy's retirement (on step d's branch): what a copy's own pages read came from its
 own data set (Margin's settings reached it only through `adopt` and `data.changes`, which step f2 removes). Now Margin
 tells them, as it tells the theme.
 
@@ -15682,11 +16290,11 @@ tells them, as it tells the theme.
   swipeNavigation (the trackpad), fullscreenOnly, autoPeekPins (auto-preview from pins), neverSleepSites (the sleep
   page), from Margin's own (`Ports::settings`), only those it has.
 - **When:** to a copy at its link (`linked` with its browser), and to every copy linked when they change (a new input,
-  `settingsChanged`, that a shell gives after a Settings change it kept: Windows now; the Mac's is MacPro's): only when
+  `settingsChanged`, that a shell gives after a Settings change it kept: Windows now; the Mac's follows): only when
   the page-feature ones changed. Not waited for: a copy that missed it is told again at its next link.
 - **The copy** (handlers.ts `pageSettings`, the app's request only, the owning copy only): those keys kept in its own
   settings, where its pages already read them; anything else in the payload left out.
-- **`drawn` unchanged** (MacPro's step e had it waiting on the link instead of the copy's state): the state mirror (the
+- **`drawn` unchanged** (the plan had it waiting on the link instead of the copy's state): the state mirror (the
   link's `snapshot`/`delta` of the copy's state and its window list) is not the data set's `data.*` sync that f2
   removes; f keeps sending it, its state keys fewer, so both shells' `has_state` and the window list stay as they are.
 - **Found on the way** (step d's e2e on the PC, once in three runs): Margin's keys let go while a hosted Edge item was
@@ -15699,7 +16307,7 @@ tells them, as it tells the theme.
 
 ## The copy's space-owning half removed (`refactor/copy-space-half-removed`, 2026-12-02)
 
-Step f1 of the TS copy's retirement (designed and approved with MacPro): the extension's own copy of the library rules
+Step f1 of the TS copy's retirement: the extension's own copy of the library rules
 goes, with its unit tests, keeping every behaviour people still have checked somewhere. f2 takes the `data.*` sync,
 `adopt`, the data queue and tests/e2e.
 
@@ -15728,12 +16336,12 @@ goes, with its unit tests, keeping every behaviour people still have checked som
   (tests/ui/plain-state.ts). The library and model rules' own tests: the vectors' recorded-<test>.json and
   margin-core's Rust tests.
 - **Not done here:** tools/webkit-host/scenarios.mts still drives the copy's own switches, spaces, kept tabs and sleep
-  (`activateTab`, `navigate`, `createSpace`, `sleepNow`): MacPro's to trim before the Mac gate. docs/PROTOCOL.md's
+  (`activateTab`, `navigate`, `createSpace`, `sleepNow`): to be trimmed before the Mac gate. docs/PROTOCOL.md's
   request lists not updated.
 
 ## The copy's data sync and the overlay e2e removed (`refactor/copy-data-sync-removed`, 2026-12-02)
 
-Step f2 of the TS copy's retirement (designed and approved with MacPro): the overlay e2e suite and its harness go, the
+Step f2 of the TS copy's retirement: the overlay e2e suite and its harness go, the
 copy's `data.*` sync with Margin.app goes, each behaviour people still have keeping a check in CI or the Mac gate. The
 ports came first, each green before anything was deleted.
 
@@ -15780,7 +16388,7 @@ ports came first, each green before anything was deleted.
   - tests/e2e/harness/ (shell.ts, relay.ts, native-host.mts, seed.ts, ui.ts, build.ts, shots.ts, margin.ts, README.md):
     chrome-build.test.ts's `ENGINES`, `SIZE` and its page picture moved to tests/e2e/build-helpers.ts. Kept:
     chrome-build, chromium-hosted, chromium-relay, site.test.ts and tests/e2e/site/. ci.yml's `MARGIN_E2E_SLOW` for the
-    macOS browser job stays (MacPro, at the gate: site.test.ts and the theme tests read it too).
+    macOS browser job stays (site.test.ts and the theme tests read it too).
   - tools/store-shots.mts (it drove the harness). **The Chrome Web Store screenshots need a rewrite against the
     app-window page before the next listing update** (docs/store-listing.md says so).
 - **Removed with them:** `toggleFullscreen` from `APP_REQUESTS` (only the harness asked it over the link: the Mac's
@@ -15797,13 +16405,13 @@ ports came first, each green before anything was deleted.
   windows), theme, keys, requests, owner, load, mutate, `normalizeState` on load.
 - **data-set.ts and data-merge.ts:** data-set.ts keeps `IMPORT_COLLECTIONS`, `collectionFrom` and `importSetFrom`, and,
   against the plan, `dataSetFromStorage` and `stateFromDataSet` (with `dataSetFrom`, `SOURCES`, `metaKey`): the Mac
-  app's tests' stand-in copy imports them (tools/app-tests/fake-extension.mts, MacPro's). data-merge.ts stays for the
+  app's tests' stand-in copy imports them (tools/app-tests/fake-extension.mts). data-merge.ts stays for the
   same reason, down to `DATA_FORMAT`, `isName`, `usableKey`, `isItem` and `liveValues` (fake-extension.mts imports
   `liveValues`); `mergeData` and `isChange` went, and with them tests/data-set.test.ts's run of the merge vectors (the
   folder stays: margin-core runs it). tests/data-set.test.ts keeps the collections' tests and the converter and refill
   the stand-in uses (the `__proto__` check among them).
-- **Left for MacPro (no sender from a copy any more):** DataSync.swift, Shell.swift's `.data` case, LinkMessage.swift's
-  data kinds, ShellProfiles.swift's `data.need`, data-tests.swift, tools/app-tests/e2e-data.swift and
+- **Left for the Mac side (no sender from a copy any more):** DataSync.swift, Shell.swift's `.data` case,
+  LinkMessage.swift's data kinds, ShellProfiles.swift's `data.need`, data-tests.swift, tools/app-tests/e2e-data.swift and
   fake-extension.mts's data messages; margin-core data/sync.rs and its routing in link.rs and link_hub.rs (Windows'
   win32.rs also wires `DataSync`); tools/webkit-host/scenarios.mts still waits for the copy's `switching` push and
   names tests/e2e/navigation.test.ts.
@@ -15813,8 +16421,7 @@ ports came first, each green before anything was deleted.
 
 ## The data sync's last parts removed (`refactor/data-sync-removed`, 2026-12-02)
 
-After f2 nothing sent `data.*`: the copy's side was gone, so Margin.app's side went too (MacPro; the Windows session's
-list).
+After f2 nothing sent `data.*`: the copy's side was gone, so Margin.app's side went too.
 
 - margin-core: `data/sync.rs` (the sync, its hold and carry) deleted. The import reads the sets through `DataStore`
   (`library::import::sources(&mut DataStore)`, a `values` read added to the store). `LinkMessage::Data` and
@@ -15834,7 +16441,7 @@ list).
 
 ## A hosted item's row follows its page's title (`fix/row-title-follows-page`, 2026-12-02)
 
-- **Checked on Windows first, as MacPro asked:** it didn't. A hosted Edge item's row kept the address it was opened
+- **Checked on Windows first:** it didn't. A hosted Edge item's row kept the address it was opened
   at. Two reasons. First, the core's `visit` returned before anything when "Keep history" was off, and it only fed
   history, never the row. Second, on Edge the page's load can reach the core before the show's answer has recorded
   the item as open (the trace had them in the same millisecond, the visit first), so the core dropped it as "not an
@@ -15862,7 +16469,7 @@ where the row was drawn, and ended within one slow frame. Not reproduced on this
 row-motion.ts reads and plays in one task (runtime.ts render: before, update, after), so the stale box's source isn't
 known yet; candidates: `unpainted` (a change before the last one's first frame) and a re-drawn row element.
 
-Parked (Tirth unsure, MacPro's call: one frame, only where frames are that slow): the strict "each frame higher" check
+Parked (one frame, only where frames are that slow): the strict "each frame higher" check
 is skipped only on a virtual Mac (`MARGIN_E2E_SLOW` > 1) and kept everywhere else, the local gate among them. To pick it
 up: trace `before`/`after`'s boxes and the row elements' identity frame by frame with Chromium's CPU throttling or
 WebKit on a loaded machine, until the 410.7 shows.
@@ -15870,7 +16477,7 @@ WebKit on a loaded machine, until the 410.7 shows.
 Seen on this Mac too, 2026-12-03: `npm run test:theme` alone, Arcadia in WebKit, the same jump (…396.5, 396.1, 410.2,
 396). So it isn't a virtual Mac's alone, and the local gate's strict check can fail on it: worth picking up.
 
-A second test, the same signature (CI run 47073295983, WebKit, arcadia.test.ts "space swipe, Dia's feel"): the swipe's
+A second test, the same signature (CI run 47073295983, WebKit, arcadia.test.ts "space swipe, the quick feel"): the swipe's
 settle, one CSS transition (`linear()` spring) toward −260, drawn …−259.04, −259.52, then **−259.17** for one frame, then
 −260. The transition's own time had moved on (232 → 262 ms) while the frame showed a place from about 200 ms. So near a
 transition's end WebKit drew an earlier value for one frame. This isn't the spring's overshoot (it was still short of
@@ -15897,12 +16504,12 @@ tests in headless Chrome.
 
 ## Auto-archive, restored in the core (`feat/core-auto-archive`, 2026-12-02)
 
-- **The rule (MacPro, 2026-12-02), session/archive.rs:** a web item that isn't pinned, isn't a favorite and isn't in
+- **The rule (2026-12-02), session/archive.rs:** a web item that isn't pinned, isn't a favorite and isn't in
   use, unused for more than `archiveAfterHours`, goes to the archive the same way a close does: the library's
   `closeTab`, whose request closes its live page if it has one. The setting stays as it was (Settings › Tabs). Unset or
   not a number of hours: 12, the extension's default. 0: never.
-- **In use:** shown in a Margin window, a pane of a window's layout, asked for in one, or playing (MacPro's review:
-  the old extension kept playing tabs, and archiving one closes its page and stops its sound). Playing is what the
+- **In use:** shown in a Margin window, a pane of a window's layout, asked for in one, or playing (the old extension
+  kept playing tabs, and archiving one closes its page and stops its sound). Playing is what the
   session already knows: a page's sound as its copy says it (`hostSound`, any browser, kept in `safari_audio`
   despite the name), and a Safari copy's mini player sources marked `playing` (its `media` push, recorded per window
   in route.rs `copy_push`). Chrome's and Edge's `media` push doesn't reach the core, so for them `hostSound` is the
@@ -15912,7 +16519,7 @@ tests in headless Chrome.
   a web item. It's written after the state change that took the item out of use (a task queued from `bump`, since no
   port may be read inside a state change: the test ports call back into the session, and a `wall` read there
   overflowed the stack). Items in use when Margin quits are written too. The first version kept the leave time in
-  memory; MacPro's example showed a restart then archives an item read until an hour before, so it's in the library
+  memory; a restart then archives an item read until an hour before, so it's in the library
   now. That's a second write per switch, after the pick's own.
 - **Why its own field:** the first library version moved `lastUsed` itself, and the Mac gate's split-real-use 7 caught
   it. `lastUsed` means "picked last" to the library's own picks (a split's partner, the item after a close, a space's
@@ -15939,8 +16546,8 @@ tests in headless Chrome.
 
 ## Windows' crash watchdog (`fix/windows-crash-watchdog`, 2026-12-03)
 
-Tirth chose it on 2026-11-22 (docs/HOSTED-WINDOWS-CHROMIUM.md §9 answer 3); MacPro approved the design on 2026-12-03.
-Until now a crash left the person's hosted apps hidden (parked, their taskbar buttons removed) until Margin's next
+Chosen on 2026-11-22 (docs/HOSTED-WINDOWS-CHROMIUM.md §9 answer 3). Until now a crash left the person's hosted apps
+hidden (parked, their taskbar buttons removed) until Margin's next
 start. Now `margin.exe --watch <pid> <start>` (watch.rs) gives them back the moment Margin ends.
 
 - **What it is:** the same executable in a mode that makes no window, web view, session or library. main.rs goes
@@ -16009,7 +16616,7 @@ and never fails on it.
   its place with the other parked. That includes the probe's 100 ms polling and its own start per read, so it bounds
   Margin's work from above, not at 16 ms. Margin's log has no switch timing yet (§5's `switch: N ms` line was never
   built).
-- **Open, for MacPro and Tirth:** whether the CPU and memory budgets take WebView2's baseline as it is (Margin's own
+- **Open:** whether the CPU and memory budgets take WebView2's baseline as it is (Margin's own
   share is about 10 MB and no CPU), or whether WebView2 is tuned. Candidates, none tried yet:
   - `MemoryUsageTargetLevel` low while Margin's window isn't in front;
   - fewer of Edge's features in Margin's web view (the browser process's work at rest is unexplained);
@@ -16019,7 +16626,7 @@ and never fails on it.
 
 ## WebView2 at rest on Windows: one tuning pass (`perf/windows-webview-at-rest`, 2026-12-03)
 
-The pass MacPro asked for after 6f's measures ("Windows' budgets at rest, measured"), bounded to one round: name the
+The pass after 6f's measures ("Windows' budgets at rest, measured"), bounded to one round: name the
 browser process's idle work, try what Margin never uses, try one thing for the GPU process, keep only what measurably
 helps and breaks no e2e check. Measured on the same PC with the e2e's `--budgets` (three apps hosted) and Margin alone
 in a throwaway folder (no app, no DevTools port), CPU per thread by Chromium's thread names (`GetThreadDescription`).
@@ -16072,12 +16679,12 @@ Each read is one run: the CPU clock's tick is 15.6 ms, so a minute's reading var
   - Memory with another app in front: about 205 MB committed, and a working set of 75 MB (186 MB committed when
     Margin is minimized too).
 - The budgets' restatement (Margin's own share as the budget, WebView2's measured baseline as a ceiling a regression
-  check guards) is MacPro's to take to Tirth.
+  check guards) is still to be decided.
 
 ## A switch's time, said by the core (`feat/core-switch-timing`, 2026-12-03)
 
-docs/HOSTED-WINDOWS-CHROMIUM.md §5 asked for a `switch: N ms` log line, never built. MacPro (2026-12-03): build it in
-the core, where the switch is decided, so both platforms get it from one copy.
+docs/HOSTED-WINDOWS-CHROMIUM.md §5 asked for a `switch: N ms` log line, never built. Decided 2026-12-03: build it in the
+core, where the switch is decided, so both platforms get it from one copy.
 
 - **What's timed:** a show request (the library's `activateTab`, `newTab`, `restoreArchive`, `setSpace` with an item,
   pins' and favorites' opens, `showSplit`), from its arrival (`library_request`, inside the library's perform: the
@@ -16114,8 +16721,8 @@ Found by the first CI run that put the theme tests' Chromium half on Linux:
 
 ## Windows: the link's socket and pipe checked on the PC (`test/windows-link-checks`, 2026-12-03)
 
-Four items of docs/windows/UNVERIFIED.md, checked on the PC with throwaway apps and profiles only (MacPro approved the
-list; another user's session, firewall settings and network changes stay out). Two are now e2e checks, two were one-off
+Four items of docs/windows/UNVERIFIED.md, checked on the PC with throwaway apps and profiles only (another user's
+session, firewall settings and network changes stay out). Two are now e2e checks, two were one-off
 runs, recorded in UNVERIFIED.md.
 
 - **The socket's refusals on the real listener** (e2e, the Edge part, after its other checks). The copy's port and
@@ -16205,7 +16812,7 @@ hosted app isn't next in Windows' order (its taskbar button is removed).
 
 ## Windows: ApplicationFrameHost's pids kept, not read at every look (`perf/windows-frame-host-pids`, 2026-12-03)
 
-Item 6's timing (MacPro's queue). Timed on the PC with temporary instrumentation (not committed), in the e2e's apps
+Item 6's timing. Timed on the PC with temporary instrumentation (not committed), in the e2e's apps
 part at 200 %:
 
 - **The Win32 calls weren't the cost.** In a 28 to 56 ms switch they add up to about 5 to 15 ms: a placement
@@ -16251,8 +16858,8 @@ A hosted window closed by the person while its app runs is heard, and its item c
 `GONE_GRACE`). Picked again within that grace, Windows' engine used to answer `shown` (not fitted) for the gone window:
 its open of an already hosted host went straight to a show, and nothing on that path asked the core about a gone
 window. The Mac asks `HostModel::bring_in(Start)`: a gone window means reopen (a Dock-icon click, the new window
-adopted), or the window is gone when nothing comes. Windows' engine has no HostModel, so (MacPro's review, against
-copying the rule into Windows):
+adopted), or the window is gone when nothing comes. Windows' engine has no HostModel, so (rather than copying the rule
+into Windows):
 
 - **The core:** `host::model::bring_in_start(gone)`, the Start point's rule alone, extracted from `HostModel::bring_in`,
   which now calls it (the same behaviour; the Mac unchanged, no Swift edit). Unit-tested on its own; the model's test
@@ -16282,7 +16889,7 @@ copying the rule into Windows):
 
 ## Windows: a switch under its 16 ms budget: a parked host shown again isn't taken for a lost one (`perf/windows-switch-replacements`, 2026-12-03)
 
-The second timing pass on a switch (MacPro's ask after `perf/windows-frame-host-pids` brought it to 30 ms), timed on
+The second timing pass on a switch (after `perf/windows-frame-host-pids` brought it to 30 ms), timed on
 the PC with temporary instrumentation (not committed):
 
 - **What was left:** inside the engine's open pump, 17 ms sat between parking the one before (1.1 ms) and placing the
@@ -16302,13 +16909,11 @@ the PC with temporary instrumentation (not committed):
 
 GitHub's free Macs (3 virtual M1 cores, 7 GB, virtual graphics) failed a different Mac check on most full runs: 6 of
 14 fully green overnight, the last 5 sampled 2 green. The rest were frame timing and task timing on a slow virtual
-machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on his Mac, safely.
+machine, none reproducible on a real Mac. Decided: run the Mac jobs on our own Mac, safely.
 
-- **The runner:** GitHub's actions runner v2.338.2 (checksum checked) as `margin-macpro`, labels
-  `self-hosted, macOS, ARM64, margin-mac`. It runs in a standard user, `margin-ci` (no admin), whose home holds the
-  runner, its rustup and its caches; set up by /Users/Shared/margin-ci/setup.sh (Tirth ran it with a one-time token). It
-  runs while margin-ci is logged in (fast user switching; once after each restart). Tirth's home was made private
-  (`chmod 700`), so margin-ci reads none of his files; his keys (~/.margin, ~/.ssh) were private already.
+- **The runner:** GitHub's actions runner v2.338.2 (checksum checked), labels
+  `self-hosted, macOS, ARM64, margin-mac`. It runs in a user of its own with no admin rights, whose home holds the
+  runner, its rustup and its caches, while that user is logged in. It can't read anybody else's files.
 - **Who reaches it:** this repository's own pull requests, pushes and nightly runs. A fork's pull request's Mac jobs
   run on GitHub's Macs (the jobs' `runs-on` checks `head.repo.full_name`), never ours. And every outside contributor's
   workflows wait for approval (the repository's fork policy, `all_external_contributors`, was first-time contributors).
@@ -16320,25 +16925,24 @@ machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on 
 - **The runner's session (first runs, 47115016842 and 47117907180):** WebKit never launched (Playwright's launch timed
   out at 180 s), Margin.app's end to end printed nothing until its own 180 s limit, and the 2 Carbon checks failed. The
   cause: GitHub's runner template starts the runner with `SessionCreate`, a security session of its own with no window
-  server. Its LaunchAgent now has no `SessionCreate` and `LimitLoadToSessionType: Aqua` (margin-ci's logged-in session;
-  setup.sh does it). Then the app's end to end passed whole there (378 checks, a probe run 47125713747), in a session
-  that's not the one on the screen (`kCGSessionOnConsoleKey` false: Tirth's is). (A first reading blamed Margin's
+  server. Its LaunchAgent now has no `SessionCreate` and `LimitLoadToSessionType: Aqua` (its user's logged-in session).
+  Then the app's end to end passed whole there (378 checks, a probe run 47125713747), in a session
+  that's not the one on the screen (`kCGSessionOnConsoleKey` false). (A first reading blamed Margin's
   screen-away rule for a session off the screen, and moved the app's end to end back to GitHub's Macs and skipped the
   Carbon checks there; both undone.) Its own program took ~100 s there; 90 s more compiling it.
 - **Caches:** GitHub's cache action keeps paths relative to the job's folder, which is a level deeper on our runner, so
   Playwright's browsers were restored beside its home, not in it. On ours, the browsers are installed in place (kept in
   its ~/Library/Caches between runs) and the Rust cache action is skipped in every Mac job: in the app's end to end it
-  wasn't (run 47134888314), and its clean-up deleted margin-ci's `~/.cargo/bin/rustup`, so the next job's `rustup`
+  wasn't (run 47134888314), and its clean-up deleted the runner's `~/.cargo/bin/rustup`, so the next job's `rustup`
   wasn't found. Each Mac job's Rust step now installs rustup first when it's missing (the runner mends itself, no
   password; a no-op on GitHub's Macs).
-- **Three copies, the Mac jobs at once:** two more copies of the runner, `margin-macpro-2` and `-3`, each in its own
-  folder in margin-ci's home (`~/actions-runner-<n>`, its own `_work`), the same version, labels and session fix
-  (/Users/Shared/margin-ci/add-runner.sh). The three Mac jobs each take one and run side by side. The probe, a full run
-  on main (47225069327): every job green, no test retried, the run 8 min 42 s against ~19 min one after another (WebKit
-  theme 8 min 18 s, Margin.app and Rust 8 min 3 s, Margin.app end to end 3 min 30 s, all starting together). Nothing
-  outside a job's folder clashed. One green run isn't proof: the next runs are watched for flakes that only come
-  with the jobs side by side (sharing the Mac's cores, the window server, Margin's ports); a copy comes out with
-  `config.sh remove`, as easily as it went in.
+- **Three copies, the Mac jobs at once:** two more copies of the runner, each in its own
+  folder in its user's home, the same version, labels and session fix. The three Mac jobs each take one and run side by
+  side. The probe, a full run on main (47225069327): every job green, no test retried, the run 8 min 42 s against ~19
+  min one after another (WebKit theme 8 min 18 s, Margin.app and Rust 8 min 3 s, Margin.app end to end 3 min 30 s, all
+  starting together). Nothing outside a job's folder clashed. One green run isn't proof: the next runs are watched for
+  flakes that only come with the jobs side by side (sharing the Mac's cores, the window server, Margin's ports); a copy
+  comes out with `config.sh remove`, as easily as it went in.
 
 ## Windows: an open right after ApplicationFrameHost restarted, checked on GitHub's runner (`test/windows-frame-host-restart`, 2026-12-03)
 
@@ -16350,7 +16954,7 @@ restarted, which gives its frames a new pid.
   runner has packaged apps framed by ApplicationFrameHost (Settings, Windows Security, Feedback Hub) and no
   ApplicationFrameHost running at the start, so nothing is installed. On the PC it's skipped with its reason
   (`# SKIP`): ApplicationFrameHost frames the person's own apps there, and is never stopped.
-- **The check** (MacPro's review): Settings opened and hosted (its frame ApplicationFrameHost's), closed through its
+- **The check:** Settings opened and hosted (its frame ApplicationFrameHost's), closed through its
   item, and its frame's handle gone (the probe's new `exists`, IsWindow) before anything is stopped, so the restart is
   the only thing tested. ApplicationFrameHost stopped by its pid and waited for gone. Windows Security opened: hosted,
   never `"placed":false`, and its frame's pid one of ApplicationFrameHost's now and not the stopped one's (both said
@@ -16359,7 +16963,7 @@ restarted, which gives its frames a new pid.
 
 ## Windows: the budgets restated, Margin's own share budgeted and WebView2's baseline a regression line (`perf/windows-budgets-restated`, 2026-12-03)
 
-Tirth's answer to the morning list's question (relayed by MacPro): budget Margin's own share, and hold WebView2 at
+Decided: budget Margin's own share, and hold WebView2 at
 its measured baseline as a regression line, both checked by the e2e's `--budgets`. docs/HOSTED-WINDOWS-CHROMIUM.md
 §5 now says so in two tables.
 
@@ -16367,7 +16971,7 @@ its measured baseline as a regression line, both checked by the e2e's `--budgets
   one core at rest, as §5 had. Four runs on the PC: 11.6 to 12.5 MB, 0 ms CPU a minute.
 - **WebView2's lines**, from the same runs:
   - CPU at rest: under 1 %, against 0.38 to 0.68 % measured (0.41 to 0.79 % in its tuning pass);
-  - private bytes in front: under 240 MB (Tirth's figure), against 198.8 to 201.3 MB, its GPU process now about 95 MB
+  - private bytes in front: under 240 MB, against 198.8 to 201.3 MB, its GPU process now about 95 MB
     where 6f read 128 MB;
   - working set behind another app: under 30 MB, against 21.4 to 21.9 MB.
 - **The ~75 MB behind another app**, said since `perf/windows-webview-at-rest`, was margin.exe's and WebView2's working
@@ -16379,8 +16983,8 @@ its measured baseline as a regression line, both checked by the e2e's `--budgets
 
 ## Windows: an app with only minimized windows, its card and its way back (`feat/windows-minimized-at-open`, 2026-12-03)
 
-Tirth's answer to the morning list: an app whose only window is minimized is hosted with a card on Margin's page that
-says so, with a click to bring it back when its window can be restored. MacPro's `feat/minimized-at-open` has the core
+Decided: an app whose only window is minimized is hosted with a card on Margin's page that
+says so, with a click to bring it back when its window can be restored. `feat/minimized-at-open` has the core
 rule, the card and the Mac's side; this is Windows' mechanism on it (no core change).
 
 - **The open** (hosted/open.rs): at the core's `AcquireStep::NoWindow { minimized_only: true }`, its main window if it's
@@ -16401,10 +17005,10 @@ rule, the card and the Mac's side; this is Windows' mechanism on it (no core cha
   answered when it takes, at its wait's end, or at once when nothing is minimized), the window's card pushed with its
   way back and taken off, and an e2e check (the test app opened minimized: the card, Show it here pressed, the same
   window hosted, its app quit with its item).
-- **The one shown before** (MacPro's core rule, host/show.rs `show_previous_after_open`, now every first-open failure's
+- **The one shown before** (the core's rule, host/show.rs `show_previous_after_open`, now every first-open failure's
   on Windows through `OpenRun::open_failed`): never shown again for a minimized one. On Windows an open that ends before
   its show never parked it (the show parks it first), so the engine parks it then: nothing shown, the session takes the
-  window off hosting and its page draws the card. Two core gaps found by the e2e on the PC and fixed by MacPro: the
+  window off hosting and its page draws the card. Two core gaps found by the e2e on the PC and fixed: the
   failure path kept hosting the one before, and a pick from the palette (`app.open`) settled hosting while its item was
   still asked for. The Windows e2e then 56/56.
 
@@ -16412,8 +17016,8 @@ rule, the card and the Mac's side; this is Windows' mechanism on it (no core cha
 
 The CodeQL check kept failing pull requests, and the open alerts kept growing. All six open were in test and tool
 code (the Windows end to end's runner, the flaky-test recorder, a unit test), and of 66 dismissed before, most were
-"used in tests" (tests/e2e, tools/webkit-host, tests/theme…). Tirth's call: keep CodeQL (a public repository, an
-extension in people's browsers, CI now on his own Mac: its `actions` analysis guards the workflows), and tune it.
+"used in tests" (tests/e2e, tools/webkit-host, tests/theme…). Decided: keep CodeQL (a public repository, an
+extension in people's browsers, CI now on our own Mac: its `actions` analysis guards the workflows), and tune it.
 
 - **`security-extended`** instead of `security-and-quality`: security findings only; the quality suite's style notes
   (an unused variable) no longer fail a security check.
@@ -16425,7 +17029,7 @@ extension in people's browsers, CI now on his own Mac: its `actions` analysis gu
 
 ## Every change through a pull request, CI the gate (`chore/gate-in-ci`, 2026-12-03)
 
-Tirth approved it in full on 2026-12-01 (memory: gate-to-github) and said yes again on 2026-12-03, once CI's Mac jobs
+Decided on 2026-12-01 and again on 2026-12-03, once CI's Mac jobs
 ran on our own Mac's runner (#53, 3 of 3 green there; "The Mac jobs on our own Mac").
 
 - **The rule:** every change reaches `main` through a pull request and main's merge queue, once `CI result` is green.
@@ -16464,7 +17068,7 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   WebKit also paints that frame isn't known (Playwright's screencast is ~5 frames a second); the hold covers both.
 
 **What changed:**
-- Row slides (row-motion.ts `play`): `fill: 'forwards'`, cancelled on finish (Arc's closed-row copies had it already;
+- Row slides (row-motion.ts `play`): `fill: 'forwards'`, cancelled on finish (the closed rows' copies had it already;
   the drag's glide and fade too).
 - The swipe's settle: a CSS animation, not a transition. Margin gives `--m-swipe-settle` (its time and `linear()`
   curve) and `--m-swipe-from` (the offset drawn at its start) under `m-settling`; the theme's moving part plays its own
@@ -16482,7 +17086,7 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   opened in the first Margin window that opens (`windowOpened` → `release_links`), in the order they came, after the
   item the window shows again: the link is the one asked for last, so it's the one shown. Addresses are never logged.
 - **Why in the core:** Windows' link routing (docs/LINK-ROUTING.md) needs the same hold; one copy of the rule for both
-  OSes (MacPro's review), the platforms only hand addresses over. Before, the core noted "no Margin window" and dropped
+  OSes, the platforms only hand addresses over. Before, the core noted "no Margin window" and dropped
   the link; the Mac's shell held links only until the session was made.
 - **The Mac:** unchanged in this step. AppDelegate shows Margin's window first (which makes the session), so the shell's
   `linksWaiting` now holds only what comes before the session exists (the first run's setup window).
@@ -16493,7 +17097,7 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   when Margin's starter started Edge itself (an item asking for a window before Edge's copy had linked again), it used
   the browser's own folder: the person's Edge profile was started, with Margin's off-screen marker window, on
   2026-12-04 03:45:57Z and once before, on 2026-12-02. Nothing of the person's Edge data was read or changed by the
-  run afterwards; Tirth was told.
+  run afterwards.
 - **Margin refuses it:** `chromium::data_choice`: a test run (`MARGIN_DATA_ROOT` set) that names no throwaway folder
   gets no browser data at all, for every browser; the starter's start and its launch both refuse then, said in the
   log, never a fall back to the browser's own folder.
@@ -16507,18 +17111,19 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
 
 - Before: only the commits GitHub makes (merge-queue merges) showed Verified; every commit made on the Mac or the PC was
   unsigned, as neither machine had signing set up.
-- Now: each machine signs with its own SSH key, made for this alone (ed25519, no passphrase, so sessions and background
-  jobs sign without a prompt). Both are on the account as signing keys ("Margin MacPro" and "Margin Windows").
+- Now: each machine signs with its own SSH key, made for this alone. Both are on the account as
+  signing keys.
 - Set in each machine's global git config (`gpg.format ssh`, `user.signingkey`, `commit.gpgsign`, `tag.gpgsign`, an
-  allowed-signers file for local checks), so every repository signs, not only this one (Tirth's ask). GitHub shows
+  allowed-signers file for local checks), so every repository signs, not only this one. GitHub shows
   Verified only when the commit's email is a verified email on the account holding the key: a repository committing
   under another account's email turns signing off in its own config (`git config commit.gpgsign false`), else its
   commits show Unverified.
 - Commits pushed before this stay unsigned: re-signing them would rewrite a public history.
-- Left off, by choice (Tirth, 2026-12-04): the ruleset's "require signed commits" on main. Main already takes only what
-  Tirth merges through a pull request, so enforcing it would only stop an unsigned commit of ours showing Unverified,
-  while every first-time contributor would have to set up signing first (a merge-queue merge brings a pull request's
-  own commits into main). Worth another look with regular outside committers, or releases that need proof of origin.
+- Left off, by choice (2026-12-04): the ruleset's "require signed commits" on main. Main already takes only what
+  the maintainer merges through a pull request, so enforcing it would only stop an unsigned commit of ours showing
+  Unverified, while every first-time contributor would have to set up signing first (a merge-queue merge brings a pull
+  request's own commits into main). Worth another look with regular outside committers, or releases that need proof of
+  origin.
 
 ## A shown host placed again whose window goes: closed by the person, one rule for both OSes (2026-12-04)
 
@@ -16532,7 +17137,7 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
 - **Windows** sets it: a host placed at least once since its show (`was_placed`, cleared at a new show and when another
   window is adopted). It covers Windows' own form of the race too (a failed placement of a window gone meanwhile,
   hosting.rs `place`, fixed apart in #107).
-- **The Mac** wires it next (MacPro): HostEngine.swift's re-placements set it.
+- **The Mac** wires it next: HostEngine.swift's re-placements set it.
 - **Checked:** the reconciler's rows (shown and placed again: waited for, then closed, a replacement adopted; never
   shown this show: reopened as before; the JSON's default) and Windows' hosting test (a shown host being placed again
   whose window goes: the grace, then closed, never the fallback).

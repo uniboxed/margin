@@ -1,8 +1,9 @@
 // Margin.app's shell end to end, with no browser and nothing on screen: the harness the scenarios share (a stand-in
 // for the extension's copies, fake-extension.mts in Node; scripted apps and hot keys), then the link's requests ending on
 // evidence against a stalled copy (e2e-link.swift), Margin's own window
-// (e2e-hosted.swift) and the hosted parts joined (e2e-glue.swift). The app never activates, nothing is made key, no
-// real hot key is taken (FakeKeys).
+// (e2e-hosted.swift) and the hosted parts joined (e2e-glue.swift), the engine on the unit checks' stand-in window manager
+// (app/platforms/macos/shell/tests/fake-host-world.swift). The app never activates, nothing is made key, no real hot key
+// is taken (FakeKeys).
 import AppKit
 import WebKit
 
@@ -48,6 +49,7 @@ final class Fake {
   let input = Pipe()
   let output = Pipe()
   var events: [JSONObject] = []
+  var heard: ((JSONObject) -> Void)? // (each as it comes)
   private var buffer = Data()
 
   init() {
@@ -75,6 +77,7 @@ final class Fake {
         if env["MARGIN_APP_VERBOSE"] != nil { print("  fake:", String(decoding: line, as: UTF8.self).prefix(200)) }
         o["_at"] = Date().timeIntervalSince1970 // when it was heard here
         events.append(o)
+        heard?(o)
       }
     }
   }
@@ -161,6 +164,17 @@ func same(_ a: Any?, _ b: Any?) -> Bool {
 }
 
 final class Runner: NSObject, NSApplicationDelegate {
+  // Exercise AppKit's real wait for hosted cleanup. Decline the final exit so the suite can continue.
+  var quitShell: Shell?
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard let shell = quitShell else { return .terminateNow }
+    shell.stop {
+      self.quitShell = nil
+      sender.reply(toApplicationShouldTerminate: false)
+    }
+    return .terminateLater
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
     if env["MARGIN_APP_VERBOSE"] != nil { Diagnostics.echo = { print("  app:", $0) } }
     Task { @MainActor in
@@ -172,8 +186,20 @@ final class Runner: NSObject, NSApplicationDelegate {
       if env["MARGIN_E2E_ONLY"] == "glue" {
         await glueScenario()
         await glueResumeScenario()
+        await gluePrivateScenario()
         await glueSplitScenario() // e2e-split.swift
         print(failures == 0 ? "all \(passed) hosting checks passed" : "\(failures) hosting checks failed")
+        exit(failures == 0 ? 0 : 1)
+      }
+      if env["MARGIN_E2E_ONLY"] == "private" {
+        await gluePrivateScenario()
+        print(failures == 0 ? "all \(passed) private window checks passed" : "\(failures) private window checks failed")
+        exit(failures == 0 ? 0 : 1)
+      }
+      if env["MARGIN_E2E_ONLY"] == "desks" {
+        await desksScenario()
+        await windowsBackScenario()
+        print(failures == 0 ? "all \(passed) Desktop checks passed" : "\(failures) Desktop checks failed")
         exit(failures == 0 ? 0 : 1)
       }
       if env["MARGIN_E2E_ONLY"] == "link" {
@@ -191,6 +217,10 @@ final class Runner: NSObject, NSApplicationDelegate {
         print(failures == 0 ? "all \(passed) theme checks passed" : "\(failures) theme checks failed")
         exit(failures == 0 ? 0 : 1)
       }
+      if env["MARGIN_E2E_ONLY"] == "brief" {
+        await briefScenario()
+        exit(failures == 0 ? 0 : 1)
+      }
       if env["MARGIN_E2E_ONLY"] == "store" {
         await storeScenario()
         print(failures == 0 ? "all \(passed) theme store checks passed" : "\(failures) theme store checks failed")
@@ -205,10 +235,14 @@ final class Runner: NSObject, NSApplicationDelegate {
       await hostedScenario() // e2e-hosted.swift
       await glueScenario() // e2e-glue.swift
       await glueResumeScenario()
+      await gluePrivateScenario()
+      await desksScenario() // e2e-desks.swift
+      await windowsBackScenario()
       await glueSplitScenario() // e2e-split.swift
       await resilienceScenario() // e2e-resilience.swift
       await themesScenario() // e2e-themes.swift
       await storeScenario() // e2e-store.swift
+      await briefScenario() // e2e-brief.swift
       print(failures == 0 ? "all \(passed) end-to-end checks passed" : "\(failures) of \(passed + failures) end-to-end checks failed")
       exit(failures == 0 ? 0 : 1)
     }

@@ -1,0 +1,45 @@
+/* Something opening: the app's icon over a rounded trough, three blue blocks going along it, as the machine showed while it
+   started. */
+.luna .opening { position: relative; justify-self: stretch; display: grid; place-items: center; }
+.luna .opening-mark { position: relative; display: grid; place-items: center; width: 132px; height: 16px; }
+.luna .opening-mark::before, .arcadia.luna > m-startup::before, .arcadia.luna m-pane-loader > m-pane-spinner::before {
+  content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 132px; height: 16px; border: 1px solid light-dark(#8e8d84, #7f90c4); border-radius: 5px;
+  background: linear-gradient(light-dark(#d9d8cf, #10162a), light-dark(#fff, #222c4c) 40%, light-dark(#fff, #222c4c)); box-shadow: inset 0 1px 1px rgb(0 0 0 / 18%);
+}
+.luna .opening-mark::after, .arcadia.luna > m-startup::after, .arcadia.luna m-pane-loader > m-pane-spinner::after {
+  content: ""; grid-area: 1 / 1; justify-self: center; width: 32px; height: 10px;
+  background: linear-gradient(light-dark(#a9c1f8, #b8caff), light-dark(#2f5fd8, #6d8ff0) 45%, light-dark(#2b56c8, #5b7de0) 60%, light-dark(#8fb0f5, #a5bcff));
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 11.5px); mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 11.5px);
+  animation: luna-blocks 1.8s linear infinite;
+}
+@keyframes luna-blocks { 0% { opacity: 0; transform: translateX(-46px); } 12% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; transform: translateX(46px); } }
+.luna .opening-icon { position: absolute; bottom: calc(100% + 16px); width: 48px; height: 48px; object-fit: contain; }
+.luna .opening-label { position: absolute; top: calc(100% + 12px); max-width: min(420px, 100% - 48px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--x-dim); font: 13px var(--k-font); }
+/* (Nothing's opening: no trough, the words under the icon, clear enough to read.) */
+.arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::before, .arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { content: none; }
+.arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: .6; }
+.arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { top: 0; color: var(--x-ink); }
+.arcadia.luna:is([m-page-state="minimized"], [m-page-state="outside"]) .opening-label { font-weight: 700; }
+/* What it says when it stands still is read whole: up to three lines of it. */
+.arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
+/* (What to do about it, Margin's words over the card, and its button.) */
+.arcadia.luna > m-page-restore { font-family: var(--k-font); }
+.arcadia.luna > m-page-restore > [m-restore-detail] { color: var(--x-dim); opacity: 1; font: 12px/1.45 var(--k-font); }
+.arcadia.luna m-pane-unopened { color: var(--x-ink); font: 13px/1.4 var(--k-font); }
+.arcadia.luna m-pane-unopened > m-pane-detail { opacity: 1; color: var(--x-dim); font: 12px/1.45 var(--k-font); }
+/* (Its slow browser said in a yellow note.) */
+.arcadia.luna m-page-slow > [m-slow-label] { padding: 2px 8px 3px; border: 1px solid var(--x-tip-edge); border-radius: 0; background: var(--x-tip); box-shadow: 2px 2px 3px rgb(0 0 0 / 30%); color: var(--x-tip-ink); font: 12px/1.4 var(--k-font); }
+
+/* Margin's start: the same on the welcome screen's blue. */
+.arcadia.luna > m-startup { background: radial-gradient(52% 48% at 12% 14%, light-dark(#a9c4fb, #5069b8), transparent), light-dark(#4c6fd4, #2a3a72); color: #fff; font-family: var(--k-font); }
+.arcadia.luna > m-startup > [m-startup-spin] { display: none; }
+/* A web item's picture over it. */
+.arcadia.luna > m-page-picture { background: var(--frame); }
+.arcadia.luna > m-page-picture > [m-picture-label] { border: 1px solid var(--x-tip-edge); background: var(--x-tip); color: var(--x-tip-ink); }
+/* A pane's own, while its window opens. */
+.arcadia.luna m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "icon" auto "mark" 16px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 14px; background: var(--k-page); color: var(--x-dim); font: 13px var(--k-font); }
+.arcadia.luna m-pane-loader > img[m-pane-icon] { grid-area: icon; width: 40px; height: 40px; object-fit: contain; }
+.arcadia.luna m-pane-loader > m-pane-spinner { grid-area: mark; display: grid; place-items: center; width: 132px; height: 16px; border: 0; border-radius: 0; background: none; animation: none; }
+.arcadia.luna m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .luna .opening-mark::after, .arcadia.luna > m-startup::after, .arcadia.luna m-pane-loader > m-pane-spinner::after { animation: none; } }

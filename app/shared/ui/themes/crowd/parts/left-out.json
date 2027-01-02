@@ -1,0 +1,72 @@
+{
+  "sidebar": {
+    "[m-space-blend-appearance]": "The map's paper follows the space coming in from looks/base.css; the signs are the same in light and dark",
+    "[m-space-blend-background]": "The picture lies under the map as in every look (looks/base.css); nothing of the map changes for it",
+    "[m-scrolling]": "The list's own knob is drawn with the rows (rows.css)",
+    "[m-library-swipe]": "The board slides over the map (library.css); the map under it stays where it is"
+  },
+  "top": {
+    "prefers-reduced-motion": "Nothing in it moves",
+    "[m-library-swipe]": "The sign stays over the board as over the map"
+  },
+  "address": {
+    "prefers-reduced-motion": "Nothing in it moves: Copy URL is there at once"
+  },
+  "favorites": {
+    "[data-sidebar]": "Stations on the line, the same docked, hidden and out over the page",
+    "[m-bar-away]": "Stations on the line, the same with the toolbar shown or hidden"
+  },
+  "title": {
+    "prefers-reduced-motion": "Nothing in it moves"
+  },
+  "bottom": {
+    "[m-starting]": "No bars that breathe: the key is empty until the lines are known",
+    "[m-list-more]": "The key has its rule over it at all times",
+    "prefers-color-scheme": "Its colors are written for light and dark at once, with light-dark()"
+  },
+  "library": {
+    "[aria-checked]": "A card's colors are the space editor's stops (space-editor.css), on a card too",
+    "[m-background]": "The board is opaque, over a picture too",
+    "[m-changed]": "A section's pictogram stands still when it's chosen: the stop on the line gets larger",
+    "[m-page-slides]": "No shadow between the board and the page to take away"
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is white with black words, never the space's or a site's color",
+    "prefers-color-scheme": "The sign is black in both modes; what follows light and dark is written for both at once, with light-dark()",
+    "[m-appearance]": "The sign is black in both modes; what follows light and dark is written for both at once, with light-dark()",
+    "[data-side]": "It stands in the middle of the page on either side"
+  },
+  "folder-card": {
+    "[m-left]": "It's lowered into its place, on either side: it grows from neither"
+  },
+  "space-editor": {
+    ":disabled": "Every sign's button has it (look.css .t-b)"
+  },
+  "notice": {
+    ".primary": "Its buttons are the signs' (look.css .t-b), which has this state for every sign",
+    ".danger": "Its buttons are the signs' (look.css .t-b), which has this state for every sign"
+  },
+  "prompt": {
+    ":hover": "Its buttons are the signs' (look.css .t-b), which has this state for every sign",
+    ":focus-visible": "Its buttons are the signs' (look.css .t-b), which has this state for every sign",
+    ":active": "Its buttons are the signs' (look.css .t-b), which has this state for every sign",
+    ".danger": "Its buttons are the signs' (look.css .t-b), which has this state for every sign"
+  },
+  "toast": {
+    ":hover": "Its buttons are the signs' (look.css .t-b), which has this state for every sign",
+    ":active": "Its buttons are the signs' (look.css .t-b), which has this state for every sign",
+    ":focus-visible": "Its buttons are the signs' (look.css .t-b), which has this state for every sign"
+  },
+  "preview": {
+    ".bare": "A page over the page stands under a sign of its own whatever the app hides of its bar: the same with and without"
+  },
+  "page-toolbar": {
+    "[m-background]": "An opaque white plate, over a picture too"
+  },
+  "site-panel": {
+    "[m-pointed]": "A sign under its button, without an arrow to it"
+  },
+  "tooltips": {
+    "prefers-reduced-motion": "Nothing in it moves"
+  }
+}

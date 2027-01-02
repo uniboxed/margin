@@ -1,0 +1,10 @@
+/* An Easel: the whiteboard. Its name and buttons on a title bar, dots on white, the pens on a floating bar. */
+@layer margin-easels {
+  .ui-window { font: 400 14px/20px var(--k-font); }
+  .ui-bar { height: 48px; min-height: 48px; padding: 0 8px 0 16px; }
+  .ui-list { background: radial-gradient(light-dark(#c9c9c9, #4c4c4c) 1px, transparent 1.25px) 0 0 / 22px 22px, light-dark(#fff, #1f1f1f); }
+  nav { padding: 4px; border: 0; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); }
+  article .ui-tool { color: inherit; }
+  .ui-card { border-radius: 8px; box-shadow: 0 0 0 1px var(--w-stroke-flyout), var(--w-lift); }
+  article.link > button { border-radius: 4px; font: 400 14px/20px var(--k-font); }
+}

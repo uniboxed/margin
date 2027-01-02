@@ -1,0 +1,238 @@
+/* Luna: Windows XP's look (2001), drawn new for Margin's window: a blue title bar with the page's title, a tan strip with
+   the round green arrows and the address, Explorer's blue panels down the side, a taskbar with a green button. What
+   each part is drawn after: DESIGN.md. Here are its colours and what several parts share; each part's own rules are in
+   parts/. Its blues are its own; the space's colour is in the tan and in the space's picture. */
+.arcadia.luna {
+  --m-own-top: 1;
+  --space-default: #316ac5;
+  --k-font: Tahoma, Verdana, system-ui, sans-serif;
+  --caption-font: "Trebuchet MS", Tahoma, system-ui, sans-serif;
+  --k-tint: 5%;
+  --k-base-light: #ece9d8;
+  --k-base-dark: #232a40;
+  --k-fg: light-dark(#0b1526, #eaf0ff);
+  --k-muted: light-dark(#5a5847, #b4bedb);
+  --k-hover: light-dark(rgb(49 106 197 / 13%), rgb(120 160 240 / 18%));
+  --k-active: light-dark(#2d66c0, #3266be); /* (a shade under XP's #316ac5: Silver lifts it, and its white words stay easy to read) */
+  --k-active-fg: #fff;
+  --k-behind: light-dark(#b7c8ef, #3a4a75);
+  --k-line: light-dark(#aca899, #4b5a86);
+  --k-field: light-dark(#fff, #12182a);
+  --k-field-hover: light-dark(#fff, #12182a);
+  --k-surface: light-dark(#fff, #1b2238);
+  --k-surface-fg: light-dark(#0b1526, #eaf0ff);
+  --k-surface-muted: light-dark(#5a5847, #b4bedb);
+  --k-select: var(--k-active);
+  --k-select-fg: #fff;
+  --k-page: light-dark(#fff, #151b2d);
+  --k-shadow: 3px 3px 5px -1px rgb(0 0 0 / 42%);
+  --k-row: 28px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-mark: 19px;
+  --k-mark-s: 14px;
+  --k-folder: light-dark(#dc9a12, #f3bf45);
+  --k-r-field: 0px;
+  --k-r-card: 3px;
+  --k-size: 13px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-row-pad: 10px;
+  --k-sound: 1;
+  --frame-radius: 0px;
+  --pad: 11px;
+  --k-caption: 30px;
+  --k-bar: 42px;
+  --k-strip: calc(var(--k-caption) + var(--k-bar));
+  --k-top-line: 1px;
+  --k-inset: 0px;
+  --row-buttons: visible;
+  --library-buttons: none;
+  --k-foot: 36px;
+  --k-pad: 6px;
+  --k-btn: 36px;
+  --k-address-h: 24px;
+  --k-end: 52px;
+  --k-start: calc(var(--k-pad) + 4 * var(--k-btn) + 8px);
+  --k-address-x: calc(var(--k-start) + 56px);
+  --k-address: calc(100vw - var(--k-start) - var(--k-end) - 66px);
+
+  /* (White words go on the accent: a pale space's is a darker one of its colour.) */
+  --accent: color-mix(in srgb, oklch(from var(--space-color) min(l, .52) c h) var(--k-own), var(--k-accent));
+
+  /* Words. */
+  --x-ink: var(--k-surface-fg);
+  --x-dim: var(--k-surface-muted);
+  --x-link: light-dark(#1c3f94, #c9d8ff);
+  --x-legend: light-dark(#0046d5, #9dbcff);
+  /* Dialogs: their tan, the page of one, its lines, a field's box. */
+  --x-face: light-dark(#ece9d8, #2a3350);
+  --x-paper: light-dark(#fff, #1b2238);
+  --x-line: light-dark(#aca899, #5a6a9a);
+  --x-soft: light-dark(#d0d0bf, #44527d);
+  --x-field: light-dark(#fff, #12182a);
+  --x-field-edge: light-dark(#7f9db9, #6f82b8);
+  /* A title bar, and the rim of its window. */
+  --x-caption: linear-gradient(light-dark(#0997ff, #5b7fd6), light-dark(#0053ee, #2f52b2) 9%, light-dark(#0050ee, #26479f) 26%, light-dark(#0062fc, #2f55bb) 74%, light-dark(#0064ff, #3059c4) 90%, light-dark(#003dd7, #1b3276) 97%);
+  --x-caption-off: linear-gradient(light-dark(#8ba7ec, #55639a), light-dark(#5f7bca, #3d4a7c) 9%, light-dark(#5670b8, #36426f) 60%, light-dark(#5a75c0, #3c4979) 90%, light-dark(#465d9f, #28325a) 97%);
+  --x-bar-face: linear-gradient(light-dark(#f3f1e6, #2c3654), light-dark(#e6e3d3, #232b45));
+  --x-rim: light-dark(#0855dd, #24449a);
+  --x-rim-dark: light-dark(#00138c, #0b1636);
+  --x-window: inset 0 0 0 1px var(--x-rim-dark), inset 0 0 0 3px var(--x-rim), 3px 5px 16px rgb(0 0 0 / 38%);
+  --x-etch: 1px 1px 1px light-dark(#0f1089, #060b1f);
+  /* The push button: its face, its edge, and the light round the inside of it: orange under the pointer, blue on the one
+     Return presses, sunk when pressed. */
+  --x-btn: linear-gradient(light-dark(#fff, #4d5f96), light-dark(#ecebe5, #394875) 86%, light-dark(#d8d0c4, #2c385e));
+  --x-btn-edge: light-dark(#003c74, #92a9e4);
+  --x-btn-hot: inset 0 2px 0 light-dark(#fff0cf, #ffe0a0), inset 0 -2px 0 #e5a01a, inset 0 0 0 2px #fbc761;
+  --x-btn-on: inset 0 2px 0 light-dark(#cee7ff, #bcd4ff), inset 0 -2px 0 light-dark(#6982ee, #4d74dc), inset 0 0 0 2px light-dark(#a9c5f1, #7f9fe8);
+  --x-btn-down: linear-gradient(light-dark(#cdcac3, #232d4d), light-dark(#e3e3db, #2b3659) 10%, light-dark(#e5e5de, #2d395f) 94%, light-dark(#f2f2f1, #394675));
+  /* The small round and square glass buttons: a title bar's, a panel's chevron, a list's arrow. */
+  --x-blue: linear-gradient(135deg, light-dark(#8db0ff, #6d8fdf), light-dark(#3c72ec, #3b61c4) 45%, light-dark(#1f4fd0, #2647a0));
+  --x-red: linear-gradient(135deg, #f4a792, #e0533a 42%, #bf2b10);
+  --x-green: linear-gradient(135deg, #b9e8a8, #4cb23a 45%, #2b8a1f);
+  --x-drop: linear-gradient(135deg, light-dark(#e6eefe, #6a7eb8), light-dark(#c4d5fd, #465a94) 55%, light-dark(#aec8f7, #3a4c82));
+  /* A yellow note: tooltips, balloons. */
+  --x-tip: light-dark(#ffffe1, #3b3720);
+  --x-tip-ink: light-dark(#0b1526, #fff6c9);
+  --x-tip-edge: light-dark(#26261c, #97895a);
+  /* The task panes: their ground, a head, a body. */
+  --x-pane-1: light-dark(#7ba2e7, #39497a);
+  --x-pane-2: light-dark(#6375d6, #232c50);
+  --x-body: light-dark(#d9e2f8, #222a45);
+  --x-body-edge: light-dark(#fff, #4a5a8c);
+  --x-open: light-dark(#2d66c0, #9dbcff);
+  --x-head-1: light-dark(#fff, #46568a);
+  --x-head-2: light-dark(#c6d3f7, #32406d);
+  --x-head-fg: light-dark(#1f56b8, #dbe5ff);
+  /* The taskbar, and its lighter end. */
+  --x-task: linear-gradient(light-dark(#3a72dd, #4a62a4), light-dark(#5a9bee, #5f7ac0) 4%, light-dark(#3a81e6, #3f5898) 12%, light-dark(#245edb, #2b3f78) 26%, light-dark(#2560dd, #2d427e) 84%, light-dark(#1941a5, #17254f));
+  --x-tray: linear-gradient(light-dark(#1290e8, #4a66b0), light-dark(#19b9f3, #5b79c8) 6%, light-dark(#0e76cf, #3f5aa3) 22%, light-dark(#0c74c8, #3b559c) 72%, light-dark(#0e76cf, #4460ab) 92%, light-dark(#095bc9, #22356c));
+  --x-fade: 90ms;
+  /* A list's drop button and its arrow; a scroll bar's box, and the arrows on its ends. */
+  --x-sign: light-dark(#4d6185, #eaf0ff);
+  --x-list: conic-gradient(from -45deg at 50% 100%, var(--x-sign) 90deg, transparent 0) right 6px center / 8px 4px no-repeat, var(--x-drop) right 1px center / 17px calc(100% - 2px) no-repeat, var(--x-field);
+
+  /* (A panel's title bar: its light upper edge is a shadow, so its words are never on that.) */
+  --x-title: linear-gradient(light-dark(#0057ec, #2f52b2), light-dark(#0050ee, #26479f) 22%, light-dark(#0062fc, #2f55bb) 74%, light-dark(#0064ff, #3059c4) 90%, light-dark(#003dd7, #1b3276) 97%);
+  --x-title-edge: inset 0 1px light-dark(#3d9bff, #6d8fdf);
+
+  /* What Margin draws itself (themes README): each a window of the day, blue over tan. */
+  --own-paper: var(--x-face);
+  --own-ink: var(--x-ink);
+  --own-line: var(--x-soft);
+  --own-surface: var(--x-paper);
+  --own-key: light-dark(#2d66c0, #9dbcff);
+  --own-on-key: light-dark(#fff, #10172c);
+  --own-lift: 1px 1px 3px rgb(0 0 0 / 25%);
+  --own-r: 0px;
+  --own-edge: 3px solid var(--x-rim); /* (a window's rim, for the ones outside the page; in it each has its own, below) */
+  --own-font: var(--k-font);
+  --own-button: light-dark(#f3f2ec, #3f4f80);
+  --own-on-button: var(--x-ink);
+  --own-main: light-dark(#f3f2ec, #3f4f80);
+  --own-on-main: var(--x-ink);
+  --own-button-r: 3px;
+  --own-button-edge: 1px solid var(--x-btn-edge);
+  --own-bar: var(--x-title);
+  --own-on-bar: #fff;
+}
+/* (With the tools over the page: the title bar alone.) */
+.arcadia.luna[data-side="right"] { --k-start: calc(var(--k-pad) + 3 * var(--k-btn) + 8px); --k-address: calc(100vw - var(--k-start) - var(--k-btn) - var(--k-pad) - var(--k-end) - 66px); }
+.luna .card-edge { box-shadow: none; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0; }
+/* (The page's own line, under the sidebar when that is out over it.) */
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { outline: 1px solid var(--x-line); }
+
+/* The panels' ground, periwinkle running down to violet: under the bar and over the taskbar, or the whole panel where the
+   sidebar is out over the page. Over a space's own background there's none of it. */
+.arcadia.luna .margin-sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(var(--x-pane-1), var(--x-pane-2)); opacity: var(--k-ground); pointer-events: none; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { inset: var(--k-top) 0 var(--k-foot); }
+.arcadia.luna { --float-radius: 7px; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 1px solid var(--x-rim-dark); box-shadow: var(--panel-shade, 3px 5px 16px rgb(0 0 0 / 38%)); }
+.arcadia.luna .resizer::after { top: 0; bottom: 0; border-radius: 0; background: #fff; }
+.arcadia.luna .resizer:is(:hover, .m-resizing)::after { opacity: .5; }
+
+/* A letter in an icon's place: white, or black on a color too light for that. */
+.arcadia.luna .avatar.letter:not(.search-glyph) { color: oklch(from var(--letter, #636e72) clamp(0, (.65 - l) * 1000, 1) 0 0); }
+.arcadia.luna .margin-sidebar .busy .avatar.letter { color: transparent; }
+
+/* The push button, wherever a dialog, a note or a page has one. */
+.arcadia.luna :is(.x-button, [m-startup-action], [m-restore-action]) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
+  min-width: 75px; min-height: 24px; padding: 3px 12px;
+  border: 1px solid var(--x-btn-edge); border-radius: 3px;
+  background: var(--x-btn); box-shadow: none; color: var(--x-ink);
+  font: 12px/1.3 var(--k-font); text-align: center; white-space: nowrap;
+}
+.arcadia.luna .x-button.primary { box-shadow: var(--x-btn-on); }
+.arcadia.luna :is(.x-button, [m-startup-action], [m-restore-action]):focus-visible { outline: 1px dotted currentColor; outline-offset: -5px; box-shadow: var(--x-btn-on); }
+.arcadia.luna :is(.x-button, [m-startup-action], [m-restore-action]):hover:not(:disabled, [aria-disabled="true"]) { box-shadow: var(--x-btn-hot); }
+.arcadia.luna :is(.x-button, [m-startup-action], [m-restore-action]):active:not(:disabled, [aria-disabled="true"]) { background: var(--x-btn-down); box-shadow: none; }
+.arcadia.luna .x-button:disabled { border-color: light-dark(#c9c7ba, #4b587f); background: light-dark(#f5f4ea, #2f3957); color: light-dark(#716f64, #9aa6ca); }
+
+@media (max-width: 760px) { .arcadia.luna { --k-address-x: var(--k-start); --k-address: calc(100vw - var(--k-start) - var(--k-end) - 10px); } }
+@media (prefers-contrast: more) {
+  .arcadia.luna { --x-line: light-dark(#4c4a3f, #c4d0f4); --x-soft: light-dark(#6d6b5c, #a5b4e0); --x-field-edge: light-dark(#26476a, #d2dcf8); --x-body-edge: light-dark(#26476a, #a5b4e0); --k-line: light-dark(#4c4a3f, #c4d0f4); }
+}
+
+@keyframes luna-in { from { opacity: 0; } }
+@keyframes luna-out { to { opacity: 0; } }
+@keyframes luna-rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* What Margin draws itself. First the browser's own controls: a list with its blue drop button, a check box with a green
+   tick, an option button, a slider with a green-ended handle, scroll bars of pale blue. */
+@layer margin-controls {
+  ::selection { background: light-dark(#316ac5, #4a74d0); color: #fff; }
+  select { appearance: none; box-sizing: border-box; height: 24px; min-height: 0; padding: 1px 25px 2px 6px; border: 1px solid var(--x-field-edge); border-radius: 0; background: var(--x-list); color: var(--x-ink); font: 12px var(--k-font); text-overflow: ellipsis; }
+  select:focus-visible { outline: 1px dotted var(--x-ink); outline-offset: -4px; }
+  option { background: var(--x-field); color: var(--x-ink); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0; padding: 0; border: 1px solid light-dark(#1c5180, #92a9e4); border-radius: 0; background: linear-gradient(135deg, light-dark(#dcdcd7, #1c2340), light-dark(#fff, #3a4875)); }
+  input[type="checkbox"]:where(:enabled):hover { box-shadow: inset 0 0 0 2px #fbc761; }
+  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:checked::after { content: ""; display: block; position: absolute; top: 0; left: 4px; box-sizing: content-box; width: 4px; height: 8px; border: solid light-dark(#21a121, #7ee07a); border-width: 0 2.5px 2.5px 0; border-radius: 0; background: none; transform: rotate(42deg); }
+  input[type="checkbox"]:focus-visible { outline: 1px dotted var(--x-ink); outline-offset: 2px; }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(light-dark(#9d9c99, #0e1424) 1px, light-dark(#f0efe6, #161d33) 0 3px, light-dark(#fff, #6d7fb4) 0) center / 100% 4px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 11px; height: 21px; border: 1px solid light-dark(#778892, #b6c6f5); border-radius: 2px; background: linear-gradient(#3dbf37 0 3px, transparent 3px calc(100% - 3px), #3dbf37 calc(100% - 3px)), linear-gradient(90deg, light-dark(#fff, #5a6da6), light-dark(#e3e2da, #3a4875)); box-shadow: none; }
+  ::-webkit-scrollbar { width: 16px; height: 16px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: light-dark(#f4f3ee, #1d2643); }
+  ::-webkit-scrollbar-thumb { min-height: 28px; box-sizing: border-box; border: 1px solid light-dark(#98b0e8, #7f93cf); border-radius: 3px; background: repeating-linear-gradient(light-dark(#8faaf0, #a9b9e8) 0 1px, transparent 1px 3px) center / 6px 10px no-repeat, linear-gradient(90deg, light-dark(#dbe6fe, #5a6da6), light-dark(#b7cbfa, #43538a)); }
+  ::-webkit-scrollbar-thumb:horizontal { background: repeating-linear-gradient(90deg, light-dark(#8faaf0, #a9b9e8) 0 1px, transparent 1px 3px) center / 10px 6px no-repeat, linear-gradient(light-dark(#dbe6fe, #5a6da6), light-dark(#b7cbfa, #43538a)); }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-button:vertical:start:decrement, ::-webkit-scrollbar-button:vertical:end:increment { display: block; box-sizing: border-box; height: 17px; border: 1px solid light-dark(#98b0e8, #7f93cf); border-radius: 3px; background: conic-gradient(from 135deg at 50% 0, var(--x-sign) 90deg, transparent 0) center / 8px 4px no-repeat, linear-gradient(90deg, light-dark(#dbe6fe, #5a6da6), light-dark(#b7cbfa, #43538a)); }
+  ::-webkit-scrollbar-button:vertical:end:increment { background: conic-gradient(from -45deg at 50% 100%, var(--x-sign) 90deg, transparent 0) center / 8px 4px no-repeat, linear-gradient(90deg, light-dark(#dbe6fe, #5a6da6), light-dark(#b7cbfa, #43538a)); }
+}
+/* Then every panel: a window with a blue title bar, push buttons, tools flat until the pointer's over them, white lists. */
+@layer margin-panels {
+  :host { --own-edge: 1px solid var(--x-field-edge); }
+  .ui-window { border: 3px solid var(--x-rim); border-top: 0; border-radius: 8px 8px 0 0; background: var(--x-face); box-shadow: 0 0 0 1px var(--x-rim-dark), 3px 5px 16px rgb(0 0 0 / 38%); color: var(--x-ink); }
+  .ui-bar { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 3px 1px 8px; border: 0; background: var(--x-title); box-shadow: var(--x-title-edge); color: #fff; font: 700 14px/27px var(--caption-font); letter-spacing: 0; text-shadow: var(--x-etch); }
+  .ui-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #fff; font: inherit; letter-spacing: 0; opacity: 1; }
+  .ui-bar .ui-tool:not(:hover, [m-hover]) { color: #fff; }
+  .ui-close { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid #fff; border-radius: 3px; background: var(--x-red); box-shadow: none; color: #fff; text-shadow: none; opacity: 1; }
+  .ui-close:hover { filter: brightness(1.15); }
+  .ui-close:active { filter: brightness(.82); }
+  .ui-close svg { width: 11px; height: 11px; stroke-width: 3; }
+  .ui-heading { color: var(--x-legend); font: 400 12px/18px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-button { box-sizing: border-box; min-height: 24px; padding: 2px 11px 3px; border: 1px solid var(--x-btn-edge); border-radius: 3px; background: var(--x-btn); box-shadow: none; color: var(--x-ink); font: 400 12px/1.3 var(--k-font); text-shadow: none; }
+  .ui-main { box-shadow: var(--x-btn-on); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--x-btn); box-shadow: var(--x-btn-hot); color: var(--x-ink); }
+  .ui-button:enabled:active { background: var(--x-btn-down); box-shadow: none; transform: none; }
+  .ui-button:focus-visible { outline: 1px dotted currentColor; outline-offset: -5px; box-shadow: var(--x-btn-on); }
+  .ui-button:disabled { border-color: light-dark(#c9c7ba, #4b587f); background: light-dark(#f5f4ea, #2f3957); box-shadow: none; color: light-dark(#716f64, #9aa6ca); opacity: 1; }
+  .ui-danger { color: light-dark(#a8180c, #ffd6ce); }
+  .ui-tool, .ui-tab { box-sizing: border-box; border: 1px solid transparent; border-radius: 3px; background: none; box-shadow: none; color: var(--x-ink); font-weight: 400; }
+  :is(.ui-tool, .ui-tab):enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { border-color: light-dark(#c4c1ae, #6577ac); background: linear-gradient(light-dark(#fff, #42517f), light-dark(#f1efe3, #34416a)); color: var(--x-ink); }
+  :is(.ui-tool, .ui-tab):enabled:active, .ui-tab.ui-on, .ui-tool.ui-on { border-color: light-dark(#98b5e2, #7f9fe8); background: light-dark(#fff, #33426f); color: var(--x-ink); transform: none; }
+  :is(.ui-tool, .ui-tab):focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
+  .ui-tool:disabled { opacity: .42; }
+  .ui-link { background: none; color: light-dark(#0046d5, #9dbcff); text-decoration: underline; }
+  .ui-link:hover { color: light-dark(#c25400, #ffd08a); }
+  .ui-field { box-sizing: border-box; height: 24px; min-height: 24px; padding: 0 6px 1px; border: 1px solid var(--x-field-edge); border-radius: 0; background: var(--x-field); box-shadow: none; color: var(--x-ink); font: 400 12px var(--k-font); text-shadow: none; }
+  .ui-field:focus-visible { outline: 0; border-color: light-dark(#316ac5, #9dbcff); box-shadow: 0 0 0 1px light-dark(#316ac5, #9dbcff); }
+  .ui-list { background: var(--x-paper); border-radius: 0; }
+  .ui-row, .ui-card { border-radius: 0; }
+  .ui-row { font-weight: 400; }
+  .ui-note { opacity: 1; color: var(--x-dim); }
+  .ui-foot { border: 0; border-top: 1px solid var(--x-soft); background: none; }
+}

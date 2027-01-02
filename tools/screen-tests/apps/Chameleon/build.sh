@@ -8,6 +8,7 @@
 # Copy i: "Margin Chameleon i.app", bundle id test.margin.chameleon.i, executable Chameleon.
 set -eu
 cd "$(dirname "$0")"
+. ../../../../scripts/mac-target.sh
 N="${1:-3}"
 OUT="${2:-$PWD/../../build/apps.noindex}"
 mkdir -p "$OUT"
@@ -31,7 +32,7 @@ for i in $(seq 1 "$N"); do
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
@@ -54,18 +55,21 @@ ChameleonAutoTerminate|attempt:5|autoTerminate=attempt:5
 ChameleonAutoTerminate|quit:3|autoTerminate=quit:3
 ChameleonDialogMain|YES|dialogMain=YES
 ChameleonOrdersOut|untilActive|ordersOut=untilActive
+ChameleonOrdersOut|createOnActivation|ordersOut=createOnActivation
 ChameleonOrdersOut|after:3|ordersOut=after:3
 ChameleonOrdersOut|every:4|ordersOut=every:4
 ChameleonReplacesWindow|every:4|replacesWindow=every:4
 ChameleonReplacesWindow|twin|replacesWindow=twin
 ChameleonAxBusy|2.5|axBusy=2.5
 ChameleonStrip|fullscreen|strip=fullscreen
+ChameleonStrip|clipped|strip=clipped
 ChameleonStrip|linger|strip=linger
 ChameleonStrip|at:6,for:5|strip=at:6,for:5
 ChameleonAuxiliary|settings|auxiliary=settings
 ChameleonAuxiliary|sidebar,at:6,for:5|auxiliary=sidebar,at:6,for:5
 ChameleonAuxiliary|300x200+40+60,borderless|auxiliary=300x200+40+60,borderless
 ChameleonNoFullScreen|YES|noFullScreen=YES
+ChameleonImplicitFullScreen|launch|implicitFullScreen=launch
 ChameleonFixedSize|YES|fixedSize=400x300
 ChameleonFixedSize|320x480|fixedSize=320x480
 ChameleonMinSize|1100x500|minSize=1100x500
@@ -73,6 +77,7 @@ ChameleonMinSize|wide|unread minSize=wide
 ChameleonExtraWindow|menu|extraWindow=menu
 ChameleonExtraWindow|at:7|extraWindow=at:7
 ChameleonAxBusy|soon|unread axBusy=soon
+ChameleonAsks|launch|asks=launch
 ChameleonAsks|sheet|asks=sheet
 ChameleonAsks|app|asks=app
 ChameleonAsks|now|asks=now:3

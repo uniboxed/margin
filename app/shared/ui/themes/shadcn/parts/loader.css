@@ -1,0 +1,38 @@
+/* While something opens: a tile, words under it, one small spinner (in the tile, or before the words when the tile has an icon). */
+.arcadia.shadcn > m-startup { background: var(--load-bg); color: var(--load-fg); font: 400 14px/20px var(--k-font); }
+.arcadia.shadcn > m-startup > [m-startup-spin] { display: none; }
+.arcadia.shadcn > m-startup [m-startup-action] { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--primary); color: var(--on-primary); font: 500 14px/20px var(--k-font); }
+.arcadia.shadcn > m-startup [m-startup-action="skip"] { background: var(--k-field); box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-surface-fg); }
+.arcadia.shadcn > m-startup > :is([m-startup-stuck], [m-startup-keys]) { top: calc(50% + 40px); }
+.arcadia.shadcn > m-startup:has(> [m-startup-keys]) > [m-startup-stuck] { top: calc(50% + 96px); }
+.arcadia.shadcn > m-startup:has(> [m-startup-stuck])::after { animation: none; border-color: currentColor; opacity: .4; }
+.arcadia.shadcn:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.arcadia.shadcn > m-page-picture { background: var(--frame); }
+.arcadia.shadcn > m-page-picture > [m-picture-label] { background: var(--soft); color: var(--k-surface-fg); }
+.shadcn .opening { justify-self: stretch; display: grid; justify-items: center; gap: 16px; font-family: var(--k-font); }
+.shadcn .opening-mark, .arcadia.shadcn > m-startup::before, .arcadia.shadcn[m-starting][m-page-state="empty"] .page-loader::before { content: ""; display: grid; place-items: center; box-sizing: border-box; width: 48px; height: 48px; border-radius: 12px; background: var(--load-tile); box-shadow: inset var(--load-edge), var(--xs); }
+.arcadia.shadcn > m-startup::before { grid-area: 1 / 1; }
+.shadcn .opening-icon { width: 28px; height: 28px; object-fit: contain; }
+.shadcn .opening-label { display: flex; align-items: center; gap: 8px; max-width: min(420px, 100% - 48px); color: var(--load-fg); font-size: 14px; line-height: 20px; }
+.shadcn .opening-mark:not(.with-icon)::after, .shadcn .opening-mark.with-icon + .opening-label::before, .arcadia.shadcn > m-startup::after, .arcadia.shadcn[m-starting][m-page-state="empty"] .page-loader::after, .arcadia.shadcn m-pane-loader > m-pane-spinner {
+  content: ""; flex: none; box-sizing: border-box; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; background: none; -webkit-mask: none; mask: none; animation: shadcn-spin 900ms linear infinite;
+}
+.arcadia.shadcn > m-startup::after { grid-area: 1 / 1; }
+.shadcn:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after, .shadcn:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark + .opening-label::before { content: none; }
+/* A split's pane: the same, in the pane. */
+.arcadia.shadcn m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark mark" 48px "spin label" auto / auto minmax(0, auto); place-content: center; align-items: center; gap: 16px 8px; background: var(--load-bg); color: var(--load-fg); font-weight: 400; }
+.arcadia.shadcn m-pane > m-pane-loader::before { content: ""; grid-area: mark; justify-self: center; width: 48px; height: 48px; border-radius: 12px; background: var(--load-tile); box-shadow: inset var(--load-edge), var(--xs); }
+.arcadia.shadcn m-pane-loader > img[m-pane-icon] { grid-area: mark; justify-self: center; width: 28px; height: 28px; }
+.arcadia.shadcn m-pane-loader > m-pane-spinner { grid-area: mark; justify-self: center; }
+.arcadia.shadcn m-pane-loader[m-with-icon] > m-pane-spinner { grid-area: spin; }
+.arcadia.shadcn m-pane-loader > m-pane-label { grid-area: spin / spin / label / label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 14px; line-height: 20px; }
+.arcadia.shadcn m-pane-loader[m-with-icon] > m-pane-label { grid-area: label; }
+@media (prefers-reduced-motion: reduce) {
+  .shadcn .opening-mark::after, .shadcn .opening-label::before, .arcadia.shadcn > m-startup::after, .arcadia.shadcn[m-starting][m-page-state="empty"] .page-loader::after, .arcadia.shadcn m-pane-loader > m-pane-spinner { animation: none !important; }
+}
+/* (Still, its words say what's what: the page's ink; what to do under them is quieter.) */
+.arcadia.shadcn:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--k-surface-fg); font-weight: 500; text-align: center; text-wrap: balance; }
+.arcadia.shadcn > m-page-restore > [m-restore-detail] { color: var(--k-surface-muted); font: 400 14px/20px var(--k-font); opacity: 1; }
+.arcadia.shadcn m-pane-unopened { background: var(--k-page); color: var(--k-surface-fg); font: 500 14px/20px var(--k-font); }
+.arcadia.shadcn m-pane-unopened > :is(m-pane-label, m-pane-detail) { opacity: 1; }
+.arcadia.shadcn m-pane-unopened > m-pane-detail { margin-top: -8px; color: var(--k-surface-muted); }

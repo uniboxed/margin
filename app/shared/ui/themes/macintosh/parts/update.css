@@ -1,0 +1,18 @@
+/* A new version: a push button over the bar of spaces, in the small face; what it can do as the pointer or the keys come to it. */
+.macintosh .release-slot { position: relative; z-index: 5; flex: none; height: 29px; }
+.macintosh .release-card { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--blk); background: var(--wht); color: var(--blk); }
+.macintosh .release-title { position: relative; isolation: isolate; height: 20px; margin: 4px 8px; padding: 3px 8px 0; box-sizing: border-box; overflow: hidden; background: var(--face); font: 300 12px/14px var(--k-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .release-title::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); }
+.macintosh .release-controls { display: none; padding: 4px 12px 10px; }
+.macintosh .release-card:is(:hover, :focus-within) .release-controls { display: grid; gap: 10px; justify-items: center; }
+.macintosh .release-card:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--blk); }
+/* Its "i" beside the button, its cross at the end of its words. */
+.macintosh .release-controls .notes { display: grid; place-items: center; width: 28px; min-width: 0; padding: 0; }
+.macintosh .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 7px; right: 14px; width: 14px; height: 14px; color: var(--blk); }
+.macintosh .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.macintosh .release-close:hover { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .release-close:active { background: var(--blk); color: var(--wht); }
+.macintosh .release-close:focus-visible { box-shadow: 0 0 0 1px var(--blk); }
+.macintosh .release-card:is(:hover, :focus-within) .release-controls { grid-template-columns: auto auto; justify-content: center; align-items: center; }
+.arcadia.macintosh .margin-sidebar .release-close svg.k-i { width: 12px; height: 12px; }
+@media (prefers-reduced-motion: reduce) { .macintosh .release-controls { animation: none; } }

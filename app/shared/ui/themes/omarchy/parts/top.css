@@ -1,0 +1,121 @@
+/* The bar: the palette's ground across the window, 12 pt type, 8 pt in at both ends. The window's buttons, the sidebar's and
+   the head's three are placed from the sidebar's own box, so they stand still while the Library or a space slides. */
+.arcadia.omarchy .margin-sidebar > .strip.strip { position: static; display: block; height: 0; padding: 0; }
+.arcadia.omarchy .margin-sidebar .top.top { display: block; height: 0; margin: 0; overflow: visible; }
+:where(.omarchy) .bar-line { position: absolute; z-index: 3; top: 0; left: var(--k-x); width: var(--o-w); height: 26px; display: flex; align-items: center; padding: 0 100px 0 34px; background: var(--o-bg); font-size: 12px; line-height: 26px; }
+.arcadia:where(.omarchy)[data-side="right"] .bar-line { padding: 0 126px 0 8px; }
+.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-line { left: 0; padding: 0 70px 0 30px; background: none; }
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .window-button { width: 22px; }
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces[m-crowded] .chip-new { display: none; }
+.arcadia:where(.omarchy)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-line { padding: 0 96px 0 4px; }
+.arcadia.omarchy .margin-sidebar .strip .keep-open.keep-open { position: absolute; z-index: 4; top: 0; left: calc(var(--k-x) + 8px); right: auto; }
+.arcadia.omarchy[data-side="right"] .margin-sidebar .strip .keep-open.keep-open { left: auto; right: 100px; }
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open.keep-open { left: 4px; }
+.arcadia.omarchy[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open.keep-open { left: auto; right: 70px; }
+.arcadia:where(.omarchy)[data-side="right"] .toggle-icon { scale: -1 1; }
+
+/* The window's buttons: line signs, 26 square, the fill under the pointer, close's red. */
+.arcadia.omarchy .margin-sidebar .window-controls { position: absolute; z-index: 4; top: 0; right: calc(100% - var(--k-x) - var(--o-w) + 8px); display: flex; width: 78px; min-width: 0; height: 26px; margin: 0; padding: 0; visibility: visible; }
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .window-controls { right: 4px; width: 66px; }
+.arcadia.omarchy .margin-sidebar .window-controls:empty { display: none; }
+.arcadia.omarchy .window-button { width: 26px; height: 26px; border-radius: 0; color: var(--o-fg); }
+.arcadia.omarchy .window-button svg { width: 16px; height: 16px; border-radius: 0; background: none; outline: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
+.arcadia.omarchy .window-button path { opacity: 1; transition: none; }
+.arcadia.omarchy .window-controls:not([data-front]):not(:hover) .window-button { color: var(--o-muted); }
+.arcadia.omarchy .window-controls:not([data-front]) .window-button svg { background: none; }
+.arcadia.omarchy .window-button:hover { background: var(--o-hover); }
+.arcadia.omarchy .window-button:active { background: var(--o-press); }
+.arcadia.omarchy .window-button.shut:hover { background: var(--o-redfill); color: var(--o-bg); }
+.arcadia.omarchy .window-button.shut:active { background: var(--o-red); box-shadow: inset 0 0 0 2px var(--o-bg); }
+
+/* Back, Forward, Reload: at the end of the sidebar's head. */
+.arcadia.omarchy .margin-sidebar .nav.nav { position: absolute; z-index: 1; top: var(--o-top); right: 58px; }
+.arcadia.omarchy .margin-sidebar .nav.nav ~ .nav { right: 32px; }
+.arcadia.omarchy .margin-sidebar .nav.nav ~ .nav ~ .nav { right: 6px; }
+.arcadia.omarchy[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .nav.nav { margin-right: var(--frame-inset); }
+:where(.omarchy) .margin-sidebar .nav > .nav-stop { grid-area: 1 / 1; }
+:where(.omarchy) .margin-sidebar .nav > .nav-reload { grid-area: 1 / 1; }
+.arcadia.omarchy .margin-sidebar .nav:not(.loading) > .nav-stop, .arcadia.omarchy .margin-sidebar .nav.loading > .nav-reload { opacity: 0; scale: none; }
+.arcadia:where(.omarchy):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .nav { opacity: calc(max(0, 1 - var(--lib-p) / 0.55) * var(--side-seen, 1)); }
+.arcadia:where(.omarchy).library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .nav { visibility: hidden; }
+.arcadia:where(.omarchy).creating .margin-sidebar .nav { visibility: hidden; }
+
+/* Under 248 px the window buttons leave less than seven numbers. Put the numbers on the next line. */
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { container: o-panel / inline-size; }
+@container o-panel (max-width: 247px) {
+  .arcadia.omarchy .margin-sidebar > .strip.strip { height: 26px; flex: none; }
+  .arcadia.omarchy .margin-sidebar .strip .bar-line { top: 26px; padding-inline: 4px; }
+  .arcadia.omarchy .margin-sidebar .nav.nav { top: 52px; }
+}
+
+/* The menu mark: three tiles, our own. */
+:where(.omarchy) .mark svg { width: 16px; height: 16px; fill: currentColor; }
+
+/* The spaces: 24 wide a number, two digits too; the one in front a square of 10; more than the bar has room for: they scroll.
+   (Out over the page a little closer, the next free number left out when full: + is at the foot.) */
+.arcadia.omarchy .margin-sidebar .spaces { flex: 0 1 auto; display: flex; justify-content: flex-start; min-width: 0; height: 26px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; counter-reset: space; }
+.arcadia.omarchy .margin-sidebar .chip { flex: none; display: block; min-width: 24px; max-width: none; width: auto; height: 26px; margin: 0; padding: 0; color: var(--o-fg); font-size: 12px; line-height: 26px; counter-increment: space; }
+:where(.omarchy) .margin-sidebar .chip-face { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; }
+:where(.omarchy) .margin-sidebar .chip:not(.active):hover { background: var(--o-hover); }
+:where(.omarchy) .margin-sidebar .chip:active { background: var(--o-press); }
+:where(.omarchy) .margin-sidebar .chip-front { display: none; flex: none; width: 10px; height: 10px; background: currentColor; }
+:where(.omarchy) .margin-sidebar .chip.active .chip-front { display: block; }
+:where(.omarchy) .margin-sidebar .chip.active .chip-n { display: none; }
+:where(.omarchy) .margin-sidebar :is(.chip-icon, .chip-name) { display: none; }
+:where(.omarchy) .margin-sidebar .chip-icon { font-family: system-ui, sans-serif; }
+:where(.omarchy) .margin-sidebar .chip-name { max-width: 104px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* End before the clock. Measure with names first, then fold to numbers. The head still gives the current name. */
+@media (min-width: 761px) { .arcadia.omarchy:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { max-width: calc(var(--o-w) / 2 - 68px - 10ch); } }
+.arcadia.omarchy .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 24px; min-width: 20px; }
+.arcadia.omarchy .margin-sidebar .spaces[m-crowded] .chip-name { display: none; }
+.arcadia.omarchy .margin-sidebar .spaces[m-crowded] .chip-face { padding: 0; }
+:where(.omarchy) .margin-sidebar .chip.m-drop-into { box-shadow: inset 0 0 0 2px var(--o-accent); }
+/* (The free number after the last: a + under the pointer.) */
+.arcadia.omarchy .margin-sidebar .chip-new { display: grid; place-items: center; width: 24px; color: var(--o-muted); }
+:where(.omarchy) .chip-new::before { content: counter(space); grid-area: 1 / 1; }
+:where(.omarchy) .chip-new svg { grid-area: 1 / 1; opacity: 0; }
+:where(.omarchy) .chip-new:is(:hover, :focus-visible) { color: var(--o-fg); }
+:where(.omarchy) .chip-new:is(:hover, :focus-visible)::before { opacity: 0; }
+:where(.omarchy) .chip-new:is(:hover, :focus-visible) svg { opacity: 1; }
+.arcadia:where(.omarchy)[m-starting] .spaces::before { content: ""; flex: none; width: 10px; height: 10px; margin: 8px 0 8px 7px; background: var(--o-press); }
+.arcadia:where(.omarchy)[m-starting] :is(.chip-new, .clock) { visibility: hidden; }
+/* A space's name and key, under its number, as the bar's tooltips are. */
+:where(.omarchy) .margin-sidebar .chip-tip { position: fixed; z-index: 6; top: 32px; display: flex; width: max-content; align-items: center; flex-wrap: wrap; gap: 2px 14px; min-height: 32px; padding: 0 10px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font-size: 12px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-tip { position: absolute; top: 30px; left: 4px; box-sizing: border-box; max-width: calc(100% - 8px); }
+:where(.omarchy) .margin-sidebar .tip-name { max-width: 240px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+:where(.omarchy) .margin-sidebar .tip-profile { max-width: 120px; overflow: hidden; color: var(--o-muted); text-overflow: ellipsis; }
+:where(.omarchy) .margin-sidebar .tip-keys { color: var(--o-muted); }
+:where(.omarchy) .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+
+/* The time in the window's middle; the date in its place under the pointer. Gone where the spaces need the room. */
+:where(.omarchy) .margin-sidebar .bar-line .spacer { flex: 1 1 0; min-width: 8px; align-self: stretch; height: auto; }
+:where(.omarchy) .clock { position: absolute; left: 50%; top: 0; display: grid; justify-items: center; white-space: nowrap; transform: translateX(-50%); }
+:where(.omarchy) .clock > * { grid-area: 1 / 1; }
+:where(.omarchy) .clock:not(:hover) > .clock-date, :where(.omarchy) .clock:hover > .clock-now { visibility: hidden; }
+@media (max-width: 760px) { :where(.omarchy) .clock { display: none; } }
+@media (max-width: 560px) { :where(.omarchy) .bar-line > :is(.tray, .downs, .bar-sound) { display: none; } }
+
+/* The tray: ‹ pulls the drawer out. */
+:where(.omarchy) .tray { display: flex; }
+:where(.omarchy) .drawer { display: flex; width: 0; overflow: hidden; }
+:where(.omarchy) .tray:is(:hover, :focus-within) .drawer { width: auto; }
+/* (Shut: nothing in it to press; the keys still get in.) */
+.arcadia.omarchy .margin-sidebar .tray:not(:hover, :focus-within) .drawer > .bar-button { width: 0; overflow: hidden; }
+:where(.omarchy) .drawer-pull { display: grid; place-items: center; width: 26px; height: 26px; }
+:where(.omarchy) .tray:is(:hover, :focus-within) .drawer-pull svg { transform: scaleX(-1); }
+:where(.omarchy) .bar-line .bar-button { position: relative; }
+:where(.omarchy) .bar-sound:not(.muted) .k-off, :where(.omarchy) .bar-sound.muted .k-i:not(.k-off) { display: none; }
+/* Something being downloaded: a 2 pt line under the arrow, as long as how much of it has come. */
+:where(.omarchy) .receiving { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 2px; overflow: hidden; background: var(--o-hair); }
+:where(.omarchy) .receiving::before { content: ""; position: absolute; inset: 0; background: var(--o-accent); transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
+:where(.omarchy) .receiving.unsure::before { transform: scaleX(0.4); animation: omarchy-unsure 1.2s steps(6, end) infinite; }
+@keyframes omarchy-unsure { from { translate: 0 0; } to { translate: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { :where(.omarchy) .receiving.unsure::before { animation: none; } }
+
+/* A button that's a sign alone: 26 square in the bar, the fill under the pointer at once. */
+.arcadia.omarchy .margin-sidebar :is(.keep-open, .bar-button) { display: grid; place-items: center; flex: none; width: 26px; min-width: 0; height: 26px; padding: 0; color: var(--o-fg); }
+.arcadia.omarchy .margin-sidebar :is(.keep-open, .bar-button)::before { content: none; }
+.arcadia.omarchy .margin-sidebar :is(.keep-open, .bar-button) svg { opacity: 1; transition: none; transform: none; }
+.arcadia.omarchy .margin-sidebar :is(.keep-open, .bar-button):hover { background: var(--o-hover); }
+.arcadia.omarchy .margin-sidebar :is(.keep-open, .bar-button):is(:active, [aria-expanded="true"]) { background: var(--o-press); }
+.arcadia.omarchy .margin-sidebar :is(.keep-open, .bar-button, .window-button, .chip, .address, .address-tool, .clear):focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }

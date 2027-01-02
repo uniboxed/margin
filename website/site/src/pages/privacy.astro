@@ -1,0 +1,38 @@
+---
+// What Margin keeps to itself, and what goes online. Every fact here is checked against PRIVACY.md and the code. Change it there first.
+import '../styles/words.css';
+import Page from '../layouts/Page.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { out, repo, updates } from '../data/latest.js';
+const file = p => `${repo}/blob/main/${p}`;
+const stays = [
+  ['Your logins and passwords', 'They stay in your browser. Margin never asks for them.'],
+  ['Your tabs, spaces and settings', 'They’re kept in a folder on your Mac. Margin’s extension keeps a list of your open tabs in your browser, on the same Mac. There’s no copy with us.'],
+  ['Your history in Margin', 'Kept on your Mac, 90 days at most. Clear it, or turn it off.'],
+  ['What macOS lets Margin see', 'Margin asks for permission to place other apps’ windows, so your browser and your apps can sit inside it. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.'],
+];
+const online = [
+  ['Search suggestions', 'What you type in the command bar goes to your search engine as you type, without cookies: the one set in Safari, or the one you choose in Margin’s Settings. On by default. One switch turns it off.'],
+  ['Ask', 'Margin’s assistant is off until you pick an AI for it, and it asks before the first question goes there. Your question, and what it needs to answer it, go to that provider. Pick On This Mac, where your Mac has it, and your question stays there. If you never use Ask, it sends nothing.'],
+  ['What you share', 'A theme, a site’s style or an Easel, Margin’s boards for links and notes, goes to Margin’s server only when you share it. An Easel is encrypted before it leaves. A problem report opens on GitHub for you to read first.'],
+  ['Other people’s themes and styles', 'The theme catalog, and the styles people share for sites, are fetched from Margin’s server when you open them.'],
+  ['The sites you’re on', 'In Safari, Margin fetches a site’s icon from that site. When a page plays music or a video and names a cover for it, Margin fetches that picture to show beside the title. Both without cookies.'],
+  updates && ['New versions', 'Every few hours Margin asks a small server of ours whether there’s a newer version, and fetches it from GitHub. The question doesn’t say who you are or which Mac you have. As with any website, Cloudflare and GitHub see your IP address. You can turn the download off in Settings.'],
+].filter(Boolean);
+---
+<Page path="/privacy/" title="Privacy · Margin" description="No account, no analytics, no ads. What stays on your Mac when you use Margin, and what goes online.">
+  <canvas id="sky" data-sky="Living planet" aria-hidden="true"></canvas>
+  <Header home="/" here="/privacy/" />
+  <main class="page">
+    <h1>What you browse is your business.</h1>
+    <p class="lead">No account. No analytics. No ads.</p>
+    <section><h2>What stays on your Mac</h2><dl>{stays.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl></section>
+    <section><h2>What does go online</h2><p>{updates ? 'Only this:' : 'Only this, and only when you use it:'}</p><dl>{online.map(([t, d]) => <div><dt>{t}{t === 'Ask' && <span class="beta">Beta</span>}</dt><dd>{d}</dd></div>)}</dl></section>
+    {out ? <p class="more">Don’t take our word for it. <a href={file('PRIVACY.md')}>Read the whole privacy page</a>, or <a href={repo}>the source itself</a>.</p>
+      : <p class="more">This is how 0.2.0 does it. Its whole privacy page comes out with it. Until then GitHub has <a href={file('PRIVACY.md')}>the one for 0.1.0</a>.</p>}
+    <section><h2>This website</h2><p>It has no cookies and no analytics, and it loads nothing from anyone else. Your browser remembers which skies you’ve seen here, so the next one is new. That stays with you. Cloudflare, which serves the site, sees your IP address, as with any website.</p></section>
+  </main>
+  <Footer home="/" />
+  <script>import '../scripts/sky.js';</script>
+</Page>

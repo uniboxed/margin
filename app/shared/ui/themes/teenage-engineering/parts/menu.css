@@ -1,0 +1,50 @@
+/* A menu: a printed card, its lines numbered, its parts ruled off; the one pointed at stands in ink. */
+.teenage-engineering m-menu { font-family: var(--k-font); }
+.teenage-engineering .tab-menu { min-width: min(212px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 14px); overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 1px 1px 2px; border-radius: 0; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-fg); counter-reset: te-line; -webkit-font-smoothing: antialiased; }
+.teenage-engineering .tab-menu.child { position: absolute; width: max-content; }
+.teenage-engineering m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .teenage-engineering m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.teenage-engineering m-menu[m-stacked] { visibility: hidden; }
+.teenage-engineering m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.teenage-engineering .menu-slot:focus { outline: none; }
+.teenage-engineering .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 29px; padding: 0 11px 0 9px; border-radius: 0; color: inherit; font-size: 13px; font-weight: 420; line-height: 18px; text-align: left; white-space: nowrap; outline: none; counter-increment: te-line; }
+.teenage-engineering .tab-menu .menu-item::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 21px; color: var(--k-muted); font: 600 11px/14px var(--tech); }
+.teenage-engineering .tab-menu .menu-item > * { pointer-events: none; }
+.teenage-engineering .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.teenage-engineering .tab-menu .menu-icon { flex: none; display: flex; justify-content: center; width: 18px; margin-right: 9px; font-size: 14px; }
+.teenage-engineering .tab-menu .menu-icon:empty { display: none; }
+.teenage-engineering .tab-menu .menu-icon svg { display: block; width: 18px; height: 18px; }
+.teenage-engineering .tab-menu .menu-icon svg:not(.k-i) { fill: currentColor; }
+/* What opens a list of its own. */
+.teenage-engineering .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; box-sizing: border-box; width: 7px; height: 7px; margin: 0 3px 0 14px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.teenage-engineering .tab-menu .menu-item[data-icon=return] { font-weight: 550; }
+.teenage-engineering .tab-menu .menu-item.danger { color: light-dark(#b3200f, #ff8d7e); }
+.teenage-engineering .tab-menu .menu-item.inert { opacity: .5; }
+.teenage-engineering .tab-menu .menu-keys { flex: none; margin-left: 20px; color: var(--k-surface-muted); font-size: 12px; }
+.teenage-engineering .tab-menu .menu-item:is([aria-expanded=true]:not([m-hover-away]), :focus-visible), .teenage-engineering m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .teenage-engineering m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-select); color: var(--k-select-fg); }
+.teenage-engineering .tab-menu .menu-item:is([aria-expanded=true]:not([m-hover-away]), :focus-visible) .menu-keys, .teenage-engineering m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) .menu-keys, .teenage-engineering m-menu[m-keyboard] .tab-menu .menu-item:focus .menu-keys,
+.teenage-engineering .tab-menu .menu-item:is([aria-expanded=true]:not([m-hover-away]), :focus-visible)::before, .teenage-engineering m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert)::before, .teenage-engineering m-menu[m-keyboard] .tab-menu .menu-item:focus::before { color: inherit; }
+.teenage-engineering .tab-menu .menu-item.danger:focus-visible, .teenage-engineering m-menu:not([m-keyboard]) .tab-menu .menu-item.danger:hover:not(.inert), .teenage-engineering m-menu[m-keyboard] .tab-menu .menu-item.danger:focus, .teenage-engineering .tab-menu .menu-item.danger.confirming { background: #c22a17; color: #fff; }
+.teenage-engineering .tab-menu .menu-item.confirming { font-weight: 550; }
+.teenage-engineering m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--on); color: var(--on-ink); }
+.teenage-engineering m-menu .tab-menu .menu-item:enabled:active:not(.inert) .menu-keys { color: inherit; }
+.teenage-engineering m-menu .tab-menu .menu-item.danger:enabled:active:not(.inert) { background: #98200f; color: #fff; }
+.teenage-engineering .menu-separator { height: 1px; margin: 0; background: var(--k-surface-line); }
+
+/* The one from +: as wide as the machine and standing on its foot, a key's height a line. */
+.teenage-engineering m-menu[m-creation] { left: calc(var(--pad) - 1px); margin-top: 4px; }
+.teenage-engineering[data-side="right"] m-menu[m-creation] { left: auto; right: calc(var(--pad) + 4px); }
+.teenage-engineering m-menu[m-creation] .tab-menu { width: max(214px, calc(var(--width) - 2 * var(--pad) - 3px)); min-width: 0; }
+.teenage-engineering m-menu[m-creation] .menu-item { height: 38px; font-size: 14px; }
+.teenage-engineering m-menu[m-creation] .menu-keys { margin-left: 8px; }
+@media (max-height: 380px) { .teenage-engineering m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); } }
+@media (prefers-contrast: more) {
+  .teenage-engineering .tab-menu { outline: 2px solid var(--k-fg); outline-offset: -2px; }
+  .teenage-engineering .tab-menu :is(.menu-keys, .menu-item::before) { color: inherit; }
+}
+.teenage-engineering m-menu[m-closing] { --m-exit: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering m-menu:not([m-closing]) .tab-menu { animation: teenage-engineering-drop 100ms var(--t); }
+  .teenage-engineering m-menu[m-creation]:not([m-closing]) .tab-menu { animation-name: teenage-engineering-rise; }
+  .teenage-engineering m-menu[m-closing] .tab-menu { animation: teenage-engineering-gone 70ms linear both; }
+}
+@media (prefers-reduced-motion: reduce) { .teenage-engineering m-menu .tab-menu { animation: none !important; } }

@@ -138,11 +138,12 @@ enum ThemeFileReader {
 // beside the window's page in Resources/app/), each the `theme` message's JSON ({ id, manifest, html, css, files }).
 // The page has only Arcadia of its own; the others came only from a browser's copy, so a built-in chosen in Margin's own
 // Settings never reached its window (2026-11-19). Read once each, kept (the core's BuiltinThemes, which knows the
-// built-ins and Neubrutalism's earlier name).
+// built-ins).
 @MainActor
 final class BuiltinThemes {
     let root: URL?
     private var core: OpaquePointer?
+    private var texts: [String: String] = [:] // (the same text each time: compared at every state, `themeSent`)
 
     init(root: URL?) {
         self.root = root
@@ -153,6 +154,18 @@ final class BuiltinThemes {
 
     // The package's JSON, nil: not a built-in, or its file missing or not a package of that id.
     func message(_ chosen: String) -> String? {
-        KeysCore.bytes(chosen) { p, n in ThemesCore.text { margin_builtin_themes_message(core, p, n, $0) } }
+        if let kept = texts[chosen] { return kept }
+        let text = KeysCore.bytes(chosen) { p, n in ThemesCore.text { margin_builtin_themes_message(core, p, n, $0) } }
+        if let text { texts[chosen] = text }
+        return text
+    }
+
+    // What the page would make of it before it's drawn, worked out as Margin was built (scripts/build.ts `cleanBuiltin`), from
+    // the app's own files: only for a package that's one of these word for word. Any other the page checks itself (nil).
+    func clean(_ package: String) -> String? {
+        guard let root, let id = texts.first(where: { $0.value == package })?.key,
+              let text = try? String(contentsOf: root.appendingPathComponent("theme.\(id).clean.json"), encoding: .utf8),
+              text.hasPrefix("{"), text.hasSuffix("}") else { return nil }
+        return text
     }
 }

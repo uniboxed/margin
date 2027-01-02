@@ -1,0 +1,201 @@
+/* Raycast (DESIGN.md): the sidebar is one window of frosted dark glass, floating over the space's color as Raycast floats
+   over the desktop: a search on top without a box, one list in sections, and a bar of actions over the list's end. The
+   window's ground and the panel are here with the tokens; each part's own rules are in parts/. */
+.arcadia.raycast {
+  --space-default: #ff6363;
+  --k-font: Inter, system-ui, sans-serif;
+  /* What the window floats on: the space's color, deep in dark, pale in light. */
+  --k-tint: 13%;
+  --k-tint-dark: 11%;
+  --k-base-light: #dfdfe3;
+  --k-base-dark: #0b0b0d;
+  /* What's chosen, a caret, a drop: one warm red, sparingly. Switches and check boxes are blue, as Raycast has them. */
+  --k-accent: light-dark(#d02a2f, #ff6363);
+  --k-own: 0%;
+  --rc-blue: light-dark(#1f74e0, #4c9bf5);
+  --k-fg: light-dark(#19191b, #f4f4f6);
+  --k-muted: light-dark(#606066, #a0a0a8);
+  --k-hover: light-dark(rgb(0 0 0 / 4.5%), rgb(255 255 255 / 5.5%));
+  --k-press: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 15%));
+  --k-active: light-dark(rgb(0 0 0 / 8.5%), rgb(255 255 255 / 11%));
+  --k-active-muted: light-dark(#55555b, #b4b4bc);
+  --k-behind: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
+  --k-line: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 11%));
+  --k-field: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
+  --k-field-hover: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
+  /* What floats, and a page of Margin's own. */
+  --k-surface: light-dark(#f8f8fa, #1d1d20);
+  --k-surface-fg: light-dark(#19191b, #f4f4f6);
+  --k-surface-muted: light-dark(#606066, #a0a0a8);
+  --k-surface-line: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 11%));
+  --k-select: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 10%));
+  --k-select-fg: var(--k-surface-fg);
+  --k-page: light-dark(#f4f4f6, #131315);
+  --k-page-card: light-dark(#ffffff, #1b1b1e);
+  /* Raycast's own list rows of 32 (its chats, its notes), so a day's tabs are in view; icons of 20, a slab 8 in from the
+     window's edge with corners of 9. */
+  --k-row: 32px; --buttons-top: 14px;
+  --k-gap: 0px;
+  --k-r: 9px;
+  --k-r-field: 10px;
+  --k-r-card: 14px;
+  --k-size: 13px;
+  --k-weight: 500;
+  --k-active-weight: 500;
+  --k-row-pad: 8px;
+  --k-icon: 20px;
+  --k-icon-gap: 11px;
+  --k-tile: 32px;
+  --k-mark: 18px;
+  --k-mark-s: 14px;
+  --panel-in: 8px;
+  --panel-r: 20px;
+  --pad: 16px;
+  --frame-radius: 14px;
+  --float-inset: 8px;
+  --float-radius: 20px;
+  /* The list's end goes on under the action bar this far. */
+  --under: 50px;
+  /* The glass: lighter where the light falls, at its top left, near black at its foot. Drawn, not blurred: what's under it
+     is one color. */
+  --rc-sheen: radial-gradient(130% 62% at 4% 0, light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 11.5%)), light-dark(rgb(255 255 255 / 0%), rgb(255 255 255 / 0%)));
+  --rc-body: light-dark(rgb(246 246 248 / 90%), rgb(19 19 21 / 90%));
+  --rc-glass: var(--rc-sheen), linear-gradient(var(--rc-body), var(--rc-body));
+  --rc-edge: inset 0 0 0 1px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 9%)), inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 15%)), 0 0 0 1px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 70%));
+  --rc-lift: 0 2px 6px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 34%));
+  --k-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 80%)), 0 14px 44px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 52%)), 0 3px 10px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 30%));
+  /* What floats is solid (a page may be under it): the same glass, its light the same. */
+  --rc-sheet: radial-gradient(120% 70% at 4% 0, light-dark(#ffffff, #2b2b2f), light-dark(#f6f6f8, #19191b)) light-dark(#f6f6f8, #19191b);
+  --rc-rim: inset 0 0 0 1px light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 10%)), inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 9%));
+  /* A pill of darker glass over the list. */
+  --rc-pill: light-dark(#ffffff, #232326);
+  --rc-pill-edge: inset 0 0 0 1px light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%)), 0 2px 8px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 38%));
+  /* A key: a line round it, no fill. */
+  --rc-cap-line: light-dark(rgb(0 0 0 / 22%), rgb(255 255 255 / 20%));
+  --focus: 0 0 0 2px light-dark(#19191b, #f4f4f6);
+  --danger: light-dark(#a8141c, #ff7d7d);
+  --rc-ok: light-dark(#1f8a4c, #59d499);
+}
+
+/* The panel under a docked sidebar (its own box stays clear, so a slide between spaces can be cut to the panel). */
+.raycast .rc-ground { position: absolute; top: 0; bottom: 0; left: 0; width: var(--width); overflow: clip; pointer-events: none; }
+.raycast[data-side="right"] .rc-ground { left: auto; right: 0; }
+.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .rc-ground { display: none; }
+.raycast .rc-panel { position: absolute; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--rc-glass); box-shadow: var(--rc-edge), var(--rc-lift); }
+.arcadia.raycast:is(.library-open, [m-library-swipe]) .rc-panel { opacity: calc((1 - var(--lib-p)) * var(--side-seen, 1)); }
+/* The page: a second window beside it, the same bright line round it. */
+.raycast .card-edge { box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%)), 0 2px 8px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 40%)); }
+
+/* The window's three lamps, flat: their signs with the pointer near, plain grey while another window is in front. */
+.arcadia.raycast .window-controls { flex: 0 1 60px; min-width: 54px; display: flex; justify-content: flex-start; margin: 0; padding: 0; }
+.raycast .lamp { position: relative; flex: 1 1 20px; min-width: 18px; max-width: 20px; display: grid; place-items: center; height: 28px; padding: 0; outline: 0; --lamp: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 20%)); }
+.raycast .lamp svg { display: block; width: 12px; height: 12px; border-radius: 6px; background: var(--lamp); fill: none; stroke: rgb(0 0 0 / 70%); stroke-width: 1.300; stroke-linecap: round; stroke-linejoin: round; }
+.raycast .lamp path { opacity: 0; }
+.raycast .window-controls:is([data-front], :hover) .lamp-close { --lamp: #ff5f57; }
+.raycast .window-controls:is([data-front], :hover) .lamp-small { --lamp: #febc2e; }
+.raycast .window-controls:is([data-front], :hover) .lamp-full { --lamp: #2ac840; }
+.raycast .window-controls:is(:hover, :has(:focus-visible)) .lamp path { opacity: 1; }
+.raycast .lamp:active svg { background: linear-gradient(rgb(0 0 0 / 28%), rgb(0 0 0 / 28%)), var(--lamp); }
+.raycast .lamp:focus-visible svg { box-shadow: var(--focus); }
+.raycast .window-controls[data-full] .grow, .raycast .window-controls:not([data-full]) .shrink { display: none; }
+
+/* What several parts share: a key, a section's heading, a site's letter, an extension's icon. */
+.raycast .rc-cap { display: inline-grid; place-items: center; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--k-muted); font: 500 11px/18px var(--k-font); }
+.raycast .rc-caps { flex: none; display: inline-flex; gap: 3px; }
+/* (Windows has other keys.) */
+.raycast .rc-key[data-os="windows"] { display: none; }
+.raycast .rc-heading { color: var(--k-muted); font: 500 11.5px/16px var(--k-font); }
+.raycast .rc-count { flex: none; color: var(--k-muted); font: 500 11.5px/16px var(--k-font); font-variant-numeric: tabular-nums; }
+.raycast :is(input, textarea)::selection, .raycast .margin-sidebar .m-renaming::selection { background: color-mix(in srgb, var(--rc-blue) 40%, transparent); }
+.raycast .letter { --letter-ground: color-mix(in srgb, var(--letter, #6a6a72) 52%, #000000); }
+@supports (color: oklch(from red l c h)) { .raycast .letter { --letter-ground: oklch(from var(--letter, #6a6a72) min(l, .44) min(c, .15) h); } }
+@keyframes raycast-fade { from { opacity: 0; } }
+@keyframes raycast-gone { to { opacity: 0; } }
+/* As Raycast comes up: nearly there already, and there at once. */
+@keyframes raycast-pop { from { opacity: 0; transform: scale(.975); } }
+@keyframes raycast-up { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes raycast-turn { to { transform: rotate(360deg); } }
+@keyframes raycast-breathe { from { opacity: .35; } }
+
+/* What Margin draws itself (themes/README.md): Raycast's window again. */
+.arcadia.raycast {
+  --own-paper: light-dark(#f8f8fa, #1d1d20);
+  --own-ink: var(--k-surface-fg);
+  --own-line: var(--k-surface-line);
+  --own-surface: light-dark(#ffffff, #29292d);
+  --own-key: light-dark(#c8222b, #ff7a7a);
+  --own-on-key: light-dark(#ffffff, #2b0708);
+  --own-lift: var(--k-shadow);
+  --own-r: 18px;
+  --own-edge: 1px solid light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 10%));
+  --own-font: var(--k-font);
+  --own-button: light-dark(#e6e6ea, #343438);
+  --own-on-button: var(--k-surface-fg);
+  --own-main: light-dark(#19191b, #f4f4f6);
+  --own-on-main: light-dark(#ffffff, #19191b);
+  --own-button-r: 8px;
+  --own-button-edge: 0 solid transparent;
+  --own-bar: transparent;
+  --own-on-bar: var(--k-surface-fg);
+  --own-hi: light-dark(#ffffff, rgb(255 255 255 / 14%));
+  --own-lo: light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 50%));
+}
+@layer margin-controls {
+  ::selection { background: color-mix(in srgb, var(--rc-blue) 40%, transparent); }
+  /* A choice: a line round its words, a small arrow. */
+  select { appearance: none; box-sizing: border-box; height: 28px; padding: 0 27px 0 10px; border: 0; border-radius: 8px; background: linear-gradient(45deg, transparent 47%, currentColor 47% 60%, transparent 60%) right 13px top 11.500px / 5px 5px no-repeat, linear-gradient(-45deg, transparent 47%, currentColor 47% 60%, transparent 60%) right 9px top 11.500px / 5px 5px no-repeat; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--own-ink); text-overflow: ellipsis; }
+  select:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.500px var(--own-ink); }
+  option { background: var(--own-surface); color: var(--own-ink); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; width: 16px; height: 16px; margin: 0; border: 0; border-radius: 4.500px; background: none; box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 46%), rgb(255 255 255 / 46%)); }
+  input[type="checkbox"]::before { content: none; }
+  input[type="checkbox"]:checked { background: var(--rc-blue); box-shadow: none; }
+  input[type="checkbox"]:not(.toggle)::after { content: ""; display: none; position: absolute; left: 5.500px; top: 2.500px; width: 3.500px; height: 7px; border: solid #ffffff; border-width: 0 1.750px 1.750px 0; border-radius: 1px; transform: rotate(42deg); }
+  input[type="checkbox"]:not(.toggle):checked::after { display: block; }
+  input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--own-paper), 0 0 0 4px var(--own-ink); }
+  input[type="range"] { appearance: none; height: 24px; margin: 0; background: linear-gradient(light-dark(rgb(0 0 0 / 15%), rgb(255 255 255 / 18%)), light-dark(rgb(0 0 0 / 15%), rgb(255 255 255 / 18%))) 0 10px / 100% 4px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 20px; height: 14px; border: 0; border-radius: 7px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 22%), 0 1px 4px rgb(0 0 0 / 26%); }
+  input[type="range"]:focus-visible { outline: 0; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--own-paper), 0 0 0 4px var(--own-ink); }
+}
+@layer margin-panels {
+  .ui-window { border-radius: 18px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--own-lift); }
+  .ui-bar { min-height: 48px; padding: 0 10px 0 18px; border: 0; background: none; }
+  .ui-title { font: 600 14px/20px var(--k-font); }
+  .ui-close { display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: 8px; background: none; color: var(--k-surface-muted); opacity: 1; }
+  .ui-close:hover { background: var(--k-select); color: var(--own-ink); }
+  .ui-close:active { background: var(--k-press); }
+  .ui-heading { font: 500 11.500px/16px var(--k-font); letter-spacing: 0; text-transform: none; color: var(--k-surface-muted); opacity: 1; }
+  .ui-button { min-height: 28px; padding: 0 12px; border-radius: 8px; font: 500 12.500px/18px var(--k-font); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: light-dark(#dadae0, #434348); }
+  .ui-main, .ui-main:enabled:hover { background: var(--own-main); color: var(--own-on-main); }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--own-main) 86%, var(--own-paper)); }
+  .ui-danger { color: var(--danger); }
+  .ui-danger:enabled:hover { background: color-mix(in srgb, var(--danger) 14%, var(--own-paper)); }
+  .ui-tool { border-radius: 8px; }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-select); }
+  .ui-tabs { gap: 2px; padding: 0; border: 0; background: none; }
+  .ui-tab { min-height: 28px; border: 0; border-radius: 8px; background: none; color: var(--k-surface-muted); font: 500 12px/16px var(--k-font); }
+  .ui-tab:enabled:hover:not(.ui-on) { background: var(--k-select); }
+  .ui-tab.ui-on { background: var(--k-select); box-shadow: none; color: var(--own-ink); }
+  input, textarea { caret-color: var(--own-key); }
+  .ui-field { height: 32px; min-height: 32px; padding: 0 11px; border: 0; border-radius: 10px; background: none; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--own-ink); font: 400 13px/18px var(--k-font); }
+  .ui-field:focus { outline: 0; box-shadow: inset 0 0 0 1.500px var(--own-ink); }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--own-paper), 0 0 0 4px var(--own-ink); }
+  .ui-switch { position: relative; flex: none; width: 38px; height: 18px; min-height: 0; padding: 0; border: 0; border-radius: 9px; background: light-dark(rgb(0 0 0 / 24%), rgb(255 255 255 / 24%)); }
+  .ui-switch::before { content: ""; position: absolute; inset: -4px; }
+  .ui-switch::after { content: ""; position: absolute; width: 21px; height: 14px; left: 2px; top: 2px; margin: 0; border-radius: 7px; background: #ffffff; box-shadow: 0 1px 2px rgb(0 0 0 / 22%); }
+  .ui-switch.ui-on { background: var(--rc-blue); }
+  .ui-switch.ui-on::after { transform: translateX(13px); }
+  .ui-switch:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--own-paper), 0 0 0 4px var(--own-ink); }
+  .ui-row { border-radius: 9px; }
+  .ui-card { border-radius: 12px; }
+  .ui-note { color: var(--k-surface-muted); opacity: 1; }
+  .ui-foot { border-color: var(--own-line); background: none; }
+}
+
+@media (prefers-contrast: more) {
+  .arcadia.raycast { --rc-body: light-dark(#ffffff, #0c0c0d); --rc-sheen: linear-gradient(transparent, transparent); --rc-edge: 0 0 0 1px light-dark(rgb(0 0 0 / 70%), rgb(255 255 255 / 70%)); --rc-rim: inset 0 0 0 1px light-dark(rgb(0 0 0 / 70%), rgb(255 255 255 / 70%)); --rc-pill-edge: inset 0 0 0 1px light-dark(rgb(0 0 0 / 70%), rgb(255 255 255 / 70%)); --rc-cap-line: currentColor; --k-active: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 22%)); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .arcadia.raycast { --rc-body: light-dark(#f4f4f6, #151517); }
+}

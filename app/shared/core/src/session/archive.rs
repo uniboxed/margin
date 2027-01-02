@@ -1,4 +1,4 @@
-//! Auto-archive (MacPro, 2026-12-02: the feature kept, as one rule in the core): a web item that isn't pinned, isn't a
+//! Auto-archive (2026-12-02: the feature kept, as one rule in the core): a web item that isn't pinned, isn't a
 //! favorite and isn't in use, unused for more than `archiveAfterHours` (Settings › Tabs; 12 when unset or not a number
 //! of hours, 0: never), goes to the archive the same way a close does (the library's `closeTab`: its archive entry, its
 //! live page closed by the close's own request).
@@ -121,7 +121,7 @@ impl Core {
         let Some(c) = self.rc() else { return };
         self.exec.spawn(async move {
             while c.archive_run.get() == run {
-                // (The start screen held up: nothing wakes while it's up and idle (Tirth, 2026-11-23): no pass and no
+                // (The start screen held up: nothing wakes while it's up and idle (2026-11-23): no pass and no
                 // deadline until it's gone, `start_screen_released`.)
                 if c.start(|st| st.shown && st.stuck.is_some()) {
                     c.archive_held.set(true);
@@ -192,12 +192,23 @@ impl Core {
                 next = Some(next.map_or(at, |n: f64| n.min(at)));
             }
         }
+        let mut count = 0;
         for id in due {
             let hours = format!("{:.3}", after / 3600.0);
             let hours = hours.trim_end_matches('0').trim_end_matches('.');
             self.note(format!("auto-archive: {id} unused for more than {hours} h: archived"));
             self.first_seen.borrow_mut().remove(&id);
-            self.perform("closeTab", object(json!({ "tabId": id })));
+            if self.perform("closeTab", object(json!({ "tabId": id }))).ok {
+                count += 1;
+            }
+        }
+        if count > 0
+            && self.library.item("imports", "archiveNoticed").is_none()
+            && let Some(window) = self.normal_window(None)
+        {
+            self.perform("archive.noticed", object(json!({})));
+            let note = json!({ "type": "hostNote", "kind": "unused-tabs", "count": count });
+            self.ports.push(window, &note.to_string());
         }
         next
     }

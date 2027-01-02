@@ -317,7 +317,7 @@ fn the_persons_app_with_only_minimized_windows_is_left_as_it_is_and_said_minimiz
 
 #[test]
 fn an_app_margin_started_whose_only_window_opens_minimized_is_said_minimized_never_quit() {
-    // (Tirth, 2026-12-03: the card says so, with a way back; its app isn't quit for it.)
+    // (2026-12-03: the card says so, with a way back; its app isn't quit for it.)
     let mut os = Sim { process: Some((77, 0.0)), ..Sim::default() };
     let mut r = open();
     r.pump(&mut os);

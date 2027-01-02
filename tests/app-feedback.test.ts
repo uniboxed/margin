@@ -95,7 +95,6 @@ globalThis.chrome = fakeBrowser({
 });
 
 fake.tabs.set(1, { id: 1, windowId: 1, url: 'https://a.test/', title: 'A', index: 0, active: true, status: 'complete' });
-fake.local.settings = { fullscreenOnly: false }; // Chrome's profile (this file's): Margin in every window
 fake.session.alive = true;
 fake.session.since = 1;
 fake.session.startWorkAt = Date.now();
@@ -122,7 +121,7 @@ notices.useLinkForTests(stand);
 pageLoads.useLinkForTests(stand);
 const { repairCutOff, forgetCurrent } = await import('../extension/background/tabs.ts');
 const words = await import('../extension/shared/notices.ts');
-const { createAppNotices, createGestureFeedback, GESTURE_DONE_MS, GESTURE_LEAVE_MS } = await import('../app/shared/ui/app-feedback.ts');
+const { createAppNotices, createGestureFeedback, gestureInsets, GESTURE_DONE_MS, GESTURE_LEAVE_MS } = await import('../app/shared/ui/app-feedback.ts');
 const { createGestureMotion, TAU_MS } = await import('../app/shared/ui/gesture-motion.ts');
 const { createAppHost } = await import('../app/shared/ui/host-app.ts');
 const { buildViewModel } = await import('../app/shared/ui/view-model.ts');
@@ -135,28 +134,37 @@ const kinds = (kind: string) => pushed.filter((p) => p.msg.type === 'notice' && 
 // ---- the words ------------------------------------------------------------------
 
 test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happen gets the notice for why', () => {
-  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['browser-profile', 'browser-start', 'default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'route-simpler', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
+  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['default-browser', 'desktop-full', 'desktop-permission', 'desktop-shared', 'downloads', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'safari-profile', 'tab-gone', 'theme-failed', 'unused-tabs', 'update-place', 'update-private', 'update-ready', 'update-there', 'updated', 'updated-while-open']);
+  // Margin's own updates: the version named, one way to leave it for later, and nothing in the way of what else has to be said.
+  assert.equal(words.fillNotice(words.NOTICES['update-ready'].text, { version: '0.2.1' }), 'Margin 0.2.1 is ready. It’s put in place when you restart or quit Margin.');
+  assert.deepEqual(['update-ready', 'update-there', 'update-private', 'update-place', 'updated'].map((kind) => words.NOTICES[kind].actions.map((a) => a.id)),
+    [['later', 'restart'], ['later', 'fetch'], ['later', 'go'], ['later', 'move'], ['ok', 'news']]);
+  assert.deepEqual(['update-ready', 'update-there', 'update-place', 'updated', 'update-private'].map((kind) => words.NOTICES[kind].yields === true), [true, true, true, true, false], 'asked for by the person: at once');
   // Links from other apps (margin-core session/links.rs): a rule's link said with its space and rule, Open Here Instead;
   // the one question about the default browser, answered once whatever the answer.
   assert.equal(words.fillNotice(words.NOTICES['link-routed'].text, { space: 'Work', rule: 'github.com' }), 'Opened in Work: a link rule sends github.com there.');
   assert.equal(words.fillNotice(words.NOTICES['link-routed'].text, { space: 'Work', rule: '\u0007x'.repeat(40) }).length <= 120, true, 'a rule\'s words bounded');
-  assert.deepEqual(words.NOTICES['link-routed'].actions.map((a) => a.id), ['here', 'ok']);
-  assert.deepEqual(words.NOTICES['default-browser'].actions.map((a) => a.id), ['use', 'later']);
+  assert.deepEqual(words.NOTICES['link-routed'].actions.map((a) => a.id), ['here', 'change']);
+  assert.equal(words.fillNotice(words.NOTICES['unused-tabs'].text, { count: 3 }), '3 unused tabs moved to the Archive.');
+  assert.equal(words.fillNotice(words.NOTICES['unused-tabs'].text, { count: 1 }), '1 unused tab moved to the Archive.');
+  assert.deepEqual(words.NOTICES['default-browser'].actions.map((a) => a.id), ['later', 'use']);
   assert.equal(words.NOTICES['default-browser'].expires, 'later');
   // Its words by the OS: how the person confirms it there (macOS asks; Windows lets only the person choose, in Settings).
   const asked = (os: unknown) => words.fillNotice(words.NOTICES['default-browser'].text, { os });
-  assert.equal(asked('mac'), 'Open links from other apps in Margin? Links from email, chat and other apps then open here, in the space your link rules pick. macOS asks you to confirm. You can change this in Settings › Browsing.');
-  assert.equal(asked('win'), 'Open links from other apps in Margin? Links from email, chat and other apps then open here, in the space your link rules pick. Windows Settings opens, where you choose Set default. You can change this in Settings › Browsing.');
+  assert.equal(asked('mac'), 'Open links from other apps in Margin? macOS asks you to confirm. You can change this in Settings › Browsing.');
+  assert.equal(asked('win'), 'Open links from other apps in Margin? Windows Settings opens, where you choose Set default. You can change this in Settings › Browsing.');
   assert.equal(asked(undefined), asked('mac'), 'no OS said: the Mac\'s');
-  // Chrome's or Edge's profile Margin couldn't start (margin-core session/hosting.rs browser_linked): the browser's name
-  // and the space's filled in.
-  assert.match(words.fillNotice(words.NOTICES['browser-profile'].text, { browser: 'Edge', space: 'Work' }), /^Margin couldn’t open the Edge profile of “Work”/);
-  assert.match(words.fillNotice(words.NOTICES['browser-start'].text, { browser: 'Chrome', space: 'Work' }), /Chrome/);
-  assert.match(words.fillNotice(words.NOTICES['browser-start'].text, {}), /your browser/, 'no name: said plainly');
-  assert.equal(words.fillNotice('{browser}', { browser: 'Edge\u0007' }), 'Edge');
+  // One way to say no, whatever asks; every notice short enough to read at a glance.
+  for (const [kind, n] of Object.entries(words.NOTICES)) {
+    for (const a of n.actions) assert.ok(a.label !== 'Not now', `${kind}: ${a.label}`);
+    if (kind !== 'new-tab-setting') assert.ok(n.text.length <= 170, `${kind}: ${n.text.length} characters`);
+  }
+  // Why Margin has no Desktop of its own (OwnDesktop.swift): what helps, and the page of System Settings it's on.
+  assert.deepEqual(['permission', 'shared', 'full'].map((why) => words.NOTICES[`desktop-${why}`].actions.map((a) => a.id)), [['later', 'access'], ['later', 'desktop'], ['ok']]);
+  assert.match(words.NOTICES['desktop-shared'].text, /“Displays have separate Spaces”/);
   assert.match(words.NOTICES['not-responding'].text, /isn’t responding on this page/);
-  assert.deepEqual(words.NOTICES['not-responding'].actions.map((a) => a.id), ['reload', 'later']);
-  assert.match(words.NOTICES['updated-while-open'].text, /Quit and reopen Safari/);
+  assert.deepEqual(words.NOTICES['not-responding'].actions.map((a) => a.id), ['later', 'reload']);
+  assert.match(words.NOTICES['updated-while-open'].text, /^Margin was updated\. Quit Margin and open it again to finish\.$/);
   assert.match(words.NOTICES['new-tab-setting'].text, /Safari Settings › General, set “New tabs open with” to Margin/, 'the set-up window\'s words');
   assert.equal(words.isNoticeAction('new-tab-setting', 'never'), true);
   assert.equal(words.isNoticeAction('new-tab-setting', 'reload'), false);
@@ -315,13 +323,20 @@ test('the overlay\'s notices: a pushed kind drawn in Margin\'s words; its button
   assert.equal(n.push({ type: 'notice', kind: 'not-responding', tabId: 12 }), true);
   const v = shown.at(-1)!;
   assert.equal(v.text, words.NOTICES['not-responding'].text);
-  assert.deepEqual(v.actions.map((a) => a.label), ['Reload', 'Not now']);
+  assert.deepEqual(v.actions.map((a) => a.label), ['Not Now', 'Reload']);
   assert.equal(timers.at(-1)!.ms, 20000);
   assert.equal(n.run({ id: 'someone else', action: 'reload' }), false);
   assert.equal(n.run({ id: v.id, action: 'reload' }), true);
   assert.deepEqual(sent, [['noticeAction', { notice: 'not-responding', action: 'reload', tabId: 12 }]]);
   assert.equal(n.current, null);
   assert.equal(n.push({ type: 'notice', kind: 'make me say this' }), false, 'only Margin\'s kinds: no words from the link');
+});
+
+test('the note about Safari\'s new tabs: Don\'t show again turns its switch off in Margin\'s own Settings too', () => {
+  const { n, shown, sent } = overlayNotices();
+  const press = (action: string) => { n.push({ type: 'notice', kind: 'new-tab-setting', tabId: 12 }); n.run({ id: shown.at(-1)!.id, action }); return sent.splice(0); };
+  assert.deepEqual(press('ok').map(([type]) => type), ['noticeAction']);
+  assert.deepEqual(press('never'), [['noticeAction', { notice: 'new-tab-setting', action: 'never', tabId: 12 }], ['updateSettings', { patch: { newTabHint: false } }]]);
 });
 
 test('the overlay\'s notices: one about a tab\'s page goes once another tab is in front; a switch\'s goes by itself; the newest takes the place', () => {
@@ -471,6 +486,17 @@ test('gestures: drawn again only as what it is changes, how far it went to the e
   assert.equal(set.at(-1)!.direction, 1, 'the other way: drawn again');
 });
 
+test('gestures: the badge comes in at the edge of the page it\'s in: under its toolbar, or its pane\'s in a split', () => {
+  // (A card 200 from the left and 10 from the other edges of a 1200 by 800 window, 44 of it the page's toolbar.)
+  const card = { left: 200, top: 10, right: 10, bottom: 10, radius: 8 };
+  const page = { insets: { left: 200, top: 54, right: 10, bottom: 10 }, outer: card, container: { width: 1200, height: 800 } };
+  assert.deepEqual(gestureInsets(page), { left: 0, top: 44, right: 0, bottom: 0 });
+  const split = { ...page, panes: [{ id: 'a', rect: [200, 54, 490, 736] }, { id: 'b', rect: [700, 54, 490, 736] }] };
+  assert.deepEqual(gestureInsets(split, 'a'), { left: 0, top: 44, right: 500, bottom: 0 });
+  assert.deepEqual(gestureInsets(split, 'b'), { left: 500, top: 44, right: 0, bottom: 0 });
+  assert.deepEqual(gestureInsets(split, 'gone'), gestureInsets(page), 'a pane it doesn\'t have: the whole page');
+});
+
 test('gestures: the overlay\'s easing follows what was said every frame, never past it, and stops once there', () => {
   let t = 0;
   const frames: (() => void)[] = [];
@@ -525,13 +551,7 @@ test('loads: the page being left told at once, taken back when it stays; a slow 
   assert.equal(said.length, before, 'not drawn by the app: nothing');
 });
 
-test('Margin.app\'s own notice: a hosted app moved to a simpler way, its name filled in as plain text; never the copy\'s', () => {
-  const shown: AppNotice[] = [];
-  const n = createAppNotices({ show: (v) => shown.push(v), send: () => {}, setTimer: () => 0, clearTimer: () => {} });
-  assert.equal(n.push({ type: 'notice', kind: 'route-simpler', app: 'Weather' }), false, 'not the copy\'s to say');
-  assert.equal(n.say('route-simpler', { app: 'Weather' }), true);
-  assert.equal(shown.at(-1)!.text, 'Weather didn’t settle in Margin, so it’s shown a simpler way now. It may take a moment to resize. Margin tries again when Weather updates.');
-  assert.deepEqual(shown.at(-1)!.actions.map((a) => a.label), ['OK']);
+test('a notice\'s values: filled in as plain text, bounded; one missing still reads whole', () => {
   assert.equal(words.fillNotice('{app} x', { app: 'A\u0007pp\n' + 'b'.repeat(80) }).length, 62, 'control characters out, 60 characters at most');
   assert.equal(words.fillNotice('{app} x', {}), 'An app x', 'no name: words still whole');
   assert.equal(words.fillNotice('{app} x', { app: 42 }), 'An app x', 'only a string');
@@ -550,59 +570,74 @@ test('the overlay\'s own notice: a theme it couldn\'t draw; the copy can\'t push
   assert.equal(n.say('theme-failed'), true);
   const v = shown.at(-1)!;
   assert.match(v.text, /couldn’t draw the theme you chose, so it’s using Arcadia/);
-  assert.deepEqual(v.actions.map((a) => a.label), ['Settings', 'OK']);
+  assert.deepEqual(v.actions.map((a) => a.label), ['OK', 'Settings']);
   assert.equal(n.run({ id: v.id, action: 'settings' }), true);
   assert.deepEqual(ran, [['theme-failed', 'settings']]);
   assert.deepEqual(sent, [], 'nothing went to the copy');
 });
 
-test('Margin.app\'s own question: restart a Safari the person opened; its buttons the app\'s, and an unanswered one says Not now (its time out, closed, another in its place)', () => {
-  assert.deepEqual(words.NOTICES['safari-restart'].actions.map((a) => [a.id, a.label]), [['restart', 'Restart Safari'], ['later', 'Not now']]);
-  assert.match(words.NOTICES['safari-restart'].text, /Safari’s own windows close/, 'says what\'s lost, never that they reopen');
-  assert.match(words.NOTICES['safari-restart'].text, /Your tabs in Margin stay/);
-  assert.doesNotMatch(words.NOTICES['safari-restart'].text, /reopen/);
-  assert.equal(words.NOTICES['safari-restart'].expires, 'later');
-  assert.equal(words.isNoticeAction('safari-restart', 'restart'), false, 'never the copy\'s to run');
+test('the question about the default browser is answered only by the person: a button, its close, or its whole time; anything else to say comes first and it comes back after', () => {
   const ran: [string, string][] = [];
   const shown: (AppNotice | null)[] = [];
   const timers: (() => void)[] = [];
-  const make = () => createAppNotices({ show: (v) => shown.push(v), send: () => assert.fail('nothing to the copy'), local: (kind, action) => ran.push([kind, action]), setTimer: (fn) => timers.push(fn), clearTimer: () => {} });
+  let at = 0;
+  const make = () => createAppNotices({ show: (v) => shown.push(v), send: () => {}, local: (kind, action) => ran.push([kind, action]), setTimer: (fn) => timers.push(fn), clearTimer: () => {}, now: () => at });
+  const kind = () => shown.at(-1)?.id.split('#')[0] ?? null;
   let n = make();
-  assert.equal(n.push({ type: 'notice', kind: 'safari-restart' }), false, 'not the copy\'s to say');
-  // Its button: that answer, once.
-  assert.equal(n.say('safari-restart'), true);
-  assert.equal(n.run({ id: shown.at(-1)!.id, action: 'restart' }), true);
+  // (Before, 2026-12-28: another in its place was taken for Not Now, and it was never asked again.)
+  assert.equal(n.say('default-browser', { os: 'mac' }), true);
+  n.say('link-routed', { space: 'Work', rule: 'a.test' });
+  assert.deepEqual([kind(), ran], ['link-routed', []], 'gives way, unanswered');
+  assert.equal(n.run({ id: shown.at(-1)!.id, action: 'ok' }), true);
+  assert.equal(kind(), 'default-browser', 'back, its words whole');
+  assert.match(shown.at(-1)!.text, /macOS asks you to confirm/);
+  ran.length = 0;
   timers.at(-1)!();
-  assert.deepEqual(ran, [['safari-restart', 'restart']], 'its time out after an answer says nothing more');
-  // Its time out with no answer: Not now.
-  ran.length = 0;
-  n.say('safari-restart');
-  timers.at(-1)!();
-  assert.deepEqual(ran, [['safari-restart', 'later']]);
-  assert.equal(shown.at(-1), null, 'gone');
-  // Closed by the theme's close: Not now.
-  ran.length = 0;
-  n.say('safari-restart');
-  assert.equal(n.run({ id: shown.at(-1)!.id, closed: true }), true);
-  assert.deepEqual(ran, [['safari-restart', 'later']]);
-  // Another notice in its place: Not now.
-  ran.length = 0;
-  n.say('safari-restart');
-  n.say('theme-failed');
-  assert.deepEqual(ran, [['safari-restart', 'later']]);
-  // The overlay gone (a new theme's runtime keeps it: `view`; destroyed for good): Not now.
+  assert.deepEqual([kind(), ran], [null, [['default-browser', 'later']]], 'its whole time over: asked');
+  // Asked while another is up: waits for it, whatever that one is.
   ran.length = 0;
   n = make();
-  n.say('safari-restart');
+  n.push({ type: 'notice', kind: 'tab-gone' });
+  n.say('default-browser');
+  assert.equal(kind(), 'tab-gone');
+  timers.at(-1)!();
+  assert.equal(kind(), 'default-browser');
+  assert.equal(n.run({ id: shown.at(-1)!.id, closed: true }), true);
+  assert.deepEqual(ran, [['default-browser', 'later']], 'closed: Not Now');
+  // The overlay gone (its window closed): not an answer.
+  ran.length = 0;
+  n = make();
+  n.say('default-browser');
   n.destroy();
-  assert.deepEqual(ran, [['safari-restart', 'later']]);
-  // Another notice closed: nothing said for it.
-  ran.length = 0;
-  n = make();
-  n.say('theme-failed');
-  assert.equal(n.run({ id: shown.at(-1)!.id, closed: true }), true);
-  timers.at(-1)!();
   assert.deepEqual(ran, []);
+});
+
+test('a question stays until it\'s answered: the next one waits its turn, a plain message no longer than it would have stood', () => {
+  const shown: (AppNotice | null)[] = [];
+  let at = 0, front: number | null = 12;
+  const n = createAppNotices({ show: (v) => shown.push(v), send: () => {}, frontTab: () => front, setTimer: () => 0, clearTimer: () => {}, now: () => at });
+  const kind = () => shown.at(-1)?.id.split('#')[0] ?? null;
+  const ok = () => n.run({ id: shown.at(-1)!.id, action: 'ok' });
+  n.push({ type: 'notice', kind: 'not-responding', tabId: 12 });
+  n.say('link-routed', { space: 'Work', rule: 'a.test' });
+  n.switchFailed('No tab with id: 4');
+  assert.equal(kind(), 'not-responding');
+  ok();
+  assert.equal(kind(), 'link-routed');
+  at = 5000;
+  ok();
+  assert.equal(kind(), null, 'a switch that failed 5 s ago isn\'t news');
+  // The same question again takes its own place, never twice in the line; one about a page left meanwhile is dropped.
+  n.say('theme-failed');
+  n.push({ type: 'notice', kind: 'not-responding', tabId: 12 });
+  n.push({ type: 'notice', kind: 'not-responding', tabId: 12 });
+  front = 13;
+  ok();
+  assert.equal(kind(), null);
+  // A plain message gives way at once to whatever comes.
+  n.switchFailed('No tab with id: 4');
+  n.say('theme-failed');
+  assert.equal(kind(), 'theme-failed');
 });
 
 test('the app host: the preview card\'s words go to Margin.app in its own window only, its grow\'s end among them', async () => {

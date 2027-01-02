@@ -49,7 +49,7 @@ fn an_import_brings_a_profiles_set() {
             "archive": { "a-1": { "spaceId": "sp-gone", "url": "https://c.com", "closedAt": 7, "icon": "data:x" } },
         }),
     );
-    let bad = ImportSet::from_json(&json!({ "browser": "firefox", "profile": "x", "values": {} }));
+    let bad = ImportSet::from_json(&json!({ "browser": "vivaldi", "profile": "x", "values": {} }));
     assert!(bad.is_none());
     let order = [("safari".to_string(), "s-default".to_string(), "sp-b".to_string())];
     let out = import_values(current.as_object().unwrap(), &[personal], &order, 1762000000000.0, &AsciiCollation::new());

@@ -1,5 +1,5 @@
-//! The command bar's commands (docs/ARC-COMMAND-BAR.md Part 2 §B "Commands", Part 3 step 5): Margin's own actions as
-//! rows of the palette, as Arc's Type-Travel rows. The rules, one copy: which commands there are ([`CATALOGUE`]: each
+//! The command bar's commands (docs/COMMAND-BAR.md §5): Margin's own actions as rows of the palette. The rules, one
+//! copy: which commands there are ([`CATALOGUE`]: each
 //! one's title, aliases, icon and key), which of them a window can run now ([`commands`]: what's possible given the
 //! library's state, the window's space and the item in front), what each one runs (the UI's own actions,
 //! app/shared/ui/actions.ts, so every command goes the way a click goes: checked, then the core's request), and the
@@ -45,9 +45,8 @@ const fn spec(
     Spec { id, title, aliases, icon, key }
 }
 
-/// Every command Margin has, in the order the Actions scope lists them. Titles as Arc's where Margin does the same
-/// (its names for Margin's own: Quick Tab, Link Rules, Favorites); aliases from Arc's Type-Travel triggers
-/// (docs/ARC-COMMAND-BAR.md appendix) where Margin has the command, and Margin's own words for it (its menus').
+/// Every command Margin has, in the order the Actions scope lists them. Aliases: other words for
+/// the command (docs/COMMAND-BAR.md §5) and Margin's own for it (its menus').
 pub const CATALOGUE: &[Spec] = &[
     spec("focus-space", "Focus on {}", &["Switch to {}", "Go to {}", "Open {}", "{} Space"], "space", Some("space-{}")),
     spec("move-to-space", "Move to {}", &["Move Tab to {}", "Send to {}"], "move", None),
@@ -76,7 +75,11 @@ pub const CATALOGUE: &[Spec] = &[
     spec("rename-tab", "Rename Current Tab…", &["Rename Tab", "Rename"], "rename", None),
     spec("duplicate-tab", "Duplicate Current Tab", &["Duplicate Tab", "Duplicate", "Copy Tab"], "duplicate", None),
     spec("copy-url", "Copy URL", &["Copy Link", "Copy Address"], "copy", Some("copy-url")),
-    spec("close-tab", "Close Tab", &["Archive Tab", "Close Current Tab", "Exit Tab"], "close", None),
+    spec("reload", "Reload Page", &["Reload", "Refresh", "Refresh Page"], "reload", None),
+    spec("go-back", "Go Back", &["Back", "Previous Page"], "back", None),
+    spec("go-forward", "Go Forward", &["Forward", "Next Page"], "forward", None),
+    spec("reset-tab", "Reset Pinned Tab", &["Reset Tab", "Reset", "Back to Pinned Page"], "reset", None),
+    spec("close-tab", "Close Tab", &["Close", "Archive Tab", "Close Current Tab", "Exit Tab"], "close", None),
     spec(
         "reopen-closed",
         "Restore Last Closed Tab",
@@ -116,13 +119,44 @@ pub const CATALOGUE: &[Spec] = &[
         "sidebar",
         Some("toggle-sidebar"),
     ),
+    // (Its title and whether there's one to show are the page's: Hide Toolbar while it's shown in the theme drawn,
+    // app/shared/ui/toolbar-shown.ts.)
+    spec(
+        "toggle-toolbar",
+        "Show Toolbar",
+        &["Hide Toolbar", "Toggle Toolbar", "Page Toolbar", "Toolbar", "Address Bar"],
+        "toolbar",
+        Some("toggle-toolbar"),
+    ),
+    spec(
+        "full-page",
+        "Full Page",
+        &["Full Screen", "Enter Full Page", "Exit Full Page", "Enter Full Screen", "Exit Full Screen"],
+        "window",
+        None,
+    ),
     spec("new-window", "New Window", &["Open New Window", "Window", "New Margin Window"], "window", Some("new-window")),
+    spec("close-window", "Close Window", &["Close This Window", "Close Margin Window"], "close", None),
     spec(
         "quick-tab",
         "New Quick Tab",
         &["Quick Tab", "Quick Lookup", "Mini Window", "Floating Window"],
         "quick-tab",
         Some("little-arc"),
+    ),
+    spec(
+        "private-window",
+        "New Private Window",
+        &["New Incognito Window", "Incognito", "InPrivate", "Private Browsing", "Secret"],
+        "private-window",
+        Some("new-private-window"),
+    ),
+    spec(
+        "view-history",
+        "View History",
+        &["History", "Show History", "Recently Visited", "Browsing History"],
+        "history",
+        None,
     ),
     spec("recent-media", "Media History", &["Recent Media", "Videos", "Audio"], "easel", None),
     spec("recent-downloads", "Downloads", &["Download History", "Downloaded Files"], "folder", None),
@@ -135,18 +169,66 @@ pub const CATALOGUE: &[Spec] = &[
     spec("library", "View Library", &["Library", "Media", "Downloads"], "library", None),
     spec("archive", "View Archive", &["Archive", "Archived Tabs", "Closed Tabs"], "archive", None),
     spec("settings", "Settings", &["Preferences", "Options", "Open Settings"], "settings", None),
-    spec("settings-appearance", "Appearance Settings", &["Appearance", "Theme Settings"], "appearance", None),
-    spec("settings-themes", "Themes", &["Theme Store", "Browse Themes", "Get Themes"], "themes", None),
-    spec("settings-tabs", "Tab Settings", &["Sleeping Tabs", "Archive Settings", "Tab Sleep"], "tabs", None),
+    spec(
+        "settings-appearance",
+        "Appearance Settings",
+        &["Appearance", "Theme Settings", "Sidebar Position", "Space Transition"],
+        "appearance",
+        None,
+    ),
+    spec(
+        "import-browser",
+        "Import from Another Browser",
+        &["Bring", "Bookmarks", "Move", "Switch", "Migrate"],
+        "browser",
+        None,
+    ),
+    spec("set-up", "Set Up Margin", &["Setup", "Let pages open here"], "settings", None),
+    spec("settings-themes", "Themes", &["Theme Store", "Change Theme", "Browse Themes", "Get Themes"], "themes", None),
+    spec(
+        "settings-tabs",
+        "Tab Settings",
+        &["Archive Settings", "Favorites Settings", "Memory", "Nested Tabs"],
+        "tabs",
+        None,
+    ),
     spec(
         "settings-browsing",
-        "Browsing Settings",
-        &["Search Settings", "Search Engine", "Gestures", "Default Browser"],
+        "Browser Settings",
+        &[
+            "Browsers",
+            "Change Browser",
+            "Choose Browser",
+            "Open Pages In",
+            "Set Up Margin",
+            "Search Settings",
+            "Search Engine",
+            "Gestures",
+            "Swipe",
+            "Trackpad",
+            "Default Browser",
+            "History Settings",
+            "Clear History",
+            "Preview Links",
+        ],
         "browsing",
         None,
     ),
     spec("link-rules", "Link Rules", &["Link Preferences", "Link Routing", "Open Links in Space"], "link", None),
-    spec("settings-apps", "App Settings", &["Apps", "Dock Icon"], "apps", None),
+    spec(
+        "settings-apps",
+        "Apps & Startup Settings",
+        &["Apps", "Startup", "Dock Icon", "Quit Settings", "Ask Before Quitting"],
+        "apps",
+        None,
+    ),
+    spec(
+        "settings-brief",
+        "AI Settings",
+        &["Smart Intelligence", "Brief", "Brief Settings", "AI Settings"],
+        "brief",
+        None,
+    ),
     spec(
         "edit-shortcuts",
         "Edit Keyboard Shortcuts",
@@ -155,6 +237,9 @@ pub const CATALOGUE: &[Spec] = &[
         None,
     ),
 ];
+
+/// A private Margin window's own row (session/private_window.rs), beside those of the catalogue it has: in no other window.
+const NEW_TAB: Spec = spec("new-tab", "New Tab", &["Open New Tab", "New Page"], "tabs", Some("palette"));
 
 /// A catalogue entry by its id.
 pub fn spec_of(id: &str) -> Option<&'static Spec> {
@@ -165,11 +250,11 @@ pub fn spec_of(id: &str) -> Option<&'static Spec> {
 /// doesn't draw on this platform, as its Settings does).
 const SETTINGS_CATEGORIES: [(&str, &str); 7] = [
     ("settings-appearance", "appearance"),
-    ("settings-themes", "themes"),
     ("settings-tabs", "tabs"),
     ("settings-browsing", "browsing"),
     ("link-rules", "browsing"),
     ("settings-apps", "apps"),
+    ("settings-brief", "brief"),
     ("edit-shortcuts", "keyboard"),
 ];
 
@@ -205,10 +290,16 @@ pub struct Command {
     /// Whether it acts on the item in front ([`ON_FRONT`]): the page greys it while it draws another in front ahead of
     /// the core's word (a switch under way).
     pub front: bool,
+    /// Whether it closes something ([`CLOSES`]).
+    pub closes: bool,
 }
 
+/// The commands that close tabs or a window: in the bar only their words typed in full put one first (ranking.rs), so
+/// two or three letters and Return never close anything.
+pub const CLOSES: [&str; 4] = ["close-tab", "clear-today", "close-pane", "close-window"];
+
 /// The commands that act on the window's item in front (its row's number, its pin, its favorite, its split).
-pub const ON_FRONT: [&str; 15] = [
+pub const ON_FRONT: [&str; 19] = [
     "move-to-space",
     "move-to-space-switch",
     "pin",
@@ -219,6 +310,10 @@ pub const ON_FRONT: [&str; 15] = [
     "rename-tab",
     "duplicate-tab",
     "copy-url",
+    "reload",
+    "go-back",
+    "go-forward",
+    "reset-tab",
     "close-tab",
     "add-split",
     "flip-split",
@@ -234,15 +329,31 @@ pub struct Front<'a> {
     pub row: i64,
 }
 
+/// What the platform says of Margin's window there.
+#[derive(Clone, Copy, Debug)]
+pub struct Platform {
+    /// It can open another one (New Window, the Mac's ⌘N).
+    pub new_windows: bool,
+    /// Always over the display, so what its third button and the command bar bring is the page alone (the Mac); else
+    /// the window in full screen, called that (Windows).
+    pub page_alone: bool,
+    /// It opens browsers' private windows inside Margin (the Mac: session/private.rs).
+    pub private_windows: bool,
+}
+impl Default for Platform {
+    fn default() -> Self {
+        Platform { new_windows: true, page_alone: true, private_windows: true }
+    }
+}
+
 /// What a window's commands are made of: the window, the item in front (none: the commands on an item can't run),
-/// the open rows (their sound: Mute All, Unmute All), and whether the platform can open another Margin window (New
-/// Window: the Mac's ⌘N; Windows has one Margin window yet).
+/// the open rows (their sound: Mute All, Unmute All), and what the platform can.
 #[derive(Clone, Copy, Debug)]
 pub struct Window<'a> {
     pub id: Option<i64>,
     pub front: Option<Front<'a>>,
     pub rows: &'a [(&'a LiveRow, &'a Item)],
-    pub new_windows: bool,
+    pub platform: Platform,
 }
 
 /// The space a window shows (state/model.ts `activeSpaceId`): its own when the state has it, else the first.
@@ -332,6 +443,7 @@ fn make(m: Make<'_>) -> Command {
         category: SETTINGS_CATEGORIES.iter().find(|(id, _)| *id == m.spec.id).map(|(_, c)| *c),
         on_per_profile: None,
         front: ON_FRONT.contains(&m.spec.id),
+        closes: CLOSES.contains(&m.spec.id),
     }
 }
 
@@ -532,13 +644,35 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     out.push(plain("duplicate-tab", on, run));
     let (on, run) = on_row("tab.copyUrl", web.is_some_and(|k| js::is_http(&k.url)));
     out.push(plain("copy-url", on, run));
+    // Its page's: loaded again, back, forward; a pin or favorite that went elsewhere, back at its own page.
+    for (id, action) in [("reload", "nav.reload"), ("go-back", "nav.back"), ("go-forward", "nav.forward")] {
+        out.push(plain(id, web.is_some(), vec![(action, Value::Null)]));
+    }
+    let away = |url: &str| k.is_some_and(|k| js::normalize_url(&k.url) != js::normalize_url(url));
+    let (title, reset) = match (pin, favorite) {
+        (Some(p), _) => {
+            let gone = s.pins.iter().any(|x| *x.id == *p && away(&x.url));
+            (None, gone.then(|| ("pin.reset", Value::from(p))))
+        }
+        (None, Some(f)) => {
+            let gone = s.favorites.iter().any(|x| *x.id == *f && away(&x.url));
+            (Some("Reset Favorite"), gone.then(|| ("favorite.reset", Value::from(f))))
+        }
+        (None, None) => (None, None),
+    };
+    out.push(make(Make {
+        spec: entry("reset-tab"),
+        of: None,
+        title,
+        key: None,
+        on: reset.is_some(),
+        run: reset.into_iter().collect(),
+    }));
     let (on, run) = on_row("tab.close", k.is_some());
     out.push(plain("close-tab", on, run));
     out.push(plain("reopen-closed", !s.archive.is_empty(), vec![("archive.restoreLast", Value::Null)]));
-    let unbound = shown.is_some_and(|sp| {
-        s.kept.values().any(|x| *x.space_id == *sp.id && pin_of(s, x).is_none() && favorite_of(s, x).is_none())
-    });
-    out.push(plain("clear-today", unbound, vec![("today.clear", Value::Null)]));
+    let listed = shown.is_some_and(|sp| !super::actions::loose_items(s, &sp.id, false).is_empty());
+    out.push(plain("clear-today", listed, vec![("today.clear", Value::Null)]));
 
     // Split View: a pane added (a new split with the item in front, or another pane of its split); its split's axis
     // flipped, the pane closed or separated.
@@ -574,7 +708,18 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
 
     // Margin's window, sidebar, spaces, Library and Settings.
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
-    out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
+    out.push(plain("toggle-toolbar", true, vec![("toolbar.toggle", Value::Null)]));
+    out.push(make(Make {
+        spec: entry("full-page"),
+        of: None,
+        title: (!w.platform.page_alone).then_some("Full Screen"),
+        key: None,
+        on: true,
+        run: vec![("window.fullscreen", Value::Null)],
+    }));
+    out.push(plain("new-window", w.platform.new_windows, vec![("window.new", Value::Null)]));
+    out.push(plain("close-window", w.platform.new_windows, vec![("window.close", Value::Null)]));
+    out.push(plain("view-history", true, vec![("activity.history", Value::Null)]));
     out.push(plain("recent-media", true, vec![("activity.media", Value::Null)]));
     out.push(plain("recent-downloads", true, vec![("activity.downloads", Value::Null)]));
     out.push(plain("boost-gallery", true, vec![("boost.gallery", Value::Null)]));
@@ -582,12 +727,17 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     out.push(plain("new-easel", true, vec![("easel.new", Value::Null)]));
     out.push(plain("easels", true, vec![("easel.open", Value::Null)]));
     out.push(plain("quick-tab", true, vec![("quickTab.open", Value::Null)]));
+    out.push(plain("private-window", w.platform.private_windows, vec![("private.new", Value::Null)]));
     // Picture in picture for the web page in front (session/pip.rs: started if a video plays there, else a toast).
     out.push(plain("pip", web.is_some(), vec![("pip.open", Value::Null)]));
     out.push(plain("new-space", true, vec![("newSpace.open", Value::Null)]));
     out.push(plain("library", true, vec![("library.open", Value::Null)]));
     out.push(plain("archive", true, vec![("library.section", Value::from("archive")), ("library.open", Value::Null)]));
     out.push(plain("settings", true, vec![("settings.open", Value::Null)]));
+    // (The theme store, a page of Margin's own; its id from when it was a category of Settings: what's learned of it holds.)
+    out.push(plain("import-browser", true, vec![("import.open", Value::Null)]));
+    out.push(plain("set-up", true, vec![("setup.open", Value::Null)]));
+    out.push(plain("settings-themes", true, vec![("themes.open", Value::Null)]));
     for (id, category) in SETTINGS_CATEGORIES {
         out.push(plain(id, true, vec![("settings.category", Value::from(category)), ("settings.open", Value::Null)]));
     }
@@ -619,6 +769,9 @@ pub fn command_json(c: &Command) -> Value {
     if c.front {
         o.insert("front".into(), true.into());
     }
+    if c.closes {
+        o.insert("closes".into(), true.into());
+    }
     if let Some(cat) = c.category {
         o.insert("category".into(), cat.into());
     }
@@ -629,20 +782,72 @@ pub fn command_json(c: &Command) -> Value {
 /// its row `row`; null: none in front) and the rows ([`commands`], each [`command_json`]), on a platform that can open
 /// another Margin window (the Mac's).
 pub fn text(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)]) -> String {
-    text_for(s, window, rows, true)
+    text_for(s, window, rows, Platform::default())
 }
 
-/// [`text`] on a platform that can open another Margin window or not (`new_windows`).
-pub fn text_for(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)], new_windows: bool) -> String {
+/// [`text`] on a platform that says otherwise.
+pub fn text_for(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)], platform: Platform) -> String {
     let front = front_of(rows);
-    let list: Vec<Value> =
-        commands(s, Window { id: window, front, rows, new_windows }).iter().map(command_json).collect();
+    let list: Vec<Value> = commands(s, Window { id: window, front, rows, platform }).iter().map(command_json).collect();
     let body = json!({
         "item": front.map(|f| &*f.item.id),
         "row": front.map(|f| f.row),
         "list": list,
     });
     format!("\"commands\":{body}")
+}
+
+/// A private Margin window's page in front (session/private_window.rs): one Margin draws and steers, by its number (its
+/// page's row for it), one still on its way there, or its browser's own whole window, by its id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrivateFront<'a> {
+    Page(u64),
+    Opening(u64),
+    Whole(&'a str),
+}
+
+/// A private Margin window's commands: the few that have a place there. Nothing of the library is read for them.
+pub fn private_text(front: Option<PrivateFront<'_>>, platform: Platform) -> String {
+    let page = match front {
+        Some(PrivateFront::Page(n) | PrivateFront::Opening(n)) => Some(n),
+        _ => None,
+    };
+    let steers = matches!(front, Some(PrivateFront::Page(_)));
+    let of_page = |id: &str, action: &'static str| plain(id, steers, vec![(action, Value::Null)]);
+    let close = match front {
+        Some(PrivateFront::Page(n) | PrivateFront::Opening(n)) => vec![("tab.close", Value::from(n))],
+        Some(PrivateFront::Whole(id)) => vec![("private.close", Value::from(id))],
+        None => Vec::new(),
+    };
+    let list = [
+        make(Make {
+            spec: &NEW_TAB,
+            of: None,
+            title: None,
+            key: NEW_TAB.key.map(str::to_owned),
+            on: true,
+            run: vec![("tab.new", Value::Null)],
+        }),
+        plain("private-window", platform.private_windows, vec![("private.new", Value::Null)]),
+        plain("new-window", platform.new_windows, vec![("window.new", Value::Null)]),
+        plain("close-tab", !close.is_empty(), close),
+        of_page("reload", "nav.reload"),
+        of_page("go-back", "nav.back"),
+        of_page("go-forward", "nav.forward"),
+        plain("copy-url", page.is_some(), page.iter().map(|n| ("tab.copyUrl", Value::from(*n))).collect()),
+        plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]),
+        plain("toggle-toolbar", true, vec![("toolbar.toggle", Value::Null)]),
+        make(Make {
+            spec: entry("full-page"),
+            of: None,
+            title: (!platform.page_alone).then_some("Full Screen"),
+            key: None,
+            on: true,
+            run: vec![("window.fullscreen", Value::Null)],
+        }),
+    ];
+    let list: Vec<Value> = list.iter().map(command_json).collect();
+    format!("\"commands\":{}", json!({ "item": null, "row": page, "list": list }))
 }
 
 #[cfg(test)]

@@ -1,0 +1,53 @@
+/* Settings: the tablet's: at the left its places, large name over them, round-cornered groups with a colored sign for each; at the
+   right the one chosen, its large name and its cards. */
+.one-ui .settings-page { display: grid; --u-places: clamp(74px, (100% - 480px) * 999, clamp(184px, 34%, 300px)); grid-template: minmax(0, 1fr) / var(--u-places) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.one-ui .settings-nav { container: u-places / inline-size; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; padding: 34px 0 24px 14px; }
+.one-ui .settings-title { flex: none; margin: 0 0 24px; font-size: 28px; font-weight: 600; line-height: 1.25; text-align: center; }
+.one-ui .settings-search { flex: none; position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 46px; margin-bottom: 16px; padding: 0 16px 0 15px; border-radius: 23px; background: var(--k-surface); box-shadow: var(--pill-shade); }
+.one-ui .settings-search:hover { background: light-dark(#fafafc, #2f3036); }
+.one-ui .settings-search:focus-within { box-shadow: inset 0 0 0 2px var(--ring), var(--pill-shade); }
+.arcadia.one-ui .settings-search svg.k-i { flex: none; width: 20px; height: 20px; color: var(--k-muted); }
+.one-ui .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--key); font: inherit; font-size: 15px; font-weight: 500; text-overflow: ellipsis; }
+.one-ui .settings-search input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+/* (Too low a window for them all: they go by over the search, never under it.) */
+.one-ui .settings-categories { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 24px; }
+.one-ui .settings-categories > li { flex: none; }
+.one-ui .settings-categories > li { padding: 3px 6px; background: var(--k-page-card); }
+.one-ui .settings-categories > li:is(:first-child, :has(> [data-category="browsing"]), :has(> [data-category="brief"])) { border-top-left-radius: 24px; border-top-right-radius: 24px; padding-top: 6px; }
+.one-ui .settings-categories > li:is(:last-child, :has(+ li > :is([data-category="browsing"], [data-category="brief"]))) { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; padding-bottom: 6px; }
+.one-ui .settings-categories > li:not(:first-child):is(:has(> [data-category="browsing"]), :has(> [data-category="brief"])) { margin-top: 12px; }
+.one-ui .settings-category { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; height: 46px; padding: 0 12px; border-radius: 19px; color: inherit; font-size: 15px; font-weight: 600; line-height: 20px; text-align: left; }
+.one-ui .settings-category:hover { background: var(--k-hover); }
+.one-ui .settings-category.selected { background: var(--wash); color: var(--key); font-weight: 700; }
+.one-ui .settings-category:active { background: var(--k-press); }
+.one-ui .settings-category:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+/* (A sign's color is its place's own, the same in light and dark, white on it.) */
+.one-ui .category-icon, .one-ui .library .u-sign { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 11px; background: var(--c, #69707f); color: #ffffff; }
+.one-ui [data-category="appearance"] > .category-icon { --c: #7a5ae6; }
+.one-ui [data-category="tabs"] > .category-icon { --c: #2b76e5; }
+.one-ui [data-category="browsing"] > .category-icon { --c: #0f8a80; }
+.one-ui [data-category="apps"] > .category-icon { --c: #d9571f; }
+.one-ui [data-category="browser"] > .category-icon { --c: #4c62d2; }
+.one-ui [data-category="brief"] > .category-icon { --c: #cf4589; }
+.arcadia.one-ui .category-icon svg.k-i { width: 20px; height: 20px; }
+.one-ui .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .settings-pane { box-sizing: border-box; min-width: 0; padding: 34px clamp(14px, 4%, 40px) 56px; overflow-y: auto; overscroll-behavior: none; }
+.one-ui .settings-pane > * { max-width: 620px; margin-inline: auto; }
+.one-ui .pane-head { margin-bottom: 24px; padding: 0 20px; }
+.one-ui .pane-title { margin: 0; font-size: 24px; font-weight: 700; line-height: 40px; }
+.one-ui .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11px; font-weight: 700; line-height: 18px; vertical-align: 1px; }
+.one-ui .pane-title .beta { margin-inline-start: 5px; padding: 0 9px; font-size: 12px; line-height: 21px; vertical-align: 3px; }
+.one-ui .pane-help { margin: 2px 0 0; color: var(--k-surface-muted); font-size: 14.5px; font-weight: 500; line-height: 21px; text-wrap: pretty; }
+.one-ui .settings-pane > .settings-slot { display: block; }
+/* A narrow page (a small window, the sidebar open): the places are their signs alone, whole again while one is looked for. */
+.one-ui .settings-page:has(.settings-search :is(input:focus, input:not(:placeholder-shown))) { --u-places: clamp(172px, 34%, 300px); }
+@container u-places (max-width: 230px) { .one-ui .settings-category { gap: 9px; padding: 0 7px; } }
+@container u-places (max-width: 162px) {
+  .one-ui .settings-search { gap: 8px; padding: 0 12px; }
+}
+@container u-places (max-width: 120px) {
+  .one-ui :is(.settings-title, .category-label) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .one-ui .settings-category { justify-content: center; padding: 0; }
+  .one-ui .settings-search { width: 46px; margin-inline: auto; padding: 0 13px; }
+  .one-ui .settings-search input { position: absolute; inset: 0; opacity: 0; }
+}

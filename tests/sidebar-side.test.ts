@@ -84,7 +84,7 @@ test('a theme\'s own side over the one for every theme: chosen, drawn, kept by t
   assert.equal(sidebarSide(LEFT_ONLY, chosenSide({ sidebarSides: { mine: 'right' } }, 'mine')), 'left');
 });
 
-test('Settings: the theme\'s own Sidebar position in its settings (Same as every theme, Left, Right), saved in Margin\'s map', () => {
+test('Settings: the theme\'s own Sidebar position in its settings (as in every theme, Left, Right), saved in Margin\'s map', () => {
   const theme = { id: 'arcadia', name: 'Arcadia', settings: {}, layout: BOTH };
   const fields = (s: Record<string, unknown>, t: any = theme) => settingsFields(s, {}, { theme: t });
   const own = (s: Record<string, unknown>) => fields(s).find((f) => f.id === 'sidebarSideOf:arcadia')!;
@@ -93,7 +93,7 @@ test('Settings: the theme\'s own Sidebar position in its settings (Same as every
   const f = own({ sidebarSide: 'right' });
   assert.equal(f.kind, 'choice');
   assert.equal(f.value, 'all', 'following every theme\'s by default');
-  assert.deepEqual(f.options.map((o) => [o.id, o.label]), [['all', 'Same as every theme (Right)'], ['left', 'Left'], ['right', 'Right']]);
+  assert.deepEqual(f.options.map((o) => [o.id, o.label]), [['all', 'Right (default)'], ['left', 'Left'], ['right', 'Right']]);
   assert.deepEqual(saveField(f, 'left', { sidebarSides: { pixel: 'right' } }), { type: 'updateSettings', payload: { patch: { sidebarSides: { pixel: 'right', arcadia: 'left' } } } });
   const set = own({ sidebarSide: 'right', sidebarSides: { arcadia: 'left', pixel: 'right' } });
   assert.equal(set.value, 'left');
@@ -101,7 +101,7 @@ test('Settings: the theme\'s own Sidebar position in its settings (Same as every
   assert.equal(saveField(set, 'left', {}), null, 'the same: nothing');
   assert.equal(saveField(set, 'up', {}), null);
   // Every theme's field says this one has its own.
-  assert.match(String(fields({ sidebarSides: { arcadia: 'right' } }).find((x) => x.id === 'sidebarSide')!.help), /“Arcadia” has its own: on the right/);
+  assert.match(String(fields({ sidebarSides: { arcadia: 'right' } }).find((x) => x.id === 'sidebarSide')!.help), /“Arcadia” has its own, set below: on the right/);
   // A theme that draws one side: no field of its own.
   assert.equal(fields({}, { id: 'mine', name: 'Mine', settings: {}, layout: LEFT_ONLY }).some((x) => x.id.startsWith('sidebarSideOf:')), false);
 });

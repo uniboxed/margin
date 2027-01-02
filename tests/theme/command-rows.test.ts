@@ -1,4 +1,4 @@
-// The command bar's command rows (docs/ARC-COMMAND-BAR.md step 5) in every built-in theme, in Playwright's WebKit and
+// The command bar's command rows (docs/COMMAND-BAR.md §5) in every built-in theme, in Playwright's WebKit and
 // Chromium (headless): Tab with nothing typed enters the Actions scope (its pill; Margin's commands only; Tab again
 // leaves it); each command row draws its icon in a box, its title's words and capsules (a space's with its icon, a
 // folder's), its key caps; a greyed one is drawn fainter and runs nothing (the bar stays open); Enter runs one through
@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -22,10 +22,7 @@ declare const T: Harness;
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = themesInScope([
   ['arcadia', ARCADIA, []],
-  ['liquid-glass', GLASS, []],
-  ['material', MATERIAL, ['Google Sans Flex']],
-  ['neubrutalism', NEO, ['Archivo Black', 'Space Grotesk']],
-  ['pixel', PIXEL, ['Press Start 2P', 'Pixelify Sans']],
+  ['my-theme', EXAMPLE, ['Press Start 2P', 'Pixelify Sans']],
 ] as const);
 const script = harnessScript();
 const COMMANDS = JSON.parse(readFileSync(new URL('../fixtures/commands.json', import.meta.url), 'utf8'));
@@ -52,7 +49,7 @@ for (const [engineName, engine] of ENGINES) {
           const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
           const loaded = await ev(([p, theme, f]) => T.loadBuiltin(p, theme, [...f] as string[]), [themeForPage(dir), id, fonts] as const);
           assert.equal(loaded.ok, true, `${id} loads`);
-          await ev((keys) => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac', features: { shortcuts: keys, themeStore: true } } }), MAC_KEYS);
+          await ev((keys) => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac', features: { shortcuts: keys, themeStore: true, privateWindows: true } } }), MAC_KEYS);
           // The core's commands in the state, as Margin.app's window gets them.
           await ev((commands) => { const rt = (window as unknown as { __rt: HarnessRt }).__rt; rt.mock.state = { ...rt.mock.state, commands }; rt.host.setState(rt.mock.state); }, COMMANDS);
           // (Each row with a command's icon box: the theme's row element around it, its action's row id.)
@@ -65,8 +62,12 @@ for (const [engineName, engine] of ENGINES) {
               iconBox: !!box && box.getBoundingClientRect().width >= 16,
               text: (el.querySelector('.cmd-title')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
               capsules: [...el.querySelectorAll('.cmd-chip-name')].map((c) => c.textContent!.trim()),
-              caps: [...el.querySelectorAll('.cap')].map((c) => c.textContent!.trim()),
-              faded: Number(getComputedStyle(el.querySelector('.cmd-title') ?? el).opacity) < 0.8 || Number(getComputedStyle(el).opacity) < 0.8,
+              // (A key each on a cap; or their signs in a row, as MS-DOS writes them.)
+              caps: el.querySelector('.cap') ? [...el.querySelectorAll('.cap')].map((c) => c.textContent!.trim()) : [...el.querySelector('.keycaps')?.textContent?.trim() ?? ''],
+              // (Macintosh has no gray: its words are cut out of a pattern, every other point; so is MS-DOS's picture. NeXTSTEP's are another gray, and its picture is fainter.)
+              faded: Number(getComputedStyle(el.querySelector('.cmd-title') ?? el).opacity) < 0.8 || Number(getComputedStyle(el).opacity) < 0.8
+                || getComputedStyle(el.querySelector('.cmd-words') ?? el).webkitTextFillColor === 'rgba(0, 0, 0, 0)'
+                || Number(getComputedStyle(box ?? el).opacity) < 0.8 || !!box && getComputedStyle(box).webkitMaskImage !== 'none',
               selected: el.getAttribute('aria-selected') === 'true' || el.classList.contains('on'),
             };
           }));
@@ -96,9 +97,13 @@ for (const [engineName, engine] of ENGINES) {
             }, [title, inPalette] as const);
             const inRow = await cut(false);
             assert.ok(inRow, 'its row draws the whole title');
-            assert.ok(inRow.scroll > inRow.client, `wider than its row (${inRow.scroll} > ${inRow.client})`);
-            assert.equal(inRow.overflow, 'ellipsis');
-            assert.equal(inRow.lines, 1, 'on one line');
+            // (Mondrian's newest tabs are blocks: their names on up to three lines.)
+            if ((id as string) === 'blocks') assert.ok(inRow.lines <= 3, `on three lines at most (${inRow.lines})`);
+            else {
+              assert.ok(inRow.scroll > inRow.client, `wider than its row (${inRow.scroll} > ${inRow.client})`);
+              assert.equal(inRow.overflow, 'ellipsis');
+              assert.equal(inRow.lines, 1, 'on one line');
+            }
             assert.ok(inRow.right <= inRow.rowRight + 0.5, 'kept inside the row');
             assert.equal(inRow.name, title, 'the row says the whole title (its tooltip, or its accessible name)');
             await open();
@@ -128,7 +133,7 @@ for (const [engineName, engine] of ENGINES) {
             await page.keyboard.press('Escape');
           });
 
-          await t.test(`${scheme}: a space's command, a folder's, a key's, a greyed one: as Arc's`, async () => {
+          await t.test(`${scheme}: a space's command, a folder's, a key's, a greyed one`, async () => {
             await open();
             await page.keyboard.press('Tab');
             await page.keyboard.type('work');
@@ -202,6 +207,27 @@ for (const [engineName, engine] of ENGINES) {
             const sent = await ev(() => T.rtSent());
             assert.deepEqual(sent.filter(([type]) => type === 'newWindow'), [['newWindow', { windowId: 1, fromWindowId: 1 }]]);
             assert.deepEqual((await ev(() => T.rtPalettePicks())).at(-1), ['new window', 'cmd:new-window'], 'what was typed and the row: for the core to learn');
+          });
+
+          await t.test(`${scheme}: a private window by command and a private search never teach the command bar`, async () => {
+            const picks = await ev(() => T.rtPalettePicks());
+            for (const [query, key, payload] of [['incognito', 'Enter', {}], ['secret search words', 'Shift+Meta+Enter', { query: 'secret search words' }]] as const) {
+              await open();
+              await page.keyboard.type(query);
+              const wanted = key === 'Enter' ? 'cmd:private-window' : 'go';
+              // A one-word alias can follow the search row. Select the command before pressing Return.
+              await page.waitForFunction(([id, text]) => {
+                const palette = (window as any).__rt.runtime.vm.palette;
+                return palette.query === text && palette.rows.slice(0, 2).some((r: { id: string }) => r.id === id);
+              }, [wanted, query], { timeout: scaled(3000) });
+              if (await ev(() => (window as any).__rt.runtime.vm.palette.selected) !== wanted) await page.keyboard.press('ArrowDown');
+              await page.waitForFunction((id) => (window as any).__rt.runtime.vm.palette.selected === id, wanted, { timeout: scaled(3000) });
+              await ev(() => T.rtSentClear());
+              await page.keyboard.press(key);
+              await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(3000) });
+              assert.deepEqual((await ev(() => T.rtSent())).filter(([type]) => type === 'private.open'), [['private.open', { windowId: 1, ...payload }]]);
+              assert.deepEqual(await ev(() => T.rtPalettePicks()), picks);
+            }
           });
 
           assert.deepEqual(errors, []);

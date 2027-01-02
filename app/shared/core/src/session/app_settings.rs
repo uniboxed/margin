@@ -10,7 +10,8 @@
 //! - The settings drawn before this store are seeded once (`imports.settings`), only from a profile's set that's really
 //!   there, never over what the store already had.
 //!
-//! The library's rules never read these collections: they reach the UI through the state's tail.
+//! They reach the UI through the state's tail. The library reads the profile's theme and the names of themes made here
+//! (`LibState::theme_of`). A change of the profile's theme changes the spaces' backgrounds in the same save (`spaces_in`).
 
 use std::collections::BTreeMap;
 
@@ -22,11 +23,17 @@ use super::window_source::{
 };
 use crate::data::store::{DataProfile, DataStore};
 use crate::json::Object;
-use crate::library::Library;
+use crate::library::model::spaces;
+use crate::library::state::profile_theme;
+use crate::library::values::{self, Change};
+use crate::library::{Library, changes, fields, made_themes};
 
 pub const SETTINGS: &str = "settings";
 pub const THEME_SETTINGS: &str = "themeSettings";
 pub const SITE_ICONS: &str = "siteIcons";
+/// The themes made here, one per theme by its id (`made-…`): `{ name, base, … }`, `base` the built-in one it's drawn with
+/// (`Library::base_of`; library/made_themes.rs).
+pub const MADE_THEMES: &str = "madeThemes";
 /// The seed's marker: `imports.settings` (the import's own is `imports.done`).
 pub const IMPORTS: &str = "imports";
 pub const SEEDED: &str = "settings";
@@ -38,8 +45,20 @@ pub const ICONS_BUDGET: usize = 4 * 1024 * 1024;
 /// An icon's `href` kept at most (characters; longer: kept empty).
 const HREF_MAX: usize = 2048;
 /// Settings never kept: the OS's own, read at each draw (the default browser as macOS has it; opening at sign-in as the
-/// OS has it registered: sign_in.rs).
-const NEVER_KEPT: [&str; 3] = ["defaultBrowser", super::sign_in::SETTING, super::sign_in::TURNED_OFF];
+/// OS has it registered: sign_in.rs; on the Mac, the browser web pages open in, kept in the app's own defaults, and what
+/// each browser needs as the app read it: Settings › Browsers; what macOS is being asked: `defaultBrowserPending`; Margin's
+/// own updates, and what was asked of them: updates/mod.rs keeps its own).
+const NEVER_KEPT: [&str; 9] = [
+    "defaultBrowser",
+    "defaultBrowserPending",
+    super::sign_in::SETTING,
+    super::sign_in::TURNED_OFF,
+    "webBrowser",
+    "browserSetup",
+    "updates",
+    "updateChannel",
+    "updateDownloads",
+];
 
 /// The settings a window draws: the store's, each theme's under `themes` (keys in their ids' order, `themes` last).
 pub fn drawn(lib: &Library) -> Object {
@@ -52,36 +71,110 @@ pub fn drawn(lib: &Library) -> Object {
 /// The state's tail (`Library::state_text_for`): `"settings":{…},"favicons":{…}`, `extra` laid over the settings and
 /// never kept (the Mac's `defaultBrowser`).
 pub fn tail(lib: &Library, extra: &Object) -> String {
+    format!("{},{}", settings_tail(lib, extra), icons_tail(lib))
+}
+
+/// Its settings (`"settings":{…}`, and the themes made here, when there are any: `"madeThemes":[…]`): the Mac says the icons apart, only when they changed (MarginWindowController `sendState`).
+pub fn settings_tail(lib: &Library, extra: &Object) -> String {
     let mut s = drawn(lib);
     for (k, v) in extra {
         if k != "themes" {
             s.insert(k.clone(), v.clone());
         }
     }
-    format!("\"settings\":{},\"favicons\":{}", Value::Object(s), Value::Object(lib.live(SITE_ICONS)))
+    let made = made_themes::listed(lib);
+    if made.is_empty() {
+        return format!("\"settings\":{}", Value::Object(s));
+    }
+    format!("\"settings\":{},\"madeThemes\":{}", Value::Object(s), Value::Array(made))
+}
+
+/// As Margin opens, after [`seed_once`] and once what can be changed of a theme is known (library/fields.rs `set`): the
+/// themes' lists and their settings brought into line (library/changes.rs `start`). True: something was written.
+pub fn start(lib: &Library) -> bool {
+    changes::start(lib)
+}
+
+/// Its site icons (`"favicons":{…}`).
+pub fn icons_tail(lib: &Library) -> String {
+    format!("\"favicons\":{}", Value::Object(lib.live(SITE_ICONS)))
 }
 
 /// A change made in Margin's Settings (`updateSettings { patch }`, `updateThemeSettings { themeId, patch }`), kept at
 /// `at` (ms): only the items that changed written; a setting the rules drop (a null, a value past their limits) is
-/// deleted, so it's drawn as its default. True: something changed. Any other kind: nothing.
+/// deleted, so it's drawn as its default. Another theme: the spaces with none of their own change to it in the same
+/// save, each with the background it had there (library/model/spaces.rs `wear`). Each setting is also a row
+/// of the list of changes, taken back there or with Margin's undo (library/changes.rs; `by: "asked"`, `wish`, `chat`
+/// in the payload: Ask's). True: something changed. Any other
+/// kind: nothing.
 pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
     let patch = payload.get("patch").and_then(Value::as_object).cloned().unwrap_or_default();
+    let table = fields::now();
     let entries = match kind {
         "updateSettings" => {
-            let patch: Object = patch.into_iter().filter(|(k, _)| !NEVER_KEPT.contains(&k.as_str())).collect();
-            let now = lib.live(SETTINGS);
-            diff(SETTINGS, &now, &update_settings(&now, &patch))
+            // A page may change preferences, never the start decision or what the app already asked macOS.
+            let mut now = lib.live(SETTINGS);
+            now.remove("firstStart");
+            // Undo on a card can come much later. Keep anything changed since, just as the list and ⌘Z do.
+            let after = payload.get("after").and_then(Value::as_object);
+            let still = |k: &str| {
+                after.is_none_or(|a| a.get(k).is_some_and(|v| fields::same(now.get(k).unwrap_or(&Value::Null), v)))
+            };
+            let patch: Object = patch
+                .into_iter()
+                .filter(|(k, _)| k != "firstStart" && !NEVER_KEPT.contains(&k.as_str()) && still(k))
+                .collect();
+            if patch.is_empty() {
+                return false;
+            }
+            let next = update_settings(&now, &patch);
+            let mut entries = diff(SETTINGS, &now, &next);
+            if entries.is_empty() {
+                return false;
+            }
+            let (rows, undo) = changes::settings_by_hand(lib, table.as_deref(), &now, &next, payload, at);
+            entries.extend(rows);
+            if now.get("theme") != next.get("theme") {
+                entries.extend(spaces_in(lib, next.get("theme")).iter().map(Change::to_json));
+            }
+            if lib.apply(&entries, at).changed.is_empty() {
+                return false;
+            }
+            if let Some(undo) = undo {
+                lib.keep_undo(undo, "", payload, at);
+            }
+            return true;
         }
         "updateThemeSettings" => {
             let Some(theme) = payload.get("themeId").and_then(Value::as_str).filter(|t| !t.is_empty()) else {
                 return false;
             };
+            // (Undo on a card, as above: what's been changed since is kept.)
             let now = lib.live(THEME_SETTINGS);
+            let its = now.get(theme);
+            let after = payload.get("after").and_then(Value::as_object);
+            let kept = |k: &str| its.and_then(|t| t.get(k)).unwrap_or(&Value::Null);
+            let patch: Object =
+                patch.into_iter().filter(|(k, _)| after.is_none_or(|a| a.get(k) == Some(kept(k)))).collect();
+            // (Its options are its list's: the change is a row there, and these are what the rows make.)
+            if let Some(t) = table {
+                return changes::by_hand(lib, t, theme, &patch, payload, at);
+            }
             diff(THEME_SETTINGS, &now, &update_theme_settings(&now, theme, &patch))
         }
         _ => return false,
     };
     !entries.is_empty() && !lib.apply(&entries, at).changed.is_empty()
+}
+
+/// The spaces' entries once the profile's theme is `theme` (`None`: Arcadia); none when it is already.
+pub(crate) fn spaces_in(lib: &Library, value: Option<&Value>) -> Vec<Change> {
+    let theme = profile_theme(value);
+    let s = lib.state();
+    if s.theme == theme {
+        return Vec::new();
+    }
+    values::diff(&s, &spaces::set_profile_theme(&s, theme))
 }
 
 /// The entries that make `now` into `next`: each value that's new or different, each id gone deleted.

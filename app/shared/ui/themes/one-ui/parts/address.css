@@ -1,0 +1,37 @@
+/* In the sidebar a floating pill: the list ends behind its middle. */
+.one-ui .margin-sidebar .address-bar { position: relative; z-index: 3; flex: none; height: 46px; margin: -23px 0 8px; border-radius: 23px; background: light-dark(#ffffff, #2a2b31); box-shadow: var(--pill-shade); color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); --press: var(--k-press); }
+.one-ui .margin-sidebar .address { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 16px 0 15px; border-radius: 23px; background: none; color: inherit; font-size: 14px; font-weight: 600; text-align: left; }
+.one-ui .margin-sidebar .address:hover { background: var(--hover); }
+.one-ui .margin-sidebar .address:active { background: var(--press); }
+.one-ui .margin-sidebar .address:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.one-ui .margin-sidebar .address .u-glass.k-i { flex: none; width: 18px; height: 18px; opacity: .7; }
+.one-ui .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .margin-sidebar .address .hint { color: var(--k-muted); font-weight: 500; opacity: 1; }
+.one-ui .margin-sidebar .address-tools { position: absolute; top: 6px; right: 7px; display: flex; opacity: 0; visibility: hidden; }
+.one-ui .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; }
+.one-ui .margin-sidebar .address-bar:is(:hover, :focus-within):has(.address-tools) .host { margin-right: 62px; }
+.one-ui .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 17px; color: inherit; }
+.arcadia.one-ui .margin-sidebar .address-tool svg.k-i { width: 19px; height: 19px; opacity: 1; }
+.arcadia.one-ui .margin-sidebar .address-tool svg.k-copied { opacity: 0; }
+.one-ui .margin-sidebar .address-tool:not(.inert):hover { background: var(--hover); }
+.one-ui .margin-sidebar .address-tool:not(.inert):active { background: var(--press); }
+.one-ui .margin-sidebar .address-tool:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.one-ui[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 14px); }
+.arcadia.one-ui[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 9px); }
+.arcadia.one-ui[m-site-tools] .address-bar:is(:hover, :focus-within):has(.address-tools) .host { margin-right: 30px; }
+.arcadia.one-ui[m-site-tools] .address-bar .address-tool.site { display: none; }
+.arcadia.one-ui m-site-tools button { border-radius: 17px; }
+.arcadia.one-ui m-site-tools button:is([aria-expanded="true"], [aria-busy="true"]) { background: var(--k-press); }
+.arcadia.one-ui.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .address-bar { display: none; }
+/* In the bar of the page's window: a browser's, a pill in the middle, as long as there's room. */
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { order: 2; flex: 0 1 520px; min-width: 96px; height: 32px; margin: 0; border-radius: 16px; background: var(--k-field); box-shadow: none; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .address { padding-left: 12px; border-radius: 16px; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .address .u-glass.k-i { width: 16px; height: 16px; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .address-tools { top: 1px; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .address-tool { width: 30px; height: 30px; border-radius: 15px; }
+@media (prefers-reduced-motion: no-preference) {
+  .one-ui .margin-sidebar .address-tools { transition: opacity 120ms ease; }
+  .one-ui .margin-sidebar .address-tool svg { transition: transform 220ms var(--spring); }
+  .one-ui .margin-sidebar .address-tool:active svg { transform: scale(.86); }
+}
+@media (prefers-reduced-motion: reduce) { .one-ui .margin-sidebar .address-tools { transition: none; } }

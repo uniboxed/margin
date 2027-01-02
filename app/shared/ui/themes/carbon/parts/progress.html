@@ -1,0 +1,12 @@
+<!-- progress: a page loading: Carbon's progress bar along the header's foot; and the trackpad's gestures: a square header cell. -->
+    <div class="loader"><div class="loader-bar"></div></div>
+    <m-if test="gesture.pull">
+      <div class="gesture pull" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
+        <!-- icon: reload --><svg class="line-icon" viewBox="0 0 16 16"></svg>
+      </div>
+    </m-if>
+    <m-if test="gesture.swipe">
+      <div class="gesture swipe" m-class:back="{{gesture.back}}" m-class:forward="{{gesture.forward}}" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
+        <!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 16 16"></svg>
+      </div>
+    </m-if>

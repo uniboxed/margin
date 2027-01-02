@@ -15,23 +15,25 @@
 //! target's) omits `None`, as `JSON.stringify` omits `undefined`.
 
 use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value};
 
 use super::js::{self, LocaleCompare};
+use crate::browsers;
 use crate::data::set::DataSet;
+use crate::data::themes::BUILTINS;
 
 /// A string of the state: shared, so a copy of the state (or of an item, `{ ...k, order }`) copies no text.
 pub type Str = Rc<str>;
 /// A collection of the state (`State['pins']`…): shared, its elements shared (JS's object identity).
 pub type List<T> = Rc<Vec<Rc<T>>>;
 
-/// The browsers a web target or a space can be of (LT:39 `BROWSERS`); anything else is Safari's.
-pub const BROWSERS: [&str; 3] = ["safari", "chrome", "edge"];
 /// Margin's own pages and the title each item of one has (LT:41 `MARGIN_PAGES`).
-pub const MARGIN_PAGES: [(&str, &str); 1] = [("settings", "Settings")];
+pub const MARGIN_PAGES: [(&str, &str); 4] =
+    [("settings", "Settings"), ("brief", "Brief"), ("themes", "Themes"), ("start", "Set Up")];
 /// The snapshot's `library.v` (LT:25 `FORMAT`).
 pub const FORMAT: u32 = 1;
 /// `str(v)`'s default cut (LT:43): titles, addresses given by an action.
@@ -169,6 +171,61 @@ pub fn background_of(v: Option<&Value>) -> Option<Background> {
     })
 }
 
+/// How many themes a space's background is remembered for (more than there are built in and most people add): the ones
+/// left longest ago go first.
+pub const LOOKS_KEPT: usize = 64;
+
+/// What a space had in a theme it has left: brought back with that theme ([`super::model::spaces::wear`],
+/// decisions/2026-12-29-a-background-per-theme.md). Stored in the space's `backgrounds`, a list (its order is the
+/// order they were left in, the last one last): `{ theme, color, painted?, background? }`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Look {
+    pub theme: Str,
+    /// The space's color with it (Edit Theme Color sets both).
+    pub color: Str,
+    pub painted: bool,
+    /// `None`: the theme's own.
+    pub background: Option<Rc<Background>>,
+}
+
+impl Look {
+    pub fn value(&self) -> Value {
+        let mut o = serde_json::Map::new();
+        o.insert("theme".into(), Value::from(&*self.theme));
+        o.insert("color".into(), Value::from(&*self.color));
+        if self.painted {
+            o.insert("painted".into(), Value::Bool(true));
+        }
+        if let Some(b) = &self.background {
+            o.insert("background".into(), b.value());
+        }
+        Value::Object(o)
+    }
+}
+
+/// A space's looks as they're stored: each a theme's, once (its last), the last [`LOOKS_KEPT`]; anything else dropped.
+fn looks_of(v: Option<&Value>) -> Vec<Look> {
+    let Some(list) = v.and_then(Value::as_array) else { return Vec::new() };
+    let mut out: Vec<Look> = Vec::new();
+    for l in list.iter().rev().filter_map(Value::as_object) {
+        let Some(theme) = l.get("theme").and_then(Value::as_str).filter(|t| theme_id_ok(t)) else { continue };
+        if out.iter().any(|had| &*had.theme == theme) {
+            continue;
+        }
+        out.push(Look {
+            theme: theme.into(),
+            color: str_of(l.get("color"), 32).into(),
+            painted: l.get("painted") == Some(&Value::Bool(true)),
+            background: background_of(l.get("background")).map(Rc::new),
+        });
+        if out.len() == LOOKS_KEPT {
+            break;
+        }
+    }
+    out.reverse();
+    out
+}
+
 impl Background {
     /// The value M stores and draws (`backgroundOf`'s object, its keys in that order).
     pub fn value(&self) -> Value {
@@ -242,7 +299,7 @@ impl LibTarget {
 
     /// `webTarget('safari', null)`: every fallback's (LT:92-127, 142-157).
     pub fn safari() -> LibTarget {
-        LibTarget::web("safari", None)
+        LibTarget::web(browsers::DEFAULT, None)
     }
 
     /// Its `kind`.
@@ -282,7 +339,7 @@ pub fn target_of(raw: Option<&Value>) -> Option<LibTarget> {
         }
         Some("web") => {
             let browser =
-                raw.get("browser").and_then(Value::as_str).filter(|b| BROWSERS.contains(b)).unwrap_or("safari");
+                raw.get("browser").and_then(Value::as_str).filter(|b| browsers::known(b)).unwrap_or(browsers::DEFAULT);
             Some(LibTarget::web(browser, some_text(raw.get("profile"), 256)))
         }
         _ => None,
@@ -305,13 +362,13 @@ impl<'a> TargetView<'a> {
 
     /// `targetOf(t) ?? webTarget('safari', null)`.
     pub(crate) fn checked(t: Option<&'a LibTarget>) -> TargetView<'a> {
-        const SAFARI: TargetView<'static> = TargetView::Web { browser: "safari", profile: None };
+        const DEFAULT: TargetView<'static> = TargetView::Web { browser: browsers::DEFAULT, profile: None };
         match t {
-            None => SAFARI,
+            None => DEFAULT,
             Some(LibTarget::App { bundle_id, name }) => {
                 let bundle_id = js::slice16(bundle_id, 255);
                 if !bundle_id_ok(bundle_id) {
-                    return SAFARI;
+                    return DEFAULT;
                 }
                 let name = js::slice16(name, 100);
                 TargetView::App { bundle_id, name: if name.is_empty() { bundle_id } else { name } }
@@ -320,11 +377,11 @@ impl<'a> TargetView<'a> {
                 if margin_page_title(page).is_some() {
                     TargetView::Margin { page }
                 } else {
-                    SAFARI
+                    DEFAULT
                 }
             }
             Some(LibTarget::Web { browser, profile }) => TargetView::Web {
-                browser: if BROWSERS.contains(&&**browser) { browser } else { "safari" },
+                browser: if browsers::known(browser) { browser } else { browsers::DEFAULT },
                 profile: profile.as_deref().filter(|p| !p.is_empty()).map(|p| js::slice16(p, 256)),
             },
         }
@@ -379,14 +436,32 @@ pub struct Space {
     pub name: Str,
     pub emoji: Str,
     pub color: Str,
-    /// One of [`BROWSERS`]; a space M makes has none, which `valuesOf` writes as Safari's (`s.browser ?? 'safari'`).
+    /// One of `browsers::ALL`; a space M makes has none, which `valuesOf` writes as Safari's (`s.browser ?? 'safari'`).
     pub browser: Str,
     /// `None`: the browser's default profile (null).
     pub profile: Option<Str>,
+    /// The profile it had in each other browser its new tabs opened in before, by the browser: back with that browser.
+    pub profiles: Rc<BTreeMap<Str, Str>>,
+    /// Its browser stays put when the default changes.
+    pub own_browser: bool,
     /// A theme id ([`theme_id_ok`]); `None`: the profile's.
     pub theme: Option<Str>,
-    /// Its background ([`background_of`]); `None`: the theme's own.
+    /// Its background in that theme ([`background_of`]); `None`: the theme's own.
     pub background: Option<Rc<Background>>,
+    /// Its color is one picked for a background (Edit Theme Color sets both) that it isn't shown with any more: the
+    /// space is still known by it, and its theme is drawn in the theme's own color, not in that one
+    /// (app/shared/ui/space-theme.ts `themeColor`). Never with a background's colors: they're the window's then.
+    pub painted: bool,
+    /// What it had in the themes it has left, the last one left last.
+    pub looks: Rc<Vec<Look>>,
+}
+
+impl Space {
+    /// Whether its color is one picked for a background: the one it has now, or one it had ([`Space::painted`]).
+    pub fn paint(&self) -> bool {
+        let first = self.background.as_ref().and_then(|b| b.colors.first());
+        self.painted || first.is_some_and(|c| c.eq_ignore_ascii_case(&self.color))
+    }
 }
 
 /// A pin (M's `Pin`, with its target).
@@ -695,6 +770,14 @@ pub struct LibState {
     pub kept: Rc<JsObject<Rc<Item>>>,
     /// The space each Margin window shows (`activeSpaceByWindow`), by the window's id as a string.
     pub windows: Rc<JsObject<Str>>,
+    /// The profile's theme (`settings.theme`), a space's with none of its own ([`LibState::theme_of`]); `None`: Arcadia.
+    /// Read, never written here (session/app_settings.rs keeps the settings).
+    pub theme: Option<Str>,
+    /// The themes people added that Margin has (`Library::set_themes`, the app's); `None`: not said, and each one named is
+    /// taken to be there.
+    pub added: Option<Rc<BTreeSet<Str>>>,
+    /// A theme made here is available under its own name. Its built-in base may have another background.
+    pub made: Rc<BTreeSet<Str>>,
 }
 
 impl LibState {
@@ -710,6 +793,23 @@ impl LibState {
             && Rc::ptr_eq(&self.archive, &other.archive)
             && Rc::ptr_eq(&self.kept, &other.kept)
             && Rc::ptr_eq(&self.windows, &other.windows)
+    }
+
+    /// The theme a space is drawn in: its own if Margin has it, else the profile's if it has that, else Arcadia
+    /// (app/shared/ui/space-theme.ts `spaceThemeId`).
+    pub fn theme_of(&self, space: &Space) -> Str {
+        let there = |id: &Str| {
+            BUILTINS.contains(&id.as_ref())
+                || self.made.contains(id)
+                || self.added.as_ref().is_none_or(|a| a.contains(id))
+        };
+        space
+            .theme
+            .as_ref()
+            .filter(|t| there(t))
+            .or_else(|| self.theme.as_ref().filter(|t| there(t)))
+            .cloned()
+            .unwrap_or_else(|| BUILTINS[0].into())
     }
 }
 
@@ -769,13 +869,21 @@ fn finite_or(v: Option<&Value>, or: f64) -> f64 {
     js::finite(v).unwrap_or(or)
 }
 
+/// A space's profiles in the other browsers, by the browser: only browsers Margin knows.
+fn profiles_of(v: Option<&Value>) -> BTreeMap<Str, Str> {
+    let kept = v.and_then(Value::as_object).into_iter().flatten();
+    kept.filter(|(b, _)| browsers::known(b))
+        .filter_map(|(b, p)| Some((Str::from(b.as_str()), Str::from(some_text(Some(p), 256)?))))
+        .collect()
+}
+
 /// LT:87 `stateOf(values)`: each collection read, checked, cut and sorted. `compare` is `localeCompare` (the system's
 /// sorter): it breaks ties of spaces' and link rules' `order` and of the archive's `closedAt`.
 pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> LibState {
-    let safari: Str = "safari".into();
+    let default: Str = browsers::DEFAULT.into();
     let shared = |s: &str, common: &Str| if **common == *s { common.clone() } else { Str::from(s) };
     let target =
-        |v: Option<&Value>| target_of(v).unwrap_or_else(|| LibTarget::Web { browser: safari.clone(), profile: None });
+        |v: Option<&Value>| target_of(v).unwrap_or_else(|| LibTarget::Web { browser: default.clone(), profile: None });
 
     let mut spaces = sorted(values, "spaces");
     spaces.sort_by(|a, b| {
@@ -785,16 +893,21 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
     let spaces: Vec<Rc<Space>> = spaces
         .into_iter()
         .map(|(id, s)| {
-            let browser = s.get("browser").and_then(Value::as_str).filter(|b| BROWSERS.contains(b)).unwrap_or("safari");
+            let browser =
+                s.get("browser").and_then(Value::as_str).filter(|b| browsers::known(b)).unwrap_or(browsers::DEFAULT);
             Rc::new(Space {
                 id: id.into(),
                 name: str_of(s.get("name"), 200).into(),
                 emoji: str_of(s.get("emoji"), 16).into(),
                 color: str_of(s.get("color"), 32).into(),
-                browser: shared(browser, &safari),
+                browser: shared(browser, &default),
                 profile: some_str(s.get("profile")).map(Str::from),
+                profiles: Rc::new(profiles_of(s.get("profiles"))),
+                own_browser: s.get("ownBrowser") == Some(&Value::Bool(true)),
                 theme: s.get("theme").and_then(Value::as_str).filter(|t| theme_id_ok(t)).map(Str::from),
                 background: background_of(s.get("background")).map(Rc::new),
+                painted: s.get("painted") == Some(&Value::Bool(true)),
+                looks: Rc::new(looks_of(s.get("backgrounds"))),
             })
         })
         .collect();
@@ -961,7 +1074,22 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
         archive: Rc::new(archive),
         kept: Rc::new(kept),
         windows: Rc::new(windows),
+        added: None,
+        made: Rc::new(
+            values
+                .raw(crate::session::app_settings::MADE_THEMES)
+                .into_iter()
+                .filter(|(id, v)| id.starts_with("made-") && v.is_object() && !super::made_themes::is_removed(v))
+                .map(|(id, _)| Str::from(id))
+                .collect(),
+        ),
+        theme: profile_theme(values.raw("settings").into_iter().find(|(id, _)| *id == "theme").map(|(_, v)| v)),
     }
+}
+
+/// The profile's theme as the setting has it (`settings.theme`); `None`: Arcadia.
+pub fn profile_theme(v: Option<&Value>) -> Option<Str> {
+    v.and_then(Value::as_str).filter(|t| theme_id_ok(t)).map(Str::from)
 }
 
 /// The most panes a split has (split-tree.ts `MAX_SPLIT_PANES`; the room is the real limit).

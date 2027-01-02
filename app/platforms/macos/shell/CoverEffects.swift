@@ -4,11 +4,11 @@
 // page where the picture was: its first frame the picture as it is (nothing jumps), its last nothing left of it.
 // - snap: turned to dust, blown off from the left;
 // - cloth: a sheet pinched at the camera (the notch, else the top's middle) and pulled up into it (its hand removed
-//   2026-12-10, Tirth);
+//   2026-12-10);
 // - shatter: glass cracking from the card, its shards falling;
 // - burn: paper burning away from the card, its edge glowing;
 // - ripple: a drop's rings running out from the card, the picture dissolving behind them.
-// (Melt, genie, page curl and pixels removed 2026-12-10, Tirth; ThemeCover's own fade and none (off) added beside the
+// (Melt, genie, page curl and pixels removed 2026-12-10; ThemeCover's own fade and none (off) added beside the
 // circle.)
 // A mechanism only, as ThemeCover is: which one and when, the page's. Its cost while it runs: the picture as a texture
 // (~24 MB at 1512 × 982) and its layer's two drawables, all let go of as it ends; the GPU's work a few hundred
@@ -334,8 +334,8 @@ nonisolated struct ClothJob: @unchecked Sendable { let cloth: CoverCloth; let ta
 
 // Verlet, in points (y down): particles on a grid, each pinned to the window until the pull's tension reaches it (a
 // constraint of its stretched past `peel`); constraints that only keep it from stretching (it bunches freely: its folds
-// drawn from how much, `write`). The pinch (`handAt`, nothing drawn there: the hand that held it removed 2026-12-10,
-// Tirth): down from the camera to the sheet's top middle, a pinch, then up into the camera, faster and faster, the sheet
+// drawn from how much, `write`). The pinch (`handAt`, nothing drawn there: the hand that held it removed 2026-12-10):
+// down from the camera to the sheet's top middle, a pinch, then up into the camera, faster and faster, the sheet
 // after it; near the top it's drawn in toward the camera.
 // (Worked on by one thread at a time: the main thread's frame waits for the job it handed off before it reads it again.)
 nonisolated final class CoverCloth: @unchecked Sendable {

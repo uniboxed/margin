@@ -1,0 +1,31 @@
+/* Easels, Link Routing and Boosts in the Library: tables on its ground. (Their name is the tab's over them.) */
+@layer margin-library-panels {
+  :host { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--rule); --k-field: var(--field); --soft: var(--hover); --soft-2: var(--active); gap: 0; padding: 0; }
+  form { gap: 8px; padding: 12px; }
+  form .ui-select { flex: 1 1 90px; width: auto; height: 36px; }
+  form .ui-button { flex: 0 0 auto; height: 36px; padding: 0 14px; }
+  .ui-list { padding: 0; border-top: 1px solid var(--rule); }
+  .ui-list:not(:has(.ui-row)) { display: flex; flex-direction: column; border-top: 0; }
+  .ui-row { min-height: 52px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: var(--k-page-card); }
+  .ui-row:hover { background: linear-gradient(var(--hover), var(--hover)), var(--k-page-card); }
+  .item { gap: 12px; }
+  .item i { width: 16px; height: 16px; border-radius: 0; background: none; }
+  .item i svg { width: 16px; height: 16px; }
+  .item span, section span { font-weight: 500; line-height: 18px; }
+  .item small, section label { color: var(--muted); font: 400 12px/18px var(--k-font); opacity: 1; }
+  .item small { font-family: var(--mono); }
+  section label:hover { color: var(--fg); }
+  section label:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+  .ui-tool { display: grid; place-items: center; width: 28px; min-width: 28px; height: 28px; padding: 0; font-size: 16px; }
+  output { padding: 0 16px; }
+  .empty { position: relative; flex: none; box-sizing: border-box; min-height: 176px; gap: 4px; margin: auto 24px; padding: 24px; background: var(--k-page-card); box-shadow: inset 0 0 0 1px var(--rule); }
+  .empty::before, .empty::after { content: ""; position: absolute; width: 17px; height: 17px; background: linear-gradient(var(--cross), var(--cross)) 50% / 100% 1px no-repeat, linear-gradient(var(--cross), var(--cross)) 50% / 1px 100% no-repeat; }
+  .empty::before { left: -8px; top: -8px; }
+  .empty::after { right: -8px; bottom: -8px; }
+  .empty svg { display: none; }
+  .empty strong { font-size: 16px; font-weight: 600; line-height: 24px; letter-spacing: -.32px; }
+  .empty small { max-width: 280px; color: var(--muted); font-size: 14px; line-height: 20px; }
+  .ui-foot { gap: 8px; padding: 12px; border-top: 1px solid var(--rule); }
+  .ui-foot .ui-button { height: 32px; }
+  .ui-foot small { padding: 0 4px; font-size: 13px; line-height: 18px; }
+}

@@ -1,0 +1,14 @@
+/* Easels, Link Routing and Boosts in the Library: a page's title, its form, a list of plates, its buttons on a strip. */
+@layer margin-library-panels {
+  :host { gap: 8px; box-sizing: border-box; padding: 8px 0 12px; color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+  form { gap: 8px; margin: 0 16px; }
+  .ui-list { padding: 0 8px; background: none; }
+  .ui-row { box-sizing: border-box; min-height: 52px; padding: 6px 8px 6px 12px; border: 0; border-radius: 4px; font: 400 14px/20px var(--k-font); }
+  .ui-row strong, .ui-row b { font-weight: 400; }
+  .item { gap: 12px; }
+  .item small { margin: 0; line-height: 16px; }
+  .item i { width: 24px; height: 24px; border-radius: 0; background: none; color: var(--accent); }
+  .ui-row:is(:hover, :focus-visible) { background: var(--k-select); }
+  section + section { border: 0; }
+  .ui-foot { gap: 8px; margin: 0 16px; padding: 12px 0 0; border-top: 1px solid var(--w-divider); background: none; }
+}

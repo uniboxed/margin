@@ -1,0 +1,27 @@
+/* Margin's toolbar over the page: the strip under its window's bar, bevels and a sunk field. */
+.arcadia.platinum m-page-toolbar { --m-toolbar-background: var(--o-face); --m-toolbar-color: var(--o-ink); --m-toolbar-radius: 0px; border-bottom: 1px solid var(--o-line); background-image: none; box-shadow: var(--o-soft); color: var(--o-ink); font: 12px/16px var(--k-font); }
+.arcadia.platinum m-page-toolbar button { position: relative; width: 28px; height: 23px; border: 1px solid; border-color: var(--o-shade) var(--o-edge) var(--o-edge) var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up); color: var(--o-ink); opacity: 1; transition: none; font: inherit; }
+.arcadia.platinum m-page-toolbar [data-tool=forward] { margin-left: -1px; }
+.arcadia.platinum m-page-toolbar button svg { width: 16px; height: 16px; opacity: 1; }
+.arcadia.platinum m-page-toolbar button:enabled:hover { background: var(--o-hover); }
+.arcadia.platinum m-page-toolbar button:is(:enabled:active, [aria-expanded=true], [aria-busy=true]) { border-color: var(--o-edge) var(--o-shade) var(--o-shade) var(--o-edge); background: var(--o-on); box-shadow: var(--o-in); --i-n: #ffffff; --i-w: #ffffff; }
+.arcadia.platinum m-page-toolbar button:focus-visible { z-index: 1; outline: 2px solid var(--o-ring); outline-offset: 0; }
+.arcadia.platinum m-page-toolbar button:disabled { opacity: .5; }
+.arcadia.platinum m-page-toolbar .m-tool-url { width: auto; min-width: 0; height: 22px; padding-inline: 8px; border-color: var(--o-line); background: var(--o-well); box-shadow: var(--o-sunk); color: var(--o-ink); font: 12px/16px var(--k-font); }
+.arcadia.platinum m-page-toolbar .m-tool-url:enabled:is(:hover, :active) { background: var(--o-well-aim); box-shadow: var(--o-sunk); border-color: var(--o-line); }
+.arcadia.platinum m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.platinum m-page-toolbar:not([m-loading]) .m-tool-stop, .arcadia.platinum m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.arcadia.platinum[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 340px; max-width: calc(100cqw - 76px); justify-content: flex-start; }
+.arcadia.platinum[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: 23px; }
+/* (As wide as the button before it, so the address itself is in the middle.) */
+.arcadia.platinum[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -28px; }
+.arcadia.platinum m-page-toolbar[m-developer] { gap: 0; padding-right: 7px; }
+.arcadia.platinum m-page-toolbar[m-developer] button:not(.m-tool-url) { margin-left: -1px; }
+.arcadia.platinum m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { margin-left: 8px; }
+.arcadia.platinum m-page-toolbar[m-developer] .m-tool-url { font: 11px/16px ui-monospace, Menlo, monospace; }
+.arcadia.platinum m-chrome-bar { gap: 10px; padding: 0 10px; border: 0; background: var(--o-frame); box-shadow: var(--o-up); color: var(--o-ink); font: 12px/16px var(--o-bold); }
+.arcadia.platinum m-chrome-host { color: var(--o-sub); font: 12px/16px var(--k-font); opacity: 1; }
+.arcadia.platinum[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
+.arcadia.platinum m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.arcadia.platinum m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .arcadia.platinum m-page-toolbar button svg { transition: none; } }

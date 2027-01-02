@@ -1,0 +1,14 @@
+Bundled fonts, fetched once from Google Fonts on 2026-12-28 (the CSS API
+with a Safari user agent, which serves woff2 per subset). Margin never fetches
+them at run time: the runtime makes FontFace objects from these bytes.
+
+CSS: https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap
+
+barlow-<weight>-latin.woff2, barlow-<weight>-latin-ext.woff2 (400, 500, 600, 700; 500i is the italic), from
+https://fonts.gstatic.com/s/barlow/v13/
+
+Licence (SIL Open Font License 1.1), from the google/fonts repository:
+OFL-Barlow.txt   https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/OFL.txt
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+
+Why this one: it was drawn after California's car plates, road signs, buses and trains, and it's nobody's own typeface.

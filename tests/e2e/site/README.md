@@ -5,7 +5,7 @@ Pages for the e2e suite that look and behave like real sites. All local: one ser
 ## Use it
 
 ```js
-import { HOST_RULES, startSite, searchResults } from './site/server.js';
+import { HOST_RULES, startSite, searchResults } from './site/server.ts';
 
 const site = await startSite();                  // { port, url(host, path), sites, close }
 site.url('dispatch.test', '/2026/11/the-quiet-city');
@@ -40,8 +40,8 @@ site.url('dispatch.test', '/2026/11/the-quiet-city');
 | `murmur.test/home` | Social feed, infinite scroll | SVG | Title `(3) Murmur`; more posts from `/api/feed` near the end (5 pages); Notifications clears the count; `?live=<ms>` adds a post that often |
 | `metrics.test/` | Dashboard: KPIs, SVG and canvas charts, a live number | none linked, `/favicon.ico` | "Active now" changes every 2 s |
 | `post.test/inbox` | Mail: folders, list, reading pane, compose | data: URL, redrawn with the count | Title `Inbox (4) — Post`; clicking an unread `.m` lowers it; `#compose`, `#c-to`, `#c-subject`, `#c-body`: typing adds a `beforeunload` guard; `#c-send` and `#c-discard` clear it |
-| `noir.test/` | Dark portfolio, Archivo Black and Space Grotesk | SVG | Dark `theme-color`, `color-scheme: dark` |
-| `accounts.test/signin` | Sign-in form | SVG | `#email`, `#password`; POST `/signin`: `wrong` as the password gives the form again (200 from a POST); anything else 302 to `/welcome` |
+| `noir.test/` | Dark portfolio, Archivo Black and Archivo | SVG | Dark `theme-color`, `color-scheme: dark` |
+| `accounts.test/signin` | Sign-in form | SVG | `#email`, `#password`; POST `/signin`: an address without `@`, no password or `wrong` gives the form again (200 from a POST); anything else 302 to `/welcome` |
 | `embed.test/` | A post of frames | none (a letter) | `#f-weather` (same site), `#f-map` (maps.test, text field `#find`), `#f-poll` (srcdoc), `#f-comments` (sandboxed, textarea `#comment`) |
 | `maps.test/` | Map site; also framed at `/embed` | a bad one: `/pin.png` is an HTML page | `#find` |
 | `slow.test/report` | Report sent in parts over about 3 s, pictures last | PNG | `?ms=<total>` changes the pace; `load` comes at the end |
@@ -54,7 +54,7 @@ site.url('dispatch.test', '/2026/11/the-quiet-city');
 ## Files
 
 - `server.ts`: the server.
-- `sites/`: one module per site; `index.js` lists them.
+- `sites/`: one module per site; `index.ts` lists them.
 - `art.ts`: the drawn pictures.
 - `make-media.mts`: PNG and ICO icons and the tune, made in memory at start.
 - `make-video.mts`: makes `files/reel/clip.webm`. Run it by hand; the clip is committed.

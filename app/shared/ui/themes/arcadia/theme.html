@@ -1,6 +1,8 @@
-<div class="arcadia" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-class:framed="{{window.frameWhenHidden}}" m-class:loading="{{tab.loading}}" m-class:newtab="{{launcher}}" m-class:library-open="{{library.open}}" m-class:library-wide="{{library.wide}}" m-class:creating="{{newSpace}}" m-style:--space-color="{{space.color}}">
+<div class="arcadia" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-class:framed="{{window.frameWhenHidden}}" m-class:loading="{{tab.loading}}" m-class:newtab="{{launcher}}" m-class:library-open="{{library.open}}" m-class:library-wide="{{library.wide}}" m-class:creating="{{newSpace}}" m-style:--space-color="{{space.color}}" m-style:--lib-cards="{{library.count}}">
 
-  <!-- Rows carry their ids as data-* (for the tests that drive the sidebar).
+  <!-- (`look: …` comments: where a look on this window, ui/themes/looks/, puts its own parts; `icon: …`: the icon after it,
+       which a look has one of its own for. Nothing of Arcadia's.)
+       Rows carry their ids as data-* (for the tests that drive the sidebar).
        The page card: the browser's page goes in its box (Margin's <m-page>).
        Its huge spread shadow is the frame around it, in the space's tint,
        so the card itself stays clear. -->
@@ -19,62 +21,83 @@
        it round with the sidebar on the right, the zone placed there in theme.css). -->
   <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
 
+  <!-- look: ground -->
+  <!-- part: sidebar -->
   <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- part: top -->
     <header class="top">
-      <m-window-controls class="window-controls"></m-window-controls>
+      <!-- look: controls -->
+      <!-- The window's own buttons, in Arcadia's tones: their signs while the pointer is on any of them; faded while another
+           window is in front (data-front); the third goes both ways (data-full). -->
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="window-button" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.8 3.8 8.2 8.2M8.2 3.8 3.8 8.2"/></svg></button>
+        <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.3 6H8.7"/></svg></button>
+        <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.7 3.4H8.6V5.3M5.3 8.6H3.4V6.7"/><path class="shrink" d="M8.9 5.1H6.9V3.1M3.1 6.9H5.1V8.9"/></svg></button>
+      </m-window-controls>
+      <!-- /look: controls -->
       <m-if test="window.pinnedOpen">
-        <button class="keep-open" title="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle">
-          <svg class="line-icon toggle-icon" viewBox="0 0 18.496 14.584" aria-hidden="true"><rect stroke-width="1.54" x="0.76" y="0.77" width="16.98" height="13.04" rx="2.36"/><path stroke-width="1.46" stroke-linecap="butt" d="M6.93 0.77L6.93 13.81"/><path stroke-width="0.99" d="M3.06 3.9L4.69 3.9M3.06 5.99L4.69 5.99M3.06 8.08L4.69 8.08"/></svg>
+        <button class="keep-open" data-help="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle">
+          <!-- icon: sidebar --><svg class="line-icon toggle-icon" viewBox="0 0 18.496 14.584" aria-hidden="true"><rect stroke-width="1.54" x="0.76" y="0.77" width="16.98" height="13.04" rx="2.36"/><path stroke-width="1.46" stroke-linecap="butt" d="M6.93 0.77L6.93 13.81"/><path stroke-width="0.99" d="M3.06 3.9L4.69 3.9M3.06 5.99L4.69 5.99M3.06 8.08L4.69 8.08"/></svg>
         </button>
         <m-else>
-          <button class="keep-open" title="Keep the sidebar open" aria-label="Keep the sidebar open" aria-pressed="false" m-action="sidebar.toggle">
-            <svg class="line-icon toggle-icon" viewBox="0 0 18.496 14.584" aria-hidden="true"><rect stroke-width="1.54" x="0.76" y="0.77" width="16.98" height="13.04" rx="2.36"/><path stroke-width="1.46" stroke-linecap="butt" d="M6.93 0.77L6.93 13.81"/><path stroke-width="0.99" d="M3.06 3.9L4.69 3.9M3.06 5.99L4.69 5.99M3.06 8.08L4.69 8.08"/></svg>
+          <button class="keep-open" data-help="Keep the sidebar open" aria-label="Keep the sidebar open" aria-pressed="false" m-action="sidebar.toggle">
+            <!-- icon: sidebar --><svg class="line-icon toggle-icon" viewBox="0 0 18.496 14.584" aria-hidden="true"><rect stroke-width="1.54" x="0.76" y="0.77" width="16.98" height="13.04" rx="2.36"/><path stroke-width="1.46" stroke-linecap="butt" d="M6.93 0.77L6.93 13.81"/><path stroke-width="0.99" d="M3.06 3.9L4.69 3.9M3.06 5.99L4.69 5.99M3.06 8.08L4.69 8.08"/></svg>
           </button>
         </m-else>
       </m-if>
       <m-drag-region class="spacer"></m-drag-region>
-      <!-- Back, forward, reload, by the page; in a narrow sidebar the last ones give way (the row wraps, one line shows). -->
-      <button class="bar-button nav" title="Back" aria-label="Back" m-action="nav.back">
-        <svg class="line-icon nav-icon nav-back" viewBox="0 0 14.758 12.093" aria-hidden="true"><path stroke-width="1.69" d="M0.85 6.04L13.93 6.04M6.03 0.84L0.85 6.04L6.03 11.24"/></svg>
+      <!-- Back, forward, reload, by the page; in a narrow sidebar the row's buttons draw closer, all of them there. -->
+      <button class="bar-button nav" data-help="Back" aria-label="Back" m-action="nav.back">
+        <!-- icon: back --><svg class="line-icon nav-icon nav-back" viewBox="0 0 14.758 12.093" aria-hidden="true"><path stroke-width="1.69" d="M0.85 6.04L13.93 6.04M6.03 0.84L0.85 6.04L6.03 11.24"/></svg>
       </button>
-      <button class="bar-button nav" title="Forward" aria-label="Forward" m-action="nav.forward">
-        <svg class="line-icon nav-icon nav-forward" viewBox="0 0 14.758 12.093" aria-hidden="true"><path stroke-width="1.69" d="M13.91 6.04L0.83 6.04M8.73 0.84L13.91 6.04L8.73 11.24"/></svg>
+      <button class="bar-button nav" data-help="Forward" aria-label="Forward" m-action="nav.forward">
+        <!-- icon: forward --><svg class="line-icon nav-icon nav-forward" viewBox="0 0 14.758 12.093" aria-hidden="true"><path stroke-width="1.69" d="M13.91 6.04L0.83 6.04M8.73 0.84L13.91 6.04L8.73 11.24"/></svg>
       </button>
-      <button class="bar-button nav" title="Reload" aria-label="Reload" m-action="nav.reload">
-        <svg class="line-icon nav-icon nav-reload" viewBox="0 0 13.945 16.963" aria-hidden="true"><path stroke-width="1.53" d="M13.18 9.99A6.21 6.21 0 1 1 8.47 3.96"/><path stroke-width="1.48" d="M6.74 0.75L10 4.04L6.74 7.33"/></svg>
+      <button class="bar-button nav" m-class:loading="{{tab.loading}}" m-attr:data-help="{{window.reloadLabel}}" m-attr:aria-label="{{window.reloadLabel}}" m-action="nav.reloadOrStop">
+        <!-- icon: reload --><svg class="line-icon nav-icon nav-reload" viewBox="0 0 13.945 16.963" aria-hidden="true"><path stroke-width="1.53" d="M13.18 9.99A6.21 6.21 0 1 1 8.47 3.96"/><path stroke-width="1.48" d="M6.74 0.75L10 4.04L6.74 7.33"/></svg>
+        <!-- icon: close --><svg class="line-icon nav-stop" viewBox="0 0 11.4 11.4" aria-hidden="true"><path stroke-width="1.6" d="M.8 .8 10.6 10.6M10.6 .8 .8 10.6"/></svg>
       </button>
+      <!-- look: top -->
     </header>
+    <!-- /part: top -->
 
-    <!-- The address pill: the site of the tab in front; a click opens the command bar. Under the pointer, Arc's
+    <!-- part: address -->
+    <!-- The address pill: the site of the tab in front; a click opens the command bar. Under the pointer, the
          tools at its right: Copy URL, and Site Boosts. -->
     <div class="address-bar">
-      <button class="address" title="{{tab.url}}" aria-label="Search or enter address" m-action="palette.open">
-        <m-if test="tab.host">
-          <span class="host">{{tab.host}}</span>
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <!-- look: address -->
+        <m-if test="address.host">
+          <span class="host">{{address.host}}</span>
           <m-else><span class="host hint">Search or Enter URL…</span></m-else>
         </m-if>
       </button>
-      <m-if test="tab.host">
+      <m-if test="address.host">
         <span class="address-tools">
-          <button class="address-tool" title="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
-            <svg class="line-icon addr-link" viewBox="0 0 14.698 14.716" aria-hidden="true"><path stroke-width="1.34" d="M6.22 13.33A3.47 3.47 0 0 1 1.75 8.04L2.74 7.07M7.88 5.1A3.47 3.47 0 0 1 8.9 10.74L6.62 12.99A3.47 3.47 0 0 1 0.89 11.6M8.48 1.39A3.47 3.47 0 0 1 12.95 6.68L11.96 7.65M6.81 9.62A3.47 3.47 0 0 1 5.8 3.97L8.08 1.73A3.47 3.47 0 0 1 13.81 3.11"/></svg>
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
+            <!-- icon: link --><svg class="line-icon addr-link" viewBox="0 0 14.698 14.716" aria-hidden="true"><path stroke-width="1.34" d="M6.22 13.33A3.47 3.47 0 0 1 1.75 8.04L2.74 7.07M7.88 5.1A3.47 3.47 0 0 1 8.9 10.74L6.62 12.99A3.47 3.47 0 0 1 0.89 11.6M8.48 1.39A3.47 3.47 0 0 1 12.95 6.68L11.96 7.65M6.81 9.62A3.47 3.47 0 0 1 5.8 3.97L8.08 1.73A3.47 3.47 0 0 1 13.81 3.11"/></svg><!-- icon: check --><svg class="line-icon copy-check" viewBox="0 0 14 14" aria-hidden="true"><path pathLength="1" d="M2.06 7.87L5.02 11.94L11.94 2.06"></path></svg>
           </button>
-          <button class="address-tool site" title="Site Boosts" aria-label="Site Boosts" m-action="boost.open">
-            <svg class="line-icon addr-sliders" viewBox="0 0 15.859 15.922" aria-hidden="true"><path class="sq" d="M4.514 0.624H11.345A3.891 3.891 0 0 1 15.236 4.514V11.407A3.891 3.891 0 0 1 11.345 15.298H4.514A3.891 3.891 0 0 1 0.623 11.407V4.514A3.891 3.891 0 0 1 4.514 0.624Z"></path><path class="kn" d="M4.292 5.949H7.929M10.38 5.949H11.617M4.282 10.196H5.542M7.993 10.196H11.602M7.929 5.949a1.225 1.225 0 1 0 2.45 0a1.225 1.225 0 1 0 -2.45 0M5.542 10.196a1.225 1.225 0 1 0 2.45 0a1.225 1.225 0 1 0 -2.45 0"></path></svg>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open">
+            <!-- icon: boost --><svg class="line-icon addr-boost" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 9.3 9.5 7.6q.5-.5 1.1.1l.4.4.8-1.5 1.3-4.2q.4-1.2 1.3-.3l7.7 8q.9.9-.2 1.5l-4.8 3.3.7.7q.6.6.1 1.2l-1.4 1.4q-.6.6-1.2 0l-2.5-2.5-4.1 5.7a2.7 2.7 0 1 1-3.8-3.8l5.6-4.1-2.7-2.9q-.7-.7 0-1.3ZM11 8.1l6.1 6.8m2.6-7.1q-.3 2.7-2.8 4.1M6.8 19.5v.1M4.2 2.1q.1 2.7 2.6 2.9-2.5.2-2.6 2.9Q4 5.2 1.5 5q2.5-.2 2.7-2.9Z" stroke-width="1.5"></path></svg>
           </button>
         </span>
       </m-if>
     </div>
+    <!-- /part: address -->
 
+    <!-- part: favorites -->
     <!-- Favorites grid (Track 2 M2.3): fixed above Space swipes, supports web tabs & macOS apps. -->
     <m-if test="favorites.hasItems">
-      <div class="favorites" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}">
+      <div class="favorites" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}" m-style:--fav-few="{{favorites.few}}">
+        <!-- look: favorites -->
         <m-for each="favorites.items" as="fav">
-          <a class="favorite-tile" data-favorite-id="{{fav.id}}" title="{{fav.title}}" aria-label="{{fav.title}}" m-class:active="{{fav.active}}" m-class:open="{{fav.open}}" m-class:drifted="{{fav.drifted}}" m-class:audible="{{fav.audible}}" m-class:muted="{{fav.muted}}" m-action="favorite.open" m-arg="{{fav.id}}" m-drag="favorite">
+          <a class="favorite-tile" data-favorite-id="{{fav.id}}" data-help="{{fav.title}}" aria-label="{{fav.title}}" m-class:active="{{fav.active}}" m-class:open="{{fav.open}}" m-class:drifted="{{fav.drifted}}" m-class:audible="{{fav.audible}}" m-class:muted="{{fav.muted}}" m-action="favorite.open" m-arg="{{fav.id}}" m-drag="favorite">
             <m-if test="fav.icon">
               <img class="avatar" alt="" m-class:app="{{fav.isApp}}" m-icon="{{fav.icon}}">
               <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{fav.color}}">{{fav.letter}}</span></m-else>
             </m-if>
+            <!-- look: favorite -->
+            <m-if test="fav.sound"><button class="fav-sound" data-help="{{fav.sound}}" aria-label="{{fav.sound}}" m-class:muted="{{fav.muted}}" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if>
             <m-if test="fav.drifted"><span class="drift-dot" aria-hidden="true"></span></m-if>
           </a>
         </m-for>
@@ -82,31 +105,34 @@
       <!-- No favorites yet: an empty drop target, drawn only while a tab or pin is dragged (nothing at rest). -->
       <m-else><div class="favorites-drop" aria-hidden="true" m-drop="favorites"><span class="favorites-drop-zone"></span></div></m-else>
     </m-if>
+    <!-- /part: favorites -->
 
-    <!-- Arc's Create a Space (a pull past the last space, or "+" New Space): drawn in the space's place, in the colour the
+    <!-- part: create-space -->
+    <!-- Create a Space (a pull past the last space, or "+" New Space): drawn in the space's place, in the colour the
          new space will get; nothing is made until Create Space. A swipe toward the previous space takes it away
-         (data-swipe-pane: the part that moves while it's there). Its measures are Arc's (docs/ARC-SIDEBAR.md). -->
+         (data-swipe-pane: the part that moves while it's there). Its measures: docs/SIDEBAR.md. -->
     <m-if test="newSpace">
       <section class="new-space" data-swipe-pane aria-label="Create a Space">
         <div class="ns-art" aria-hidden="true"><span class="ns-card">🌴</span><span class="ns-card">💻</span><span class="ns-card">📚</span></div>
         <h2 class="ns-title">Create a Space</h2>
         <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
         <div class="ns-field ns-name">
-          <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" maxlength="8" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><svg class="line-icon ns-plus" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v8M1 5h8"></path></svg></span>
+          <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v8M1 5h8"></path></svg></span>
           <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
         </div>
         <m-if test="newSpace.hasProfiles">
           <div class="ns-field ns-profile">
-            <svg class="line-icon ns-row-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 2.5v2M9.5 2.5v2M2.5 8.5c1 2 2.6 3 4.5 3s3.5-1 4.5-3"></path></svg>
-            <span class="ns-label">Profile</span>
-            <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}">{{newSpace.profile}}<svg class="line-icon ns-chevron" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"></path></svg></button>
-            <span class="ns-info inert" title="The browser profile this space's tabs open in" aria-hidden="true"><svg class="line-icon" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></span>
+            <!-- icon: profile --><svg class="line-icon ns-row-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 2.5v2M9.5 2.5v2M2.5 8.5c1 2 2.6 3 4.5 3s3.5-1 4.5-3"></path></svg>
+            <span class="ns-label">{{newSpace.placeName}}</span>
+            <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon ns-chevron" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"></path></svg></button>
+            <span class="ns-info inert" title="Where this space’s tabs open" aria-hidden="true"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></span>
           </div>
         </m-if>
-        <button class="ns-field ns-theme" m-action="newSpace.theme">
-          <svg class="line-icon ns-row-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 2.5 11.5 5.5 6 11H3V8z"></path><path d="M7 4 10 7"></path></svg>
-          <span class="ns-label">Choose a Theme</span>
-        </button>
+        <div class="ns-field ns-colors" role="radiogroup" aria-label="Space color">
+          <m-for each="newSpace.colors" as="c">
+            <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+          </m-for>
+        </div>
         <div class="ns-actions">
           <button class="ns-create" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create Space</button>
           <button class="ns-cancel" m-action="newSpace.cancel">Cancel</button>
@@ -114,7 +140,7 @@
       </section>
     </m-if>
 
-    <!-- Arc's pull past the last space: a light along the sidebar's right edge and a "+" that turns white once letting go
+    <!-- The pull past the last space: a light along the sidebar's right edge and a "+" that turns white once letting go
          makes a space (Margin's m-pull, --m-pull, --m-pull-progress, m-pull-armed, m-pull-leaving). -->
     <div class="pull-new" aria-hidden="true">
       <span class="pull-glow"></span>
@@ -122,52 +148,62 @@
         <svg viewBox="0 0 30 30"><circle class="pull-dot" cx="15" cy="15" r="15"></circle><circle class="pull-ring" cx="15" cy="15" r="13" pathLength="100"></circle><path class="pull-plus" d="M15 10v10M10 15h10"></path><path class="pull-plus-armed" d="M15 9.5v11M9.5 15h11"></path></svg>
       </span>
     </div>
+    <!-- /part: create-space -->
 
     <!-- The space's part (its name, the editor, the list): what a sideways swipe moves. -->
     <div class="space-pane">
-      <!-- The space's name. Under the pointer (Arc's): a pill, a chevron in the icon's place to fold its pins and the space's menu at the right. -->
+      <!-- part: title -->
+      <!-- The space's name. Under the pointer: a pill, a chevron in the icon's place to fold its pins and the space's menu at the right. -->
       <div class="space-title" m-class:iconless="{{space.iconless}}">
         <span class="emoji" aria-hidden="true">{{space.emoji}}</span>
-        <button class="title-chevron" title="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle">
-          <svg class="line-icon title-chevron-icon" viewBox="0 0 11.067 6.568" aria-hidden="true"><path stroke-width="1.92" d="M0.96 0.96L5.54 5.65L10.12 0.96"/></svg>
+        <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle">
+          <!-- icon: chevron-down --><svg class="line-icon title-chevron-icon" viewBox="0 0 11.067 6.568" aria-hidden="true"><path stroke-width="1.92" d="M0.96 0.96L5.54 5.65L10.12 0.96"/></svg>
         </button>
         <span class="title" m-rename="space">{{space.name}}</span>
-        <button class="title-more" title="Space options" aria-label="Space options" m-action="menu.open" m-arg="space">
-          <svg class="fill-icon title-more-icon" viewBox="0 0 12.215 2.687" aria-hidden="true"><circle  cx="1.35" cy="1.34" r="1.34"/><circle  cx="6.11" cy="1.34" r="1.34"/><circle  cx="10.87" cy="1.34" r="1.34"/></svg>
+        <!-- look: space -->
+        <button class="title-more" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space">
+          <!-- icon: more --><svg class="fill-icon title-more-icon" viewBox="0 0 12.215 2.687" aria-hidden="true"><circle  cx="1.35" cy="1.34" r="1.34"/><circle  cx="6.11" cy="1.34" r="1.34"/><circle  cx="10.87" cy="1.34" r="1.34"/></svg>
         </button>
       </div>
+      <!-- /part: title -->
 
-      <m-editor class="editor-slot"></m-editor>
+      <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
 
+      <!-- part: rows -->
+      <div class="tab-viewport">
+      <button class="scroll-jump up" aria-label="Scroll to current tab" data-help="Scroll to current tab" hidden>
+        <!-- icon: up --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2m-5 5 5-5 5 5"></path></svg>
+      </button>
       <section class="tabs-section" m-scroll="tabs">
         <div class="pins-section">
-          <div class="pins" m-class:expanded="{{space.pinsExpanded}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
+          <div class="pins" m-class:expanded="{{space.pinsShown}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
             <m-for each="space.pinnedFlat" as="g">
               <m-if test="g.isFolder">
-                <a class="folder" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">
+                <a class="folder" data-motion-class="open" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">
                   <span class="folder-toggle">
-                    <m-if test="g.emoji"><span class="folder-mark" aria-hidden="true">{{g.emoji}}</span><m-else><span class="folder-icon" aria-hidden="true"><i class="bo"></i><i class="bi"></i><i class="fo"></i><i class="fi"></i><i class="fs"></i></span></m-else></m-if>
+                    <span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="-1 -1 18 18"><path d="M2 0H6.5L9.5 2H14a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="-1 -1 18 14"><path d="M2 0H14a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg><m-if test="g.emoji"><span class="folder-mark" m-attr:data-mark="{{g.emoji}}">{{g.emoji}}</span></m-if></i></span>
                     <span class="title" m-rename="folder">{{g.name}}</span>
                   </span>
                 </a>
                 <m-else>
-                  <a class="pin" data-pin-id="{{g.id}}" m-class:nested="{{g.nested}}" m-class:active="{{g.active}}" m-class:behind="{{g.behind}}" m-class:away="{{g.away}}" m-class:open="{{g.open}}" m-class:drifted="{{g.drifted}}" m-class:muted="{{g.muted}}" m-class:asleep="{{g.asleep}}" m-class:busy="{{g.loading}}" m-style:--depth="{{g.depth}}" aria-label="{{g.title}}" m-action="pin.open" m-arg="{{g.id}}" m-drag="pin">
+                  <a class="pin" data-motion-class="open" data-pin-id="{{g.id}}" m-class:nested="{{g.nested}}" m-class:active="{{g.active}}" m-class:behind="{{g.behind}}" m-class:away="{{g.away}}" m-class:open="{{g.open}}" m-class:drifted="{{g.drifted}}" m-class:muted="{{g.muted}}" m-class:asleep="{{g.asleep}}" m-class:busy="{{g.loading}}" m-style:--depth="{{g.depth}}" aria-label="{{g.title}}" m-action="pin.open" m-arg="{{g.id}}" m-drag="pin">
                       <m-if test="g.icon">
                         <img class="avatar" alt="" m-class:app="{{g.isApp}}" m-icon="{{g.icon}}">
                         <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{g.color}}">{{g.letter}}</span></m-else>
                       </m-if>
-                      <span class="title" m-rename="pin">{{g.title}}</span>
+                    <!-- Away from its address: a slash after the icon, and the icon is the way back (⌘: the page out as a tab). -->
                     <m-if test="g.drifted">
-                      <button class="icon reset" title="Reset to pinned URL" aria-label="Reset to pinned URL" m-action="pin.reset" m-arg="{{g.id}}">
-                        <svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7a4.5 4.5 0 1 1 1.3 3.2M2.5 3.5v3.5h3.5"></path></svg>
-                      </button>
+                      <button class="pin-home reset" data-help="{{g.title}}" data-help-kind="row" aria-label="Back to Pinned URL" m-action="pin.reset" m-arg="{{g.id}}"></button>
+                      <span class="pin-slash" aria-hidden="true"></span>
                     </m-if>
-                    <m-if test="g.audible">
-                      <svg class="audible-icon" viewBox="0 0 16 16" aria-label="Playing audio"><path class="speaker" d="M2.5 6h2l3-2.5v9L4.5 10h-2Z"></path><path d="M10 5.5a3.5 3.5 0 0 1 0 5M11.8 3.7a6 6 0 0 1 0 8.6"></path></svg>
+                    <m-if test="g.sound"><button class="row-sound" data-help="{{g.sound}}" aria-label="{{g.sound}}" m-class:muted="{{g.muted}}" m-action="tab.mute" m-arg="{{g.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if><span class="title" m-rename="pin">{{g.title}}</span>
+                    <m-if test="g.drifted">
+                      <span class="pin-hint" aria-hidden="true"><span class="back">Back to Pinned URL</span><span class="apart">Separate From Pinned Tab</span></span>
                     </m-if>
                     <m-if test="g.open">
-                      <button class="icon close" aria-label="Close tab (stays pinned)" m-action="tab.close" m-arg="{{g.tabId}}">
-                        <svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
+                      <button class="icon close" data-help="Close and keep pinned" aria-label="Close {{g.title}} (stays pinned)" m-action="tab.close" m-arg="{{g.tabId}}">
+                        <!-- icon: minus --><svg class="line-icon close-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h12"></path></svg>
                       </button>
                     </m-if>
                   </a>
@@ -179,31 +215,56 @@
         </div>
         <!-- The line between the pinned area and today's tabs; "Clear" on it shows on hover (it archives today's tabs). -->
         <div class="today-split">
+          <!-- look: today -->
           <span class="rule"></span>
-          <m-if test="space.hasToday"><button class="clear" title="Archive today’s tabs" aria-label="Clear today’s tabs" m-action="today.clear"><svg class="line-icon clear-icon" viewBox="0 0 7.738 9.362" aria-hidden="true"><path d="M3.869 0.681V8.681M0.681 5.556L3.869 8.681L7.057 5.556"></path></svg>Clear</button></m-if>
+          <m-if test="space.canClear"><button class="clear" data-help="Archive today’s tabs" aria-label="Clear today’s tabs" m-action="today.clear"><!-- icon: down --><svg class="line-icon clear-icon" viewBox="0 0 7.738 9.362" aria-hidden="true"><path d="M3.869 0.681V8.681M0.681 5.556L3.869 8.681L7.057 5.556"></path></svg>Clear</button></m-if>
         </div>
 
         <div class="tabs" role="list" aria-label="Tabs" m-drop="tabs">
           <a class="new-tab-row" role="button" aria-label="New Tab" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" m-action="tab.new">
-            <span class="plus" aria-hidden="true"><svg class="line-icon plus-icon" viewBox="0 0 11.813 11.813" aria-hidden="true"><path d="M5.907 0.781V11.032M0.781 5.907H11.032"></path></svg></span>
+            <span class="plus" aria-hidden="true"><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 11.813 11.813" aria-hidden="true"><path d="M5.907 0.781V11.032M0.781 5.907H11.032"></path></svg></span>
             <span class="title">New Tab</span>
           </a>
+          <!-- The space's private windows, kept nowhere (what's in one is its browser's alone); and windows a browser opened by itself. -->
+          <m-for each="space.privates" as="w">
+            <a class="tab private-row" role="button" data-private-id="{{w.id}}" m-class:active="{{w.active}}" m-attr:aria-current="{{w.active}}" aria-label="{{w.title}}, {{w.browser}}" data-help="{{w.hint}}" m-action="private.show" m-arg="{{w.id}}">
+              <m-if test="w.isPrivate">
+                <span class="avatar private-mark" aria-hidden="true"><!-- icon: private --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5.1q1-.2 2-.2 6.3 0 10.3 7.1-1.1 2-2.6 3.5M6.3 6.6Q3.6 8.6 1.7 12q4 7.1 10.3 7.1 2.9 0 5.3-1.5M9.7 9.3a3.5 3.5 0 0 0 4.9 5M3.5 3l17.2 18"></path></svg></span>
+                <m-else>
+                  <m-if test="w.icon">
+                    <img class="avatar" alt="" m-class:app="{{w.isApp}}" m-icon="{{w.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{w.color}}">{{w.letter}}</span></m-else>
+                  </m-if>
+                </m-else>
+              </m-if>
+              <span class="title">{{w.title}}</span>
+              <button class="icon close" data-help="{{w.close}}" aria-label="{{w.close}}" m-action="private.close" m-arg="{{w.id}}">
+                <!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
+              </button>
+            </a>
+          </m-for>
           <!-- The tab list as drawn: today's tabs newest first, each split one row in its newest tab's place. -->
           <m-for each="space.rows" as="t">
             <m-if test="t.isSplit">
-              <div class="split-row" data-split-id="{{t.id}}" m-class:active="{{t.active}}">
+              <!-- A split, one row: its panes side by side, each its own part: a press shows it, its × closes it (with ⌥
+                   held, takes it out of the split); a press with ⌥ held separates them all. -->
+              <div class="split-row" data-split-id="{{t.id}}" m-class:active="{{t.active}}" m-drag="split">
                 <m-for each="t.panes" as="pane">
-                  <button class="split-pane-btn" m-class:active="{{pane.active}}" title="{{pane.title}}" m-action="split.focus" m-arg="{{pane.tabId}}">
+                  <a class="split-pane-btn" role="button" m-class:active="{{pane.active}}" m-class:muted="{{pane.muted}}" m-class:asleep="{{pane.asleep}}" aria-label="{{pane.title}}" data-help="{{pane.title}}" data-help-kind="row" m-action="split.focus" m-arg="{{pane.tabId}}">
                     <m-if test="pane.icon">
                       <img class="avatar" alt="" m-class:app="{{pane.isApp}}" m-icon="{{pane.icon}}">
                       <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{pane.color}}">{{pane.letter}}</span></m-else>
                     </m-if>
-                    <span class="title">{{pane.title}}</span>
-                  </button>
+                    <m-if test="pane.sound"><button class="row-sound" data-help="{{pane.sound}}" aria-label="{{pane.sound}}" m-class:muted="{{pane.muted}}" m-action="tab.mute" m-arg="{{pane.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if>
+                    <span class="title" m-rename="tab">{{pane.title}}</span>
+                    <button class="icon close" data-help="Close tab" aria-label="Close {{pane.title}}" m-action="tab.close" m-arg="{{pane.tabId}}">
+                      <!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
+                    </button>
+                    <button class="icon apart" data-help="Separate from Split View" aria-label="Separate from Split View" m-action="split.remove" m-arg="{{pane.tabId}}">
+                      <!-- icon: detach --><svg class="line-icon close-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.9 1.4H2.6Q1.4 1.4 1.4 2.6V9.4Q1.4 10.6 2.6 10.6H3.9M8.1 1.4H9.4Q10.6 1.4 10.6 2.6V9.4Q10.6 10.6 9.4 10.6H8.1M6 3.4V8.6"></path></svg>
+                    </button>
+                  </a>
                 </m-for>
-                <button class="icon split-swap" title="Swap split panes" aria-label="Swap split panes" m-action="split.swap" m-arg="{{t.id}}">
-                  <svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5h10M9 2l3 3-3 3M12 9H2M5 12L2 9l3-3"></path></svg>
-                </button>
               </div>
             <m-else>
             <a class="tab" data-tab-id="{{t.id}}" m-class:active="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" aria-label="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab" m-class:child-tab="{{t.nested}}" m-style:--tab-depth="{{t.depth}}">
@@ -211,12 +272,9 @@
                   <img class="avatar" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}">
                   <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else>
                 </m-if>
-                <span class="title" m-rename="tab">{{t.title}}</span>
-              <m-if test="t.audible">
-                <svg class="audible-icon" viewBox="0 0 16 16" aria-label="Playing audio"><path class="speaker" d="M2.5 6h2l3-2.5v9L4.5 10h-2Z"></path><path d="M10 5.5a3.5 3.5 0 0 1 0 5M11.8 3.7a6 6 0 0 1 0 8.6"></path></svg>
-              </m-if>
-              <button class="icon close" aria-label="Close tab" m-action="tab.close" m-arg="{{t.id}}">
-                <svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
+                <m-if test="t.sound"><button class="row-sound" data-help="{{t.sound}}" aria-label="{{t.sound}}" m-class:muted="{{t.muted}}" m-action="tab.mute" m-arg="{{t.id}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if><span class="title" m-rename="tab">{{t.title}}</span>
+              <button class="icon close" data-help="Close tab" aria-label="Close {{t.title}}" m-action="tab.close" m-arg="{{t.id}}">
+                <!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
               </button>
             </a>
             </m-else>
@@ -224,100 +282,170 @@
           </m-for>
         </div>
       </section>
+      <button class="scroll-jump down" aria-label="Scroll to current tab" data-help="Scroll to current tab" hidden>
+        <!-- icon: down --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12m-5-5 5 5 5-5"></path></svg>
+      </button>
+      <span class="tab-scroller" m-scroller="tabs" aria-hidden="true"></span>
+      </div>
+      <!-- /part: rows -->
     </div>
 
+    <!-- part: player -->
     <!-- Background Mini Player (Track 2 M2.4): visible only while a background tab or hosted app plays. -->
     <m-if test="media">
       <div class="mini-player" m-class:paused="{{media.paused}}">
-        <button class="mini-info" title="{{media.title}}" aria-label="Jump to playing media" m-action="media.focus">
-          <m-if test="media.artwork">
-            <img class="mini-art" alt="" m-icon="{{media.artwork}}">
-            <m-else>
-              <m-if test="media.icon">
-                <img class="mini-art" alt="" m-icon="{{media.icon}}">
-                <m-else><span class="mini-art letter" aria-hidden="true" m-style:--letter="{{media.color}}">{{media.letter}}</span></m-else>
-              </m-if>
-            </m-else>
-          </m-if>
-          <span class="mini-text">
-            <span class="mini-title">{{media.title}}</span>
-            <m-if test="media.subtitle"><span class="mini-sub">{{media.subtitle}}</span></m-if>
-          </span>
-        </button>
-        <div class="mini-controls">
-          <m-if test="media.canPrev">
-            <button class="mini-btn" aria-label="Previous track" m-action="media.prev">
-              <svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3v8M11 3.5 5.5 7 11 10.5Z"></path></svg>
-            </button>
-          </m-if>
-          <button class="mini-btn" aria-label="Play or pause" m-action="media.toggle">
-            <m-if test="media.playing">
-              <svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 3v8M9.5 3v8"></path></svg>
-              <m-else><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 3l7 4-7 4Z"></path></svg></m-else>
-            </m-if>
-          </button>
-          <m-if test="media.canNext">
-            <button class="mini-btn" aria-label="Next track" m-action="media.next">
-              <svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M11 3v8M3 3.5 8.5 7 3 10.5Z"></path></svg>
-            </button>
-          </m-if>
-          <button class="mini-btn" aria-label="Mute or unmute" m-class:muted="{{media.muted}}" m-action="media.mute">
-            <svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5.5h2l2.8-2.2v7.4L4 8.5H2Z"></path><path d="M9.5 5a2.5 2.5 0 0 1 0 4"></path></svg>
-          </button>
+        <div class="mini-deck">
+          <m-for each="mediaDeck" as="track">
+            <div class="mini-card" data-media-id="{{track.id}}" m-class:paused="{{track.paused}}">
+              <button class="mini-dismiss" data-help="Hide player" aria-label="Hide player" m-action="media.dismiss">
+                <!-- icon: close --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"></path></svg>
+              </button>
+              <button class="mini-info" title="{{track.title}}" aria-label="Jump to playing media" m-action="media.focus">
+                <m-if test="track.artwork">
+                  <img class="mini-art" alt="" m-icon="{{track.artwork}}">
+                  <m-else>
+                    <m-if test="track.icon">
+                      <img class="mini-art" alt="" m-icon="{{track.icon}}">
+                      <m-else><span class="mini-art letter" aria-hidden="true" m-style:--letter="{{track.color}}">{{track.letter}}</span></m-else>
+                    </m-if>
+                  </m-else>
+                </m-if>
+                <span class="mini-text">
+                  <span class="mini-title">{{track.title}}</span>
+                  <m-if test="track.subtitle"><span class="mini-sub">{{track.subtitle}}</span></m-if>
+                </span>
+              </button>
+              <div class="mini-controls">
+                <m-if test="track.canPrev">
+                  <button class="mini-btn" aria-label="Previous track" m-action="media.prev">
+                    <!-- icon: prev --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.3 5.1q0-1.5 1.5-1.5h1.1q1.5 0 1.5 1.5v4l9-5.2q2.3-1.3 2.3 1.2v9.8q0 2.5-2.3 1.2l-9-5.2v4q0 1.5-1.5 1.5H3.8q-1.5 0-1.5-1.5Z"></path></svg>
+                  </button>
+                  <m-else><button class="mini-btn" disabled aria-label="Previous track"><!-- icon: prev --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.3 5.1q0-1.5 1.5-1.5h1.1q1.5 0 1.5 1.5v4l9-5.2q2.3-1.3 2.3 1.2v9.8q0 2.5-2.3 1.2l-9-5.2v4q0 1.5-1.5 1.5H3.8q-1.5 0-1.5-1.5Z"></path></svg></button></m-else>
+                </m-if>
+                <button class="mini-btn" aria-label="Play or pause" m-action="media.toggle">
+                  <m-if test="track.playing">
+                    <!-- icon: pause --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.7" y="3" width="4" height="14" rx="1.35"/><rect x="11.3" y="3" width="4" height="14" rx="1.35"/></svg>
+                    <m-else><!-- icon: play --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.6q0-2.6 2.2-1.4l9.5 5.5q2.1 1.3 0 2.6l-9.5 5.5Q5 18 5 15.4Z"></path></svg></m-else>
+                  </m-if>
+                </button>
+                <m-if test="track.canNext">
+                  <button class="mini-btn" aria-label="Next track" m-action="media.next">
+                    <!-- icon: next --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"><path transform="rotate(180 10 10)" d="M2.3 5.1q0-1.5 1.5-1.5h1.1q1.5 0 1.5 1.5v4l9-5.2q2.3-1.3 2.3 1.2v9.8q0 2.5-2.3 1.2l-9-5.2v4q0 1.5-1.5 1.5H3.8q-1.5 0-1.5-1.5Z"></path></svg>
+                  </button>
+                  <m-else><button class="mini-btn" disabled aria-label="Next track"><!-- icon: next --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"><path transform="rotate(180 10 10)" d="M2.3 5.1q0-1.5 1.5-1.5h1.1q1.5 0 1.5 1.5v4l9-5.2q2.3-1.3 2.3 1.2v9.8q0 2.5-2.3 1.2l-9-5.2v4q0 1.5-1.5 1.5H3.8q-1.5 0-1.5-1.5Z"></path></svg></button></m-else>
+                </m-if>
+                <button class="mini-btn mini-volume" data-help="{{track.sound}}" aria-label="{{track.sound}}" m-class:muted="{{track.muted}}" m-action="media.mute">
+                  <!-- icon: sound+mute --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M.5 8.3Q.5 7 1.8 7H4l3.3-2.8q1.4-1.2 1.4.8v10q0 2-1.4.8L4 13H1.8Q.5 13 .5 11.7Z"></path><path class="waves" d="M11.4 7.1a5 5 0 0 1 0 5.8M14.2 5.3a8.1 8.1 0 0 1 0 9.4M17 3.5a11 11 0 0 1 0 13"></path><path class="cross" d="M12.2 7.3l5.4 5.4M17.6 7.3l-5.4 5.4"></path></svg>
+                </button>
+              </div>
+            </div>
+          </m-for>
         </div>
       </div>
     </m-if>
+    <!-- /part: player -->
 
-    <!-- The bottom bar: the Library at the left (Arc's box button), the spaces in the middle, "+" at the right. -->
+    <!-- part: update -->
+    <!-- A new version waits for Margin's next quit (ui/updates.ts): restarted for it now. -->
+    <m-if test="updateAvailable">
+      <div class="release-slot">
+        <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+          <div class="release-title">New Version Available</div>
+          <div class="release-controls">
+            <button class="restart" m-action="update.restart">Restart to Update</button>
+            <button class="notes" data-help="What’s New" aria-label="What’s new in this version" m-action="update.notes"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></button>
+          </div>
+          <button class="release-close" data-help="Not Now" aria-label="Not now" m-action="update.hide"><!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg></button>
+        </div>
+      </div>
+    </m-if>
+    <!-- /part: update -->
+
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+
+    <!-- part: bottom -->
+    <!-- The bottom bar: the Library at the left (the box button), the spaces in the middle, "+" at the right. -->
     <footer class="bar">
-      <button class="bar-button archive" title="Library" aria-label="Library" m-action="library.open">
-        <svg class="fill-icon archive-icon" viewBox="0 0 18 19" aria-hidden="true"><path class="lb-box" fill-rule="evenodd" d="M4.16 7.828H13.84A1.269 1.269 0 0 1 15.109 9.097V14.028A2.931 2.931 0 0 1 12.178 16.959H5.822A2.931 2.931 0 0 1 2.891 14.028V9.097A1.269 1.269 0 0 1 4.16 7.828ZM7.922 8.922A1 1 0 0 0 7.922 10.922H10.078A1 1 0 0 0 10.078 8.922Z"></path><g class="lb-cut"><path class="lb-star" d="M4.705 5.015L5.351 2.794A0.450 0.450 0 0 1 6.165 2.681L7.389 4.641A0.050 0.050 0 0 0 7.433 4.665L9.740 4.595A0.450 0.450 0 0 1 10.102 5.330L8.646 7.111A0.050 0.050 0 0 0 8.636 7.155L9.358 9.897A0.450 0.450 0 0 1 8.689 10.396L6.643 9.152A0.050 0.050 0 0 0 6.586 9.155L4.744 10.577A0.450 0.450 0 0 1 4.020 10.188L4.195 7.780A0.050 0.050 0 0 0 4.174 7.735L2.275 6.441A0.450 0.450 0 0 1 2.415 5.633L4.670 5.050A0.050 0.050 0 0 0 4.705 5.015Z"></path></g><path class="lb-dot" d="M9.412 2.063a0.826 0.826 0 1 0 1.652 0a0.826 0.826 0 1 0 -1.652 0Z"></path><path class="lb-tri" d="M14.429 4.715L11.998 3.333A0.400 0.400 0 0 0 11.400 3.685L11.425 6.460A0.400 0.400 0 0 0 12.025 6.802L14.431 5.409A0.400 0.400 0 0 0 14.429 4.715Z"></path></svg>
+      <!-- look: bar -->
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
+        <!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 18 24" aria-hidden="true"><path class="lb-box" fill-rule="evenodd" d="M3.5 11H14.5A.5 .5 0 0 1 15 11.5V17.5A2.5 2.5 0 0 1 12.5 20H5.5A2.5 2.5 0 0 1 3 17.5V11.5A.5 .5 0 0 1 3.5 11ZM8 12A1 1 0 0 0 8 14H10A1 1 0 0 0 10 12Z"></path><g class="lb-cut"><path class="lb-star" d="M8.3 8.02A.8 .8 0 0 1 9.7 8.02L10.46 9.41A.8 .8 0 0 0 11.01 9.81L12.57 10.1A.8 .8 0 0 1 13 11.44L11.92 12.59A.8 .8 0 0 0 11.71 13.24L11.91 14.81A.8 .8 0 0 1 10.77 15.63L9.34 14.96A.8 .8 0 0 0 8.66 14.96L7.23 15.63A.8 .8 0 0 1 6.09 14.81L6.29 13.24A.8 .8 0 0 0 6.08 12.59L5 11.44A.8 .8 0 0 1 5.43 10.1L6.99 9.81A.8 .8 0 0 0 7.54 9.41Z"></path><g class="lb-tri"><path class="lb-old" d="M10.62 11.57A.5 .5 0 0 1 10.62 12.43L8.57 13.62A.5 .5 0 0 1 7.82 13.18L7.82 10.82A.5 .5 0 0 1 8.57 10.38Z"></path><path class="lb-new" d="M10.62 11.57A.5 .5 0 0 1 10.62 12.43L8.57 13.62A.5 .5 0 0 1 7.82 13.18L7.82 10.82A.5 .5 0 0 1 8.57 10.38Z"></path></g></g><g class="lb-dot"><path class="lb-old" d="M8.05 12a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0Z"></path><path class="lb-new" d="M8.05 12a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0Z"></path></g></svg>
+        <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
       </button>
-      <!-- Arc's space switcher: every space's icon while they fit (each at least 24 pt), else (Margin's m-fit says so:
+      <!-- The space switcher: every space's icon while they fit (each at least 24 pt), else (Margin's m-fit says so:
            m-crowded) the space in front's icon and the others as dots; a dot under the pointer shows its icon, and
-           after a moment Arc's tooltip over the bar: the space's name and its key (Margin.app's ⌃1–9). Arc shows no
+           after a moment a tooltip over the bar: the space's name and its key (Margin.app's ⌃1–9). There's no
            tooltip over the icons: no title here either (its name is its aria-label). -->
       <nav class="spaces" aria-label="Spaces" m-fit="items">
         <m-for each="spaces" as="s">
-          <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+          <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span><!-- look: chip --></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
         </m-for>
-        <!-- (Create a Space: the space being made, in front, as Arc's dock shows it.) -->
+        <!-- (Create a Space: the space being made, in front.) -->
         <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
       </nav>
-      <button class="bar-button add" title="New folder, space or Easel" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
-        <svg class="line-icon plus-icon" viewBox="0 0 13.937 13.937" aria-hidden="true"><path d="M6.968 0.985V12.952M0.985 6.968H12.952"></path></svg>
+      <m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" d="M5 15Q2 13 2 9C2 0 18 0 18 9Q18 16 9 16L4 18Z M6 8H14M6 11H10"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
+      <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
+        <!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 13.937 13.937" aria-hidden="true"><path d="M6.968 0.985V12.952M0.985 6.968H12.952"></path></svg>
       </button>
     </footer>
+    <!-- /part: bottom -->
 
     <!-- Resize handle: the sidebar's edge by the page, its right (its left with the sidebar on the right) (160–500 px,
          the sidebarWidth setting). -->
     <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
   </aside>
+  <!-- /part: sidebar -->
 
-  <!-- Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): before the first space (a swipe past it) and behind
+  <!-- part: library -->
+  <!-- The Library (docs/SIDEBAR.md "The ends of the spaces"): before the first space (a swipe past it) and behind
        the box button. Its rail (Media, Downloads, Easels, Spaces, Boosts, Archived Tabs), the section shown beside it:
-       Archived Tabs Margin's archive, by day; the others aren't in Margin yet (their words, Arc's look). 417 pt wide,
+       Archived Tabs Margin's archive, by day; the others aren't in Margin yet (their words only). 417 pt wide,
        the page beside it, where the page can make room; the sidebar's width while an app is hosted (m-sidebar-fixed).
        Margin's --m-library-progress draws it coming in and going. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
+      <!-- look: controls -->
+      <!-- (Where the sidebar has them, not moving as the Library comes over it.) -->
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="window-button" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.8 3.8 8.2 8.2M8.2 3.8 3.8 8.2"/></svg></button>
+        <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.3 6H8.7"/></svg></button>
+        <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.7 3.4H8.6V5.3M5.3 8.6H3.4V6.7"/><path class="shrink" d="M8.9 5.1H6.9V3.1M3.1 6.9H5.1V8.9"/></svg></button>
+      </m-window-controls>
+      <!-- /look: controls -->
       <nav class="lib-rail" aria-label="Library sections">
         <m-for each="library.sections" as="sec">
-          <button class="lib-section" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}"><svg class="li li-media" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-screenshots-5"><g class="s" transform="matrix(1.0124,-0.12431,0.12431,1.0124,12.123,33.358)"><rect x="0" y="0" width="77.23" height="57.62" rx="3.7"/></g></g><g class="ai ai-screenshots-4"><g class="s" transform="matrix(1.02,0,0,1.02,39.441,48.332)"><rect x="0" y="0" width="77.23" height="57.62" rx="3.7"/></g></g><g class="ai ai-screenshots-3"><path class="p" d="M33.06 100.81L51.8 84.82A3.75 3.75 0 0 1 56.28 84.52L66.58 91.22A3.75 3.75 0 0 0 70.84 91.1L94.57 73.71A3.75 3.75 0 0 1 99.36 74.01L124.64 97.75L124.64 103.11A10.75 10.75 0 0 1 113.89 113.86L43.81 113.86A10.75 10.75 0 0 1 33.06 103.11Z"/></g><g class="ai ai-screenshots-2"><circle class="p" cx="64.76" cy="67.84" r="9.95"/></g><g class="ai ai-screenshots-1"><rect class="pk" stroke-width="7.52" x="36.2" y="45.12" width="85.24" height="65.26" rx="9.61"/></g><g class="ai ai-screenshots-0"><path class="p" transform="matrix(0.99255,-0.12187,0.12187,0.99255,4.432,27.209)" d="M-0.1 14.51L-0.1 14.13L-0.09 13.7L-0.08 13.32L-0.06 12.92L-0.03 12.52L0 12.12L0.05 11.72L0.09 11.35L0.15 10.95L0.21 10.55L0.28 10.19L0.36 9.79L0.46 9.4L0.56 9L0.67 8.62L0.79 8.23L0.91 7.88L1.06 7.5L1.2 7.15L1.37 6.79L1.54 6.43L1.73 6.07L1.93 5.73L2.14 5.39L2.38 5.05L2.61 4.73L2.86 4.43L3.11 4.13L3.38 3.85L3.65 3.57L3.94 3.31L4.24 3.05L4.59 2.78L4.89 2.56L5.22 2.34L5.56 2.13L5.9 1.93L6.26 1.74L6.62 1.56L6.96 1.41L7.34 1.26L7.71 1.11L8.06 0.99L8.45 0.87L8.84 0.76L9.23 0.66L9.63 0.57L9.98 0.49L10.38 0.41L10.78 0.35L11.18 0.29L11.55 0.24L11.95 0.2L12.36 0.16L12.76 0.13L13.16 0.11L13.52 0.1L13.93 0.09L14.35 0.08L14.73 0.08L77.82 0.08L78.21 0.08L78.62 0.09L79.03 0.1L79.4 0.11L79.8 0.14L80.2 0.17L80.6 0.2L81 0.25L81.37 0.29L81.77 0.35L82.17 0.42L82.57 0.5L82.93 0.57L83.32 0.67L83.71 0.77L84.1 0.88L84.49 1.01L84.84 1.13L85.21 1.27L85.59 1.43L85.93 1.58L86.29 1.76L86.64 1.95L86.99 2.15L87.33 2.36L87.66 2.58L87.96 2.8L88.31 3.08L88.6 3.33L88.89 3.6L89.17 3.87L89.43 4.16L89.69 4.45L89.93 4.76L90.16 5.07L90.4 5.42L90.61 5.76L90.81 6.1L91 6.46L91.18 6.82L91.34 7.18L91.49 7.53L91.62 7.88L91.75 8.26L91.87 8.64L91.98 9.03L92.09 9.42L92.18 9.82L92.26 10.21L92.33 10.58L92.39 10.98L92.45 11.38L92.5 11.75L92.54 12.15L92.57 12.55L92.6 12.95L92.62 13.35L92.63 13.73L92.64 14.15L92.64 14.54L92.64 25.56L85.16 24.65L85.16 15.22L85.16 14.83L85.15 14.42L85.13 14.03L85.1 13.63L85.05 13.25L84.98 12.85L84.9 12.47L84.8 12.08L84.67 11.7L84.54 11.34L84.37 10.97L84.19 10.63L83.98 10.28L83.75 9.96L83.49 9.64L83.22 9.36L82.93 9.1L82.62 8.86L82.29 8.64L81.95 8.44L81.59 8.27L81.23 8.11L80.85 7.98L80.47 7.87L80.07 7.77L79.68 7.7L79.28 7.64L78.91 7.6L78.49 7.58L78.1 7.56L77.71 7.56L14.62 7.56L14.24 7.57L13.83 7.59L13.43 7.62L13.05 7.67L12.66 7.73L12.26 7.82L11.87 7.92L11.49 8.04L11.12 8.18L10.76 8.35L10.41 8.53L10.07 8.74L9.76 8.97L9.46 9.22L9.17 9.5L8.91 9.8L8.66 10.11L8.44 10.45L8.25 10.8L8.08 11.15L7.93 11.5L7.8 11.88L7.69 12.27L7.6 12.65L7.52 13.05L7.47 13.43L7.42 13.83L7.4 14.23L7.38 14.62L7.38 15.02L7.38 57.87L7.38 58.28L7.4 58.66L7.42 59.06L7.47 59.47L7.52 59.85L7.6 60.25L7.69 60.62L7.8 61.01L7.93 61.39L8.08 61.75L8.25 62.1L8.44 62.45L8.66 62.78L8.91 63.1L9.17 63.4L9.46 63.67L9.76 63.93L10.07 64.16L10.41 64.36L10.76 64.55L11.12 64.72L11.49 64.86L11.87 64.98L12.26 65.08L12.65 65.17L13.05 65.23L13.43 65.28L13.83 65.31L14.23 65.33L14.62 65.34L20.31 65.34L19.4 72.81L14.5 72.81L14.13 72.81L13.69 72.8L13.32 72.79L12.92 72.77L12.52 72.74L12.12 72.71L11.72 72.67L11.32 72.62L10.95 72.57L10.55 72.5L10.15 72.43L9.79 72.36L9.39 72.27L9 72.17L8.61 72.07L8.22 71.95L7.84 71.82L7.49 71.69L7.12 71.55L6.77 71.4L6.41 71.23L6.05 71.04L5.7 70.85L5.36 70.64L5.02 70.43L4.7 70.2L4.4 69.97L4.06 69.69L3.77 69.43L3.49 69.16L3.22 68.88L2.96 68.59L2.71 68.29L2.47 67.98L2.22 67.62L2.02 67.31L1.81 66.96L1.62 66.61L1.44 66.26L1.27 65.89L1.11 65.52L0.97 65.17L0.84 64.82L0.72 64.44L0.6 64.05L0.5 63.66L0.4 63.27L0.31 62.87L0.24 62.47L0.17 62.11L0.11 61.71L0.07 61.34L0.02 60.94L-0.02 60.54L-0.05 60.13L-0.07 59.73L-0.09 59.36L-0.1 58.92L-0.1 58.54L-0.1 58.15Z"/></g></svg><svg class="li li-downloads" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-downloads-2"><circle class="s" transform="matrix(1.07,0,0,1.07,21.229,21.179)" cx="39.82" cy="39.845" r="39.832"/></g><g class="ai ai-downloads-1"><circle class="pk" stroke-width="7.95" cx="63.78" cy="63.82" r="43.86"/></g><g class="ai ai-downloads-0"><g transform="matrix(1.00249,0,0,1.00078,15.94,15.788)"><g class="ai-downloads-shaft"><path class="pl" style="stroke-width:calc(var(--li-px) * 0.05852)" d="M47.809 27.889V63.422"/></g><g class="ai-downloads-head"><path class="pk" stroke-width="6.4" d="M31.69 52.78L47.79 68.33L63.89 52.78"/></g></g></g></svg><svg class="li li-spaces" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-spaces-3"><g class="s" transform="matrix(0.95372,-0.30071,0.30071,0.95372,4.44,29.61)"><rect x="0" y="0" width="70.04" height="89.36" rx="10.6"/></g></g><g class="ai ai-spaces-2"><path class="p" transform="matrix(0.95372,-0.30071,0.30071,0.95372,2.198,28.22)" d="M0 11.2L0.14 9.45L0.55 7.74L1.22 6.12L2.14 4.62L3.28 3.28L4.62 2.14L6.12 1.22L7.74 0.55L9.45 0.14L11.2 0L62.06 0L63.81 0.14L65.52 0.55L67.14 1.22L68.64 2.14L69.98 3.28L71.12 4.62L72.04 6.12L72.71 7.74L73.12 9.45L73.26 11.2L73.26 24.18L65.76 21.81L65.76 13.5L65.69 12.56L65.47 11.65L65.11 10.78L64.61 9.97L64 9.26L63.29 8.65L62.48 8.15L61.61 7.79L60.7 7.57L59.76 7.5L13.5 7.5L12.56 7.57L11.65 7.79L10.78 8.15L9.97 8.65L9.26 9.26L8.65 9.97L8.15 10.78L7.79 11.65L7.57 12.56L7.5 13.5L7.5 79.92L7.57 80.86L7.79 81.77L8.15 82.64L8.65 83.45L9.26 84.16L9.97 84.77L10.78 85.27L11.65 85.63L12.56 85.85L12.86 85.87L11.27 90.9L10.88 92.61L10.82 93.44L9.45 93.33L7.74 92.92L6.12 92.25L4.62 91.33L3.28 90.19L2.14 88.85L1.22 87.35L0.55 85.73L0.14 84.02L0 82.27Z"/></g><g class="ai ai-spaces-1"><g class="s" transform="matrix(1,0,0,1,42,31.249)"><rect x="0" y="0" width="70.04" height="89.36" rx="10.6"/></g></g><g class="ai ai-spaces-0"><path class="p" transform="matrix(1,0,0,1,40.281,29.249)" d="M0 11.2L0.14 9.45L0.55 7.74L1.22 6.12L2.14 4.62L3.28 3.28L4.62 2.14L6.12 1.22L7.74 0.55L9.45 0.14L11.2 0L62.06 0L63.81 0.14L65.52 0.55L67.14 1.22L68.64 2.14L69.98 3.28L71.12 4.62L72.04 6.12L72.71 7.74L73.12 9.45L73.26 11.2L73.26 82.27L73.12 84.02L72.71 85.73L72.04 87.35L71.12 88.85L69.98 90.19L68.64 91.33L67.14 92.25L65.52 92.92L63.81 93.33L62.06 93.47L11.2 93.47L9.45 93.33L7.74 92.92L6.12 92.25L4.62 91.33L3.28 90.19L2.14 88.85L1.22 87.35L0.55 85.73L0.14 84.02L0 82.27ZM7.5 13.5L7.5 79.92L7.57 80.86L7.79 81.77L8.15 82.64L8.65 83.45L9.26 84.16L9.97 84.77L10.78 85.27L11.65 85.63L12.56 85.85L13.5 85.92L59.76 85.92L60.7 85.85L61.61 85.63L62.48 85.27L63.29 84.77L64 84.16L64.61 83.45L65.11 82.64L65.47 81.77L65.69 80.86L65.76 79.92L65.76 13.5L65.69 12.56L65.47 11.65L65.11 10.78L64.61 9.97L64 9.26L63.29 8.65L62.48 8.15L61.61 7.79L60.7 7.57L59.76 7.5L13.5 7.5L12.56 7.57L11.65 7.79L10.78 8.15L9.97 8.65L9.26 9.26L8.65 9.97L8.15 10.78L7.79 11.65L7.57 12.56Z"/></g></svg><svg class="li li-boosts" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-boosts-6"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/></g><g class="ai ai-boosts-5"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07Z"/></g><g class="ai ai-boosts-4"><g class="s" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)"><rect x="0" y="0" width="88" height="88" rx="19.9"/></g></g><g class="ai ai-boosts-3"><path class="p" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)" d="M0 20.5L0.25 17.29L1 14.17L2.23 11.19L3.92 8.45L6 6L8.45 3.92L11.19 2.23L14.17 1L17.29 0.25L20.5 0L67.5 0L70.71 0.25L73.83 1L76.81 2.23L79.55 3.92L82 6L84.08 8.45L85.77 11.19L87 14.17L87.75 17.29L88 20.5L88 67.5L87.75 70.71L87 73.83L85.77 76.81L84.08 79.55L82 82L79.55 84.08L76.81 85.77L73.83 87L70.71 87.75L67.5 88L35.21 88L35.41 87.88L35.67 87.73L35.93 87.58L36.19 87.43L36.44 87.28L36.7 87.13L37.22 86.83L37.73 86.53L37.99 86.38L38.77 85.93L39.02 85.78L39.28 85.63L39.54 85.48L39.8 85.33L40.04 85.18L40.29 85.01L40.53 84.84L40.77 84.65L41 84.46L41.23 84.26L41.29 84.22L41.53 84.06L41.78 83.88L42.01 83.7L42.25 83.51L42.47 83.31L42.68 83.1L42.89 82.88L43.09 82.65L43.27 82.41L43.44 82.17L43.6 81.91L43.63 81.87L43.64 81.85L43.84 81.63L44.04 81.41L44.22 81.17L44.39 80.92L44.55 80.67L44.7 80.41L44.75 80.3L66.9 80.3L69 80.14L71.04 79.64L72.98 78.84L74.78 77.74L76.38 76.38L77.74 74.78L78.84 72.98L79.64 71.04L80.14 69L80.3 66.9L80.3 21.1L80.14 19L79.64 16.96L78.84 15.02L77.74 13.22L76.38 11.62L74.78 10.26L72.98 9.16L71.04 8.36L69 7.86L66.9 7.7L39.73 7.7L39.6 7.64L39.32 7.53L39.04 7.43L38.76 7.34L38.47 7.26L38.18 7.2L37.89 7.14L37.59 7.1L37.3 7.08L37 7.06L36.95 7.06L36.92 7.06L36.63 6.99L36.33 6.94L36.04 6.9L35.74 6.87L35.45 6.86L35.15 6.86L34.85 6.87L34.55 6.9L34.26 6.94L33.96 6.99L33.67 7.05L33.62 7.06L33.6 7.06L33.3 7.08L33 7.1L32.71 7.14L32.41 7.19L32.12 7.25L31.83 7.33L31.55 7.42L31.26 7.52L30.99 7.63L30.84 7.7L21.1 7.7L19 7.86L16.96 8.36L15.02 9.16L13.22 10.26L11.62 11.62L10.26 13.22L9.16 15.02L8.36 16.96L7.86 19L7.7 21.1L7.7 29.1L7.68 29.11L7.42 29.25L7.17 29.4L6.91 29.55L6.65 29.7L6.39 29.85L6.13 30L5.87 30.14L5.61 30.29L5.36 30.44L5.1 30.59L4.84 30.74L4.58 30.89L4.32 31.04L4.06 31.19L3.81 31.34L3.55 31.49L3.29 31.64L3.03 31.79L2.77 31.94L2.51 32.09L2.26 32.24L2 32.39L1.74 32.54L1.48 32.69L1.23 32.84L0.99 33.01L0.74 33.18L0.51 33.37L0.28 33.56L0.08 33.74L0 33.79ZM11.07 85.69L11.22 85.54L11.43 85.34L11.65 85.14L11.86 84.93L12.07 84.73L12.29 84.52L12.5 84.32L12.71 84.11L12.94 83.89L13.15 83.68L13.36 83.47L13.58 83.26L13.79 83.05L14 82.84L14.22 82.63L14.43 82.41L14.64 82.2L14.86 81.99L15.05 81.8L15.26 81.59L15.39 81.46L15.47 81.59L15.62 81.85L15.77 82.11L15.92 82.37L16.07 82.63L16.21 82.89L16.36 83.15L16.51 83.41L16.66 83.66L16.81 83.92L16.96 84.18L17.12 84.44L17.29 84.69L17.46 84.93L17.64 85.16L17.82 85.39L18.03 85.61L18.04 85.62L18.07 85.68L18.24 85.93L18.42 86.17L18.59 86.4L18.78 86.63L18.98 86.85L19.19 87.07L19.41 87.28L19.64 87.47L19.88 87.66L20.12 87.83L20.37 87.99L17.29 87.75L14.17 87L11.19 85.77Z"/></g><g class="ai ai-boosts-2"><g transform="matrix(0.82173,0,0,0.82173,0.265,30.285)"><path class="pk" stroke-width="8.58" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07"/><circle class="pk" stroke-width="6.86" cx="21.08" cy="96.5" r="2.16"/><g class="ai-boosts-head"><path class="pk" stroke-width="8.58" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/><path class="p" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M80.48 35.07Q78.35 46.14 69.17 54.54Q79.51 54.05 90.89 41.94Z"/></g></g></g><g class="ai ai-boosts-1"><path class="p" stroke="currentColor" stroke-width="1.51" stroke-linejoin="round" d="M68.22 30.35Q68.05 37.03 74.72 37.34Q68.04 37.17 67.73 43.85Q67.9 37.17 61.23 36.86Q67.91 37.03 68.22 30.35Z"/></g><g class="ai ai-boosts-0"><path class="p" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" d="M85.35 40.04Q85.1 50.09 95.14 50.55Q85.09 50.29 84.63 60.33Q84.89 50.29 74.85 49.83Q84.9 50.08 85.35 40.04Z"/></g></svg><svg class="li li-archive" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-archive-5"><g class="s"><rect x="21.92" y="27.6" width="84.11" height="16.74" rx="2.1"/></g></g><g class="ai ai-archive-4"><g class="ai-archive-m4"><path class="s" d="M28.75 48.43h70.46v59.19H28.75z"/></g></g><g class="ai ai-archive-3"><rect class="pk" stroke-width="7.17" x="20.85" y="27.88" width="86.24" height="18.55" rx="4.48"/></g><g class="ai ai-archive-2"><g class="ai-archive-m2"><path class="p" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-1" style="opacity:0.07"><g class="ai-archive-m1"><path class="p" transform="matrix(1,0,0,-1,0,152.47)" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-0"><g class="ai-archive-slot"><path class="pl" d="M49.26 64.75 Q63.775 69.87 78.29 64.75"/></g></g></svg><span class="lib-label">{{sec.label}}</span></button>
-          <m-if test="sec.downloads">
-            <button class="lib-section" data-icon="easels" title="View Easels" m-action="easel.open"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><rect class="s" x="3" y="4" width="18" height="16" rx="3"/><g class="pk" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M6 14c5-12 10-7 5-1s5 1 7-3"/></g></svg><span class="lib-label">Easels</span></button>
-          </m-if>
+          <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
+            <m-if test="sec.easels"><!-- icon: easel --><svg class="li lib-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <g class="pk easels" stroke-width="1.42">
+                <rect class="s" x="3.95" y="5.04" width="16.1" height="14.76" rx="1.8"/>
+                <path class="p" stroke="none" d="M4 8.35V6.8Q4 5 5.7 5h12.6Q20 5 20 6.8v1.55Z"/>
+                <path class="sketch" d="M8 14c2.5-2.5 3.5-3.5 4.2-3.3 1.5.4-3.1 5.4-1.9 5.3.8 0 3.6-3.4 4.2-2.7.6.7-1.3 2.5-.5 3 .4.3 1.1-.1 1.9-.8"/>
+              </g>
+            </svg></m-if>
+            <m-if test="sec.routing"><!-- icon: route --><svg class="li lib-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <g class="pk routing" stroke-width="1.68">
+                <path d="M6 16.4V15q0-5.2 5.45-5.2h9.25M17 6.1l3.7 3.7-3.7 3.7"/>
+                <path class="branch" d="M6 14V3.4M2.8 6.6 6 3.4l3.2 3.2"/>
+                <circle class="s stop" cx="6" cy="19" r="2.6"/>
+              </g>
+            </svg></m-if>
+            <m-if test="sec.media"><!-- icon: media --><svg class="li li-media" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-screenshots-5"><g class="s" transform="matrix(1.0124,-0.12431,0.12431,1.0124,12.123,33.358)"><rect x="0" y="0" width="77.23" height="57.62" rx="3.7"/></g></g><g class="ai ai-screenshots-0 li-whole"><g transform="matrix(0.99255,-0.12187,0.12187,0.99255,4.432,27.209)"><rect class="pk" stroke-width="7.48" x="3.64" y="3.82" width="85.26" height="65.25" rx="10"/></g></g><g class="ai ai-screenshots-4"><g class="s" transform="matrix(1.02,0,0,1.02,39.441,48.332)"><rect x="0" y="0" width="77.23" height="57.62" rx="3.7"/></g></g><g class="ai ai-screenshots-3"><path class="p" d="M33.06 100.81L51.8 84.82A3.75 3.75 0 0 1 56.28 84.52L66.58 91.22A3.75 3.75 0 0 0 70.84 91.1L94.57 73.71A3.75 3.75 0 0 1 99.36 74.01L124.64 97.75L124.64 103.11A10.75 10.75 0 0 1 113.89 113.86L43.81 113.86A10.75 10.75 0 0 1 33.06 103.11Z"/></g><g class="ai ai-screenshots-2"><circle class="p" cx="64.76" cy="67.84" r="9.95"/></g><g class="ai ai-screenshots-1"><rect class="pk" stroke-width="7.52" x="36.2" y="45.12" width="85.24" height="65.26" rx="9.61"/></g><g class="ai ai-screenshots-0 li-cut"><path class="p" transform="matrix(0.99255,-0.12187,0.12187,0.99255,4.432,27.209)" d="M-0.1 14.51L-0.1 14.13L-0.09 13.7L-0.08 13.32L-0.06 12.92L-0.03 12.52L0 12.12L0.05 11.72L0.09 11.35L0.15 10.95L0.21 10.55L0.28 10.19L0.36 9.79L0.46 9.4L0.56 9L0.67 8.62L0.79 8.23L0.91 7.88L1.06 7.5L1.2 7.15L1.37 6.79L1.54 6.43L1.73 6.07L1.93 5.73L2.14 5.39L2.38 5.05L2.61 4.73L2.86 4.43L3.11 4.13L3.38 3.85L3.65 3.57L3.94 3.31L4.24 3.05L4.59 2.78L4.89 2.56L5.22 2.34L5.56 2.13L5.9 1.93L6.26 1.74L6.62 1.56L6.96 1.41L7.34 1.26L7.71 1.11L8.06 0.99L8.45 0.87L8.84 0.76L9.23 0.66L9.63 0.57L9.98 0.49L10.38 0.41L10.78 0.35L11.18 0.29L11.55 0.24L11.95 0.2L12.36 0.16L12.76 0.13L13.16 0.11L13.52 0.1L13.93 0.09L14.35 0.08L14.73 0.08L77.82 0.08L78.21 0.08L78.62 0.09L79.03 0.1L79.4 0.11L79.8 0.14L80.2 0.17L80.6 0.2L81 0.25L81.37 0.29L81.77 0.35L82.17 0.42L82.57 0.5L82.93 0.57L83.32 0.67L83.71 0.77L84.1 0.88L84.49 1.01L84.84 1.13L85.21 1.27L85.59 1.43L85.93 1.58L86.29 1.76L86.64 1.95L86.99 2.15L87.33 2.36L87.66 2.58L87.96 2.8L88.31 3.08L88.6 3.33L88.89 3.6L89.17 3.87L89.43 4.16L89.69 4.45L89.93 4.76L90.16 5.07L90.4 5.42L90.61 5.76L90.81 6.1L91 6.46L91.18 6.82L91.34 7.18L91.49 7.53L91.62 7.88L91.75 8.26L91.87 8.64L91.98 9.03L92.09 9.42L92.18 9.82L92.26 10.21L92.33 10.58L92.39 10.98L92.45 11.38L92.5 11.75L92.54 12.15L92.57 12.55L92.6 12.95L92.62 13.35L92.63 13.73L92.64 14.15L92.64 14.54L92.64 25.56L85.16 24.65L85.16 15.22L85.16 14.83L85.15 14.42L85.13 14.03L85.1 13.63L85.05 13.25L84.98 12.85L84.9 12.47L84.8 12.08L84.67 11.7L84.54 11.34L84.37 10.97L84.19 10.63L83.98 10.28L83.75 9.96L83.49 9.64L83.22 9.36L82.93 9.1L82.62 8.86L82.29 8.64L81.95 8.44L81.59 8.27L81.23 8.11L80.85 7.98L80.47 7.87L80.07 7.77L79.68 7.7L79.28 7.64L78.91 7.6L78.49 7.58L78.1 7.56L77.71 7.56L14.62 7.56L14.24 7.57L13.83 7.59L13.43 7.62L13.05 7.67L12.66 7.73L12.26 7.82L11.87 7.92L11.49 8.04L11.12 8.18L10.76 8.35L10.41 8.53L10.07 8.74L9.76 8.97L9.46 9.22L9.17 9.5L8.91 9.8L8.66 10.11L8.44 10.45L8.25 10.8L8.08 11.15L7.93 11.5L7.8 11.88L7.69 12.27L7.6 12.65L7.52 13.05L7.47 13.43L7.42 13.83L7.4 14.23L7.38 14.62L7.38 15.02L7.38 57.87L7.38 58.28L7.4 58.66L7.42 59.06L7.47 59.47L7.52 59.85L7.6 60.25L7.69 60.62L7.8 61.01L7.93 61.39L8.08 61.75L8.25 62.1L8.44 62.45L8.66 62.78L8.91 63.1L9.17 63.4L9.46 63.67L9.76 63.93L10.07 64.16L10.41 64.36L10.76 64.55L11.12 64.72L11.49 64.86L11.87 64.98L12.26 65.08L12.65 65.17L13.05 65.23L13.43 65.28L13.83 65.31L14.23 65.33L14.62 65.34L20.31 65.34L19.4 72.81L14.5 72.81L14.13 72.81L13.69 72.8L13.32 72.79L12.92 72.77L12.52 72.74L12.12 72.71L11.72 72.67L11.32 72.62L10.95 72.57L10.55 72.5L10.15 72.43L9.79 72.36L9.39 72.27L9 72.17L8.61 72.07L8.22 71.95L7.84 71.82L7.49 71.69L7.12 71.55L6.77 71.4L6.41 71.23L6.05 71.04L5.7 70.85L5.36 70.64L5.02 70.43L4.7 70.2L4.4 69.97L4.06 69.69L3.77 69.43L3.49 69.16L3.22 68.88L2.96 68.59L2.71 68.29L2.47 67.98L2.22 67.62L2.02 67.31L1.81 66.96L1.62 66.61L1.44 66.26L1.27 65.89L1.11 65.52L0.97 65.17L0.84 64.82L0.72 64.44L0.6 64.05L0.5 63.66L0.4 63.27L0.31 62.87L0.24 62.47L0.17 62.11L0.11 61.71L0.07 61.34L0.02 60.94L-0.02 60.54L-0.05 60.13L-0.07 59.73L-0.09 59.36L-0.1 58.92L-0.1 58.54L-0.1 58.15Z"/></g></svg></m-if>
+            <m-if test="sec.downloads"><!-- icon: downloads --><svg class="li li-downloads" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-downloads-2"><circle class="s" transform="matrix(1.07,0,0,1.07,21.229,21.179)" cx="39.82" cy="39.845" r="39.832"/></g><g class="ai ai-downloads-1"><circle class="pk" stroke-width="7.95" cx="63.78" cy="63.82" r="43.86"/></g><g class="ai ai-downloads-0"><g transform="matrix(1.00249,0,0,1.00078,15.94,15.788)"><g class="ai-downloads-shaft"><path class="pl" style="stroke-width:calc(var(--li-px) * 0.05852)" d="M47.809 27.889V63.422"/></g><g class="ai-downloads-head"><path class="pk" stroke-width="6.4" d="M31.69 52.78L47.79 68.33L63.89 52.78"/></g></g></g></svg></m-if>
+            <m-if test="sec.spaces"><!-- icon: spaces --><svg class="li li-spaces" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-spaces-3"><g class="s" transform="matrix(0.95372,-0.30071,0.30071,0.95372,4.44,29.61)"><rect x="0" y="0" width="70.04" height="89.36" rx="10.6"/></g></g><g class="ai ai-spaces-2 li-whole"><g transform="matrix(0.95372,-0.30071,0.30071,0.95372,2.198,28.22)"><rect class="pk" stroke-width="7.5" x="3.75" y="3.75" width="65.76" height="85.97" rx="8"/></g></g><g class="ai ai-spaces-2 li-cut"><path class="p" transform="matrix(0.95372,-0.30071,0.30071,0.95372,2.198,28.22)" d="M0 11.2L0.14 9.45L0.55 7.74L1.22 6.12L2.14 4.62L3.28 3.28L4.62 2.14L6.12 1.22L7.74 0.55L9.45 0.14L11.2 0L62.06 0L63.81 0.14L65.52 0.55L67.14 1.22L68.64 2.14L69.98 3.28L71.12 4.62L72.04 6.12L72.71 7.74L73.12 9.45L73.26 11.2L73.26 24.18L65.76 21.81L65.76 13.5L65.69 12.56L65.47 11.65L65.11 10.78L64.61 9.97L64 9.26L63.29 8.65L62.48 8.15L61.61 7.79L60.7 7.57L59.76 7.5L13.5 7.5L12.56 7.57L11.65 7.79L10.78 8.15L9.97 8.65L9.26 9.26L8.65 9.97L8.15 10.78L7.79 11.65L7.57 12.56L7.5 13.5L7.5 79.92L7.57 80.86L7.79 81.77L8.15 82.64L8.65 83.45L9.26 84.16L9.97 84.77L10.78 85.27L11.65 85.63L12.56 85.85L12.86 85.87L11.27 90.9L10.88 92.61L10.82 93.44L9.45 93.33L7.74 92.92L6.12 92.25L4.62 91.33L3.28 90.19L2.14 88.85L1.22 87.35L0.55 85.73L0.14 84.02L0 82.27Z"/></g><g class="ai ai-spaces-1"><g class="s" transform="matrix(1,0,0,1,42,31.249)"><rect x="0" y="0" width="70.04" height="89.36" rx="10.6"/></g></g><g class="ai ai-spaces-0"><path class="p" transform="matrix(1,0,0,1,40.281,29.249)" d="M0 11.2L0.14 9.45L0.55 7.74L1.22 6.12L2.14 4.62L3.28 3.28L4.62 2.14L6.12 1.22L7.74 0.55L9.45 0.14L11.2 0L62.06 0L63.81 0.14L65.52 0.55L67.14 1.22L68.64 2.14L69.98 3.28L71.12 4.62L72.04 6.12L72.71 7.74L73.12 9.45L73.26 11.2L73.26 82.27L73.12 84.02L72.71 85.73L72.04 87.35L71.12 88.85L69.98 90.19L68.64 91.33L67.14 92.25L65.52 92.92L63.81 93.33L62.06 93.47L11.2 93.47L9.45 93.33L7.74 92.92L6.12 92.25L4.62 91.33L3.28 90.19L2.14 88.85L1.22 87.35L0.55 85.73L0.14 84.02L0 82.27ZM7.5 13.5L7.5 79.92L7.57 80.86L7.79 81.77L8.15 82.64L8.65 83.45L9.26 84.16L9.97 84.77L10.78 85.27L11.65 85.63L12.56 85.85L13.5 85.92L59.76 85.92L60.7 85.85L61.61 85.63L62.48 85.27L63.29 84.77L64 84.16L64.61 83.45L65.11 82.64L65.47 81.77L65.69 80.86L65.76 79.92L65.76 13.5L65.69 12.56L65.47 11.65L65.11 10.78L64.61 9.97L64 9.26L63.29 8.65L62.48 8.15L61.61 7.79L60.7 7.57L59.76 7.5L13.5 7.5L12.56 7.57L11.65 7.79L10.78 8.15L9.97 8.65L9.26 9.26L8.65 9.97L8.15 10.78L7.79 11.65L7.57 12.56Z"/></g></svg></m-if>
+            <m-if test="sec.boosts"><!-- icon: boost --><svg class="li li-boosts" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-boosts-4"><g class="s" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)"><rect x="0" y="0" width="88" height="88" rx="19.9"/></g></g><g class="ai ai-boosts-3 li-whole"><g transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)"><rect class="pk" stroke-width="7.7" x="3.85" y="3.85" width="80.3" height="80.3" rx="16.6"/></g></g><g class="ai ai-boosts-6"><g transform="matrix(0.82173,0,0,0.82173,0.265,30.285)"><g class="ai-boosts-head"><path class="s" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/></g></g></g><g class="ai ai-boosts-5"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07Z"/></g><g class="ai ai-boosts-3 li-cut"><path class="p" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)" d="M0 20.5L0.25 17.29L1 14.17L2.23 11.19L3.92 8.45L6 6L8.45 3.92L11.19 2.23L14.17 1L17.29 0.25L20.5 0L67.5 0L70.71 0.25L73.83 1L76.81 2.23L79.55 3.92L82 6L84.08 8.45L85.77 11.19L87 14.17L87.75 17.29L88 20.5L88 67.5L87.75 70.71L87 73.83L85.77 76.81L84.08 79.55L82 82L79.55 84.08L76.81 85.77L73.83 87L70.71 87.75L67.5 88L35.21 88L35.41 87.88L35.67 87.73L35.93 87.58L36.19 87.43L36.44 87.28L36.7 87.13L37.22 86.83L37.73 86.53L37.99 86.38L38.77 85.93L39.02 85.78L39.28 85.63L39.54 85.48L39.8 85.33L40.04 85.18L40.29 85.01L40.53 84.84L40.77 84.65L41 84.46L41.23 84.26L41.29 84.22L41.53 84.06L41.78 83.88L42.01 83.7L42.25 83.51L42.47 83.31L42.68 83.1L42.89 82.88L43.09 82.65L43.27 82.41L43.44 82.17L43.6 81.91L43.63 81.87L43.64 81.85L43.84 81.63L44.04 81.41L44.22 81.17L44.39 80.92L44.55 80.67L44.7 80.41L44.75 80.3L66.9 80.3L69 80.14L71.04 79.64L72.98 78.84L74.78 77.74L76.38 76.38L77.74 74.78L78.84 72.98L79.64 71.04L80.14 69L80.3 66.9L80.3 21.1L80.14 19L79.64 16.96L78.84 15.02L77.74 13.22L76.38 11.62L74.78 10.26L72.98 9.16L71.04 8.36L69 7.86L66.9 7.7L39.73 7.7L39.6 7.64L39.32 7.53L39.04 7.43L38.76 7.34L38.47 7.26L38.18 7.2L37.89 7.14L37.59 7.1L37.3 7.08L37 7.06L36.95 7.06L36.92 7.06L36.63 6.99L36.33 6.94L36.04 6.9L35.74 6.87L35.45 6.86L35.15 6.86L34.85 6.87L34.55 6.9L34.26 6.94L33.96 6.99L33.67 7.05L33.62 7.06L33.6 7.06L33.3 7.08L33 7.1L32.71 7.14L32.41 7.19L32.12 7.25L31.83 7.33L31.55 7.42L31.26 7.52L30.99 7.63L30.84 7.7L21.1 7.7L19 7.86L16.96 8.36L15.02 9.16L13.22 10.26L11.62 11.62L10.26 13.22L9.16 15.02L8.36 16.96L7.86 19L7.7 21.1L7.7 29.1L7.68 29.11L7.42 29.25L7.17 29.4L6.91 29.55L6.65 29.7L6.39 29.85L6.13 30L5.87 30.14L5.61 30.29L5.36 30.44L5.1 30.59L4.84 30.74L4.58 30.89L4.32 31.04L4.06 31.19L3.81 31.34L3.55 31.49L3.29 31.64L3.03 31.79L2.77 31.94L2.51 32.09L2.26 32.24L2 32.39L1.74 32.54L1.48 32.69L1.23 32.84L0.99 33.01L0.74 33.18L0.51 33.37L0.28 33.56L0.08 33.74L0 33.79ZM11.07 85.69L11.22 85.54L11.43 85.34L11.65 85.14L11.86 84.93L12.07 84.73L12.29 84.52L12.5 84.32L12.71 84.11L12.94 83.89L13.15 83.68L13.36 83.47L13.58 83.26L13.79 83.05L14 82.84L14.22 82.63L14.43 82.41L14.64 82.2L14.86 81.99L15.05 81.8L15.26 81.59L15.39 81.46L15.47 81.59L15.62 81.85L15.77 82.11L15.92 82.37L16.07 82.63L16.21 82.89L16.36 83.15L16.51 83.41L16.66 83.66L16.81 83.92L16.96 84.18L17.12 84.44L17.29 84.69L17.46 84.93L17.64 85.16L17.82 85.39L18.03 85.61L18.04 85.62L18.07 85.68L18.24 85.93L18.42 86.17L18.59 86.4L18.78 86.63L18.98 86.85L19.19 87.07L19.41 87.28L19.64 87.47L19.88 87.66L20.12 87.83L20.37 87.99L17.29 87.75L14.17 87L11.19 85.77Z"/></g><g class="ai ai-boosts-2"><g transform="matrix(0.82173,0,0,0.82173,0.265,30.285)"><path class="pk" stroke-width="8.58" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07"/><circle class="pk" stroke-width="6.86" cx="21.08" cy="96.5" r="2.16"/><g class="ai-boosts-head"><path class="pk" stroke-width="8.58" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/><path class="p" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M80.48 35.07Q78.35 46.14 69.17 54.54Q79.51 54.05 90.89 41.94Z"/></g></g></g><g class="ai ai-boosts-1"><path class="p" stroke="currentColor" stroke-width="1.51" stroke-linejoin="round" d="M68.22 30.35Q68.05 37.03 74.72 37.34Q68.04 37.17 67.73 43.85Q67.9 37.17 61.23 36.86Q67.91 37.03 68.22 30.35Z"/></g><g class="ai ai-boosts-0"><path class="p" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" d="M85.35 40.04Q85.1 50.09 95.14 50.55Q85.09 50.29 84.63 60.33Q84.89 50.29 74.85 49.83Q84.9 50.08 85.35 40.04Z"/></g></svg></m-if>
+            <m-if test="sec.archive"><!-- icon: archive --><svg class="li li-archive" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-archive-5"><g class="s"><rect x="21.92" y="27.6" width="84.11" height="16.74" rx="2.1"/></g></g><g class="ai ai-archive-4"><g class="ai-archive-m4"><path class="s" d="M28.75 48.43h70.46v59.19H28.75z"/></g></g><g class="ai ai-archive-3"><rect class="pk" stroke-width="7.17" x="20.85" y="27.88" width="86.24" height="18.55" rx="4.48"/></g><g class="ai ai-archive-2"><g class="ai-archive-m2"><path class="p" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-1" style="opacity:0.07"><g class="ai-archive-m1"><path class="p" transform="matrix(1,0,0,-1,0,152.47)" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-0"><g class="ai-archive-slot"><path class="pl" d="M49.26 64.75 Q63.775 69.87 78.29 64.75"/></g></g></svg></m-if>
+            <span class="lib-label">{{sec.label}}</span>
+          </button>
         </m-for>
       </nav>
       <div class="lib-bottom">
-        <button class="bar-button lib-back" title="Back" aria-label="Back" m-action="library.close"><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 3.25 2.5 8l4.75 4.75M2.5 8h11"></path></svg></button>
-        <span class="bar-button lib-gift inert" title="Gifts (not in Margin yet)" aria-hidden="true"><svg class="line-icon" viewBox="0 0 16 16"><rect x="2.5" y="5.5" width="11" height="3" rx="1"></rect><path d="M3.5 8.5v4.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V8.5M8 5.5V14M8 5.5c-1-2.5-4-3-4-1.25S8 5.5 8 5.5zM8 5.5c1-2.5 4-3 4-1.25S8 5.5 8 5.5z"></path></svg></span>
+        <button class="bar-button lib-back" data-help="Back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 3.25 2.5 8l4.75 4.75M2.5 8h11"></path></svg></button>
       </div>
-      <section class="lib-main">
+      <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
         <m-if test="library.search">
           <div class="lib-top">
-            <label class="lib-search"><svg class="line-icon lib-magnifier" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.75"></circle><path d="m10.5 10.5 3 3"></path></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
-            <m-if test="library.filter"><button class="lib-filter" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" m-action="library.filter" m-arg="toggle"><svg class="line-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"></circle><path d="M5 6.5h6M6 8.5h4M7 10.5h2"></path></svg>Filter</button></m-if>
+            <label class="lib-search"><!-- icon: search --><svg class="line-icon lib-magnifier" viewBox="0 0 15 15" aria-hidden="true"><circle cx="6.2" cy="6.2" r="5.45"></circle><path d="M10.1 10.1 14.2 14.2"></path></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+            <m-if test="library.filter"><button class="lib-filter" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" m-action="library.filter" m-arg="toggle"><!-- icon: filter --><svg class="line-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"></circle><path d="M5 6.5h6M6 8.5h4M7 10.5h2"></path></svg>Filter</button></m-if>
           </div>
         </m-if>
         <m-if test="library.filtering">
@@ -334,61 +462,78 @@
               <m-if test="r.day">
                 <h3 class="lib-day">{{r.label}}</h3>
                 <m-else>
-                  <a class="lib-row" role="listitem" title="{{r.url}}" m-action="archive.restore" m-arg="{{r.id}}">
-                    <m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if>
-                    <span class="lib-text"><span class="lib-title">{{r.title}}</span><span class="lib-sub">{{r.address}}</span></span>
-                    <span class="lib-tools"><span class="lib-tool" title="Restore" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M6 4.2 3 7.2l3 3"></path><path d="M3.3 7.2h6.2a3.3 3.3 0 0 1 0 6.6H8"></path></svg></span><span class="lib-tool inert" title="Delete (not in Margin yet)" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"></path></svg></span></span>
-                  </a>
+                  <div class="lib-row" role="listitem">
+                    <a class="lib-link" title="{{r.url}}" m-action="archive.restore" m-arg="{{r.id}}">
+                      <m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if>
+                      <span class="lib-text"><span class="lib-title">{{r.title}}</span><span class="lib-sub">{{r.address}}</span></span>
+                    </a>
+                    <span class="lib-tools"><button class="lib-tool" tabindex="-1" data-help="Restore" aria-label="Restore" m-action="archive.restore" m-arg="{{r.id}}"><!-- icon: restore --><svg viewBox="0 0 16 16"><path d="M6 4.2 3 7.2l3 3"></path><path d="M3.3 7.2h6.2a3.3 3.3 0 0 1 0 6.6H8"></path></svg></button><button class="lib-tool" data-help="Delete" aria-label="Delete" m-action="archive.remove" m-arg="{{r.id}}"><!-- icon: close --><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"></path></svg></button></span>
+                  </div>
                 </m-else>
               </m-if>
             </m-for>
+            <m-if test="library.note"><p class="lib-note">{{library.note}}</p></m-if>
           </div>
           <m-else>
             <m-if test="library.empty">
-              <div class="lib-empty" m-attr:data-icon="{{library.section}}"><svg class="li li-media" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-screenshots-5"><g class="s" transform="matrix(1.0124,-0.12431,0.12431,1.0124,12.123,33.358)"><rect x="0" y="0" width="77.23" height="57.62" rx="3.7"/></g></g><g class="ai ai-screenshots-4"><g class="s" transform="matrix(1.02,0,0,1.02,39.441,48.332)"><rect x="0" y="0" width="77.23" height="57.62" rx="3.7"/></g></g><g class="ai ai-screenshots-3"><path class="p" d="M33.06 100.81L51.8 84.82A3.75 3.75 0 0 1 56.28 84.52L66.58 91.22A3.75 3.75 0 0 0 70.84 91.1L94.57 73.71A3.75 3.75 0 0 1 99.36 74.01L124.64 97.75L124.64 103.11A10.75 10.75 0 0 1 113.89 113.86L43.81 113.86A10.75 10.75 0 0 1 33.06 103.11Z"/></g><g class="ai ai-screenshots-2"><circle class="p" cx="64.76" cy="67.84" r="9.95"/></g><g class="ai ai-screenshots-1"><rect class="pk" stroke-width="7.52" x="36.2" y="45.12" width="85.24" height="65.26" rx="9.61"/></g><g class="ai ai-screenshots-0"><path class="p" transform="matrix(0.99255,-0.12187,0.12187,0.99255,4.432,27.209)" d="M-0.1 14.51L-0.1 14.13L-0.09 13.7L-0.08 13.32L-0.06 12.92L-0.03 12.52L0 12.12L0.05 11.72L0.09 11.35L0.15 10.95L0.21 10.55L0.28 10.19L0.36 9.79L0.46 9.4L0.56 9L0.67 8.62L0.79 8.23L0.91 7.88L1.06 7.5L1.2 7.15L1.37 6.79L1.54 6.43L1.73 6.07L1.93 5.73L2.14 5.39L2.38 5.05L2.61 4.73L2.86 4.43L3.11 4.13L3.38 3.85L3.65 3.57L3.94 3.31L4.24 3.05L4.59 2.78L4.89 2.56L5.22 2.34L5.56 2.13L5.9 1.93L6.26 1.74L6.62 1.56L6.96 1.41L7.34 1.26L7.71 1.11L8.06 0.99L8.45 0.87L8.84 0.76L9.23 0.66L9.63 0.57L9.98 0.49L10.38 0.41L10.78 0.35L11.18 0.29L11.55 0.24L11.95 0.2L12.36 0.16L12.76 0.13L13.16 0.11L13.52 0.1L13.93 0.09L14.35 0.08L14.73 0.08L77.82 0.08L78.21 0.08L78.62 0.09L79.03 0.1L79.4 0.11L79.8 0.14L80.2 0.17L80.6 0.2L81 0.25L81.37 0.29L81.77 0.35L82.17 0.42L82.57 0.5L82.93 0.57L83.32 0.67L83.71 0.77L84.1 0.88L84.49 1.01L84.84 1.13L85.21 1.27L85.59 1.43L85.93 1.58L86.29 1.76L86.64 1.95L86.99 2.15L87.33 2.36L87.66 2.58L87.96 2.8L88.31 3.08L88.6 3.33L88.89 3.6L89.17 3.87L89.43 4.16L89.69 4.45L89.93 4.76L90.16 5.07L90.4 5.42L90.61 5.76L90.81 6.1L91 6.46L91.18 6.82L91.34 7.18L91.49 7.53L91.62 7.88L91.75 8.26L91.87 8.64L91.98 9.03L92.09 9.42L92.18 9.82L92.26 10.21L92.33 10.58L92.39 10.98L92.45 11.38L92.5 11.75L92.54 12.15L92.57 12.55L92.6 12.95L92.62 13.35L92.63 13.73L92.64 14.15L92.64 14.54L92.64 25.56L85.16 24.65L85.16 15.22L85.16 14.83L85.15 14.42L85.13 14.03L85.1 13.63L85.05 13.25L84.98 12.85L84.9 12.47L84.8 12.08L84.67 11.7L84.54 11.34L84.37 10.97L84.19 10.63L83.98 10.28L83.75 9.96L83.49 9.64L83.22 9.36L82.93 9.1L82.62 8.86L82.29 8.64L81.95 8.44L81.59 8.27L81.23 8.11L80.85 7.98L80.47 7.87L80.07 7.77L79.68 7.7L79.28 7.64L78.91 7.6L78.49 7.58L78.1 7.56L77.71 7.56L14.62 7.56L14.24 7.57L13.83 7.59L13.43 7.62L13.05 7.67L12.66 7.73L12.26 7.82L11.87 7.92L11.49 8.04L11.12 8.18L10.76 8.35L10.41 8.53L10.07 8.74L9.76 8.97L9.46 9.22L9.17 9.5L8.91 9.8L8.66 10.11L8.44 10.45L8.25 10.8L8.08 11.15L7.93 11.5L7.8 11.88L7.69 12.27L7.6 12.65L7.52 13.05L7.47 13.43L7.42 13.83L7.4 14.23L7.38 14.62L7.38 15.02L7.38 57.87L7.38 58.28L7.4 58.66L7.42 59.06L7.47 59.47L7.52 59.85L7.6 60.25L7.69 60.62L7.8 61.01L7.93 61.39L8.08 61.75L8.25 62.1L8.44 62.45L8.66 62.78L8.91 63.1L9.17 63.4L9.46 63.67L9.76 63.93L10.07 64.16L10.41 64.36L10.76 64.55L11.12 64.72L11.49 64.86L11.87 64.98L12.26 65.08L12.65 65.17L13.05 65.23L13.43 65.28L13.83 65.31L14.23 65.33L14.62 65.34L20.31 65.34L19.4 72.81L14.5 72.81L14.13 72.81L13.69 72.8L13.32 72.79L12.92 72.77L12.52 72.74L12.12 72.71L11.72 72.67L11.32 72.62L10.95 72.57L10.55 72.5L10.15 72.43L9.79 72.36L9.39 72.27L9 72.17L8.61 72.07L8.22 71.95L7.84 71.82L7.49 71.69L7.12 71.55L6.77 71.4L6.41 71.23L6.05 71.04L5.7 70.85L5.36 70.64L5.02 70.43L4.7 70.2L4.4 69.97L4.06 69.69L3.77 69.43L3.49 69.16L3.22 68.88L2.96 68.59L2.71 68.29L2.47 67.98L2.22 67.62L2.02 67.31L1.81 66.96L1.62 66.61L1.44 66.26L1.27 65.89L1.11 65.52L0.97 65.17L0.84 64.82L0.72 64.44L0.6 64.05L0.5 63.66L0.4 63.27L0.31 62.87L0.24 62.47L0.17 62.11L0.11 61.71L0.07 61.34L0.02 60.94L-0.02 60.54L-0.05 60.13L-0.07 59.73L-0.09 59.36L-0.1 58.92L-0.1 58.54L-0.1 58.15Z"/></g></svg><svg class="li li-downloads" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-downloads-2"><circle class="s" transform="matrix(1.07,0,0,1.07,21.229,21.179)" cx="39.82" cy="39.845" r="39.832"/></g><g class="ai ai-downloads-1"><circle class="pk" stroke-width="7.95" cx="63.78" cy="63.82" r="43.86"/></g><g class="ai ai-downloads-0"><g transform="matrix(1.00249,0,0,1.00078,15.94,15.788)"><g class="ai-downloads-shaft"><path class="pl" style="stroke-width:calc(var(--li-px) * 0.05852)" d="M47.809 27.889V63.422"/></g><g class="ai-downloads-head"><path class="pk" stroke-width="6.4" d="M31.69 52.78L47.79 68.33L63.89 52.78"/></g></g></g></svg><svg class="li li-spaces" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-spaces-3"><g class="s" transform="matrix(0.95372,-0.30071,0.30071,0.95372,4.44,29.61)"><rect x="0" y="0" width="70.04" height="89.36" rx="10.6"/></g></g><g class="ai ai-spaces-2"><path class="p" transform="matrix(0.95372,-0.30071,0.30071,0.95372,2.198,28.22)" d="M0 11.2L0.14 9.45L0.55 7.74L1.22 6.12L2.14 4.62L3.28 3.28L4.62 2.14L6.12 1.22L7.74 0.55L9.45 0.14L11.2 0L62.06 0L63.81 0.14L65.52 0.55L67.14 1.22L68.64 2.14L69.98 3.28L71.12 4.62L72.04 6.12L72.71 7.74L73.12 9.45L73.26 11.2L73.26 24.18L65.76 21.81L65.76 13.5L65.69 12.56L65.47 11.65L65.11 10.78L64.61 9.97L64 9.26L63.29 8.65L62.48 8.15L61.61 7.79L60.7 7.57L59.76 7.5L13.5 7.5L12.56 7.57L11.65 7.79L10.78 8.15L9.97 8.65L9.26 9.26L8.65 9.97L8.15 10.78L7.79 11.65L7.57 12.56L7.5 13.5L7.5 79.92L7.57 80.86L7.79 81.77L8.15 82.64L8.65 83.45L9.26 84.16L9.97 84.77L10.78 85.27L11.65 85.63L12.56 85.85L12.86 85.87L11.27 90.9L10.88 92.61L10.82 93.44L9.45 93.33L7.74 92.92L6.12 92.25L4.62 91.33L3.28 90.19L2.14 88.85L1.22 87.35L0.55 85.73L0.14 84.02L0 82.27Z"/></g><g class="ai ai-spaces-1"><g class="s" transform="matrix(1,0,0,1,42,31.249)"><rect x="0" y="0" width="70.04" height="89.36" rx="10.6"/></g></g><g class="ai ai-spaces-0"><path class="p" transform="matrix(1,0,0,1,40.281,29.249)" d="M0 11.2L0.14 9.45L0.55 7.74L1.22 6.12L2.14 4.62L3.28 3.28L4.62 2.14L6.12 1.22L7.74 0.55L9.45 0.14L11.2 0L62.06 0L63.81 0.14L65.52 0.55L67.14 1.22L68.64 2.14L69.98 3.28L71.12 4.62L72.04 6.12L72.71 7.74L73.12 9.45L73.26 11.2L73.26 82.27L73.12 84.02L72.71 85.73L72.04 87.35L71.12 88.85L69.98 90.19L68.64 91.33L67.14 92.25L65.52 92.92L63.81 93.33L62.06 93.47L11.2 93.47L9.45 93.33L7.74 92.92L6.12 92.25L4.62 91.33L3.28 90.19L2.14 88.85L1.22 87.35L0.55 85.73L0.14 84.02L0 82.27ZM7.5 13.5L7.5 79.92L7.57 80.86L7.79 81.77L8.15 82.64L8.65 83.45L9.26 84.16L9.97 84.77L10.78 85.27L11.65 85.63L12.56 85.85L13.5 85.92L59.76 85.92L60.7 85.85L61.61 85.63L62.48 85.27L63.29 84.77L64 84.16L64.61 83.45L65.11 82.64L65.47 81.77L65.69 80.86L65.76 79.92L65.76 13.5L65.69 12.56L65.47 11.65L65.11 10.78L64.61 9.97L64 9.26L63.29 8.65L62.48 8.15L61.61 7.79L60.7 7.57L59.76 7.5L13.5 7.5L12.56 7.57L11.65 7.79L10.78 8.15L9.97 8.65L9.26 9.26L8.65 9.97L8.15 10.78L7.79 11.65L7.57 12.56Z"/></g></svg><svg class="li li-boosts" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-boosts-6"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/></g><g class="ai ai-boosts-5"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07Z"/></g><g class="ai ai-boosts-4"><g class="s" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)"><rect x="0" y="0" width="88" height="88" rx="19.9"/></g></g><g class="ai ai-boosts-3"><path class="p" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)" d="M0 20.5L0.25 17.29L1 14.17L2.23 11.19L3.92 8.45L6 6L8.45 3.92L11.19 2.23L14.17 1L17.29 0.25L20.5 0L67.5 0L70.71 0.25L73.83 1L76.81 2.23L79.55 3.92L82 6L84.08 8.45L85.77 11.19L87 14.17L87.75 17.29L88 20.5L88 67.5L87.75 70.71L87 73.83L85.77 76.81L84.08 79.55L82 82L79.55 84.08L76.81 85.77L73.83 87L70.71 87.75L67.5 88L35.21 88L35.41 87.88L35.67 87.73L35.93 87.58L36.19 87.43L36.44 87.28L36.7 87.13L37.22 86.83L37.73 86.53L37.99 86.38L38.77 85.93L39.02 85.78L39.28 85.63L39.54 85.48L39.8 85.33L40.04 85.18L40.29 85.01L40.53 84.84L40.77 84.65L41 84.46L41.23 84.26L41.29 84.22L41.53 84.06L41.78 83.88L42.01 83.7L42.25 83.51L42.47 83.31L42.68 83.1L42.89 82.88L43.09 82.65L43.27 82.41L43.44 82.17L43.6 81.91L43.63 81.87L43.64 81.85L43.84 81.63L44.04 81.41L44.22 81.17L44.39 80.92L44.55 80.67L44.7 80.41L44.75 80.3L66.9 80.3L69 80.14L71.04 79.64L72.98 78.84L74.78 77.74L76.38 76.38L77.74 74.78L78.84 72.98L79.64 71.04L80.14 69L80.3 66.9L80.3 21.1L80.14 19L79.64 16.96L78.84 15.02L77.74 13.22L76.38 11.62L74.78 10.26L72.98 9.16L71.04 8.36L69 7.86L66.9 7.7L39.73 7.7L39.6 7.64L39.32 7.53L39.04 7.43L38.76 7.34L38.47 7.26L38.18 7.2L37.89 7.14L37.59 7.1L37.3 7.08L37 7.06L36.95 7.06L36.92 7.06L36.63 6.99L36.33 6.94L36.04 6.9L35.74 6.87L35.45 6.86L35.15 6.86L34.85 6.87L34.55 6.9L34.26 6.94L33.96 6.99L33.67 7.05L33.62 7.06L33.6 7.06L33.3 7.08L33 7.1L32.71 7.14L32.41 7.19L32.12 7.25L31.83 7.33L31.55 7.42L31.26 7.52L30.99 7.63L30.84 7.7L21.1 7.7L19 7.86L16.96 8.36L15.02 9.16L13.22 10.26L11.62 11.62L10.26 13.22L9.16 15.02L8.36 16.96L7.86 19L7.7 21.1L7.7 29.1L7.68 29.11L7.42 29.25L7.17 29.4L6.91 29.55L6.65 29.7L6.39 29.85L6.13 30L5.87 30.14L5.61 30.29L5.36 30.44L5.1 30.59L4.84 30.74L4.58 30.89L4.32 31.04L4.06 31.19L3.81 31.34L3.55 31.49L3.29 31.64L3.03 31.79L2.77 31.94L2.51 32.09L2.26 32.24L2 32.39L1.74 32.54L1.48 32.69L1.23 32.84L0.99 33.01L0.74 33.18L0.51 33.37L0.28 33.56L0.08 33.74L0 33.79ZM11.07 85.69L11.22 85.54L11.43 85.34L11.65 85.14L11.86 84.93L12.07 84.73L12.29 84.52L12.5 84.32L12.71 84.11L12.94 83.89L13.15 83.68L13.36 83.47L13.58 83.26L13.79 83.05L14 82.84L14.22 82.63L14.43 82.41L14.64 82.2L14.86 81.99L15.05 81.8L15.26 81.59L15.39 81.46L15.47 81.59L15.62 81.85L15.77 82.11L15.92 82.37L16.07 82.63L16.21 82.89L16.36 83.15L16.51 83.41L16.66 83.66L16.81 83.92L16.96 84.18L17.12 84.44L17.29 84.69L17.46 84.93L17.64 85.16L17.82 85.39L18.03 85.61L18.04 85.62L18.07 85.68L18.24 85.93L18.42 86.17L18.59 86.4L18.78 86.63L18.98 86.85L19.19 87.07L19.41 87.28L19.64 87.47L19.88 87.66L20.12 87.83L20.37 87.99L17.29 87.75L14.17 87L11.19 85.77Z"/></g><g class="ai ai-boosts-2"><g transform="matrix(0.82173,0,0,0.82173,0.265,30.285)"><path class="pk" stroke-width="8.58" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07"/><circle class="pk" stroke-width="6.86" cx="21.08" cy="96.5" r="2.16"/><g class="ai-boosts-head"><path class="pk" stroke-width="8.58" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/><path class="p" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M80.48 35.07Q78.35 46.14 69.17 54.54Q79.51 54.05 90.89 41.94Z"/></g></g></g><g class="ai ai-boosts-1"><path class="p" stroke="currentColor" stroke-width="1.51" stroke-linejoin="round" d="M68.22 30.35Q68.05 37.03 74.72 37.34Q68.04 37.17 67.73 43.85Q67.9 37.17 61.23 36.86Q67.91 37.03 68.22 30.35Z"/></g><g class="ai ai-boosts-0"><path class="p" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" d="M85.35 40.04Q85.1 50.09 95.14 50.55Q85.09 50.29 84.63 60.33Q84.89 50.29 74.85 49.83Q84.9 50.08 85.35 40.04Z"/></g></svg><svg class="li li-archive" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-archive-5"><g class="s"><rect x="21.92" y="27.6" width="84.11" height="16.74" rx="2.1"/></g></g><g class="ai ai-archive-4"><g class="ai-archive-m4"><path class="s" d="M28.75 48.43h70.46v59.19H28.75z"/></g></g><g class="ai ai-archive-3"><rect class="pk" stroke-width="7.17" x="20.85" y="27.88" width="86.24" height="18.55" rx="4.48"/></g><g class="ai ai-archive-2"><g class="ai-archive-m2"><path class="p" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-1" style="opacity:0.07"><g class="ai-archive-m1"><path class="p" transform="matrix(1,0,0,-1,0,152.47)" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-0"><g class="ai-archive-slot"><path class="pl" d="M49.26 64.75 Q63.775 69.87 78.29 64.75"/></g></g></svg><m-if test="library.empty.title"><strong class="lib-empty-title">{{library.empty.title}}</strong></m-if><p class="lib-empty-text">{{library.empty.text}}<m-if test="library.empty.x"><svg class="lib-x" viewBox="0 0 12 12" aria-label="✕"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"></path></svg></m-if>{{library.empty.after}}</p><m-if test="library.boosts"><button class="lib-boost" m-action="boost.open">Manage Boosts</button><button class="lib-boost" m-action="boost.gallery">Boost Gallery</button></m-if></div>
+              <div class="lib-empty" m-attr:data-icon="{{library.section}}">
+                <m-for each="library.sections" as="sec"><m-if test="sec.active">
+                  <m-if test="sec.media"><!-- icon: media --><svg class="li li-media" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-screenshots-5"><g class="s" transform="matrix(1.0124,-0.12431,0.12431,1.0124,12.123,33.358)"><rect x="0" y="0" width="77.23" height="57.62" rx="3.7"/></g></g><g class="ai ai-screenshots-4"><g class="s" transform="matrix(1.02,0,0,1.02,39.441,48.332)"><rect x="0" y="0" width="77.23" height="57.62" rx="3.7"/></g></g><g class="ai ai-screenshots-3"><path class="p" d="M33.06 100.81L51.8 84.82A3.75 3.75 0 0 1 56.28 84.52L66.58 91.22A3.75 3.75 0 0 0 70.84 91.1L94.57 73.71A3.75 3.75 0 0 1 99.36 74.01L124.64 97.75L124.64 103.11A10.75 10.75 0 0 1 113.89 113.86L43.81 113.86A10.75 10.75 0 0 1 33.06 103.11Z"/></g><g class="ai ai-screenshots-2"><circle class="p" cx="64.76" cy="67.84" r="9.95"/></g><g class="ai ai-screenshots-1"><rect class="pk" stroke-width="7.52" x="36.2" y="45.12" width="85.24" height="65.26" rx="9.61"/></g><g class="ai ai-screenshots-0"><path class="p" transform="matrix(0.99255,-0.12187,0.12187,0.99255,4.432,27.209)" d="M-0.1 14.51L-0.1 14.13L-0.09 13.7L-0.08 13.32L-0.06 12.92L-0.03 12.52L0 12.12L0.05 11.72L0.09 11.35L0.15 10.95L0.21 10.55L0.28 10.19L0.36 9.79L0.46 9.4L0.56 9L0.67 8.62L0.79 8.23L0.91 7.88L1.06 7.5L1.2 7.15L1.37 6.79L1.54 6.43L1.73 6.07L1.93 5.73L2.14 5.39L2.38 5.05L2.61 4.73L2.86 4.43L3.11 4.13L3.38 3.85L3.65 3.57L3.94 3.31L4.24 3.05L4.59 2.78L4.89 2.56L5.22 2.34L5.56 2.13L5.9 1.93L6.26 1.74L6.62 1.56L6.96 1.41L7.34 1.26L7.71 1.11L8.06 0.99L8.45 0.87L8.84 0.76L9.23 0.66L9.63 0.57L9.98 0.49L10.38 0.41L10.78 0.35L11.18 0.29L11.55 0.24L11.95 0.2L12.36 0.16L12.76 0.13L13.16 0.11L13.52 0.1L13.93 0.09L14.35 0.08L14.73 0.08L77.82 0.08L78.21 0.08L78.62 0.09L79.03 0.1L79.4 0.11L79.8 0.14L80.2 0.17L80.6 0.2L81 0.25L81.37 0.29L81.77 0.35L82.17 0.42L82.57 0.5L82.93 0.57L83.32 0.67L83.71 0.77L84.1 0.88L84.49 1.01L84.84 1.13L85.21 1.27L85.59 1.43L85.93 1.58L86.29 1.76L86.64 1.95L86.99 2.15L87.33 2.36L87.66 2.58L87.96 2.8L88.31 3.08L88.6 3.33L88.89 3.6L89.17 3.87L89.43 4.16L89.69 4.45L89.93 4.76L90.16 5.07L90.4 5.42L90.61 5.76L90.81 6.1L91 6.46L91.18 6.82L91.34 7.18L91.49 7.53L91.62 7.88L91.75 8.26L91.87 8.64L91.98 9.03L92.09 9.42L92.18 9.82L92.26 10.21L92.33 10.58L92.39 10.98L92.45 11.38L92.5 11.75L92.54 12.15L92.57 12.55L92.6 12.95L92.62 13.35L92.63 13.73L92.64 14.15L92.64 14.54L92.64 25.56L85.16 24.65L85.16 15.22L85.16 14.83L85.15 14.42L85.13 14.03L85.1 13.63L85.05 13.25L84.98 12.85L84.9 12.47L84.8 12.08L84.67 11.7L84.54 11.34L84.37 10.97L84.19 10.63L83.98 10.28L83.75 9.96L83.49 9.64L83.22 9.36L82.93 9.1L82.62 8.86L82.29 8.64L81.95 8.44L81.59 8.27L81.23 8.11L80.85 7.98L80.47 7.87L80.07 7.77L79.68 7.7L79.28 7.64L78.91 7.6L78.49 7.58L78.1 7.56L77.71 7.56L14.62 7.56L14.24 7.57L13.83 7.59L13.43 7.62L13.05 7.67L12.66 7.73L12.26 7.82L11.87 7.92L11.49 8.04L11.12 8.18L10.76 8.35L10.41 8.53L10.07 8.74L9.76 8.97L9.46 9.22L9.17 9.5L8.91 9.8L8.66 10.11L8.44 10.45L8.25 10.8L8.08 11.15L7.93 11.5L7.8 11.88L7.69 12.27L7.6 12.65L7.52 13.05L7.47 13.43L7.42 13.83L7.4 14.23L7.38 14.62L7.38 15.02L7.38 57.87L7.38 58.28L7.4 58.66L7.42 59.06L7.47 59.47L7.52 59.85L7.6 60.25L7.69 60.62L7.8 61.01L7.93 61.39L8.08 61.75L8.25 62.1L8.44 62.45L8.66 62.78L8.91 63.1L9.17 63.4L9.46 63.67L9.76 63.93L10.07 64.16L10.41 64.36L10.76 64.55L11.12 64.72L11.49 64.86L11.87 64.98L12.26 65.08L12.65 65.17L13.05 65.23L13.43 65.28L13.83 65.31L14.23 65.33L14.62 65.34L20.31 65.34L19.4 72.81L14.5 72.81L14.13 72.81L13.69 72.8L13.32 72.79L12.92 72.77L12.52 72.74L12.12 72.71L11.72 72.67L11.32 72.62L10.95 72.57L10.55 72.5L10.15 72.43L9.79 72.36L9.39 72.27L9 72.17L8.61 72.07L8.22 71.95L7.84 71.82L7.49 71.69L7.12 71.55L6.77 71.4L6.41 71.23L6.05 71.04L5.7 70.85L5.36 70.64L5.02 70.43L4.7 70.2L4.4 69.97L4.06 69.69L3.77 69.43L3.49 69.16L3.22 68.88L2.96 68.59L2.71 68.29L2.47 67.98L2.22 67.62L2.02 67.31L1.81 66.96L1.62 66.61L1.44 66.26L1.27 65.89L1.11 65.52L0.97 65.17L0.84 64.82L0.72 64.44L0.6 64.05L0.5 63.66L0.4 63.27L0.31 62.87L0.24 62.47L0.17 62.11L0.11 61.71L0.07 61.34L0.02 60.94L-0.02 60.54L-0.05 60.13L-0.07 59.73L-0.09 59.36L-0.1 58.92L-0.1 58.54L-0.1 58.15Z"/></g></svg></m-if>
+                  <m-if test="sec.downloads"><!-- icon: downloads --><svg class="li li-downloads" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-downloads-2"><circle class="s" transform="matrix(1.07,0,0,1.07,21.229,21.179)" cx="39.82" cy="39.845" r="39.832"/></g><g class="ai ai-downloads-1"><circle class="pk" stroke-width="7.95" cx="63.78" cy="63.82" r="43.86"/></g><g class="ai ai-downloads-0"><g transform="matrix(1.00249,0,0,1.00078,15.94,15.788)"><g class="ai-downloads-shaft"><path class="pl" style="stroke-width:calc(var(--li-px) * 0.05852)" d="M47.809 27.889V63.422"/></g><g class="ai-downloads-head"><path class="pk" stroke-width="6.4" d="M31.69 52.78L47.79 68.33L63.89 52.78"/></g></g></g></svg></m-if>
+                  <m-if test="sec.spaces"><!-- icon: spaces --><svg class="li li-spaces" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-spaces-3"><g class="s" transform="matrix(0.95372,-0.30071,0.30071,0.95372,4.44,29.61)"><rect x="0" y="0" width="70.04" height="89.36" rx="10.6"/></g></g><g class="ai ai-spaces-2"><path class="p" transform="matrix(0.95372,-0.30071,0.30071,0.95372,2.198,28.22)" d="M0 11.2L0.14 9.45L0.55 7.74L1.22 6.12L2.14 4.62L3.28 3.28L4.62 2.14L6.12 1.22L7.74 0.55L9.45 0.14L11.2 0L62.06 0L63.81 0.14L65.52 0.55L67.14 1.22L68.64 2.14L69.98 3.28L71.12 4.62L72.04 6.12L72.71 7.74L73.12 9.45L73.26 11.2L73.26 24.18L65.76 21.81L65.76 13.5L65.69 12.56L65.47 11.65L65.11 10.78L64.61 9.97L64 9.26L63.29 8.65L62.48 8.15L61.61 7.79L60.7 7.57L59.76 7.5L13.5 7.5L12.56 7.57L11.65 7.79L10.78 8.15L9.97 8.65L9.26 9.26L8.65 9.97L8.15 10.78L7.79 11.65L7.57 12.56L7.5 13.5L7.5 79.92L7.57 80.86L7.79 81.77L8.15 82.64L8.65 83.45L9.26 84.16L9.97 84.77L10.78 85.27L11.65 85.63L12.56 85.85L12.86 85.87L11.27 90.9L10.88 92.61L10.82 93.44L9.45 93.33L7.74 92.92L6.12 92.25L4.62 91.33L3.28 90.19L2.14 88.85L1.22 87.35L0.55 85.73L0.14 84.02L0 82.27Z"/></g><g class="ai ai-spaces-1"><g class="s" transform="matrix(1,0,0,1,42,31.249)"><rect x="0" y="0" width="70.04" height="89.36" rx="10.6"/></g></g><g class="ai ai-spaces-0"><path class="p" transform="matrix(1,0,0,1,40.281,29.249)" d="M0 11.2L0.14 9.45L0.55 7.74L1.22 6.12L2.14 4.62L3.28 3.28L4.62 2.14L6.12 1.22L7.74 0.55L9.45 0.14L11.2 0L62.06 0L63.81 0.14L65.52 0.55L67.14 1.22L68.64 2.14L69.98 3.28L71.12 4.62L72.04 6.12L72.71 7.74L73.12 9.45L73.26 11.2L73.26 82.27L73.12 84.02L72.71 85.73L72.04 87.35L71.12 88.85L69.98 90.19L68.64 91.33L67.14 92.25L65.52 92.92L63.81 93.33L62.06 93.47L11.2 93.47L9.45 93.33L7.74 92.92L6.12 92.25L4.62 91.33L3.28 90.19L2.14 88.85L1.22 87.35L0.55 85.73L0.14 84.02L0 82.27ZM7.5 13.5L7.5 79.92L7.57 80.86L7.79 81.77L8.15 82.64L8.65 83.45L9.26 84.16L9.97 84.77L10.78 85.27L11.65 85.63L12.56 85.85L13.5 85.92L59.76 85.92L60.7 85.85L61.61 85.63L62.48 85.27L63.29 84.77L64 84.16L64.61 83.45L65.11 82.64L65.47 81.77L65.69 80.86L65.76 79.92L65.76 13.5L65.69 12.56L65.47 11.65L65.11 10.78L64.61 9.97L64 9.26L63.29 8.65L62.48 8.15L61.61 7.79L60.7 7.57L59.76 7.5L13.5 7.5L12.56 7.57L11.65 7.79L10.78 8.15L9.97 8.65L9.26 9.26L8.65 9.97L8.15 10.78L7.79 11.65L7.57 12.56Z"/></g></svg></m-if>
+                  <m-if test="sec.boosts"><!-- icon: boost --><svg class="li li-boosts" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-boosts-6"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/></g><g class="ai ai-boosts-5"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07Z"/></g><g class="ai ai-boosts-4"><g class="s" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)"><rect x="0" y="0" width="88" height="88" rx="19.9"/></g></g><g class="ai ai-boosts-3"><path class="p" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)" d="M0 20.5L0.25 17.29L1 14.17L2.23 11.19L3.92 8.45L6 6L8.45 3.92L11.19 2.23L14.17 1L17.29 0.25L20.5 0L67.5 0L70.71 0.25L73.83 1L76.81 2.23L79.55 3.92L82 6L84.08 8.45L85.77 11.19L87 14.17L87.75 17.29L88 20.5L88 67.5L87.75 70.71L87 73.83L85.77 76.81L84.08 79.55L82 82L79.55 84.08L76.81 85.77L73.83 87L70.71 87.75L67.5 88L35.21 88L35.41 87.88L35.67 87.73L35.93 87.58L36.19 87.43L36.44 87.28L36.7 87.13L37.22 86.83L37.73 86.53L37.99 86.38L38.77 85.93L39.02 85.78L39.28 85.63L39.54 85.48L39.8 85.33L40.04 85.18L40.29 85.01L40.53 84.84L40.77 84.65L41 84.46L41.23 84.26L41.29 84.22L41.53 84.06L41.78 83.88L42.01 83.7L42.25 83.51L42.47 83.31L42.68 83.1L42.89 82.88L43.09 82.65L43.27 82.41L43.44 82.17L43.6 81.91L43.63 81.87L43.64 81.85L43.84 81.63L44.04 81.41L44.22 81.17L44.39 80.92L44.55 80.67L44.7 80.41L44.75 80.3L66.9 80.3L69 80.14L71.04 79.64L72.98 78.84L74.78 77.74L76.38 76.38L77.74 74.78L78.84 72.98L79.64 71.04L80.14 69L80.3 66.9L80.3 21.1L80.14 19L79.64 16.96L78.84 15.02L77.74 13.22L76.38 11.62L74.78 10.26L72.98 9.16L71.04 8.36L69 7.86L66.9 7.7L39.73 7.7L39.6 7.64L39.32 7.53L39.04 7.43L38.76 7.34L38.47 7.26L38.18 7.2L37.89 7.14L37.59 7.1L37.3 7.08L37 7.06L36.95 7.06L36.92 7.06L36.63 6.99L36.33 6.94L36.04 6.9L35.74 6.87L35.45 6.86L35.15 6.86L34.85 6.87L34.55 6.9L34.26 6.94L33.96 6.99L33.67 7.05L33.62 7.06L33.6 7.06L33.3 7.08L33 7.1L32.71 7.14L32.41 7.19L32.12 7.25L31.83 7.33L31.55 7.42L31.26 7.52L30.99 7.63L30.84 7.7L21.1 7.7L19 7.86L16.96 8.36L15.02 9.16L13.22 10.26L11.62 11.62L10.26 13.22L9.16 15.02L8.36 16.96L7.86 19L7.7 21.1L7.7 29.1L7.68 29.11L7.42 29.25L7.17 29.4L6.91 29.55L6.65 29.7L6.39 29.85L6.13 30L5.87 30.14L5.61 30.29L5.36 30.44L5.1 30.59L4.84 30.74L4.58 30.89L4.32 31.04L4.06 31.19L3.81 31.34L3.55 31.49L3.29 31.64L3.03 31.79L2.77 31.94L2.51 32.09L2.26 32.24L2 32.39L1.74 32.54L1.48 32.69L1.23 32.84L0.99 33.01L0.74 33.18L0.51 33.37L0.28 33.56L0.08 33.74L0 33.79ZM11.07 85.69L11.22 85.54L11.43 85.34L11.65 85.14L11.86 84.93L12.07 84.73L12.29 84.52L12.5 84.32L12.71 84.11L12.94 83.89L13.15 83.68L13.36 83.47L13.58 83.26L13.79 83.05L14 82.84L14.22 82.63L14.43 82.41L14.64 82.2L14.86 81.99L15.05 81.8L15.26 81.59L15.39 81.46L15.47 81.59L15.62 81.85L15.77 82.11L15.92 82.37L16.07 82.63L16.21 82.89L16.36 83.15L16.51 83.41L16.66 83.66L16.81 83.92L16.96 84.18L17.12 84.44L17.29 84.69L17.46 84.93L17.64 85.16L17.82 85.39L18.03 85.61L18.04 85.62L18.07 85.68L18.24 85.93L18.42 86.17L18.59 86.4L18.78 86.63L18.98 86.85L19.19 87.07L19.41 87.28L19.64 87.47L19.88 87.66L20.12 87.83L20.37 87.99L17.29 87.75L14.17 87L11.19 85.77Z"/></g><g class="ai ai-boosts-2"><g transform="matrix(0.82173,0,0,0.82173,0.265,30.285)"><path class="pk" stroke-width="8.58" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07"/><circle class="pk" stroke-width="6.86" cx="21.08" cy="96.5" r="2.16"/><g class="ai-boosts-head"><path class="pk" stroke-width="8.58" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/><path class="p" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M80.48 35.07Q78.35 46.14 69.17 54.54Q79.51 54.05 90.89 41.94Z"/></g></g></g><g class="ai ai-boosts-1"><path class="p" stroke="currentColor" stroke-width="1.51" stroke-linejoin="round" d="M68.22 30.35Q68.05 37.03 74.72 37.34Q68.04 37.17 67.73 43.85Q67.9 37.17 61.23 36.86Q67.91 37.03 68.22 30.35Z"/></g><g class="ai ai-boosts-0"><path class="p" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" d="M85.35 40.04Q85.1 50.09 95.14 50.55Q85.09 50.29 84.63 60.33Q84.89 50.29 74.85 49.83Q84.9 50.08 85.35 40.04Z"/></g></svg></m-if>
+                  <m-if test="sec.archive"><!-- icon: archive --><svg class="li li-archive" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-archive-5"><g class="s"><rect x="21.92" y="27.6" width="84.11" height="16.74" rx="2.1"/></g></g><g class="ai ai-archive-4"><g class="ai-archive-m4"><path class="s" d="M28.75 48.43h70.46v59.19H28.75z"/></g></g><g class="ai ai-archive-3"><rect class="pk" stroke-width="7.17" x="20.85" y="27.88" width="86.24" height="18.55" rx="4.48"/></g><g class="ai ai-archive-2"><g class="ai-archive-m2"><path class="p" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-1" style="opacity:0.07"><g class="ai-archive-m1"><path class="p" transform="matrix(1,0,0,-1,0,152.47)" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-0"><g class="ai-archive-slot"><path class="pl" d="M49.26 64.75 Q63.775 69.87 78.29 64.75"/></g></g></svg></m-if>
+                </m-if></m-for>
+                <m-if test="library.empty.title"><strong class="lib-empty-title">{{library.empty.title}}</strong></m-if><p class="lib-empty-text">{{library.empty.text}}<m-if test="library.empty.x"><!-- icon: close --><svg class="lib-x" viewBox="0 0 12 12" aria-label="✕"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"></path></svg></m-if>{{library.empty.after}}</p>
+                <m-if test="library.empty.search"><button class="lib-further" m-action="library.searchHistory">Search History</button></m-if></div>
             </m-if>
           </m-else>
         </m-if>
-        <!-- Spaces: Arc's space manager, across the window: a card per space as its sidebar shows it (its name, icon,
-             profile, its folders and pins, today's tabs); the pencil edits it; Arc's move handle and ••• drawn. -->
+        <!-- Spaces: the space manager, across the window: a card per space as its sidebar shows it (its name, icon,
+             profile, its folders and pins, today's tabs); its name goes to it, the pencil edits it there, Clear and ••• are
+             the sidebar's own for it, and its head or the handle at its foot moves it among the others. After the last,
+             a new one. -->
         <m-if test="library.wide">
           <div class="lib-spaces" role="list" aria-label="Spaces">
             <m-for each="library.spaces" as="sp">
               <section class="lib-card" role="listitem" m-ground="space" m-attr:data-space-id="{{sp.id}}" m-attr:aria-label="{{sp.name}}" m-class:active="{{sp.active}}" m-class:iconless="{{sp.iconless}}" m-style:--card-color="{{sp.color}}" m-style:--card-ground="{{sp.ground}}">
-                <header class="lc-head">
-                  <span class="lc-emoji" aria-hidden="true">{{sp.emoji}}</span>
-                  <span class="lc-name">{{sp.name}}</span>
-                  <m-if test="sp.hasProfile"><span class="lc-profile"><svg class="lc-profile-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.6v1.6M8.4 2.6v1.6M2.4 6.6c.8 1.6 2.1 2.4 3.6 2.4s2.8-.8 3.6-2.4"></path></svg>{{sp.profile}}</span></m-if>
-                  <button class="lc-edit" title="Edit Space" aria-label="Edit Space" m-action="space.edit" m-arg="{{sp.id}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.4 3.1 12.9 5.6 6 12.5 3 13l.5-3z"></path></svg></button>
+                <header class="lc-head" m-drag="space">
+                  <a class="lc-open" m-action="space.switch" m-arg="{{sp.id}}"><span class="lc-emoji" aria-hidden="true">{{sp.emoji}}</span><span class="lc-name" m-rename="space">{{sp.name}}</span></a>
+                  <m-if test="sp.hasProfile"><span class="lc-profile"><!-- icon: profile --><svg class="lc-profile-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.6v1.6M8.4 2.6v1.6M2.4 6.6c.8 1.6 2.1 2.4 3.6 2.4s2.8-.8 3.6-2.4"></path></svg>{{sp.profile}}</span></m-if>
+                  <button class="lc-edit" title="Edit Space" aria-label="Edit Space" m-action="space.edit" m-arg="{{sp.id}}"><!-- icon: edit --><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.4 3.1 12.9 5.6 6 12.5 3 13l.5-3z"></path></svg></button>
                 </header>
+                <m-if test="sp.editing"><m-editor class="editor-slot"></m-editor></m-if>
                 <div class="lc-list">
                   <m-for each="sp.pinned" as="r">
                     <m-if test="r.isFolder">
-                      <div class="lc-row lc-folder" m-style:--depth="{{r.depth}}"><m-if test="r.emoji"><span class="folder-mark" aria-hidden="true">{{r.emoji}}</span><m-else><svg class="lc-folder-icon" viewBox="0 0 22 16" aria-hidden="true"><path class="folder-back" d="M1.6 13.3V2.7a1.1 1.1 0 0 1 1.1-1.1h4.25a1.1 1.1 0 0 1 .86.41l.98 1.24h8.05a1.1 1.1 0 0 1 1.1 1.1v8.95a1.1 1.1 0 0 1-1.1 1.1H2.7a1.1 1.1 0 0 1-1.1-1.1Z"></path><path class="folder-front" d="M1.6 6h17.35v7.3a1.1 1.1 0 0 1-1.1 1.1H2.7a1.1 1.1 0 0 1-1.1-1.1Z"></path></svg></m-else></m-if><span class="lc-title">{{r.name}}</span></div>
+                      <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-style:--depth="{{r.depth}}"><span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="-1 -1 18 18"><path d="M2 0H6.5L9.5 2H14a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="-1 -1 18 14"><path d="M2 0H14a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg><m-if test="r.emoji"><span class="folder-mark" m-attr:data-mark="{{r.emoji}}">{{r.emoji}}</span></m-if></i></span><span class="lc-title" m-rename="folder">{{r.name}}</span></div>
                       <m-else>
-                        <a class="lc-row" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title">{{r.title}}</span></a>
+                        <a class="lc-row" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title" m-rename="pin">{{r.title}}</span></a>
                       </m-else>
                     </m-if>
                   </m-for>
                   <m-if test="sp.hasToday">
-                    <div class="lc-split" aria-hidden="true"><span class="lc-rule"></span><span class="lc-clear">↓ Clear</span></div>
+                    <div class="lc-split"><span class="lc-rule"></span><button class="lc-clear" aria-label="Clear today's tabs" m-action="today.clear" m-arg="{{sp.id}}">↓ Clear</button></div>
                     <m-for each="sp.today" as="t">
-                      <a class="lc-row" title="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}"><m-if test="t.icon"><img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else></m-if><span class="lc-title">{{t.title}}</span></a>
+                      <a class="lc-row" title="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}"><m-if test="t.icon"><img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else></m-if><span class="lc-title" m-rename="tab">{{t.title}}</span></a>
                     </m-for>
                   </m-if>
                 </div>
-                <footer class="lc-foot" aria-hidden="true"><span class="lc-move inert" title="Move (not in Margin yet)"><svg viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M8 2 6.4 3.6M8 2l1.6 1.6M8 14l-1.6-1.6M8 14l1.6-1.6M2 8l1.6-1.6M2 8l1.6 1.6M14 8l-1.6-1.6M14 8l-1.6 1.6"></path></svg></span><span class="lc-more inert" title="More (not in Margin yet)"><svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1"></circle><circle cx="8" cy="8" r="1.1"></circle><circle cx="12.5" cy="8" r="1.1"></circle></svg></span></footer>
+                <footer class="lc-foot"><span class="lc-move" m-drag="space" data-help="Drag to move" aria-hidden="true"><!-- icon: move-all --><svg viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M8 2 6.4 3.6M8 2l1.6 1.6M8 14l-1.6-1.6M8 14l1.6-1.6M2 8l1.6-1.6M2 8l1.6 1.6M14 8l-1.6-1.6M14 8l-1.6 1.6"></path></svg></span><button class="lc-more" data-help="Space options" aria-label="Space options" m-action="space.menu" m-arg="{{sp.id}}"><!-- icon: more --><svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1"></circle><circle cx="8" cy="8" r="1.1"></circle><circle cx="12.5" cy="8" r="1.1"></circle></svg></button></footer>
               </section>
             </m-for>
+            <div class="lc-new" role="listitem"><button class="lc-add" data-help="New Space" aria-label="New Space" m-action="space.new"><!-- icon: plus --><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></button></div>
           </div>
         </m-if>
       </section>
     </aside>
   </m-if>
+  <!-- /part: library -->
 
   <!-- The card's soft shadow, above the sidebar so it also falls on its edge,
        and the page-load pill in the frame's top strip. -->
   <div class="card-edge" m-resize-box="inset" aria-hidden="true">
+    <!-- part: progress -->
     <div class="loader"><div class="loader-bar"></div></div>
     <!-- Margin's trackpad gestures on the page (pull to refresh at the top,
          swipe back and forward at the sides): a dark round badge that comes
@@ -396,45 +541,47 @@
          would do it. Never takes the pointer. -->
     <m-if test="gesture.pull">
       <div class="gesture pull" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
-        <svg class="line-icon" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"></path></svg>
+        <!-- icon: reload --><svg class="line-icon" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"></path></svg>
       </div>
     </m-if>
     <m-if test="gesture.swipe">
       <div class="gesture swipe" m-class:back="{{gesture.back}}" m-class:forward="{{gesture.forward}}" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
-        <svg class="line-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>
+        <!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>
       </div>
     </m-if>
+    <!-- /part: progress -->
   </div>
 
+  <!-- part: palette -->
   <!-- The command bar. -->
   <m-if test="palette.open">
     <div class="palette-layer">
-      <button class="backdrop" aria-label="Close the command bar" m-action="palette.close"></button>
-      <div class="palette" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
+      <button class="backdrop" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"></button>
+      <div class="palette" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
         <div class="search">
-          <!-- The selected row's picture (a site's icon), as Arc's field shows it; else the magnifier. -->
+          <!-- The selected row's picture (a site's icon); else the magnifier. -->
           <m-if test="palette.fieldIcon">
             <img class="field-icon" alt="" m-icon="{{palette.fieldIcon}}">
-            <m-else><svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.3a7.2 7.2 0 1 0 0 14.4 7.2 7.2 0 0 0 0-14.4Z"></path><path d="M15.6 15.6 19.5 19.5"></path></svg></m-else>
+            <m-else><!-- icon: search --><svg class="search-icon" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5.4" cy="5.4" r="4.6"></circle><path d="M8.7 8.7 11.2 11.2"></path></svg></m-else>
           </m-if>
-          <!-- Site search (Arc's, shared/site-search.ts): the site searched as a pill in its colour; "Search <site>" with Tab while what's typed names one. -->
+          <!-- Site search (shared/site-search.ts): the site searched as a pill in its colour; "Search <site>" with Tab while what's typed names one, "Actions" with nothing typed. -->
           <m-if test="palette.site"><span class="site-pill" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">{{palette.site.name}}</span></m-if>
           <input class="query" type="text" m-input="palette" placeholder="Search or Enter URL…" aria-label="Command palette" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="margin-results">
-          <m-if test="palette.siteHint"><span class="site-hint">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></span></m-if>
+          <m-if test="palette.siteHint"><button class="site-hint" type="button" m-action="palette.scope">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></button></m-if>
         </div>
         <div class="results" id="margin-results" role="listbox">
           <m-for each="palette.rows" as="r">
             <!-- A run of rows from one place (iCloud Tabs: "On Nora's iPhone"): its heading. -->
             <m-if test="r.sectionStart"><div class="result-section" aria-hidden="true">{{r.section}}</div></m-if>
             <a class="result" role="option" data-id="{{r.id}}" title="{{r.title}}" m-class:command="{{r.isCommand}}" m-class:disabled="{{r.disabled}}" m-attr:aria-selected="{{r.selected}}" m-attr:aria-disabled="{{r.disabled}}" m-attr:aria-description="{{r.section}}" m-action="palette.run" m-arg="{{r.id}}">
-              <!-- One of Margin's commands, as Arc's: its icon in a rounded box, its title's words and capsules (a space's
+              <!-- One of Margin's commands: its icon in a rounded box, its title's words and capsules (a space's
                    name with its icon or colour, a folder's), its keys on the right; greyed when it can't run now. -->
               <m-if test="r.isCommand">
                 <span class="cmd-icon" aria-hidden="true"><img alt="" m-icon="{{r.icon}}"></span>
                 <span class="cmd-title">
                   <m-for each="r.parts" as="p">
                     <m-if test="p.isText"><span class="cmd-words">{{p.text}}</span>
-                      <m-else><span class="cmd-chip" m-class:folder="{{p.isFolder}}" m-style:--capsule="{{p.color}}"><m-if test="p.emoji"><span class="cmd-chip-icon" aria-hidden="true">{{p.emoji}}</span><m-else><m-if test="p.isFolder"><svg class="cmd-chip-folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2h7.2a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path></svg><m-else><span class="cmd-chip-dot" aria-hidden="true"></span></m-else></m-if></m-else></m-if><span class="cmd-chip-name">{{p.text}}</span></span></m-else>
+                      <m-else><span class="cmd-chip" m-class:folder="{{p.isFolder}}" m-style:--capsule="{{p.color}}"><m-if test="p.emoji"><span class="cmd-chip-icon" aria-hidden="true">{{p.emoji}}</span><m-else><m-if test="p.isFolder"><!-- icon: folder --><svg class="cmd-chip-folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2h7.2a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path></svg><m-else><span class="cmd-chip-dot" aria-hidden="true"></span></m-else></m-if></m-else></m-if><span class="cmd-chip-name">{{p.text}}</span></span></m-else>
                     </m-if>
                   </m-for>
                 </span>
@@ -442,79 +589,105 @@
                 <m-if test="r.hasKeys"><span class="keys" m-attr:aria-label="{{r.keys}}"><m-for each="r.keyCaps" as="k"><kbd class="cap">{{k.label}}</kbd></m-for></span></m-if>
                 <m-else>
                 <m-if test="r.isSearch">
-                  <span class="avatar search-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.5 3.3a7.2 7.2 0 1 0 0 14.4 7.2 7.2 0 0 0 0-14.4Z"></path><path d="M15.6 15.6 19.5 19.5"></path></svg></span>
+                  <span class="avatar search-glyph" aria-hidden="true"><!-- icon: search --><svg viewBox="0 0 12 12"><circle cx="5.4" cy="5.4" r="4.6"></circle><path d="M8.7 8.7 11.2 11.2"></path></svg></span>
                   <m-else>
-                <m-if test="r.emoji">
-                  <span class="avatar emoji">{{r.emoji}}</span>
-                  <m-else>
-                    <m-if test="r.icon">
-                      <img class="avatar" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}">
-                      <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else>
+                    <m-if test="r.isOpen">
+                      <span class="avatar search-glyph web-glyph" aria-hidden="true"><!-- icon: globe --><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.65"/><path d="M2.5 12h19M12 2.4C6.2 7 6.2 17 12 21.6 17.8 17 17.8 7 12 2.4Z"></path></svg></span>
+                      <m-else>
+                        <m-if test="r.emoji">
+                          <span class="avatar emoji">{{r.emoji}}</span>
+                          <m-else>
+                            <m-if test="r.icon">
+                              <img class="avatar" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}">
+                              <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else>
+                            </m-if>
+                          </m-else>
+                        </m-if>
+                      </m-else>
                     </m-if>
-                  </m-else>
-                </m-if>
                   </m-else>
                 </m-if>
                 <span class="title">{{r.title}}</span>
                 <m-if test="r.subtitle"><span class="detail">— {{r.subtitle}}</span></m-if>
                 <span class="spacer"></span>
                 <m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if>
-                <!-- A page of Margin's history: its ✕ (Arc's "Delete Suggestion"), on the hovered or selected row. -->
-                <m-if test="r.deletable"><button class="go-button row-x" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></button></m-if>
+                <!-- A page of Margin's history: its ✕ ("Delete Suggestion"), on the hovered or selected row. -->
+                <m-if test="r.deletable"><button class="go-button row-x" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><!-- icon: close --><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></button></m-if>
                 <m-if test="r.goes">
-                  <span class="go-button"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14.5"></path><path d="M12 4.5l7.5 7.5-7.5 7.5"></path></svg></span>
+                  <span class="go-button"><!-- icon: forward --><svg class="arrow-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M1.5 7H12.5M6.8 1.3 12.5 7 6.8 12.7"></path></svg></span>
                 </m-if>
                 </m-else>
               </m-if>
             </a>
           </m-for>
           <m-if test="palette.noMatches">
-            <div class="result empty">No matches</div>
+            <div class="result empty" role="status">No matches</div>
           </m-if>
         </div>
       </div>
     </div>
   </m-if>
+  <!-- /part: palette -->
 
   <m-menu class="menu-slot"></m-menu>
+  <m-folder-card></m-folder-card>
   <m-notice class="notice-slot"></m-notice>
   <m-prompt class="prompt-slot"></m-prompt>
 
+  <!-- part: menu -->
   <!-- Right-click menus on tabs, pins, folders and spaces, and "+" (macOS-style). -->
 
   <template m-part="menu">
-    <!-- "+" as Arc's (Margin's menu.arc, the theme's --m-add-menu): a dark popover over the button, a glyph and a key
-         by each row, including New Boost. -->
-    <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-attr:aria-label="{{menu.label}}">
-      <m-for each="menu.items" as="i">
-        <m-if test="i.separator">
-          <div class="menu-separator" role="separator"></div>
-          <m-else>
-            <button class="menu-item" role="menuitem" title="{{i.hint}}" m-attr:data-icon="{{i.icon}}" m-class:danger="{{i.danger}}" m-class:confirming="{{i.confirming}}" m-class:inert="{{i.inert}}" m-attr:aria-disabled="{{i.inert}}" m-action="menu.run" m-arg="{{i.id}}"><span class="menu-icon" aria-hidden="true"><svg class="line-icon mi mi-space" viewBox="0 0 24 24"><rect x="8" y="3.5" width="12.5" height="12.5" rx="3"></rect><path d="M4.5 8.5v8a3 3 0 0 0 3 3h8"></path><path d="M14.25 6.75v6M11.25 9.75h6"></path></svg><svg class="line-icon mi mi-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.5.67l1 1.13h7.4a2 2 0 0 1 2 2v7.7a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"></path></svg><svg class="line-icon mi mi-easel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M6 14c5-12 10-7 5-1s5 1 7-3"/></svg><svg class="line-icon mi mi-boost" viewBox="0 0 24 24"><path d="M13.6 4.4l6 6-8.3 8.3a2 2 0 0 1-1.4.6H5.5v-4.4a2 2 0 0 1 .6-1.4z"></path><path d="M11.6 6.4l6 6"></path><path d="M4 4.5l.5 1.6 1.6.5-1.6.5-.5 1.6-.5-1.6-1.6-.5 1.6-.5z"></path></svg><svg class="line-icon mi mi-split" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M12 4.5v15"></path><path d="M16.25 10v4M14.25 12h4"></path></svg><svg class="line-icon mi mi-tab" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"></rect><path d="M12 8v8M8 12h8"></path></svg></span><span class="menu-label">{{i.label}}</span><m-if test="i.hasKeys"><span class="menu-keys">{{i.keys}}</span></m-if></button>
-          </m-else>
-        </m-if>
-      </m-for>
+    <m-for each="menu.panels" as="panel">
+      <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:aria-label="{{panel.label}}">
+        <m-for each="panel.items" as="i">
+          <m-if test="i.separator">
+            <div class="menu-separator" role="separator"></div>
+            <m-else>
+              <button class="menu-item" role="menuitem" title="{{i.hint}}" m-attr:data-icon="{{i.icon}}" m-class:danger="{{i.danger}}" m-class:confirming="{{i.confirming}}" m-class:inert="{{i.inert}}" m-attr:aria-disabled="{{i.inert}}" m-action="menu.run" m-arg="{{i.id}}"><span class="menu-icon" aria-hidden="true"></span><span class="menu-label">{{i.label}}</span><m-if test="i.hasKeys"><span class="menu-keys">{{i.keys}}</span></m-if></button>
+            </m-else>
+          </m-if>
+        </m-for>
+      </div>
+    </m-for>
+  </template>
+  <!-- /part: menu -->
+
+  <!-- part: folder-card -->
+  <!-- A closed folder pointed at: its tabs, beside the sidebar. -->
+  <template m-part="folder-card">
+    <div class="folder-card" role="dialog" m-attr:aria-label="{{folderCard.name}}">
+      <div class="folder-find"><!-- icon: search --><svg class="line-icon" viewBox="0 0 15 15" aria-hidden="true"><circle cx="6.2" cy="6.2" r="5.45"></circle><path d="M10.1 10.1 14.2 14.2"></path></svg><input type="text" m-input="folder-search" m-attr:placeholder="{{folderCard.labels.search}}" m-attr:aria-label="{{folderCard.labels.search}}" spellcheck="false" autocomplete="off"></div>
+      <m-if test="folderCard.hasRows">
+        <div class="folder-tabs">
+          <m-for each="folderCard.rows" as="p">
+            <button class="folder-tab" m-action="pin.open" m-arg="{{p.id}}"><m-if test="p.icon"><img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else></m-if><span class="folder-words"><span>{{p.title}}</span><m-if test="p.note"><small>{{p.note}}</small></m-if></span></button>
+          </m-for>
+        </div>
+        <m-else><p class="folder-none">{{folderCard.labels.none}}</p></m-else>
+      </m-if>
     </div>
   </template>
+  <!-- /part: folder-card -->
 
+  <!-- part: space-editor -->
   <!-- The space editor, under the space's name. -->
   <template m-part="space-editor">
     <div class="editor" role="form" m-attr:aria-label="{{editor.labels.title}}">
       <div class="row">
-        <input class="emoji" type="text" m-input="space-emoji" maxlength="8" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
+        <input class="emoji" type="text" m-input="space-emoji" m-attr:placeholder="{{editor.labels.addIcon}}" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
         <input class="name" type="text" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
       </div>
       <div class="swatches" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
         <m-for each="editor.colors" as="c">
-          <button class="swatch" role="radio" title="{{c.color}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
+          <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
         </m-for>
       </div>
+      <m-if test="editor.hasProfiles">
+        <button class="theme-choice" aria-haspopup="menu" m-action="menu.open" m-arg="profile">{{editor.profileLabel}}</button>
+      </m-if>
       <m-if test="editor.hasThemes">
-        <div class="theme-choices" role="radiogroup" m-attr:aria-label="{{editor.labels.theme}}">
-          <m-for each="editor.themes" as="t">
-            <button class="theme-choice" role="radio" m-attr:aria-checked="{{t.selected}}" m-action="editor.theme" m-arg="{{t.id}}">{{t.name}}</button>
-          </m-for>
-        </div>
+        <button class="theme-choice" m-action="themes.open" m-arg="{{editor.id}}">{{editor.themeLabel}}</button>
       </m-if>
       <div class="row actions">
         <button class="delete" title="{{editor.deleteTitle}}" m-attr:disabled="{{editor.cannotDelete}}" m-class:confirming="{{editor.confirmDelete}}" m-action="editor.delete">{{editor.deleteLabel}}</button>
@@ -524,21 +697,26 @@
       </div>
     </div>
   </template>
+  <!-- /part: space-editor -->
 
-  <!-- A notice near the left edge (e.g. "Margin works in full screen"), with its buttons. -->
+  <!-- part: notice -->
+  <!-- A notice at the page's top corner: its words, a close, its buttons in a row. -->
   <template m-part="notice">
     <div class="notice" role="status">
       <span class="text">{{notice.text}}</span>
-      <m-for each="notice.actions" as="a">
-        <button m-class:primary="{{a.primary}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
-      </m-for>
+      <button class="notice-close" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"><!-- icon: close --><svg class="line-icon" viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1l9 9M10 1l-9 9"></path></svg></button>
+      <m-if test="notice.hasActions"><div class="notice-actions"><m-for each="notice.actions" as="a">
+        <button m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
+      </m-for></div></m-if>
     </div>
   </template>
+  <!-- /part: notice -->
 
+  <!-- part: prompt -->
   <!-- Margin's prompts and confirmations (e.g. "install Margin.app"). -->
   <template m-part="prompt">
     <div class="prompt-layer">
-      <div class="prompt" role="alertdialog" m-attr:aria-label="{{prompt.title}}">
+      <div class="prompt" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
         <div class="prompt-title">{{prompt.title}}</div>
         <div class="prompt-text">{{prompt.text}}</div>
         <div class="prompt-actions">
@@ -549,7 +727,9 @@
       </div>
     </div>
   </template>
+  <!-- /part: prompt -->
 
+  <!-- part: loader -->
   <!-- The page card's loader: a soft tile in the space's colour with the
        opening app's icon in it (Safari's for a web item) and a thin ring
        turning around it, and Margin's words under it ("Opening Safari…"). -->
@@ -559,29 +739,42 @@
       <span class="opening-label">{{pageLoader.label}}</span>
     </div>
   </template>
+  <!-- /part: loader -->
 
+  <!-- part: launcher -->
   <!-- The new-tab launcher (Arcadia's newtab.html): the search field, the
        space's pins as tiles, recently archived tabs, and Settings. -->
   <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="brief-page">
+        <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
+        <m-settings class="settings-slot"></m-settings>
+      </main>
+    <m-else>
     <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings): as
          macOS's System Settings, its categories in a sidebar and the one chosen beside it. Every word is Margin's. -->
     <m-if test="settingsTab">
+      <!-- part: settings -->
       <main class="settings-page">
         <nav class="settings-nav" aria-label="{{settingsTab.title}}">
           <h1 class="settings-title">{{settingsTab.title}}</h1>
+          <m-if test="settingsTab.canSearch">
+            <label class="settings-search"><!-- icon: search --><svg class="line-icon" viewBox="0 0 15 15" aria-hidden="true"><circle cx="6.2" cy="6.2" r="5.45"></circle><path d="M10.1 10.1 14.2 14.2"></path></svg><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+          </m-if>
           <ul class="settings-categories">
             <m-for each="settingsTab.categories" as="c">
               <li>
                 <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
                   <span class="category-icon" aria-hidden="true">
-                    <m-if test="c.isAppearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"></circle><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none"></path></svg></m-if>
-                    <m-if test="c.isThemes"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></m-if>
-                    <m-if test="c.isTabs"><svg viewBox="0 0 24 24"><rect x="4" y="8.5" width="12" height="11" rx="2"></rect><path d="M8 5h9a3 3 0 0 1 3 3v8"></path></svg></m-if>
-                    <m-if test="c.isBrowsing"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"></circle><path d="M4.5 12h15M12 4.5c2.1 2.1 3.2 4.6 3.2 7.5s-1.1 5.4-3.2 7.5c-2.1-2.1-3.2-4.6-3.2-7.5s1.1-5.4 3.2-7.5z"></path></svg></m-if>
-                    <m-if test="c.isApps"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="6" height="6" rx="1.5"></rect><rect x="13" y="4" width="6" height="6" rx="1.5"></rect><rect x="3.5" y="14" width="17" height="6" rx="2"></rect></svg></m-if>
-                    <m-if test="c.isKeyboard"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2"></rect><path d="M7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8"></path></svg></m-if>
+                    <m-if test="c.isAppearance"><!-- icon: appearance --><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"></circle><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none"></path></svg></m-if>
+                    <m-if test="c.isTabs"><!-- icon: tabs --><svg viewBox="0 0 24 24"><rect x="4" y="8.5" width="12" height="11" rx="2"></rect><path d="M8 5h9a3 3 0 0 1 3 3v8"></path></svg></m-if>
+                    <m-if test="c.isBrowsing"><!-- icon: globe --><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"></circle><path d="M4.5 12h15M12 4.5c2.1 2.1 3.2 4.6 3.2 7.5s-1.1 5.4-3.2 7.5c-2.1-2.1-3.2-4.6-3.2-7.5s1.1-5.4 3.2-7.5z"></path></svg></m-if>
+                    <m-if test="c.isApps"><!-- icon: apps --><svg viewBox="0 0 24 24"><rect x="5" y="4" width="6" height="6" rx="1.5"></rect><rect x="13" y="4" width="6" height="6" rx="1.5"></rect><rect x="3.5" y="14" width="17" height="6" rx="2"></rect></svg></m-if>
+                    <m-if test="c.isBrowser"><!-- icon: window --><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="M3.5 9.5h17M6.5 7.25h.01M9 7.25h.01"></path></svg></m-if>
+                    <m-if test="c.isBrief"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" d="M5 15Q2 13 2 9C2 0 18 0 18 9Q18 16 9 16L4 18Z M6 8H14M6 11H10"></path></svg></m-if>
+                    <m-if test="c.isKeyboard"><!-- icon: keyboard --><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2"></rect><path d="M7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8"></path></svg></m-if>
                   </span>
-                  <span class="category-label">{{c.label}}</span>
+                  <span class="category-label">{{c.label}}<m-if test="c.isBeta"> <span class="beta">Beta</span></m-if></span>
                 </button>
               </li>
             </m-for>
@@ -589,16 +782,17 @@
         </nav>
         <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
           <header class="pane-head">
-            <h2 class="pane-title">{{settingsTab.current.label}}</h2>
+            <h2 class="pane-title">{{settingsTab.current.label}}<m-if test="settingsTab.current.isBeta"> <span class="beta">Beta</span></m-if></h2>
             <p class="pane-help">{{settingsTab.current.help}}</p>
           </header>
           <m-settings class="settings-slot"></m-settings>
         </section>
       </main>
+      <!-- /part: settings -->
     <m-else>
     <main class="launcher">
       <m-if test="launcher.canSearch"><div class="search-field">
-        <input class="launcher-query" type="text" m-input="launcher" placeholder="Search or enter address" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
+        <input class="launcher-query" type="text" m-input="launcher" placeholder="Search or Enter URL…" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
       </div></m-if>
       <m-if test="launcher.hasPins">
         <section class="pins-tiles">
@@ -612,6 +806,7 @@
                     <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
                   </m-if>
                   <span class="title">{{p.title}}</span>
+                </a>
               </li>
             </m-for>
           </ul>
@@ -650,73 +845,89 @@
     </main>
     </m-else>
     </m-if>
+    </m-else>
+    </m-if>
   </template>
+  <!-- /part: launcher -->
 
-  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out). -->
+  <!-- part: settings-form -->
+  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out): a card for each group, a
+       row for each field, its name and what it does at the left, its control at the right. -->
   <template m-part="settings">
     <div class="settings-form">
-      <m-for each="settingsForm.fields" as="f">
-        <m-if test="f.isGroup">
-          <div class="setting-group" role="heading" aria-level="3">{{f.label}}</div>
-        </m-if>
-        <m-if test="f.isInfo">
-          <p class="help">{{f.label}}</p>
-        </m-if>
-        <m-if test="f.isNumber">
-          <label class="setting"><span class="label">{{f.label}}</span><input class="number" m-input="setting-number"></label>
-        </m-if>
-        <m-if test="f.isToggle">
-          <label class="setting" m-class:disabled="{{f.disabled}}"><span class="label">{{f.label}}</span><input class="toggle" m-input="setting-toggle"></label>
-        </m-if>
-        <m-if test="f.isChoice">
-          <label class="setting"><span class="label">{{f.label}}</span><select class="choice" m-input="setting-choice"></select></label>
-          <m-if test="f.hasStatus"><p class="help" role="status" m-class:error="{{f.error}}">{{f.status}}</p></m-if>
-        </m-if>
-        <m-if test="f.isList">
-          <label class="setting stacked"><span class="label">{{f.label}}</span><textarea class="list" m-input="setting-list" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
-        </m-if>
-        <m-if test="f.isColor">
-          <label class="setting" m-class:theme-own="{{f.fromTheme}}"><span class="label">{{f.label}}</span><input class="color" m-input="setting-color"></label>
-        </m-if>
-        <m-if test="f.isShortcut">
-          <label class="setting"><span class="label">{{f.label}}</span><input class="shortcut" m-input="setting-shortcut" m-class:recording="{{f.recording}}"></label>
-        </m-if>
-        <m-if test="f.isButton">
-          <div class="actions">
-            <button m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
-            <m-if test="f.hasStatus"><span class="help" role="status" m-class:error="{{f.error}}">{{f.status}}</span></m-if>
-          </div>
-        </m-if>
+      <m-for each="settingsForm.groups" as="g">
+        <section class="setting-group" m-attr:data-group="{{g.id}}">
+          <m-if test="g.hasLabel"><h3 class="group-label">{{g.label}}</h3></m-if>
+          <m-if test="g.hasFields">
+            <div class="setting-rows">
+              <m-for each="g.fields" as="f">
+                <m-if test="f.isInfo">
+                  <p class="setting info" m-class:ready="{{f.isReady}}"><m-if test="f.isReady"><!-- icon: check --><svg class="ready-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" stroke="none"></circle><path stroke="#fff" stroke-width="1.7" d="m5 8.2 2.1 2.1L11 6.2"></path></svg></m-if><span>{{f.label}}</span></p>
+                  <m-else>
+                    <m-if test="f.isButton">
+                      <div class="setting" m-class:joined="{{f.joined}}">
+                        <span class="words">
+                          <m-if test="f.hasTitle"><span class="label">{{f.title}}</span></m-if>
+                          <m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if>
+                        </span>
+                        <button class="setting-button" m-attr:disabled="{{f.disabled}}" m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
+                      </div>
+                      <m-else>
+                        <label class="setting" m-class:disabled="{{f.disabled}}" m-class:stacked="{{f.isList}}">
+                          <span class="words">
+                            <span class="label">{{f.label}}</span>
+                            <m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if>
+                          </span>
+                          <m-if test="f.isToggle"><input class="toggle" m-input="setting-toggle"></m-if>
+                          <m-if test="f.isChoice"><select class="choice" m-input="setting-choice"></select></m-if>
+                          <m-if test="f.isNumber"><input class="number" m-input="setting-number"></m-if>
+                          <m-if test="f.isColor"><input class="color" m-input="setting-color"></m-if>
+                          <m-if test="f.isShortcut"><input class="shortcut" m-input="setting-shortcut" m-class:recording="{{f.recording}}"></m-if>
+                          <m-if test="f.isList"><textarea class="list" m-input="setting-list" rows="3" spellcheck="false" autocomplete="off"></textarea></m-if>
+                        </label>
+                      </m-else>
+                    </m-if>
+                  </m-else>
+                </m-if>
+              </m-for>
+            </div>
+          </m-if>
+        </section>
       </m-for>
     </div>
   </template>
+  <!-- /part: settings-form -->
 
   <m-preview class="preview-slot"></m-preview>
   <m-toast class="toast-slot"></m-toast>
 
+  <!-- part: toast -->
   <template m-part="toast">
-    <div class="toast-pill" role="status" aria-live="polite">{{toast.text}}</div>
+    <div class="toast-pill" role="status" aria-live="polite"><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action" m-action="toast.run">{{toast.action}}</button></m-if></div>
   </template>
+  <!-- /part: toast -->
 
+  <!-- part: preview -->
   <template m-part="preview">
-    <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}">
+    <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}" m-class:bare="{{preview.bare}}">
       <button class="preview-scrim" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
+      <button class="preview-scrim over" tabindex="-1" aria-hidden="true" m-action="preview.close"></button>
       <div class="preview-dim" aria-hidden="true"></div>
       <div class="preview-card" m-preview-card role="dialog" m-attr:aria-label="{{preview.title}}">
-        <div class="preview-bar">
+        <m-if test="preview.bare"><m-else><div class="preview-bar">
           <m-if test="preview.isQuickTab">
             <input class="preview-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off">
             <m-else>
-              <button class="preview-btn" m-attr:aria-label="{{preview.labels.back}}" m-action="preview.back"><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"></path></svg></button>
-              <button class="preview-btn" m-attr:aria-label="{{preview.labels.forward}}" m-action="preview.forward"><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></button>
+              <button class="preview-btn" m-attr:aria-label="{{preview.labels.back}}" m-action="preview.back"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"></path></svg></button>
+              <button class="preview-btn" m-attr:aria-label="{{preview.labels.forward}}" m-action="preview.forward"><!-- icon: forward --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></button>
               <span class="preview-host">{{preview.host}}</span>
-              <button class="preview-btn preview-copy" m-attr:title="{{preview.labels.copyUrl}}" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl"><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 10l4-4M6 5l2-2a3.54 3.54 0 0 1 5 5l-2 2M10 11l-2 2a3.54 3.54 0 0 1-5-5l2-2"/></svg></button>
+              <button class="preview-btn preview-copy" m-attr:title="{{preview.labels.copyUrl}}" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl"><!-- icon: link --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 10l4-4M6 5l2-2a3.54 3.54 0 0 1 5 5l-2 2M10 11l-2 2a3.54 3.54 0 0 1-5-5l2-2"/></svg></button>
               <button class="preview-btn primary" m-action="preview.expand">{{preview.labels.expand}}</button>
-              <button class="preview-btn preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M4 6l4 4 4-4"/></svg></button>
+              <button class="preview-btn preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><!-- icon: chevron-down --><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M4 6l4 4 4-4"/></svg></button>
             </m-else>
           </m-if>
-          <button class="preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><svg class="line-icon" viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1l9 9M10 1l-9 9"></path></svg></button>
-        </div>
+          <button class="preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon" viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1l9 9M10 1l-9 9"></path></svg></button>
+        </div></m-else></m-if>
         <m-if test="preview.hasSuggestions">
           <div class="quick-options" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
             <m-for each="preview.suggestions" as="s">
@@ -729,37 +940,59 @@
         </m-if>
         <m-preview-page class="preview-page"></m-preview-page>
       </div>
+      <!-- No bar over the card where the app hides its window's own (`bare`): its three buttons beside its corner. -->
+      <m-if test="preview.bare">
+        <div class="preview-tools">
+          <button class="preview-round" m-attr:title="{{preview.labels.close}}" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><path d="M11.8 11.8 22.2 22.2M22.2 11.8 11.8 22.2"/></svg></button>
+          <button class="preview-round" m-attr:title="{{preview.labels.expand}}" m-attr:aria-label="{{preview.labels.expand}}" m-action="preview.expand"><!-- icon: expand --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><path d="M18.4 15.6 23.2 10.8M19 10.8h4.2V15M15.6 18.4 10.8 23.2M15 23.2h-4.2V19"/></svg></button>
+          <button class="preview-round" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"><!-- icon: split --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><rect x="10.8" y="11.8" width="12.4" height="10.4" rx="2"/><path d="M17 11.8v10.4"/></svg></button>
+        </div>
+      </m-if>
     </div>
   </template>
+  <!-- /part: preview -->
 
-  <!-- Margin's own bar over a quick window (a link from another app: ui/quick-bar.ts), Little Arc's one bar in this
-       theme's preview card bar's look: its window's buttons, the field (whose page it is and its host; a press copies the link),
-       Open in its space with its key, and the other spaces. Margin.app draws it in a panel of its own over the quick
-       window's toolbar, this part's root carrying the theme's root class for its variables. -->
+  <!-- look: own -->
+  <!-- look: marks -->
+  <!-- part: picker -->
+  <!-- /part: picker -->
+  <!-- part: quick-bar -->
+  <!-- Margin's own bar over a quick window (a link from another app: ui/quick-bar.ts), one bar in the colours
+       of the space it opens in: its window's buttons, the field (whose page it is, and its host; a press copies the
+       link), Open in its space with its key, and the spaces' menu, typed in. Margin.app draws it in a panel of its own
+       over the quick window's toolbar, this part's root carrying the theme's root class for its variables. -->
   <template m-part="quick-bar">
-    <div class="arcadia quick-bar-root" m-class:menu-open="{{quickBar.menuOpen}}" m-class:blurred="{{quickBar.blurred}}">
-      <div class="preview-bar quick-bar">
+    <div class="arcadia quick-bar-root" m-class:menu-open="{{quickBar.menuOpen}}" m-class:blurred="{{quickBar.blurred}}" m-style:--space-color="{{quickBar.color}}">
+      <div class="quick-bar" m-ground="space">
         <span class="quick-lights">
           <button class="quick-light quick-close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"></button>
           <button class="quick-light quick-minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"></button>
           <button class="quick-light quick-zoom" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"></button>
         </span>
-        <button class="preview-btn quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy"><span class="preview-host">{{quickBar.field}}</span>
-          <svg class="line-icon field-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="2"/><path d="M3 10Q1.75 9.8 1.75 8V4Q1.75 1.75 4 1.75H8Q10 1.75 10 3"/></svg>
-          <svg class="line-icon field-done" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5 6 12 13.5 4"/></svg>
+        <button class="quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy">
+          <m-if test="quickBar.profile"><span class="quick-profile"><!-- icon: profile --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 2.5v2M9.5 2.5v2M2.5 8.5c1 2 2.6 3 4.5 3s3.5-1 4.5-3"></path></svg><span>{{quickBar.profile}}</span></span></m-if>
+          <span class="quick-host">{{quickBar.where}}</span>
+          <span class="quick-copy" aria-hidden="true"><!-- icon: link --><svg class="line-icon addr-link" viewBox="0 0 14.698 14.716" aria-hidden="true"><path stroke-width="1.34" d="M6.22 13.33A3.47 3.47 0 0 1 1.75 8.04L2.74 7.07M7.88 5.1A3.47 3.47 0 0 1 8.9 10.74L6.62 12.99A3.47 3.47 0 0 1 0.89 11.6M8.48 1.39A3.47 3.47 0 0 1 12.95 6.68L11.96 7.65M6.81 9.62A3.47 3.47 0 0 1 5.8 3.97L8.08 1.73A3.47 3.47 0 0 1 13.81 3.11"/></svg><!-- icon: check --><svg class="line-icon copy-check" viewBox="0 0 14 14" aria-hidden="true"><path pathLength="1" d="M2.06 7.87L5.02 11.94L11.94 2.06"></path></svg></span>
         </button>
-        <button class="preview-btn primary quick-open" m-action="quickBar.open">{{quickBar.openIn}} <kbd>{{quickBar.key}}</kbd></button>
-        <m-if test="quickBar.hasSpaces">
-          <button class="preview-btn quick-more" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
-        </m-if>
+        <span class="quick-go">
+          <button class="quick-open" m-action="quickBar.open"><span>{{quickBar.labels.openIn}} <b>{{quickBar.spaceName}}</b></span> <kbd>{{quickBar.key}}</kbd></button>
+          <m-if test="quickBar.hasSpaces"><button class="quick-more" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><!-- icon: chevron-down --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button></m-if>
+        </span>
       </div>
       <m-if test="quickBar.menuOpen">
         <div class="quick-bar-menu" role="menu">
-          <m-for each="quickBar.spaces" as="sp">
-            <button class="preview-btn quick-menu-item" role="menuitem" m-action="quickBar.openIn" m-arg="{{sp.id}}">{{sp.emoji}} {{sp.name}}</button>
-          </m-for>
+          <div class="quick-find"><!-- icon: search --><svg class="line-icon" viewBox="0 0 15 15" aria-hidden="true"><circle cx="6.2" cy="6.2" r="5.45"></circle><path d="M10.1 10.1 14.2 14.2"></path></svg><input type="text" m-input="quick-space" m-attr:placeholder="{{quickBar.labels.search}}" m-attr:aria-label="{{quickBar.labels.search}}" spellcheck="false" autocomplete="off"><button class="quick-more" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><!-- icon: chevron-down --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button></div>
+          <m-if test="quickBar.hasChoices">
+            <div class="quick-list">
+              <m-for each="quickBar.choices" as="sp">
+                <button class="quick-menu-item" role="menuitem" m-class:chosen="{{sp.chosen}}" m-class:iconless="{{sp.iconless}}" m-style:--row-color="{{sp.color}}" m-action="quickBar.openIn" m-arg="{{sp.id}}"><span class="quick-tile" aria-hidden="true">{{sp.emoji}}</span><span class="quick-label">{{sp.name}}</span></button>
+              </m-for>
+            </div>
+            <m-else><p class="quick-none">{{quickBar.labels.none}}</p></m-else>
+          </m-if>
         </div>
       </m-if>
     </div>
   </template>
+  <!-- /part: quick-bar -->
 </div>

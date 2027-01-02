@@ -1,0 +1,50 @@
+---
+import '../styles/home.css';
+// path: where the page stands, for its one true address. A page without one isn't for search engines.
+interface Props { title: string; description: string; path?: string }
+const { title, description, path } = Astro.props, at = (p: string) => new URL(p, Astro.site).href;
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>{title}</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content={description}>
+    {path ? <link rel="canonical" href={at(path)}> : <meta name="robots" content="noindex">}
+    <meta name="theme-color" content="#030407">
+    <meta name="color-scheme" content="dark">
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta property="og:site_name" content="Margin"><meta property="og:type" content="website">
+    <meta property="og:title" content={title}><meta property="og:description" content={description}>{path && <meta property="og:url" content={at(path)}>}
+    <meta property="og:image" content={at('/og-image.png')}><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Margin’s logo: a round opening onto a sky at dawn, and the name.">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="preload" href="/fonts/alegreya-sans-black.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/alegreya-sans-medium.woff2" as="font" type="font/woff2" crossorigin>
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      // A refresh starts at the top again, also after a click in the menu. Links to a section and the Back button still land where they should.
+      (() => {
+        const how = performance.getEntriesByType('navigation')[0]?.type, keep = v => { history.scrollRestoration = v; };
+        if (how === 'back_forward') addEventListener('load', () => setTimeout(keep, 800, 'manual')); else keep('manual');
+        if (how === 'reload' && /^#[a-z]+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+        addEventListener('click', e => { if (e.target.closest?.('a[href^="/"]')) keep('auto'); });
+        // Going back to the middle of a page, or straight to a part of it: what's at its top isn't to be seen on the way there (the homepage's words: home.css).
+        const place = 'at ' + location.pathname; try { if (how === 'back_forward' ? +sessionStorage.getItem(place) > 40 : how === 'navigate' && /^#(?!top$)[a-z]+$/.test(location.hash)) { document.documentElement.classList.add('mid'); setTimeout(() => document.documentElement.classList.remove('mid'), 8000); } } catch {}
+        addEventListener('pagehide', () => { try { sessionStorage.setItem(place, Math.round(scrollY)); } catch {} });
+        addEventListener('popstate', () => { if (history.scrollRestoration !== 'manual') return; const e = document.getElementById(location.hash.slice(1)); if (e) e.scrollIntoView(); else scrollTo(0, 0); });
+      })();
+    </script>
+  </head>
+  <body>
+    <script is:inline>
+      // The words, the menu and its button come together, once their letters are there.
+      (d => { const go = () => d.remove('wait'); d.add('wait'); setTimeout(go, 1200); Promise.all([500, 700, 900].map(w => document.fonts.load(w + ' 20px "Alegreya Sans"'))).then(go, go); })(document.documentElement.classList);
+    </script>
+    <slot />
+  </body>
+</html>

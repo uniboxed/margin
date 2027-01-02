@@ -5,8 +5,10 @@
 //
 // - **The panel**: borderless, non-activating (a press on it never activates Margin nor takes the keys from the app in
 //   front), never key, above normal windows (`.floating`), in every Space and over other apps' full-screen windows
-//   (`canJoinAllSpaces`, `canJoinAllApplications`, `fullScreenAuxiliary`), out of the window cycle. Its shadow the
-//   window server's, from its page's rounded shape.
+//   (`canJoinAllSpaces`, `canJoinAllApplications`, `fullScreenAuxiliary`), out of the window cycle, and `stationary`:
+//   a window of Margin's on every Space, it made Margin the app in front on a Desktop with no other window, and macOS
+//   went back to Margin's own from there (27.3, 2026-12-23); a stationary one doesn't count so, and stays where it is in
+//   Mission Control. Its shadow the window server's, from its page's rounded shape.
 // - **Its page**: a transparent web view of Margin's (the windows' configuration and process: OverlayPages), its system
 //   appearance on (its glass). Made at the first `pip` push, let go of when its page says it's gone (`shown` false):
 //   nothing of it is kept while there's no picture in picture.
@@ -22,14 +24,14 @@
 //   it, its drags and its release with the pointer's place on screen (`pipDrag`: the panel moves under the pointer, and
 //   WebKit's screen coordinates aren't the window server's).
 // - **Its place kept**: where it rested last (its page's `place`), in Margin's own defaults (`pipPlace`), given to its
-//   page in `hello` for the next one (Arc keeps its own: `LastPiPPosition`).
+//   page in `hello` for the next one.
 
 import AppKit
 import WebKit
 
 final class PipPanel: NSPanel {
     static let level = NSWindow.Level.floating
-    static let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .ignoresCycle]
+    static let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .stationary, .fullScreenAuxiliary, .ignoresCycle]
 
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 320, height: 180), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -77,6 +79,14 @@ final class PipPanelController: NSObject, OverlayPageOwner {
     private var magnifyMonitor: Any?
     private(set) var pinchedBy: String?
     private var pinchSaid = false
+    /// The theme's look for it (OwnLook.swift): in its page's `hello`, and told as it changes (`pipLook`).
+    var look: OwnLook? {
+        didSet {
+            guard look?.json != oldValue?.json else { return }
+            panel?.appearance = look?.appearance
+            if ready { tell(#"{"type":"pipLook","look":\#(look?.json ?? "null")}"#) }
+        }
+    }
     /// Where its place is kept (nil: nowhere, a test's).
     var defaults: UserDefaults? = .standard
     static let placeKey = "pipPlace"
@@ -134,6 +144,8 @@ final class PipPanelController: NSObject, OverlayPageOwner {
         pages.bridge.register(webView, self)
         let said = OverlaySystemAppearance.set(true, for: webView)
         if said != "on" { Diagnostics.note("picture in picture: system appearance \(said) (its plain look)") }
+        // (With that on and the Mac dark, WebKit draws `color-scheme: light` dark all the same: a light space's buttons were dark.)
+        panel.appearance = look?.appearance
         panel.contentView = webView
         self.panel = panel
         self.webView = webView
@@ -257,8 +269,12 @@ final class PipPanelController: NSObject, OverlayPageOwner {
     func pageHello() -> String {
         var hello: JSONObject = ["screens": screenRects()]
         if let text = defaults?.string(forKey: Self.placeKey), let place = try? JSONSerialization.jsonObject(with: Data(text.utf8)) { hello["place"] = place }
+        if let look, let said = try? JSONSerialization.jsonObject(with: Data(look.json.utf8)) { hello["look"] = said }
         return jsonString(hello) ?? #"{"screens":[]}"#
     }
+
+    /// The theme's package, for its type (its page's look).
+    func pageTheme(_ id: String) -> String? { OwnFonts.package(id) }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject { ["ok": false, "error": "not a request of this page"] }
 

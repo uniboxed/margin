@@ -60,18 +60,19 @@ final class FakeSafari {
         sqlite3_finalize(stmt)
     }
 
-    // A profile's Extensions.plist (Profiles/<server id>/WebExtensions/).
-    func extensions(_ server: String, _ states: [String: Any]) {
-        let dir = folder.appendingPathComponent("Profiles/\(server)/WebExtensions", isDirectory: true)
+    // A profile's Extensions.plist (Profiles/<server id>/WebExtensions/); the default profile's is in Safari's own folder (`write`).
+    func extensions(_ server: String, _ states: [String: Any]) { write(folder.appendingPathComponent("Profiles/\(server)"), states) }
+    func write(_ profile: URL, _ states: [String: Any]) {
+        let dir = profile.appendingPathComponent("WebExtensions", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let data = try! PropertyListSerialization.data(fromPropertyList: states, format: .binary, options: 0)
         try! data.write(to: dir.appendingPathComponent("Extensions.plist"), options: .atomic)
     }
 
     // A real Mac's, as the probe found it (2026-11-05), with made-up ids.
-    static let personalServer = "A8C3B0E9-0000-4000-8000-000000000001"
+    static let personalServer = "A1A1A1A1-0000-4000-8000-000000000001"
     static let testServer = "CDC954CA-0000-4000-8000-000000000002"
-    static let personalCopy = "8D454F81-4100-489D-BA9F-E788BEC2DAEB"
+    static let personalCopy = "8D8D8D8D-0000-4000-8000-0000000000B1"
     static let testCopy = "11111111-2222-4333-8444-555555555555"
 
     func standard() {

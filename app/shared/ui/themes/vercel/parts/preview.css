@@ -1,0 +1,60 @@
+/* A link's preview and Quick Tab: a card of 12 over a page gone pale. Its bar is the window's: the site between slashless crumbs,
+   signs alone, one filled button. It's 52 high, not 48: the card's page is a window, whose own toolbar rests that far over it. */
+.vercel .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--k-corners); pointer-events: none; --preview-dim: light-dark(rgb(250 250 250 / 78%), rgb(0 0 0 / 74%)); }
+.vercel .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; font: 14px/20px var(--k-font); pointer-events: none; }
+.vercel .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; }
+.vercel .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .vercel .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.vercel .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.vercel :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 12px; }
+.vercel .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: vercel-fade 150ms ease-out both; }
+.vercel .preview-backdrop.closing .preview-dim { animation: vercel-out 150ms ease-in both; }
+.vercel .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 16%)), 0 8px 16px -4px rgb(0 0 0 / 6%), 0 24px 48px -8px rgb(0 0 0 / 14%); pointer-events: none; transform-origin: 50% 40%; animation: vercel-preview-in 200ms cubic-bezier(.175, .885, .32, 1.1) both; }
+.vercel .preview-backdrop.closing .preview-card { animation: vercel-preview-out 150ms ease-in both; }
+.vercel .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 52px; padding: 0 8px; box-shadow: inset 0 -1px 0 var(--k-surface-line); background: light-dark(#fafafa, #000000); pointer-events: auto; }
+.vercel .preview-btn:not(.primary) { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--k-surface-muted); }
+.vercel .preview-btn:not(.primary):hover { background: var(--soft-2); color: var(--k-surface-fg); }
+.vercel .preview-btn:not(.primary):active { background: light-dark(#e0e0e0, #2e2e2e); }
+.vercel .preview-btn:not(.primary):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ring); }
+.arcadia.vercel .preview-btn svg.k-i { width: 16px; height: 16px; }
+.arcadia.vercel .preview-btn.primary { margin: 0 4px; }
+.vercel .preview-host { flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 32px; padding: 0 8px; border: 0; outline: none; background: none; color: inherit; font: 400 18px/28px var(--k-font); }
+.vercel .preview-field::placeholder { color: var(--faint); opacity: 1; }
+.vercel .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.vercel .preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; } /* (the cover, off the window that came) */
+.vercel .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.vercel .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 5px); top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 50%; background: var(--building); animation: vercel-pulse 1s ease-in-out infinite alternate; }
+.vercel .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+/* Quick Tab: its field alone, as the command menu's, and what it finds under it. */
+.vercel .preview-backdrop.quick-tab .preview-page { display: none; }
+.vercel .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 53px; }
+.vercel .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; background: var(--k-surface); }
+.vercel .preview-backdrop.quick-tab .preview-bar { gap: 8px; height: 53px; padding: 0 12px 0 8px; background: var(--k-surface); }
+.vercel .preview-backdrop.quick-tab .preview-bar:last-of-type { box-shadow: none; }
+.vercel .quick-options { padding: 8px; overflow-y: auto; scrollbar-width: none; box-shadow: 0 -1px 0 var(--k-surface-line); background: var(--k-surface); pointer-events: auto; }
+.vercel .quick-option { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 8px; border-radius: 6px; text-align: left; }
+.vercel .quick-option:is(:hover, .chosen) { background: var(--k-select); }
+.vercel .quick-option img, .vercel .quick-letter { flex: none; width: 16px; height: 16px; border-radius: 3px; font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
+.vercel .quick-letter { background: var(--soft-2); }
+.vercel :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .quick-site { color: var(--k-surface-muted); font: 400 12px/20px var(--mono); }
+.vercel .quick-source { flex: none; height: 20px; margin-left: auto; padding: 0 8px; border-radius: 10px; background: var(--k-surface); box-shadow: inset 0 0 0 1px var(--k-surface-line); color: var(--k-surface-muted); font-size: 11px; font-weight: 500; line-height: 20px; }
+/* No bar of its own (the app hides the window's): its buttons beside the card. */
+.vercel .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+/* Growing out of its link, whichever card it is: the whole page pale, its bar with it. */
+.vercel .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.vercel .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 8px; animation: vercel-fade 150ms ease-out both; }
+/* (Closing over its page: that page's own color, or a dark one turns light for that moment.) */
+.arcadia.vercel .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.vercel .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.vercel .preview-round { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 6px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--button-line), 0 2px 4px rgb(0 0 0 / 6%); pointer-events: auto; }
+.vercel .preview-round:hover { background: var(--soft); }
+.vercel .preview-round:active { background: var(--soft-2); }
+.vercel .preview-round:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
+.arcadia.vercel .preview-round svg.k-i { width: 16px; height: 16px; }
+@media (max-width: 530px) { .vercel .preview-bar { gap: 0; padding: 0 6px; } }
+/* (Its motions end in the names Margin's own card has, which the tests go by.) */
+@keyframes vercel-preview-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes vercel-preview-out { to { opacity: 0; } }
+@keyframes vercel-preview-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vercel .preview-card { animation-name: vercel-preview-fade-in; } .vercel .preview-backdrop.ready .preview-page { transition: none; } .vercel .preview-backdrop.loading .preview-page::after { animation: none; } }

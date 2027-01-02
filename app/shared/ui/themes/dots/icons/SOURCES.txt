@@ -1,0 +1,5 @@
+Icons, drawn for Margin on 2026-12-28, each on a grid of nine dots by nine,
+one color. icons.txt holds the drawings (a # a dot, an O one twice as wide);
+scripts/dots-drawings.ts makes icons.svg from them.
+
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

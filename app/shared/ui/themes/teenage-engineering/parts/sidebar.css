@@ -1,0 +1,39 @@
+/* The sidebar: the instrument's face. Tiles on a strict grid, one dark hairline between each two; the body shows round them. */
+.teenage-engineering .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; width: var(--width); height: 100%; padding: var(--pad); background: var(--ground); color: var(--k-fg); container: te / inline-size; -webkit-font-smoothing: antialiased; }
+/* (Beside the page it has a second name, for what only a sidebar there has: the knob, bottom.css.) */
+.teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { container-name: te te-docked; }
+.teenage-engineering .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1px; }
+.teenage-engineering.creating .margin-sidebar .space-pane { display: none; }
+.teenage-engineering .margin-sidebar.m-swiping { overflow: clip; }
+.teenage-engineering .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.teenage-engineering .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+/* Another space's light or dark sliding in: the window's ground shows through. */
+.teenage-engineering[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+.teenage-engineering:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none; }
+
+/* Out over the page: the machine by itself. */
+.teenage-engineering:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); outline: 1px solid var(--seam); outline-offset: -1px; box-shadow: 0 2px 0 var(--seam), 0 18px 44px rgb(0 0 0 / 34%); transform: translateX(calc(-100% - var(--panel-x) - 40px)); visibility: hidden; transition: transform 180ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 180ms; }
+.teenage-engineering.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--seam), var(--panel-shade); } /* (The card's own seam goes round them both.) */
+.teenage-engineering[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--t); }
+.teenage-engineering.m-resizing .margin-sidebar { transition: none !important; }
+
+/* The Library coming over it. */
+.teenage-engineering:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: max(0, calc(1 - var(--lib-p) / .6)); transform: translateX(calc(var(--lib-p) * 48px)); }
+.teenage-engineering.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+.teenage-engineering[m-sidebar-fixed]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: none; }
+
+/* Its edge by the page: a ribbed grip under the pointer. */
+.teenage-engineering .resizer { position: absolute; z-index: 2; top: 0; right: -6px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }
+.teenage-engineering .resizer::after { content: ""; position: absolute; top: calc(50% - 18px); left: 1px; width: 5px; height: 36px; background: repeating-linear-gradient(var(--k-fg) 0 1px, transparent 1px 4px); opacity: 0; }
+.teenage-engineering[data-side="right"] .resizer::after { left: 6px; }
+.teenage-engineering .resizer:is(:hover, .m-resizing)::after { opacity: .8; }
+.teenage-engineering:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+.teenage-engineering[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.teenage-engineering[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); }
+.teenage-engineering[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 40px)); }
+.teenage-engineering[data-side="right"] .resizer { right: auto; left: -6px; }
+.teenage-engineering[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -48px)); }
+@media (prefers-reduced-motion: reduce) {
+  .teenage-engineering .margin-sidebar { transition: none !important; }
+}

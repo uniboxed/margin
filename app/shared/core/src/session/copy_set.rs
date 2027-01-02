@@ -1,4 +1,4 @@
-//! A copy's set imported once, at its link (the TS copy's retirement, step c, with MacPro, 2026-12-02): a copy keeps
+//! A copy's set imported once, at its link (the TS copy's retirement, step c, 2026-12-02): a copy keeps
 //! nothing new; what it already stored is asked of it once, read only (`importSet`, extension/shared/data-set.ts
 //! `importSetFrom`: the five collections the import reads), and imported on its own (library/object.rs `import_set`:
 //! its marker `imports.sets`; a set that's only the extension's untouched defaults imports nothing, marked all the
@@ -10,7 +10,7 @@ use serde_json::json;
 use super::exec::{Either, first_of};
 use super::{Command, Core, object};
 use crate::library::import;
-use crate::library::object::COPY_SET;
+use crate::library::object::{COPY_BROWSER, COPY_SET};
 
 /// How long a copy's answer is waited for (its storage read and the set made: well under a second).
 const WAIT: f64 = 10.0;
@@ -24,6 +24,11 @@ impl Core {
         let done = self.library.item("imports", "done");
         let sets = self.library.item("imports", "sets");
         if import::imported_in(done.as_ref(), sets.as_ref(), browser, profile) {
+            return;
+        }
+        // Imported when its browser went by another name (Brave's, `chrome`): that browser's from now on, not again.
+        if import::named_before(done.as_ref(), sets.as_ref(), browser, profile).is_some() {
+            self.perform(COPY_BROWSER, object(json!({ "browser": browser, "profile": profile })));
             return;
         }
         let Some(c) = self.rc() else { return };

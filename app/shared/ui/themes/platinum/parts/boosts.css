@@ -1,0 +1,11 @@
+/* A site's look: a palette of its own, and its gallery a window. */
+@layer margin-boosts {
+  .ui-bar { height: auto; min-height: 26px; }
+  .browse:hover { background: var(--o-hover); }
+  .ui-list { background: var(--o-pane); }
+  .ui-tabs { background: none; }
+  .tones button:hover i { transform: none; }
+  label { min-height: 20px; }
+  .ui-card { background: var(--o-face); }
+  .ui-card:hover { background: var(--o-hover); }
+}

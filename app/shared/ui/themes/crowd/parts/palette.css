@@ -1,0 +1,74 @@
+/* The journey planner: a sign let down over the page; From and To on a plate, joined by a dotted line; under them the ways
+   there, each with its badge, the one picked a white sign with a black arrow. */
+:where(.crowd) .palette-layer { position: absolute; inset: 0; z-index: 55; }
+:where(.crowd) .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: rgb(10 12 15 / 34%); animation: crowd-shown 90ms linear; }
+:where(.crowd) .palette { --rows: 7; color-scheme: dark; position: absolute; top: max(8px, calc(50% - 250px)); left: 50%; display: flex; flex-direction: column; box-sizing: border-box; width: min(660px, calc(100% - 24px)); max-height: calc(100% - max(8px, calc(50% - 250px)) - 8px); margin-left: calc(min(660px, 100% - 24px) / -2); padding: 14px 12px 10px; border-radius: var(--k-r-card); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 5px no-repeat, var(--t-sign); color: #ffffff; box-shadow: 0 0 0 1px #3a4049, 0 2px 4px rgb(0 0 0 / 30%), 0 24px 60px rgb(0 0 0 / 42%); overflow: hidden; font: 500 16px/22px var(--k-font); user-select: none; animation: crowd-lower 130ms cubic-bezier(.2, .8, .3, 1); }
+@media (max-height: 460px) { :where(.crowd) .palette { --rows: 4; } }
+@media (max-height: 340px) { :where(.crowd) .palette { --rows: 2; } }
+:where(.crowd) .palette .trip { position: relative; flex: none; padding: 2px 0; border-radius: var(--k-r-field); background: var(--t-sign-2); }
+:where(.crowd) .palette .trip::before { content: ""; position: absolute; left: 20px; top: 26px; width: 4px; height: 21px; background: radial-gradient(circle, #ffffff 1.6px, transparent 2px) 0 0 / 4px 7px; }
+:where(.crowd) .palette .from { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 12px 0 14px; color: #c4c9d0; font-size: 14px; }
+:where(.crowd) .palette .trip-mark { flex: none; box-sizing: border-box; width: 16px; height: 16px; border: 3px solid #ffffff; border-radius: 50%; }
+:where(.crowd) .palette .search .trip-mark { border: 3px solid #ffffff; background: var(--accent); }
+:where(.crowd) .palette .trip-word { flex: none; width: 38px; color: #c4c9d0; font-size: 14px; }
+:where(.crowd) .palette .trip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.crowd) .palette .search { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px 0 14px; }
+:where(.crowd) .palette .field-icon { flex: none; box-sizing: border-box; width: 24px; height: 24px; padding: 3px; margin: 0 -2px; border-radius: 50%; background: #ffffff; }
+:where(.crowd) .palette .search > svg { display: none; }
+:where(.crowd) .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: #ffffff; caret-color: var(--t-out); font: 600 21px/28px var(--k-font); }
+:where(.crowd) .palette .query::placeholder { color: #a5acb6; font-weight: 500; opacity: 1; }
+:where(.crowd) .palette .query::selection { background: #ffffff; color: #14171b; }
+:where(.crowd) .palette .site-pill { flex: none; display: flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: color-mix(in oklab, var(--site) 76%, #14171b); color: #ffffff; font-size: 15px; font-weight: 700; white-space: nowrap; }
+:where(.crowd) .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--k-r); background: none; color: #c4c9d0; font: 500 14px/20px var(--k-font); white-space: nowrap; }
+:where(.crowd) .palette .site-hint:hover { background: rgb(255 255 255 / 14%); color: #ffffff; }
+:where(.crowd) .palette .site-hint:active { background: rgb(255 255 255 / 24%); }
+:where(.crowd) .palette :is(kbd, .cap) { display: inline-grid; place-items: center; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border: 1.5px solid currentColor; border-radius: 3px; font: 600 12px/16px var(--k-font); }
+:where(.crowd) .palette :is(.site-hint, .go-button):focus-visible { outline: 2px solid var(--t-out); }
+
+:where(.crowd) .palette .results { box-sizing: border-box; max-height: calc(var(--rows) * 42px); margin-top: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
+:where(.crowd) .palette:not(:has(.result)) .results { display: none; }
+:where(.crowd) .palette .result { position: relative; display: flex; align-items: center; gap: 12px; height: 42px; box-sizing: border-box; padding: 0 12px 0 9px; border-radius: var(--k-r-field); color: #ffffff; }
+:where(.crowd) .palette .result::before { content: ""; position: absolute; left: 47px; right: 12px; top: 0; height: 1px; background: #2f353d; }
+:where(.crowd) .palette .result:first-child::before, :where(.crowd) .palette .result[aria-selected="true"]::before, :where(.crowd) .palette .result[aria-selected="true"] + .result::before { content: none; }
+:where(.crowd) .palette .result-section { height: 28px; padding: 6px 12px 0; box-sizing: border-box; color: var(--t-out); font-size: 13px; font-weight: 600; }
+:where(.crowd) .palette .result:hover { background: var(--t-sign-2); }
+:where(.crowd) .palette .result[aria-selected="true"] { background: #ffffff; color: #14171b; }
+:where(.crowd) .palette .result:active { background: #c9ccc7; color: #14171b; }
+:where(.crowd) .palette .result[aria-disabled="true"]:not([aria-selected="true"]):hover { background: none; }
+:where(.crowd) .palette .result.empty { padding-left: 14px; color: #c4c9d0; }
+:where(.crowd) .palette .result.empty:hover { background: none; }
+:where(.crowd) .palette .result.disabled > * { opacity: 0.5; }
+/* What it is, in a round badge as a line's. */
+:where(.crowd) .palette .avatar { flex: none; box-sizing: border-box; width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: #ffffff; }
+:where(.crowd) .palette .result[aria-selected="true"] .avatar { box-shadow: 0 0 0 1.5px #14171b; }
+:where(.crowd) .palette .avatar.app { padding: 1px; }
+:where(.crowd) .palette .avatar.letter { display: grid; place-items: center; padding: 0; background: var(--letter, var(--accent)); color: #ffffff; font: 700 14px/26px var(--k-font); }
+:where(.crowd) .palette .avatar.emoji { display: grid; place-items: center; padding: 0; font: 15px/26px system-ui, sans-serif; }
+:where(.crowd) .palette .avatar.search-glyph { display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+.arcadia.crowd .palette .search-glyph svg.k-i { width: 16px; height: 16px; }
+:where(.crowd) .palette .cmd-icon { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #ffffff; }
+:where(.crowd) .palette .result[aria-selected="true"] .cmd-icon { box-shadow: 0 0 0 1.5px #14171b; }
+:where(.crowd) .palette .cmd-icon img { width: 16px; height: 16px; }
+:where(.crowd) .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+:where(.crowd) .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: #b4bac3; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+:where(.crowd) .palette .spacer { flex: 1 0 0; }
+:where(.crowd) .palette .badge { flex: none; color: #b4bac3; font-size: 14px; }
+:where(.crowd) .palette [aria-selected="true"] :is(.badge, .detail) { color: #565c65; }
+:where(.crowd) .palette .go-button { flex: none; display: none; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -4px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: inherit; }
+:where(.crowd) .palette :is(.result:hover, [aria-selected="true"]) .go-button { display: grid; }
+.arcadia.crowd .palette .go-button svg.k-i { width: 18px; height: 18px; }
+.arcadia.crowd .palette .row-x svg.k-i { width: 14px; height: 14px; }
+:where(.crowd) .palette .row-x:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+:where(.crowd) .palette .row-x:active { background: color-mix(in srgb, currentColor 30%, transparent); }
+:where(.crowd) .palette .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; font-weight: 600; white-space: nowrap; }
+:where(.crowd) .palette .cmd-words { flex: none; }
+:where(.crowd) .palette .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; height: 24px; box-sizing: border-box; padding: 0 9px 0 6px; border: 1.5px solid currentColor; border-radius: 12px; font-size: 14px; }
+:where(.crowd) .palette .cmd-chip.folder { border-radius: 3px; }
+:where(.crowd) .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.crowd) .palette .cmd-chip-icon { flex: none; font: 12px/16px system-ui, sans-serif; }
+:where(.crowd) .palette .cmd-chip-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--capsule, #b4bac3); }
+.arcadia.crowd .palette .cmd-chip-folder.k-i { flex: none; width: 14px; height: 14px; }
+:where(.crowd) .palette .keys { flex: none; display: flex; gap: 3px; }
+:where(.crowd) .palette .result svg { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { :where(.crowd) .palette, :where(.crowd) .palette-layer .backdrop { animation: none; } }
+@media (prefers-contrast: more) { :where(.crowd) .palette :is(.detail, .badge, .trip-word) { color: inherit; } }

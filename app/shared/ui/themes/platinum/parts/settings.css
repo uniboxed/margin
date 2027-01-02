@@ -1,0 +1,33 @@
+/* Settings: a control panel. */
+.platinum .settings-page { display: grid; justify-items: center; align-items: start; padding: 14px 12px 12px; }
+.platinum .cp { display: flex; flex-direction: column; width: min(716px, 100%); max-height: 100%; min-height: 0; }
+.platinum .cp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.platinum .settings-nav { flex: none; position: relative; z-index: 1; padding: 9px 8px 0; }
+.platinum .settings-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.platinum .settings-categories { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.platinum .settings-categories > li + li { margin-left: -5px; }
+/* Its tabs slope at both sides: the chosen one runs into the pane. */
+.platinum .settings-category { position: relative; isolation: isolate; display: flex; align-items: center; height: 23px; padding: 2px 16px 0; color: var(--o-ink); font: 12px/16px var(--o-bold); white-space: nowrap; }
+.platinum .settings-category::before, .platinum .settings-category::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.platinum .settings-category::before { inset: 0; background: var(--o-line); clip-path: polygon(0 100%, 7px 4px, 9px 1px, 12px 0, calc(100% - 12px) 0, calc(100% - 9px) 1px, calc(100% - 7px) 4px, 100% 100%); }
+.platinum .settings-category::after { inset: 1px 1.2px 0; background: linear-gradient(var(--o-hi), var(--o-hi)) 0 0 / 100% 1px no-repeat, light-dark(#cccccc, #303035); clip-path: polygon(0 100%, 6.6px 4px, 8.5px .8px, 11px 0, calc(100% - 11px) 0, calc(100% - 8.5px) .8px, calc(100% - 6.6px) 4px, 100% 100%); }
+.platinum .settings-category:hover::after { background-color: var(--o-hover); }
+.platinum .settings-category.selected { z-index: 1; }
+.platinum .settings-category.selected::after { background-color: var(--o-pane); }
+.platinum .settings-category:active:not(.selected) { color: #ffffff; }
+.platinum .settings-category:active:not(.selected)::after { background: var(--o-on); }
+.platinum .settings-category:focus-visible .category-label { outline: 2px solid var(--o-ring); outline-offset: 1px; }
+.platinum .category-icon { display: none; }
+.platinum .settings-pane { flex: 1; min-height: 0; margin-top: -1px; padding: 12px 18px 18px; overflow-y: auto; border-top: 1px solid var(--o-line); background: var(--o-pane); box-shadow: inset 0 1px var(--o-hi); }
+/* (The line under the tabs is open where the chosen one stands.) */
+.platinum .settings-category.selected::after { bottom: -2px; }
+.platinum .pane-head { display: flex; align-items: center; gap: 12px; min-height: 26px; margin-bottom: 14px; }
+.platinum .pane-title { display: none; }
+.platinum .beta { display: inline-block; margin-inline-start: 1px; padding: 0 3px; box-shadow: inset 0 0 0 1px currentColor; font: 10px/13px var(--k-font); vertical-align: 1px; }
+.platinum .pane-help { flex: 1; min-width: 0; margin: 0; padding-top: 1px; }
+.platinum .settings-search { flex: none; display: flex; align-items: center; gap: 7px; width: 210px; }
+.platinum .settings-search svg { flex: none; width: 16px; height: 16px; }
+.platinum .settings-search input { flex: 1; }
+/* (With the sidebar away there's no bar over it: a little lower on the desktop.) */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .settings-page { padding-top: 16px; }
+@media (max-width: 760px) { .platinum .pane-head { flex-wrap: wrap; } }

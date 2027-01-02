@@ -359,7 +359,7 @@ mod tests {
         assert_eq!(protocol(json!({"type":"idOK","id":"../x"})), json!({"ok":false}));
         let c = protocol(json!({"type":"constants"}));
         assert!(c["maxBytes"] == 4_718_592 && c["maxFileBytes"] == 524_288 && c["maxZipBytes"] == 4_194_304);
-        assert_eq!(c["builtins"].as_array().map(Vec::len), Some(6));
+        assert_eq!(c["builtins"].as_array().map(Vec::len), Some(themes::BUILTINS.len()));
         let tmp = tempfile::tempdir().expect("a folder");
         let zip = tmp.path().join("t.margintheme");
         fs::write(&zip, "PK").expect("written");

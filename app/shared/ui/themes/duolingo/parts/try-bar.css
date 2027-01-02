@@ -1,0 +1,6 @@
+/* A theme tried: the bar an answer gets, green, its two answers at its end. */
+@layer margin-try-bar {
+  .ui-window { gap: 12px; padding: 10px 12px 8px 20px; border: 2px solid var(--swan); border-bottom-width: 6px; border-radius: 16px; background: var(--snow); font: 700 15px/20px var(--k-font); }
+  .ui-title { color: var(--eel); font: 800 16px/22px var(--k-font); }
+  .ui-button { min-height: 40px; padding: 0 16px; }
+}

@@ -1,0 +1,36 @@
+/* Margin's toolbar over the page, after Chrome's on a tablet: round buttons, the address in a pill between them. In the page's
+   own colour where the page has one. */
+.material m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--k-page-card)); --m-toolbar-color: var(--m-tab-ink, var(--on-surface-variant)); --pill: color-mix(in srgb, currentColor 10%, transparent); gap: 2px; padding: 0 6px; border-bottom-color: transparent; font-family: var(--k-font); }
+.material m-page-toolbar button { flex: none; width: 32px; height: 32px; border-radius: 16px; opacity: 1; }
+.material m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 32px; }
+.arcadia.material m-page-toolbar button svg { width: 20px; height: 20px; opacity: 1; }
+.material m-page-toolbar .m-tool-url { flex: 0 1 320px; box-sizing: border-box; width: auto; min-width: 0; height: 30px; padding: 0 16px; border-radius: 15px; background: var(--pill); font-size: 13.5px; font-weight: 500; }
+.material m-page-toolbar .m-tool-url:enabled:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.material m-page-toolbar button:not(.m-tool-url):enabled:hover:not(:where([aria-expanded=true], [aria-busy=true])) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.material m-page-toolbar button:not(.m-tool-url):is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 16%, transparent); }
+.material m-page-toolbar button:enabled:active { border-radius: 10px; background: color-mix(in srgb, currentColor 18%, transparent); }
+.material m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.material m-page-toolbar button:disabled { opacity: .45; }
+.material m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.material m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.material m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; transform: scale(.7); }
+.material m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.material m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+.material[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: 26px; border-radius: 13px; }
+.material[m-page-toolbar=compact] m-page-toolbar .m-tool-url { height: 24px; border-radius: 12px; }
+/* (The address itself in the middle of the bar: Copy URL hangs off its left as wide as it is.) */
+@container (min-width: 309px) { .material[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -32px; } }
+.arcadia.material[m-page-toolbar=compact] m-page-toolbar button svg { width: 18px; height: 18px; }
+/* A site being built: the bar in the space's own colour, its address in the code's letters. */
+.material m-page-toolbar[m-developer] { --m-toolbar-background: var(--primary-container); --m-toolbar-color: var(--on-primary-container); gap: 2px; padding: 0 6px 0 8px; background-image: none; }
+.material m-page-toolbar[m-developer] .m-tool-url { gap: 8px; padding: 0 12px; box-shadow: none; font: 500 12.5px/1 ui-monospace, "SF Mono", Menlo, monospace; }
+.material m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.material m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 10px; }
+.material m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 1px; background: currentColor; opacity: .3; }
+.arcadia.material[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
+@media (prefers-reduced-motion: no-preference) { .material m-page-toolbar button { transition: opacity 120ms linear, border-radius 200ms var(--spring); } }
+/* The bar over a page that is Margin's own. */
+.material m-chrome { font: 500 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.material m-chrome-bar { gap: 10px; padding: 0 16px 0 20px; border-bottom: 0; border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--k-page-card); color: var(--on-surface); font-family: var(--k-font); }
+.material m-chrome-title { font-weight: 600; }
+.material m-chrome-host { padding: 0 12px; border-radius: 12px; background: var(--secondary-container); color: var(--on-secondary-container); opacity: 1; font-size: 12.5px; font-weight: 500; line-height: 24px; }
+.arcadia.material[m-background] m-chrome-bar { background: var(--k-page-card); color: var(--on-surface); }

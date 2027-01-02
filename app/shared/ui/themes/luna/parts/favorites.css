@@ -1,0 +1,47 @@
+/* Favorites: the first panel, its head the dark blue one. Up to six are rows with their names; more are large icons. */
+.luna .margin-sidebar .favorites { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 11px; padding: 0 0 5px; border: 1px solid var(--x-body-edge); border-top: 0; border-radius: 4px 4px 0 0; background: var(--x-body); color: var(--x-link); }
+.luna .favorites-head { grid-column: 1 / -1; box-sizing: border-box; height: 25px; margin: 0 -1px 5px; padding: 0 11px 1px; border-radius: 4px 4px 0 0; background: linear-gradient(90deg, light-dark(#1f52bd, #2d4a90), light-dark(#3c78e4, #4468bd)); color: #fff; font: 700 13px/24px var(--k-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .favorite-tile { position: relative; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: var(--k-row); padding: 0 10px; border-radius: 0; color: inherit; font-size: var(--k-size); line-height: 19px; text-decoration: none; cursor: default; }
+.luna .favorite-tile .avatar { flex: none; width: 16px; height: 16px; border-radius: 3px; }
+.luna .favorite-tile .avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+.luna .favorite-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .favorite-tile:hover { background: var(--k-hover); }
+.luna .favorite-tile:hover .favorite-name { text-decoration: underline; }
+/* (Open in a tab: a small arrow before it, as a data sheet's row had.) */
+.luna .favorite-tile.open:not(.active)::before { content: ""; position: absolute; left: 3px; top: calc(50% - 4px); width: 4px; height: 8px; background: var(--x-open); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.luna .favorite-tile.active { background: var(--k-active); color: var(--k-active-fg); }
+.luna .favorite-tile.muted .avatar { opacity: .6; }
+.arcadia.luna .favorite-tile:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; box-shadow: none; }
+/* (Playing: its speaker at the row's end, or in a large icon's corner; a press mutes it.) */
+.luna .margin-sidebar .fav-sound { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 3px; color: inherit; }
+.luna .margin-sidebar .fav-sound svg { width: 16px; height: 16px; opacity: 1; }
+.luna .fav-sound:not(.muted) .k-off, .luna .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.luna .margin-sidebar .fav-sound:hover { background: light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 20%)); }
+.luna .margin-sidebar .active .fav-sound:hover { background: rgb(255 255 255 / 25%); }
+.luna .margin-sidebar .fav-sound:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
+.luna .favorite-tile .drift-dot { position: absolute; left: 23px; top: 6px; width: 6px; height: 6px; border: 1px solid var(--x-body); border-radius: 50%; background: #e5a01a; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) { grid-template-columns: repeat(auto-fill, minmax(min(42px, 100% / 3), 1fr)); padding: 0 6px 6px; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .favorites-head { margin: 0 -7px 5px; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile { justify-content: center; height: 38px; padding: 0; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-name:not(.m-renaming) { display: none; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .avatar { width: 22px; height: 22px; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .avatar.app { width: 28px; height: 28px; margin: 0; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .drift-dot { left: auto; right: 6px; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; right: 1px; bottom: 1px; box-sizing: border-box; width: 18px; height: 16px; margin: 0; border: 1px solid light-dark(#9fb6e8, #6f82b8); background: light-dark(#fff, #2c385e); color: light-dark(#1c3f94, #eaf0ff); }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg { width: 13px; height: 13px; }
+/* (Between two large icons the line stands in the gap.) */
+.luna .margin-sidebar .m-drop-beside.m-drop-before::before, .luna .margin-sidebar .m-drop-beside.m-drop-after::after { top: 3px; bottom: 3px; left: -4px; right: auto; width: 8px; height: auto; background: linear-gradient(var(--k-active), var(--k-active)) 3px 0 / 2px 100% no-repeat, linear-gradient(var(--k-active), var(--k-active)) 0 0 / 8px 2px no-repeat, linear-gradient(var(--k-active), var(--k-active)) 0 100% / 8px 2px no-repeat; }
+.luna .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -4px; }
+/* Many: they scroll, the lists under them keep their room. */
+.luna .margin-sidebar .favorites { max-height: clamp(70px, 100vh - 384px, min(260px, 36vh)); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
+/* In a low window one line of favorites leaves the first tab above the player and add-ons. */
+@media (max-height: 454px) {
+  .luna .margin-sidebar .favorites { --k-row: 38px; max-height: 40px; border-top: 1px solid var(--x-body-edge); }
+  .luna .favorites-head { display: none; }
+}
+.luna .favorites.m-drop-into { outline: 2px solid var(--k-active); outline-offset: -1px; }
+.luna .favorites-drop { display: none; }
+.luna:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.luna .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 11px; height: 38px; box-sizing: border-box; border: 1px dashed var(--x-body-edge); background: var(--x-body); }
+.luna .favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--k-active); }
+.arcadia.luna.creating .margin-sidebar .favorites { display: none; }

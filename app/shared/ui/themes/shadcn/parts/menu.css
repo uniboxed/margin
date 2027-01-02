@@ -1,0 +1,30 @@
+/* Every menu: a dropdown of 32 px items, 4 px in from its edge, icons quiet, keys at the end. "+" is one like the others. */
+.shadcn .menu-slot:focus { outline: none; }
+.shadcn .tab-menu { box-sizing: border-box; min-width: min(208px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 4px; overflow: hidden auto; overscroll-behavior: none; border-radius: 8px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line), var(--k-shadow); color: var(--k-surface-fg); -webkit-font-smoothing: antialiased; }
+.shadcn .tab-menu.child { position: absolute; width: max-content; box-shadow: 0 0 0 1px var(--k-surface-line), 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%); }
+.shadcn m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
+.shadcn m-menu[m-stacked] { visibility: hidden; }
+.shadcn m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.shadcn .tab-menu .menu-item { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px; border-radius: 5px; outline: none; font-size: 14px; font-weight: 400; text-align: left; white-space: nowrap; }
+.shadcn .tab-menu .menu-item > * { pointer-events: none; }
+.shadcn .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shadcn .tab-menu .menu-icon { flex: none; display: flex; width: 16px; color: var(--k-surface-muted); }
+.shadcn .tab-menu .menu-icon:empty { display: none; }
+.shadcn .tab-menu .menu-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.shadcn .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 5px; height: 5px; margin: 0 3px 0 8px; border: solid var(--k-surface-muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.shadcn .tab-menu .menu-item[data-icon=return] { font-weight: 500; }
+.shadcn .tab-menu .menu-keys { flex: none; margin-left: 16px; color: var(--k-surface-muted); font-size: 12px; }
+.shadcn .tab-menu .menu-item.inert { opacity: .5; }
+.shadcn m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .shadcn m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .shadcn m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-select); }
+.shadcn m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--soft-hover); }
+.shadcn .tab-menu .menu-item.danger, .shadcn .tab-menu .menu-item.danger .menu-icon { color: var(--danger); }
+.shadcn m-menu:not([m-keyboard]) .tab-menu .menu-item.danger:hover, .shadcn m-menu[m-keyboard] .tab-menu .menu-item.danger:focus, .shadcn .tab-menu .menu-item.confirming { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.shadcn .tab-menu .menu-item.confirming { font-weight: 500; }
+.shadcn .menu-separator { height: 1px; margin: 4px -4px; background: var(--k-surface-line); }
+.shadcn m-menu[m-creation] .tab-menu { width: 224px; min-width: 0; margin-top: 8px; }
+@media (max-height: 620px) { .shadcn .tab-menu .menu-item { height: 28px; } }
+@media (prefers-contrast: more) { .shadcn .tab-menu .menu-keys { color: inherit; } }
+.shadcn m-menu .tab-menu { animation: shadcn-in 120ms ease-out; }
+.shadcn m-menu[m-creation] .tab-menu { transform-origin: 100% 100%; }
+.shadcn m-menu[m-closing] .tab-menu { animation: shadcn-out 100ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .shadcn m-menu .tab-menu { animation: none !important; } }

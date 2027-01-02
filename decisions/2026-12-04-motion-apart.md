@@ -32,7 +32,7 @@
     the landed ground, the background part of the way (behaviour: 0 to 1 never back, the colour coming in, the copy's,
     two grounds, gone as it lands); the folder unfolded at rest within 300 ms and the closed row's copy gone within
     350 ms; the Library's slide over within 45 frames; into Spaces and out: frames between, > 2 frames, over within 50
-    frames (traces now run till the slide is over); the box button's frames on Arc's curve per timestamp and a frame
+    frames (traces now run till the slide is over); the box button's frames on its curve per timestamp and a frame
     part of the way. Also: "one space" swipe reads and "short of half: back" waited on, not read at once / after 700 ms.
   - tests/theme/background.test.ts: the cross-fade over within its 3 s sample (behaviour: both sets at the switch and
     for its 300 ms, then the new one alone, waited on).

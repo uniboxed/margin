@@ -1,0 +1,10 @@
+---
+const dipper = [[118, 150], [168, 128], [210, 140], [254, 152], [264, 200], [330, 204], [340, 152]], cass = [[330, 330], [362, 372], [400, 344], [436, 384], [470, 356]], cyg = [[190, 300], [214, 350], [238, 402], [160, 372], [214, 350], [272, 332]];
+const line = l => 'M' + l.map(p => p.join(' ')).join('L');
+const small = Array.from({ length: 90 }, (_, i) => { const a = i * 2.39996, r = 246 * Math.sqrt((i + .5) / 90); return [280 + r * Math.cos(a) + 9 * Math.sin(i * 7.1), 280 + r * Math.sin(a) + 9 * Math.cos(i * 5.3), .8 + (i * 37 % 10) / 7]; });
+const see = [['21:10', 'Jupiter, low in the east'], ['22:40', 'The swan, straight up'], ['23:30', 'Moon down, darkest hour'], ['2:15', 'Shooting stars, if you’re lucky']];
+---
+<div class="tonight"><svg viewBox="0 0 560 560" aria-hidden="true"><circle cx="280" cy="280" r="262" fill="#141d47" stroke="#3a4a8c" stroke-width="2"/><g fill="none" stroke="#2b3a78" stroke-width="1.5"><circle cx="280" cy="280" r="175"/><circle cx="280" cy="280" r="88"/><path d="M280 18v524M18 280h524"/></g>
+  {small.map(([x, y, r]) => <circle cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} fill="#b9c6ff" opacity=".7"/>)}
+  <g fill="none" stroke="#8fa2ff" stroke-width="2.4" stroke-linejoin="round"><path d={line(dipper) + 'L254 152'}/><path d={line(cass)}/><path d={line(cyg)}/></g>{[...dipper, ...cass, ...cyg].map(([x, y]) => <circle cx={x} cy={y} r="5.5" fill="#fff"/>)}<circle cx="452" cy="248" r="10" fill="#ffd9a0"/></svg>
+  <div><h2>Night sky tonight</h2><p class="s">Clear until three</p><ul>{see.map(([t, n]) => <li><b>{t}</b><span>{n}</span></li>)}</ul></div></div>

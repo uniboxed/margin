@@ -15,7 +15,7 @@
 // as the one tab at that address alone in a window Margin doesn't host (`relearn`). Its page's own word counts too: a
 // page told it's a quick window's says so with its ⌘↩ (`claim`).
 
-type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, title?: string, openerTabId?: number };
+type Tab = { incognito?: boolean, id?: number, windowId?: number, url?: string, pendingUrl?: string, title?: string, openerTabId?: number };
 type Win = { id?: number, tabs?: Tab[] };
 export type QuickDeps = {
   focusWindow?(id: number): Promise<{ left?: number, top?: number, width?: number, height?: number }>,
@@ -79,12 +79,12 @@ export function createQuickWindows(deps: QuickDeps) {
   const mark = (tabId: number, id: string | null) => { deps.tellPage(tabId, id); };
   const byWindow = (windowId: number) => [...quick.entries()].find(([, q]) => q.windowId === windowId)?.[0] ?? null;
   const byTab = (tabId: number) => [...quick.entries()].find(([, q]) => q.tabId === tabId)?.[0] ?? null;
-  const say = (id: string, tab: Tab) => {
+  const say = (id: string, tab: Tab, completed = false) => {
     const q = quick.get(id);
     if (!q) return;
     const url = String(tab.url || tab.pendingUrl || '');
     if (WEB.test(url) && url !== q.url) { q.url = url.slice(0, 8192); keep(); }
-    deps.push(q.windowId, { type: 'quickPage', quickId: id, url: String(tab.url || tab.pendingUrl || '').slice(0, 8192), title: String(tab.title ?? '').slice(0, 300) });
+    deps.push(q.windowId, { type: 'quickPage', ...(completed && !tab.incognito && tab.url && tab.windowId === q.windowId ? { loaded: true } : {}), quickId: id, url: String(tab.url || tab.pendingUrl || '').slice(0, 8192), title: String(tab.title ?? '').slice(0, 300) });
   };
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : undefined);
   return {
@@ -199,12 +199,13 @@ export function createQuickWindows(deps: QuickDeps) {
       return true;
     },
     /** A tab's change (tabs.onUpdated): a quick window's page's address or title, said. True: a quick window's. */
-    async tabUpdated(tabId: number, change: { url?: string, title?: string }, tab: Tab) {
-      if (!(change?.url || change?.title !== undefined)) return false;
+    async tabUpdated(tabId: number, change: { url?: string, title?: string, status?: string }, tab: Tab) {
+      const completed = change?.status === 'complete';
+      if (!(completed || change?.url || change?.title !== undefined)) return false;
       await relearn();
       const id = byTab(tabId);
       if (!id) return false;
-      say(id, tab);
+      say(id, tab, completed);
       return true;
     },
     /** The quick window a tab's page is in (its keys: `quickKey`), null: none; the ones kept before this start found

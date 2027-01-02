@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as V from '../extension/shared/view.ts';
-import { buildViewModel, paletteItems, abbreviate, letGoWords, VM_VERSION, type FolderRow, type UiState, type ViewModel, type ViewModelInput } from '../app/shared/ui/view-model.ts';
+import { buildViewModel, updatePalette, paletteItems, abbreviate, letGoWords, VM_VERSION, type FolderRow, type UiState, type ViewModel, type ViewModelInput } from '../app/shared/ui/view-model.ts';
 import { smallState, icon, W } from './ui/fixtures.ts';
 import { plainState } from './ui/plain-state.ts';
 import type { ArchiveEntry, State } from '../types/margin.d.ts';
@@ -63,7 +63,7 @@ test('rows: icons from the stored favicons, a letter and color without one, slee
   assert.equal(row(14).letter, 'N');
   assert.match(row(14).color, /^hsl\(\d+ 55% 48%\)$/);
   assert.equal(row(15).title, 'https://shop.example/', 'no title: its address (as Arcadia)');
-  assert.deepEqual(Object.keys(row(12)).sort(), ['active', 'asleep', 'audible', 'away', 'behind', 'color', 'hasCustomTitle', 'host', 'icon', 'id', 'isApp', 'kind', 'letter', 'loading', 'muted', 'notOpen', 'open', 'pinned', 'title', 'url']);
+  assert.deepEqual(Object.keys(row(12)).sort(), ['active', 'asleep', 'audible', 'away', 'behind', 'color', 'hasCustomTitle', 'host', 'icon', 'id', 'isApp', 'kind', 'letter', 'loading', 'muted', 'notOpen', 'open', 'pinned', 'sound', 'title', 'url']);
   assert.deepEqual([pin('pa').open, pin('pa').tabId, pin('pa').asleep, pin('pa').nested], [true, 11, true, true], 'a pin open in a sleeping tab');
   assert.deepEqual([pin('pb').open, pin('pb').tabId, pin('pb').active], [false, null, false], 'a pin not open');
   assert.deepEqual([pin('pc').active, pin('pc').folderId], [true, 'f2']);
@@ -86,7 +86,10 @@ test('spaces, the active tab, the window, the archive', () => {
   assert.equal(buildViewModel({ state: null, ui: {}, platform: PLATFORM, settings: {} }).space.number, 1, 'before the state: 1, never 0');
   // The window has a tab in front.
   assert.deepEqual([vm.tab!.id, vm.tab!.host, vm.tab!.pinned, vm.tab!.asleep, vm.tab!.newTab], [13, 'docs.example', true, false, false], 'the window\'s active tab');
-  assert.deepEqual(vm.window, { id: W, mode: 'inpage', focused: true, sidebar: 'hidden', sidebarOpen: false, peek: false, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left' });
+  assert.deepEqual(vm.window, { id: W, mode: 'inpage', focused: true, sidebar: 'hidden', sidebarOpen: false, peek: false, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left', toolbar: 'sidebar', reloadLabel: 'Reload', buttons: false, full: false, closeLabel: 'Close Window', minimizeLabel: 'Minimize', fullLabel: 'Enter Full Screen', isPrivate: false });
+  const loading = smallState();
+  (loading.tabs as Record<string, any>)[13].status = 'loading';
+  assert.equal(build(loading).window.reloadLabel, 'Stop', 'while its page loads, Reload\'s button stops it');
   assert.deepEqual(ids(vm.archive), ['ar1', 'ar2'], 'newest first, as stored');
   assert.equal(vm.archive[1].title, 'https://news.example/b');
   assert.equal(vm.archive[0].icon, smallState().favicons['https://gone.example'].data);
@@ -101,7 +104,58 @@ test('spaces, the active tab, the window, the archive', () => {
   assert.equal(inPage.space.folders[1].hasShown, false, 'the closed folder\'s tab isn\'t in front now: it shows nothing');
   // The sidebar: the setting, unless the UI says (peek).
   assert.equal(build({ ...smallState(), settings: { sidebarPinnedOpen: true } }).window.sidebar, 'open');
-  assert.deepEqual(build(smallState(), { sidebar: 'peek', mode: 'fullscreen' }).window, { id: W, mode: 'fullscreen', focused: true, sidebar: 'peek', sidebarOpen: false, peek: true, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left' });
+  assert.deepEqual(build(smallState(), { sidebar: 'peek', mode: 'fullscreen' }).window, { id: W, mode: 'fullscreen', focused: true, sidebar: 'peek', sidebarOpen: false, peek: true, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left', toolbar: 'sidebar', reloadLabel: 'Reload', buttons: false, full: true, closeLabel: 'Close Window', minimizeLabel: 'Minimize', fullLabel: 'Exit Full Screen', isPrivate: false });
+});
+
+test('the address as a path of parts: the site, then the page\'s folders, a long one\'s middle left out', () => {
+  const crumbs = (url: string) => {
+    const state = structuredClone(smallState());
+    const tab = Object.values(state.tabs).find((t) => t.active && t.windowId === W)!;
+    tab.url = url;
+    return build(state).address.crumbs;
+  };
+  assert.deepEqual(crumbs('https://lantern.example/culture/film-camera?from=home#top'), [{ id: 0, label: 'lantern.example', last: false }, { id: 1, label: 'culture', last: false }, { id: 2, label: 'film-camera', last: true }]);
+  const said = (url: string) => crumbs(url).map((c) => c.label);
+  assert.deepEqual(said('https://lantern.example/'), ['lantern.example']);
+  assert.deepEqual(said('https://lantern.example/a/b/c/d/e'), ['lantern.example', 'a', '…', 'd', 'e']);
+  assert.deepEqual(said('https://lantern.example/caf%C3%A9%20list/100%'), ['lantern.example', 'café list', '100%']);
+  assert.deepEqual(said('https://lantern.example/%E2%80%AEgpj.exe'), ['lantern.example', '%E2%80%AEgpj.exe'], 'nothing that turns text round');
+  assert.deepEqual(crumbs('about:blank'), [], 'no site, no parts');
+});
+
+test('the window\'s buttons: there in Margin\'s own window alone, the third by its mode, or the page alone where Margin always covers the display', () => {
+  const kept = { ...smallState(), settings: { sidebarPinnedOpen: true } };
+  const look = (ui: UiState) => { const w = build(kept, { windowButtons: true, ...ui }).window; return [w.buttons, w.full, w.fullLabel]; };
+  assert.deepEqual(look({ mode: 'windowed', windowLook: true }), [true, false, 'Enter Full Screen']);
+  assert.deepEqual(look({ mode: 'fullscreen', windowLook: true }), [true, true, 'Exit Full Screen']);
+  assert.deepEqual(look({ mode: 'fullscreen', windowLook: false }), [true, false, 'Enter Full Page']);
+  assert.deepEqual(look({ mode: 'fullscreen', windowLook: false, fullPage: true }), [true, true, 'Exit Full Page']);
+  assert.equal(build(kept).window.buttons, false, 'over a browser\'s page: its own');
+  assert.equal(build(kept, { focused: false }).window.focused, false);
+  // The page alone: no sidebar beside it and no frame, whatever is kept; out over it from the edge as ever.
+  const alone = (ui: UiState = {}) => { const w = build(kept, { windowLook: false, fullPage: true, ...ui }).window; return [w.sidebar, w.pinnedOpen, w.frameWhenHidden]; };
+  assert.deepEqual(alone(), ['hidden', false, false]);
+  assert.deepEqual(alone({ sidebarDocked: true }), ['hidden', false, false]);
+  assert.deepEqual(alone({ sidebar: 'peek' }), ['peek', false, false]);
+  assert.deepEqual(alone({ pageOutside: true }), ['open', true, true], 'the sidebar\'s own tile: nothing else is in it to leave');
+  assert.deepEqual(alone({ fullPage: false }), ['open', true, true], 'and back');
+});
+
+test('palette-only refreshes match a full model, keeping every unrelated branch intact', () => {
+  const state = smallState();
+  const opened = { windowId: W, palette: { open: true, query: '', newTab: true } };
+  let vm = build(state, opened);
+  const start = vm;
+  for (const query of ['g', 'gi', 'git', 'github', 'docs', 'app://', '']) {
+    const ui = { ...opened, palette: { ...opened.palette, query } };
+    vm = updatePalette(vm, state, ui, PLATFORM);
+    assert.deepEqual(vm.palette, build(state, ui).palette);
+    assert.equal(updatePalette(vm, state, ui, PLATFORM), vm, 'identical answers are free of redraws');
+    assert.ok(Object.isFrozen(vm) && Object.isFrozen(vm.palette.rows));
+    for (const k of Object.keys(start) as (keyof ViewModel)[]) {
+      if (k !== 'palette') assert.equal(vm[k], start[k], k);
+    }
+  }
 });
 
 test('the palette: shared/search.ts ranks its rows; ids, the selection, no actions in the model', () => {
@@ -115,7 +169,7 @@ test('the palette: shared/search.ts ranks its rows; ids, the selection, no actio
   assert.equal(vm.palette.selected, items[0].id);
   assert.equal(vm.palette.rows.filter((r) => r.selected).length, 1);
   assert.ok(vm.palette.rows.every((r) => !('action' in r)), 'what a row does stays in Margin');
-  assert.equal(vm.palette.rows.find((r) => r.id === 'go')!.title, 'docs', 'the search: what\'s typed, as Arc\'s');
+  assert.equal(vm.palette.rows.find((r) => r.id === 'go')!.title, 'docs', 'the search: what\'s typed');
   const last = build(state, { ...ui, palette: { ...ui.palette, selected: 99 } });
   assert.equal(last.palette.rows.at(-1)!.selected, true, 'the selection stays on a row');
   // Opened for a new tab: "+ New Tab" is the row highlighted.
@@ -169,7 +223,7 @@ test('sharing: the same state builds the same model, and a pin is one object whe
   assert.equal(a.space.folders[0].shown, a.space.folders[0].pins, 'open: shown is its list');
 });
 
-test('a page of search results: its row named by what was searched for (as Arc), a name of its own still first', () => {
+test('a page of search results: its row named by what was searched for, a name of its own still first', () => {
   const state = smallState();
   const google = 'https://www.google.com/search?client=safari&rls=en&q=margin+browser&ie=UTF-8&oe=UTF-8';
   state.tabs[14] = { ...state.tabs[14], url: google, title: 'margin browser - Google Search' };
@@ -186,8 +240,8 @@ test('a page of search results: its row named by what was searched for (as Arc),
   assert.equal(row(14).title, 'Google Maps');
 });
 
-test('the tab list as drawn: each split one row in its newest pane\'s place, so a tab opened after a split is above it (Arc)', () => {
-  // Tabs 1–6 (6 the newest); 2 and 3 a split, 4 and 1 another (Tirth's, 2026-12-06: new tabs drawn under his splits).
+test('the tab list as drawn: each split one row in its newest pane\'s place, so a tab opened after a split is above it', () => {
+  // Tabs 1–6 (6 the newest); 2 and 3 a split, 4 and 1 another (2026-12-06: new tabs were drawn under the splits).
   const state = plainState({
     tabs: [1, 2, 3, 4, 5, 6].map((id) => ({ id, url: `https://t${id}.com`, title: `t${id}`, index: id, order: id - 1, active: id === 6 })),
     splits: [
@@ -277,6 +331,27 @@ test('sharing at 200 tabs: one title changes one row of 200', () => {
   assert.equal(b.spaces, a.spaces);
 });
 
+test('a space\'s color picked for a background it isn\'t shown with any more: it\'s known by it, its theme drawn in its own', () => {
+  const state = smallState();
+  const [home, ...others] = state.spaces;
+  const at = (more: object, ui: UiState = {}) => { const vm = build({ ...state, spaces: [{ ...home, color: '#ff8800', ...more }, ...others] }, ui); return [vm.space.color, vm.space.chipColor, vm.spaces[0].color]; };
+  assert.deepEqual(at({}), ['#ff8800', '#ff8800', '#ff8800']);
+  assert.deepEqual(at({ painted: true }), ['', '#ff8800', '#ff8800']);
+  const editor = { spaceId: 'home', name: 'Home', emoji: '', color: '#00a3a3', colored: true };
+  assert.deepEqual(at({ painted: true }, { editor }), ['#00a3a3', '#00a3a3', '#00a3a3'], 'one pressed in the space editor: seen at once');
+});
+
+test('Edit Space keeps its own color among the choices while another color is still drawn ahead', () => {
+  const state = smallState();
+  const editor = { spaceId: 'home', name: 'Home', emoji: '', color: '#0a7d6c', ownColor: '#0a7d6c' };
+  const colors = (color: string) => build(state, { editor: { ...editor, color } }).editor!.colors;
+  const own = colors(editor.color);
+  assert.deepEqual(own.filter((c) => c.selected).map((c) => c.label), ['Its own color']);
+  const other = own.find((c) => !c.selected)!;
+  assert.deepEqual(colors(other.color).filter((c) => c.selected).map((c) => c.color), [other.color]);
+  assert.deepEqual(colors(other.color).map((c) => c.color), own.map((c) => c.color));
+});
+
 test('Margin\'s own words: the menu\'s and the editor\'s labels, a notice\'s and a prompt\'s text and buttons (themes bind them)', () => {
   const state = smallState();
   const vm = build(state, { menu: { kind: 'tab', id: 12, x: 4, y: 5 }, editor: { spaceId: 'home', name: 'Home', emoji: '🏠', color: '#6c5ce7' },
@@ -284,18 +359,33 @@ test('Margin\'s own words: the menu\'s and the editor\'s labels, a notice\'s and
     prompt: { id: 'app', title: 'Install Margin.app', text: 'Margin needs its app on the Mac.', actions: [{ id: 'ok', label: 'Install', primary: true }] } });
   // Each asked for in the UI: there.
   assert.equal(vm.menu!.label, 'Tab');
-  assert.deepEqual(vm.editor!.labels, { title: 'Edit space', name: 'Space name', emoji: 'Space emoji', colors: 'Space color', theme: 'Space theme', save: 'Save', cancel: 'Cancel' });
-  assert.deepEqual(vm.notice, { id: 'fs', text: 'Margin works in full screen.', hasActions: true, actions: [{ id: 'go', label: 'Full screen', primary: true, danger: false }, { id: 'no', label: 'Not now', primary: false, danger: false }] });
+  assert.deepEqual(vm.editor!.labels, { title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
+  assert.deepEqual(vm.notice, { id: 'fs', text: 'Margin works in full screen.', closeLabel: 'Close', hasActions: true, actions: [{ id: 'go', label: 'Full screen', primary: true, danger: false }, { id: 'no', label: 'Not now', primary: false, danger: false }] });
   assert.deepEqual([vm.prompt!.title, vm.prompt!.text, vm.prompt!.actions.map((a) => a.label)], ['Install Margin.app', 'Margin needs its app on the Mac.', ['Install']]);
   const plain = build(state, { notice: { id: 'n', text: 'Hi' } });
-  assert.deepEqual(plain.notice, { id: 'n', text: 'Hi', actions: [], hasActions: false });
+  assert.deepEqual(plain.notice, { id: 'n', text: 'Hi', actions: [], hasActions: false, closeLabel: 'Close' });
   assert.equal(plain.prompt, null);
+});
+
+test('the bar says "No matches" only for something typed: just opened with nothing to offer, it says nothing', () => {
+  const bare = { ...smallState(), tabs: {}, pins: [], favorites: [], archive: [] } as unknown as State;
+  const said = (query: string) => build(bare, { palette: { open: true, query, site: null } }).palette;
+  assert.deepEqual([said('').rows.length, said('').noMatches, said('  ').noMatches], [0, false, false]);
+  assert.equal(said('app://nothing').noMatches, true);
+});
+
+test('a search\'s card says the words searched for till its address comes; Quick Tab\'s field nothing', () => {
+  const host = (peek: object) => build(smallState(), { peek } as never).preview!.host;
+  assert.equal(host({ url: '', title: 'film camera repair', loading: true }), 'film camera repair');
+  assert.equal(host({ url: 'https://www.google.com/search?q=film', title: 'film camera repair', loading: false }), 'google.com');
+  assert.equal(host({ url: '', title: '', littleArc: true }), '');
 });
 
 test('the window\'s frame when hidden, and the new-tab launcher: the space\'s pins as tiles, the latest archived tabs', () => {
   const state = smallState();
   assert.equal(build(state).window.frameWhenHidden, true);
   assert.equal(build({ ...state, settings: { frameWhenHidden: false } }).window.frameWhenHidden, false);
+  assert.equal(build({ ...state, settings: { themes: { arcadia: { marginGap: 0 } } } }, { theme: { id: 'arcadia', name: 'Arcadia', settings: {} } }).window.frameWhenHidden, false, 'no room round the page: no frame');
   assert.equal(build(state).launcher, null, 'only in Margin\'s new-tab page');
   const now = Date.now();
   // Entries without an icon field (as the test needs them).
@@ -330,6 +420,39 @@ test('a tab playing sound: its row marked, and unmarked when it stops', () => {
   assert.equal(row(tab())?.audible, false);
 });
 
+test('a row\'s speaker says what it does: Mute Tab while it plays, Unmute Tab for a muted one, silent or not; in a split\'s row and the player too', () => {
+  const tab = (id: number, extra = {}) => ({ id, windowId: W, url: `https://t${id}.test/`, title: `t${id}`, active: id === 1, ...extra });
+  const vm = build(plainState({
+    tabs: [tab(1), tab(2, { audible: true }), tab(3, { audible: true, muted: true }), tab(4, { muted: true }), tab(5, { audible: true }), tab(6, { muted: true }), tab(7, { audible: true, pinnedBy: 'p' })],
+    pins: [{ id: 'p', spaceId: 'personal', url: 'https://t7.test/', title: 'Pinned', pos: 0 }],
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-5', 't-6'], ratios: [0.5, 0.5] }],
+  }), { media: [{ id: 'tab:3', source: 'tab', tabId: 3, title: 'A song', subtitle: '', artwork: null, playing: true, muted: true, canPrev: false, canNext: false, updatedAt: Date.now() + 1000, pausedAt: null }] as UiState['media'] });
+  assert.deepEqual(Object.fromEntries(vm.space.today.map((t) => [t.id, t.sound])), { 1: '', 2: 'Mute Tab', 3: 'Unmute Tab', 4: 'Unmute Tab' });
+  assert.equal(vm.space.pins[0].sound, 'Mute Tab');
+  assert.deepEqual(vm.space.splits[0].panes.map((p) => [p.audible, p.muted, p.sound]), [[true, false, 'Mute Tab'], [false, true, 'Unmute Tab']]);
+  assert.deepEqual([vm.media?.tabId, vm.media?.sound], [3, 'Unmute Tab']);
+});
+
+test('the pins folded: the one in front stays, at the list\'s edge, and the list is shown for it; none in front, none', () => {
+  const state = (front: number) => plainState({
+    folders: [{ id: 'f', name: 'F', spaceId: 'personal', open: true, pos: 0 }],
+    pins: [{ id: 'p', spaceId: 'personal', url: 'https://t7.test/', title: 'Seven', folderId: 'f', pos: 0 }, { id: 'q', spaceId: 'personal', url: 'https://q.test/', title: 'Q', pos: 1 }],
+    tabs: [{ id: 7, windowId: W, url: 'https://t7.test/', title: 'Seven', active: front === 7, pinnedBy: 'p' }, { id: 8, windowId: W, url: 'https://t8.test/', title: 'Eight', active: front === 8 }],
+  });
+  const folded = (front: number) => { const { space } = build(state(front), { foldedPins: ['personal'] }); return [space.pinsExpanded, space.pinsShown, space.pinnedFlat.map((r) => [r.id, r.depth])]; };
+  assert.deepEqual(folded(7), [false, true, [['p', 0]]]);
+  assert.deepEqual(folded(8), [false, false, []]);
+});
+
+test('a favorite whose page is in the split shown: the split\'s row is the one lit', () => {
+  const vm = build(plainState({
+    favorites: [{ id: 'fa', url: 'https://t5.test/', title: 'Five', scope: 'global' }],
+    tabs: [{ id: 5, windowId: W, url: 'https://t5.test/', title: 'Five', active: true, favoriteId: 'fa' }, { id: 6, windowId: W, url: 'https://t6.test/', title: 'Six' }],
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-5', 't-6'], ratios: [0.5, 0.5] }],
+  }));
+  assert.deepEqual([vm.space.splits[0].active, vm.favorites.items.map((f) => [f.active, f.open])], [true, [[false, true]]]);
+});
+
 test('dedicated Settings shows its controls without start-page sections in every theme', () => {
   const state = smallState();
   const vm = buildViewModel({ state, ui: { windowId: 1, launcherPage: true, settingsPage: true }, platform: {}, settings: {} } as Parameters<typeof buildViewModel>[0]);
@@ -341,7 +464,7 @@ test('dedicated Settings shows its controls without start-page sections in every
   assert.ok(vm.settingsForm?.fields.length);
 });
 
-// A space switch to a space with another theme (2026-12-10, Tirth): its Settings waits for that theme (`themeComing`,
+// A space switch to a space with another theme (2026-12-10): its Settings waits for that theme (`themeComing`,
 // ui/runtime.ts), never drawn first in the theme before, nor that theme's card with nothing in it (the ground of the theme
 // to come is drawn there meanwhile: ui/runtime.ts groundWhole).
 test('Settings in a space switched to waits for that space\'s theme, never drawn in the theme before', () => {
@@ -422,12 +545,12 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', elsewhere: true }), { name: 'Notes', label: 'Notes is in another window. Click to show it here.', icon: notes },
     'its item in another Margin window: its card\'s words, the app\'s icon');
   assert.equal(loader({ name: 'Notes', bundleId: 'com.apple.Notes' }, { ...state, apps: [{ bundleId: 'com.apple.Notes', name: 'Notes', icon: 'data:text/html;base64,PHA+' }] })?.icon, null, 'never anything but a data: image');
-  // Its app has only minimized windows (Tirth, 2026-12-03): the card says so, with Show it here when its window can be
+  // Its app has only minimized windows (2026-12-03): the card says so, with Show it here when its window can be
   // brought back, else that it can't be shown here; the keys an app reads as it starts never asked of it.
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true, restorable: true }),
     { name: 'Notes', label: 'Notes is minimized.', icon: notes, minimized: true, restorable: true }, 'minimized, its window can be brought back');
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true }),
-    { name: 'Notes', label: 'Notes is minimized and can\'t be shown here.', icon: notes, minimized: true, restorable: false }, 'minimized, it can\'t be brought back');
+    { name: 'Notes', label: 'Notes is minimized and can’t be shown here.', icon: notes, minimized: true, restorable: false }, 'minimized, it can\'t be brought back');
   assert.equal(loader({ name: '', minimized: true, restorable: true })?.label, 'This app is minimized.', 'no name said: "This app"');
   assert.equal(loader({ name: 'Notes', restorable: true })?.restorable, undefined, 'restorable alone, not minimized: nothing of it');
   // The keys an app reads as it starts still held (Margin.app's `keysHeld`, margin-core host/keys.rs): to let go of them.
@@ -445,7 +568,7 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.equal(letGoWords({ keys: ['⌘'], app: null }, ''), 'Let go of ⌘ to open it');
 });
 
-// A space with its icon removed (M2.10: `emoji` ''; Arc draws it as a dot): `iconless`, on its chip and as the space.
+// A space with its icon removed (M2.10: `emoji` ''; drawn as a dot): `iconless`, on its chip and as the space.
 test('view model: a space without an icon is iconless', () => {
   const s = smallState();
   const bare = { ...s, spaces: s.spaces.map((sp, i) => (i === 1 ? { ...sp, emoji: '' } : i === 2 ? { ...sp, emoji: '  ' } : sp)) };
@@ -454,7 +577,7 @@ test('view model: a space without an icon is iconless', () => {
   assert.equal(model.space.iconless, model.spaces.find((c) => c.active)!.iconless);
 });
 
-// A space's key for Arc's tooltip (M2.10): Margin.app's ⌃1–9 as Settings has them, a cap each, for its first nine
+// A space's key for its tooltip (M2.10): Margin.app's ⌃1–9 as Settings has them, a cap each, for its first nine
 // spaces; none past nine, with the keys off, or outside Margin.app (a browser's extension has no such keys).
 test('view model: each space\'s key as caps, in Margin.app', () => {
   const s = smallState();
@@ -470,7 +593,7 @@ test('view model: each space\'s key as caps, in Margin.app', () => {
   assert.equal(caps(moved, { browser: 'safari', os: 'mac', app: true })[1], '⌥ ⌘ 2', 'as Settings has them');
 });
 
-// A space's profile for Arc's tooltip (M2.10): named as Margin.app names its profiles (`profileNames`, told by the app);
+// A space's profile for its tooltip (M2.10): named as Margin.app names its profiles (`profileNames`, told by the app);
 // a space with none of its own: the one it opens in (`fallback`); unknown, nothing.
 test('view model: each space\'s profile named, as Margin.app tells them', () => {
   const s = smallState();
@@ -480,6 +603,17 @@ test('view model: each space\'s profile named, as Margin.app tells them', () => 
   assert.deepEqual(named({}), [['', false], ['', false], ['', false]], 'none told: none');
 });
 
+
+test('the Library\'s archive says what it keeps once it\'s full, and a search that finds nothing offers the history', async () => {
+  const { libraryView } = await import('../app/shared/ui/view-model.ts');
+  const now = new Date(2026, 10, 25, 12).getTime();
+  const row = (i: number) => ({ id: `a${i}`, url: `https://x.example/${i}`, title: `T${i}`, closedAt: now - i, spaceId: 'home', icon: null, letter: 'T', color: '#888', isApp: false, ago: '' }) as never;
+  const full = Array.from({ length: 200 }, (_, i) => row(i)), archive = (over: object, list = full) => libraryView({ open: true, section: 'archive', ...over } as never, list, now);
+  assert.equal(archive({}).note, 'Margin keeps your last 200 archived tabs.');
+  assert.equal(archive({}, full.slice(1)).note, '', 'not full: nothing to say');
+  assert.equal(archive({ query: 'T1' }).note, '', 'a search isn\'t the whole list');
+  assert.deepEqual([archive({ query: 'nowhere' }).empty?.search, archive({}, []).empty?.search], [true, false]);
+});
 
 test('the Library\'s archived tabs as one list (items): each day\'s heading before its rows, as its groups hold them', async () => {
   const { libraryView } = await import('../app/shared/ui/view-model.ts');
@@ -491,4 +625,27 @@ test('the Library\'s archived tabs as one list (items): each day\'s heading befo
   assert.deepEqual(lib.items.map((i) => i.kind), ['day', 'archived', 'day', 'archived', 'archived'], 'their kinds: a windowed list\'s estimates');
   assert.equal(new Set(lib.items.map((i) => i.id)).size, 5, 'every key its own: a heading\'s never an archived tab\'s');
   assert.deepEqual(libraryView({ open: false, section: 'archive' } as never, [row('a', now)], now).items, [], 'nothing while it isn\'t shown');
+});
+
+test('the Library\'s one search field: in every section but Spaces, each in its own words, and nothing found said alike', async () => {
+  const { libraryView, noResults } = await import('../app/shared/ui/view-model.ts');
+  const of = (section: string) => libraryView({ open: true, section } as never, [], Date.now(), undefined as never, true);
+  assert.deepEqual(['archive', 'media', 'downloads', 'easels', 'routing', 'boosts', 'spaces'].map((s) => [of(s).search, of(s).searchLabel]),
+    [[true, 'Search Archive…'], [true, 'Search Media…'], [true, 'Search Downloads…'], [true, 'Search Easels…'], [true, 'Find or add a site…'], [true, 'Search Boosts…'], [false, '']]);
+  assert.equal(libraryView({ open: true, section: 'archive', query: ' nowhere ' } as never, [], Date.now()).empty?.text, noResults('nowhere'));
+});
+
+test('days ago go by the calendar: over a week with a changed clock, and early in the morning', async () => {
+  const { daysAgo } = await import('../app/shared/ui/view-model.ts');
+  const at = (...d: [number, number, number, number, number]) => new Date(...d).getTime();
+  assert.equal(daysAgo(at(2026, 11, 28, 23, 59), at(2026, 11, 29, 0, 1)), 1);
+  assert.equal(daysAgo(at(2026, 11, 22, 23, 0), at(2026, 11, 29, 1, 0)), 7);
+  assert.equal(daysAgo(at(2026, 9, 28, 12, 0), at(2026, 10, 4, 12, 0)), 7, 'the clock put back on the way');
+  assert.equal(daysAgo(at(2026, 2, 5, 12, 0), at(2026, 2, 12, 12, 0)), 7, 'and forward');
+});
+
+test('the day of an archived tab goes by the calendar, as Yesterday does', async () => {
+  const { dayLabel } = await import('../app/shared/ui/view-model.ts');
+  const now = new Date(2026, 11, 6, 9).getTime(), at = (day: number, hour: number) => dayLabel(new Date(2026, 11, day, hour).getTime(), now);
+  assert.deepEqual([at(6, 0), at(5, 1), at(4, 22), at(3, 8), at(3, 23)], ['Today', 'Yesterday', '2 days ago', '3 days ago', '3 days ago'], 'the evening before yesterday is two days ago, 35 hours on');
 });

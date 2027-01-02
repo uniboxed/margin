@@ -1,0 +1,23 @@
+/* (As wide as the page beside the sidebar lets it be, never past the window's edge.) */
+.one-ui .notice { --n-w: min(420px, 100vw - 24px, max(300px, 100vw - var(--side-l) - var(--side-r) - 24px)); position: absolute; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); left: clamp(var(--n-w) / 2 + 12px, (100vw + var(--side-l) - var(--side-r)) / 2, 100vw - var(--n-w) / 2 - 12px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; box-sizing: border-box; width: var(--n-w); padding: 14px 14px 14px 16px; border-radius: 30px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 500 14.5px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; transform: translateX(-50%); -webkit-font-smoothing: antialiased; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { --n-w: min(420px, 100vw - 24px); left: 50%; }
+.arcadia.one-ui[m-sidebar-fixed] .notice { --n-w: min(420px, 100vw - 24px); top: 56px; left: 50%; }
+.one-ui .notice .u-sign { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 14px; background: var(--fill); color: #ffffff; }
+.arcadia.one-ui .notice .u-sign svg.k-i { width: 22px; height: 22px; }
+.one-ui .notice .text { align-self: center; font-weight: 600; text-wrap: pretty; }
+.one-ui .notice .notice-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; margin-left: -2px; }
+.one-ui .notice-actions button { box-sizing: border-box; min-height: 34px; padding: 0 17px; border-radius: 17px; background: var(--k-field); font-size: 14px; font-weight: 700; }
+.one-ui .notice-actions button:hover { background: var(--k-field-hover); }
+.one-ui .notice-actions button:active { background: light-dark(#d5d7df, #4d4e58); }
+.one-ui .notice button.primary { background: var(--fill); color: #ffffff; }
+.one-ui .notice button.primary:hover { background: color-mix(in srgb, #000000 10%, var(--fill)); }
+.one-ui .notice button.primary:active { background: color-mix(in srgb, #000000 22%, var(--fill)); }
+.one-ui .notice button.danger { color: var(--red); }
+.one-ui .notice button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.one-ui .notice .notice-close { align-self: start; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 14px; color: var(--k-surface-muted); }
+.one-ui .notice .notice-close:hover { background: var(--k-select); color: inherit; }
+.one-ui .notice .notice-close:active { background: var(--k-press); }
+.arcadia.one-ui .notice .notice-close svg.k-i { width: 16px; height: 16px; }
+.one-ui[data-side="right"] .notice { transform-origin: 50% 0; }
+@media (prefers-reduced-motion: no-preference) { .one-ui .notice { animation: one-ui-drop 320ms var(--out); } }
+@keyframes one-ui-drop { from { opacity: 0; transform: translate(-50%, -28px) scale(.9); } }

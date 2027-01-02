@@ -1,0 +1,22 @@
+/* A new version: a line in the accent over the application bar, its buttons rising under it. */
+.metro .release-slot { position: relative; z-index: 5; flex: none; height: 36px; margin: 0 calc(-1 * var(--pad)); }
+.metro .release-card { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--fill) 76%, #000); color: #fff; outline: none; }
+.metro .release-title { overflow: hidden; padding: 0 var(--pad); font-size: 15px; line-height: 36px; white-space: nowrap; text-overflow: ellipsis; text-transform: lowercase; }
+.metro .release-controls { display: none; padding: 2px var(--pad) 12px; }
+.metro .release-card:is(:hover, :focus-within) .release-controls { display: grid; gap: 8px; }
+.metro .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; border: 2px solid #fff; border-radius: 0; color: #fff; font-size: 15px; text-transform: lowercase; }
+.metro .release-controls button:hover { background: rgb(255 255 255 / 18%); }
+.metro .release-controls button:active { background: #fff; color: #000; }
+.metro .release-controls button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.metro .release-card:focus-visible { box-shadow: inset 0 0 0 2px #fff; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.metro .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.metro .release-controls .notes { width: 36px; }
+.metro .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 4px; right: 10px; width: 28px; height: 28px; color: #fff; }
+.metro .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.metro .release-close:hover { background: rgb(255 255 255 / 18%); }
+.metro .release-close:active { background: #fff; color: #000; }
+.metro .release-close:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro .release-controls { animation: metro-rise 200ms var(--metro-out); }
+}
