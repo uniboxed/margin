@@ -3,9 +3,9 @@
     "margin@com.unibox.margin": {
       "updates": [
         {
-          "version": "0.2.0.5180",
-          "update_link": "https://github.com/uniboxed/margin/releases/download/v0.2.0/margin-0.2.0-firefox-extension.xpi",
-          "update_hash": "sha256:ccc5f0b76ff801d3fa0932e2d64f4d5a7259f26b7d8e863958767a8ed70b8d8e",
+          "version": "0.2.1.5197",
+          "update_link": "https://github.com/uniboxed/margin/releases/download/v0.2.1/margin-0.2.1-firefox-extension.xpi",
+          "update_hash": "sha256:a515ff242cdcb640cf0576078360a5c85ccdcee30d97d93572f55b33f215e129",
           "applications": {
             "gecko": {
               "strict_min_version": "140.0"
