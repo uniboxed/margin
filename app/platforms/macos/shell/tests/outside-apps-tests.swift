@@ -14,6 +14,8 @@ private let theirs = FakeHostWorld.desktop, here = FakeHostWorld.marginSpace, ot
         check("opened for the person: Margin, or the app from before, in front still: asked again", next(own) == .ask && next(was) == .ask && next(nil) == .ask)
         check("opened for the person: not started yet: asked again", next(own, nil) == .ask)
         check("opened for the person: they went to another app: left there", next(9) == .elsewhere && next(9, nil) == .elsewhere)
+        check("opened for the person: the step's alone if it didn't run, or was hidden", OpensOver.isGuest([]) && OpensOver.isGuest([true]) && OpensOver.isGuest([true, true]))
+        check("opened for the person: theirs, with a window of it in view before", !OpensOver.isGuest([false]) && !OpensOver.isGuest([true, false]))
     }
     // Margin allowed on every website in Safari, as each profile's copy says it.
     do {
