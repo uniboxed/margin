@@ -3,9 +3,18 @@
   <channel>
     <title>Margin</title>
     <sparkle:bundleIdentifier>com.unibox.margin</sparkle:bundleIdentifier>
+    <item>
+      <title>Margin 0.2.0</title>
+      <pubDate>Sat, 02 Jan 2027 03:53:57 GMT</pubDate>
+      <sparkle:version>0.2.0</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <enclosure url="https://github.com/uniboxed/margin/releases/download/v0.2.0/Margin-0.2.0-macOS.zip" length="41426869" type="application/octet-stream" sparkle:edSignature="VCHYhaYauJe3/dnaU/NXH6shXOmt1OwspAV0jnvL169VtlVP4PLaDb+HaOiAdoKYoLTMCErJqyMC7B+Yh1rxBA=="/>
+    </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Z/+Viex3iwaYZ9t43qEhUE2FBtkrBW7vagOqnuzv7umj21fX2AZDiuswaq+/NjWA9zvP4TKFp9SpFq3mUthSCg==
-length: 260
+edSignature: GXoeYiBhxcd1BjB9amTq+F89NxMAc7B07aeu40sAvyExXmrSQyyTNoRUF8/zDE1eWRZvjWNA1A4TQyv6soFpCw==
+length: 902
 -->
