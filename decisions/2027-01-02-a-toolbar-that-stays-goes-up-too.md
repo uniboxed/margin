@@ -19,5 +19,9 @@ painted over, and how tall it is was read once, before its row of tabs was there
   painted over, as a lent toolbar is: above the screen's edge its panel would open out of sight.
 - **Not tried for ever**: where the toolbar stayed twice in a row it's left for five minutes. Each try took 3 s, and the next
   page waited for it.
+- **One miss isn't for good.** Tried as it will be released on a clean Mac, the page went up, and then its second tab came: Safari was busy
+  with that, heard the move too late, and the page was left down with the strip painted over it for as long as Safari ran. So the
+  time a busy browser takes to answer hardly counts any more (`PageLifts.counts`), and a page that did stay down is tried again
+  after 1, 4, 15 and 60 s, then every five minutes (`HostEngine.staysFlat`).
 
 **Not covered**: a page below another one in a split keeps the painted strip (going up, it would lie over the page above it).

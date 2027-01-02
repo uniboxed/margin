@@ -592,7 +592,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     var dock: CGFloat = 0
     // (`lifted`: its app takes it as pulled, PageLift: as high as asked, unless `flat` has its app; down at the band again as it's
     // brought forward or shown, or put anywhere without that.)
-    var flat: Set<String> = [] // apps this does nothing with
+    var flat: Set<String> = [] // apps this does nothing with (for now: too busy to hear it)
     fileprivate(set) var lifted: Set<Int> = []
     fileprivate func puts(_ n: Int, at p: CGPoint, lifted up: Bool = false) {
         guard !unmovable.contains(n) else { return }

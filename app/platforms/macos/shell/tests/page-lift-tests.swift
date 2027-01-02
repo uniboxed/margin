@@ -213,6 +213,21 @@ private func doesNotWork() {
         check("title bar: ...nor as it's brought forward", b.told.last == "letGo", "\(b.told)")
         b.lifts.down(7)
     }
+    // Busy for longer than all of it may take, a new tab of its just opening: it answers late, and hears only then what it was
+    // told. Tried once more, and up.
+    for busy in [0.15, 0.3, 0.6] {
+        let b = OneBrowser()
+        b.goes(CGRect(x: 0, y: 2, width: 800, height: 950))
+        b.passes(0.5)
+        b.late = 0.01
+        b.busyTill = b.clock + busy
+        let t0 = b.clock
+        b.goes(OneBrowser.up)
+        b.passes(0.1)
+        check("title bar: a browser busy for \(busy) s: up all the same", b.server == OneBrowser.up && b.clock - t0 < busy + 0.45, "\(b.server), \(b.clock - t0) s, \(b.told.count)")
+        check("title bar: ...every press let go of", b.told.filter { $0 == "press" }.count == b.told.filter { $0 == "letGo" }.count, "\(b.told)")
+        b.lifts.down(7)
+    }
     // (The window server's own word missing: its app's is enough.)
     let b = OneBrowser()
     b.lifts.bounds = { _ in nil }
@@ -348,17 +363,54 @@ private func engineFallsBack() {
     r.waits(2)
     r.shows("title bar that stays: covered as before", "page")
     check("title bar that stays: ...said to the window controller", r.engine.titleInView(r.window("page")) == 33 && r.top("page") == FakeHostWorld.bar, r.at("page"))
-    let once = r.asksUp("page")
-    check("title bar that stays: ...asked for once", once <= 2, "\(once)")
-    r.waits(20)
-    check("title bar that stays: ...and no more while it's shown", r.asksUp("page") == once, "\(r.asksUp("page"))")
     check("title bar that stays: ...in Margin's log", r.said.contains { $0.contains("its title bar covered") })
-    // Three in a row: that browser isn't asked any more.
-    for _ in 0..<4 { r.open("Notes"); r.waits(0.3); r.open("page"); r.waits(0.5) }
+    // Tried again, each time later: a few times in the first minutes, then hardly ever.
+    func tries() -> Int { r.said.filter { $0.contains("its title bar covered") }.count }
+    r.waits(100)
+    check("title bar that stays: ...tried again, less and less often", (4...6).contains(tries()), "\(tries())")
+    r.shows("title bar that stays: ...covered all the same", "page")
+    // Three in a row: no page of that browser's is tried in between.
     let after = r.asksUp("page")
     for _ in 0..<4 { r.open("Notes"); r.waits(0.3); r.open("page"); r.waits(0.5) }
-    check("title bar that stays: three times: its browser asked no more", r.asksUp("page") == after && r.said.contains { $0.contains("all its browser's pages") }, "\(r.asksUp("page")), \(after)")
+    check("title bar that stays: three times: its browser left alone in between", r.asksUp("page") == after && r.said.contains { $0.contains("all its browser's pages") }, "\(r.asksUp("page")), \(after)")
     r.shows("title bar that stays: ...the page there all the same", "page")
+    // It goes by now: up at the next try, by itself.
+    (r.world.flat, r.margin.lifts) = ([], true)
+    r.waits(320)
+    r.shows("title bar that stayed: up once it goes", "page")
+    check("title bar that stayed: ...above the band's edge", r.top("page") < FakeHostWorld.bar, r.at("page"))
+
+    // Its browser busy just as it's placed (a new tab of its, 2027-01-02): covered for a moment, up by itself after it.
+    let busy = rig(flat: [safari])
+    busy.open("page")
+    busy.waits(0.1)
+    check("title bar that missed once: covered", busy.top("page") == FakeHostWorld.bar && busy.host("page")?.flat == true, busy.at("page"))
+    (busy.world.flat, busy.margin.lifts) = ([], true)
+    busy.waits(2)
+    busy.shows("title bar that missed once: up a moment later", "page")
+    check("title bar that missed once: ...by itself", busy.top("page") < FakeHostWorld.bar && busy.host("page")?.flat == false, busy.at("page"))
+    // Missed for a tenth of a second only: put up once more at once, its title bar never covered for it.
+    let brief = rig(flat: [safari])
+    brief.margin.lifts = true
+    brief.world.onCall = { call in
+        guard call.hasPrefix("frame "), let y = Int(call.split(separator: " ")[2].split(separator: ",")[1]), y < Int(FakeHostWorld.bar) else { return }
+        brief.world.onCall = nil
+        brief.world.after(0.05) { brief.world.flat = [] }
+    }
+    brief.open("page")
+    brief.waits(0.1)
+    check("title bar that missed for a moment: put up again at once", brief.world.flat.isEmpty && brief.top("page") < FakeHostWorld.bar && brief.host("page")?.flat == false, brief.at("page"))
+    check("title bar that missed for a moment: ...said, and never covered", brief.said.contains { $0.contains("once more") } && !brief.said.contains { $0.contains("its title bar covered") }, "\(brief.said.suffix(6))")
+    // Not while a button is held.
+    let held = rig(flat: [safari])
+    held.open("page")
+    held.waits(0.1)
+    (held.world.flat, held.world.buttonsDown) = ([], true)
+    held.waits(3)
+    check("title bar that missed once: a button held: left till it's let go of", held.top("page") == FakeHostWorld.bar, held.at("page"))
+    (held.world.buttonsDown, held.margin.lifts) = (false, true)
+    held.waits(1.5)
+    held.shows("title bar that missed once: ...then up", "page")
 }
 
 private func engineKeeps() {
@@ -411,6 +463,9 @@ private func engineKeeps() {
     let asked = r.asksUp("page")
     r.waits(10)
     check("title bar that won't stay up: ...and left alone", r.host("page")?.flat == true && r.asksUp("page") == asked)
+    (w.rises, r.margin.lifts) = (true, true)
+    r.waits(60)
+    r.shows("title bar that wouldn't stay up: a minute later: up again", "page")
 }
 
 private func engineLeaves() {

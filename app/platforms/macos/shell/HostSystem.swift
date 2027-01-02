@@ -1150,7 +1150,12 @@ final class RealHostSystem: HostSystem {
     private let input = InputTimes()
     private let sidebarMenu: () -> SidebarMenu?
     private lazy var ax = accessibility()
-    func accessibility() -> HostAX { let ax = HostAX(), sky = sky; ax.lifts.bounds = { sky.modelBounds(of: $0) }; return ax }
+    func accessibility() -> HostAX {
+        let ax = HostAX(), sky = sky
+        ax.lifts.bounds = { sky.modelBounds(of: $0) }
+        ax.lifts.said = { line in DispatchQueue.main.async { Diagnostics.note("host: " + line) } }
+        return ax
+    }
     private var listeners: [pid_t: UnsafeRawPointer] = [:]
     private var quitObserver: NSObjectProtocol?
     var onAppQuit: ((pid_t) -> Void)?

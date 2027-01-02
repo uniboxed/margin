@@ -55,8 +55,9 @@ the band, or past the display's top edge where there is none.
 - **Safari's toolbar, where it isn't Margin's to take off** (no Full Disk Access: `SafariBare`; or no View › Tab Layout, as on 27.0), goes up
   with the title bar: 52 pt, and 38 more with a row of tabs from the window's second one on. Nothing tells of that row, so how much is above
   the page is read again while it's shown (`HostSafari.keepsTops`). For one of its buttons the window comes down for as long (`overToolbar`).
-- **Where it doesn't work** the window is at the line, and its title bar is painted over as before. That page isn't asked again while
-  it's shown (`Host.flat`), nor any of that browser's after three in a row. One that comes down four times in 20 s is left there too.
+- **Where it doesn't work** the window is at the line, and its title bar is painted over as before (`Host.flat`). Most often its browser was
+  only busy, so it's tried again after 1, 4, 15 and 60 s, then every five minutes (`HostEngine.staysFlat`); after three misses in a row no
+  other page of that browser's is tried in between. One that comes down four times in 20 s is left for a minute, longer each time.
   Down once by itself, its title bar is painted over at once and it's put up again (`HostEngine.putBack`).
 - **Posted to one app, these events count as input for macOS's idle timer** (`HIDIdleTime`), and for nothing else: no event tap, no monitor,
   no button's state and no "last click" hears them (measured, 27.3). So a test can't tell by that timer whether somebody's at the Mac.
