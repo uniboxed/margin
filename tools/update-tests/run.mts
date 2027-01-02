@@ -263,6 +263,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     await s.until('its start', () => s.log.some((l) => l.what === 'updated' && l.version === '0.9.1'));
     s.check('and still by the new one, before its first look', s.views().find((l) => l.version === '0.9.1')?.view.store === true);
     s.check('it knows what was before it', s.log.some((l) => l.what === 'updated' && l.from === '0.9.0'));
+    s.tell('look'); // (by itself not within an hour of the last one, whichever start that was in: 36 s by its fast clock)
     await s.state('newest');
     s.check('and has the newest version', s.views().at(-1)!.version === '0.9.1');
     await s.quits();
@@ -401,6 +402,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     await s.refused('signature');
     s.offer();
     s.open();
+    s.tell('look'); // (as above)
     await s.state('newest');
     await s.quits();
     s.check('and it’s not put in place later either', s.version() === '0.9.0');
