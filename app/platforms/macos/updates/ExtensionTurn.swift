@@ -3,8 +3,9 @@
 // says that one waits (extension/background/upgrade.ts); here is the moment for it: nobody is at the Mac. Its link is
 // gone for a second then, and Margin's windows find each other again as after any start of it (core session/relearn.rs).
 //
-// And as Margin meets one that isn't of its own version, the browser is asked to look in its store now: right after an
-// update of Margin's is when the extension's is due, and by itself the browser looks every few hours.
+// And once its store has a newer one, the browser is asked to look there now: by itself it looks every few hours. What the
+// Chrome Web Store has the feed says (`storeHas`): most versions of Margin change the app alone, and send no extension there.
+// (Firefox can't be asked.)
 
 import AppKit
 
@@ -12,7 +13,6 @@ final class ExtensionTurn {
     typealias Ask = (_ request: String) async -> Any?
 
     struct Options {
-        var version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         // Nothing typed or moved for so long, with nothing playing (the extension knows that), is nobody there.
         var stillMost: TimeInterval = 600
         var still: () -> TimeInterval = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: ShellUpdates.anyInput) }
@@ -23,25 +23,38 @@ final class ExtensionTurn {
     }
 
     private struct Waiting { let version: String, ask: Ask }
+    private struct Linked { let ext: String, ask: Ask }
     private let options: Options
     private var waiting: [String: Waiting] = [:] // by its link's key
+    private var there: [String: Linked] = [:]
+    private var store: String? // what the Chrome Web Store has
     private var found: [String: TimeInterval] = [:] // when each one's browser was last asked to look
     private var timer: Timer?
     private var awaySince: TimeInterval?, looked: TimeInterval?
 
     init(options: Options = Options()) { self.options = options }
 
-    // A browser's extension linked, of this version. (`ownFolder`: the copy Margin itself puts there, no store's.)
-    func linked(_ key: String, ext: String?, ownFolder: Bool, ask: @escaping Ask) {
-        waiting[key] = nil
-        guard !ownFolder, let ext, ext != options.version, !ext.hasPrefix(options.version + ".") else { return }
+    // A browser's extension linked, of this version. (`fromStore`: the Chrome Web Store's, not the folder's.)
+    func linked(_ key: String, ext: String?, fromStore: Bool, ask: @escaping Ask) {
+        (waiting[key], there[key]) = (nil, nil)
+        guard fromStore, let ext else { return }
+        there[key] = Linked(ext: ext, ask: ask)
+        find(key)
+    }
+    func storeHas(_ version: String?) {
+        guard version != store else { return }
+        store = version
+        for key in there.keys { find(key) }
+    }
+    private func find(_ key: String) {
+        guard let store, let its = there[key], its.ext.compare(store, options: .numeric) == .orderedAscending else { return }
         let now = options.now()
         if let last = found[key], now - last < options.findAgain { return }
         found[key] = now
-        Task { _ = await ask("hostFindUpdate") }
+        Task { _ = await its.ask("hostFindUpdate") }
     }
 
-    func down(_ key: String) { waiting[key] = nil }
+    func down(_ key: String) { (waiting[key], there[key]) = (nil, nil) }
 
     // It says that `version` waits in its browser.
     func waits(_ key: String, _ version: String, ask: @escaping Ask) {

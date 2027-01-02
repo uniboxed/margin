@@ -424,7 +424,7 @@ final class Shell: ExtensionLinkDelegate {
                     }
                 }
             }
-            if Browsers.named(hello.browser)?.connector == true { extensionTurn.linked(connection.key, ext: hello.ext, ownFolder: hello.build != nil, ask: asks(connection)) }
+            if let b = Browsers.named(hello.browser), b.connector { extensionTurn.linked(connection.key, ext: hello.ext, fromStore: b.store != nil && hello.build == nil, ask: asks(connection)) }
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
             // (Only the copy in Margin's folder has a build.)
             if Browsers.named(hello.browser)?.store != nil { UserDefaults.standard.set(hello.build == nil ? "store" : "folder", forKey: "setup.from." + hello.browser) }

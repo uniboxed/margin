@@ -292,6 +292,8 @@ fn the_store_is_offered_once_it_has_an_extension_that_works() {
         let event = Event::read(&kept(json!({ "is": "store", "version": said }))).unwrap();
         assert_eq!(u.happened(event, NOW), [], "nothing to do for it");
         assert_eq!(u.view().get("store"), offered.then_some(&json!(true)), "{said}");
+        let its = Some(said).filter(|v| !v.is_empty() && v.split('.').count() == 3); // (no nightly goes there)
+        assert_eq!(u.view().get("storeVersion"), its.map(|v| json!(v)).as_ref(), "{said}");
         let again = Updates::new(v("0.2.0"), None, &kept(u.kept()));
         assert_eq!(again.view().get("store"), u.view().get("store"), "{said}, after a start");
     }

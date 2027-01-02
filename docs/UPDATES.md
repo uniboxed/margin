@@ -155,7 +155,7 @@ link keeps it running. Left at that, it would wait for the browser's next start,
 - **Not while something would be lost or noticed:** a private window of Margin's, a small window for a link, or a page with sound. It's
   asked again half a minute later.
 - **With no Margin running,** the extension takes it in by itself, by the same rule.
-- **Right after Margin's own update** the extension is the older one. Margin then asks its browser to look in the store now, not in
+- **Once the Chrome Web Store has a newer one** than a browser's, as the feed says, Margin asks that browser to look there now, not in
   some hours (`hostFindUpdate`), at most every 5 hours: a browser asked more often doesn't look.
 
 For Chrome, Edge, Brave and Firefox. Firefox has no such question and looks once a day. Safari's extension is in the app, and the copy

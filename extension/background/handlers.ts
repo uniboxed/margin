@@ -583,7 +583,7 @@ export const handlers = {
     return upgrade(build);
   },
   // A version the browser has for this copy (upgrade.ts `storeUpdate`): taken in now, nobody being at the computer; and the
-  // browser asked whether its store has a newer one, as this copy isn't of the app's version. (Chrome asks by itself every
+  // browser asked to look in its store, as that has a newer one. (Chrome asks by itself every
   // few hours, and answers `throttled` to one asked more often. Firefox has no such question, and asks once a day.)
   async hostTakeUpdate(_message: object, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app only');

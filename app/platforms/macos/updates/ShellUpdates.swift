@@ -69,6 +69,7 @@ final class ShellUpdates {
 
     func start() {
         updates.start()
+        shell?.extensionTurn.storeHas(updates.storeVersion) // (as the feed said last)
         let version = updates.view["version"] as? String ?? ""
         if options.heals { UpdateCare.look(after: Bundle.main.bundleURL, version: version, updated: first) }
         // (Said once for each version: Settings has it from then on.)
@@ -97,6 +98,7 @@ final class ShellUpdates {
         let store = drawn["store"] as? Bool
         drawn = now
         shell?.hostedSettings?.updatesChanged()
+        shell?.extensionTurn.storeHas(updates.storeVersion)
         if store != now["store"] as? Bool { shell?.hostedSettings?.readBrowserSetup() } // (the steps for Chrome, Edge and Brave)
     }
 

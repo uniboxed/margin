@@ -276,7 +276,7 @@ private func updateCares() {
 private func extensionTurns() {
     var clock = 100.0, still = 0.0, unseen = false, asked: [String] = [], answer: Any? = true
     var o = ExtensionTurn.Options()
-    (o.version, o.tick) = ("0.2.1", 3600)
+    o.tick = 3600
     (o.still, o.unseen, o.now) = ({ still }, { unseen }, { clock })
     let turn = ExtensionTurn(options: o)
     func ask(_ key: String) -> ExtensionTurn.Ask { { asked.append("\(key) \($0)"); return answer } }
@@ -312,14 +312,20 @@ private func extensionTurns() {
     looks()
     check("extension's turn: the first look after a sleep doesn't count", since { looks(after: 30_000) }.isEmpty && since { looks() } == ["edge hostTakeUpdate"], "\(asked)")
 
-    func met(_ key: String, _ ext: String?, own: Bool = false) -> [String] {
-        since { turn.linked(key, ext: ext, ownFolder: own, ask: ask(key)); run { await Task.yield(); await Task.yield() } }
-    }
-    check("extension's turn: one of this version, Firefox's signed one of it, or Margin's own folder: no browser is asked",
-          met("a", "0.2.1").isEmpty && met("b", "0.2.1.5301").isEmpty && met("c", "0.2.0", own: true).isEmpty && met("d", nil).isEmpty)
-    check("extension's turn: one of another version: its browser looks in its store", met("chrome:P1", "0.2.0") == ["chrome:P1 hostFindUpdate"], "\(asked)")
+    func settles() { run { await Task.yield(); await Task.yield() } }
+    func met(_ key: String, _ ext: String?, store: Bool = true) -> [String] { since { turn.linked(key, ext: ext, fromStore: store, ask: ask(key)); settles() } }
+    func store(_ version: String?) -> [String] { since { turn.storeHas(version); settles() } }
+    check("extension's turn: what the store has isn't known: no browser is asked to look there", met("chrome:P1", "0.2.0").isEmpty)
+    check("extension's turn: nor with the same one in the store, or an older", store("0.2.0").isEmpty && store("0.1.0").isEmpty)
+    check("extension's turn: the store has a newer one: the browser looks there now", store("0.2.1") == ["chrome:P1 hostFindUpdate"], "\(asked)")
     check("extension's turn: not again with each link", met("chrome:P1", "0.2.0").isEmpty)
     clock += 6 * 3600
     check("extension's turn: again hours later", met("chrome:P1", "0.2.0") == ["chrome:P1 hostFindUpdate"])
+    check("extension's turn: the folder's copy is no store's, and one that says no version isn't asked", met("edge:P1", "0.2.0", store: false).isEmpty && met("edge:P2", nil).isEmpty)
+    _ = met("brave:P1", "0.2.9")
+    check("extension's turn: 0.2.10 is newer than 0.2.9", store("0.2.10") == ["brave:P1 hostFindUpdate"], "\(asked)")
+    turn.down("brave:P1")
+    clock += 6 * 3600
+    check("extension's turn: one that's gone isn't asked", store("0.2.11") == ["chrome:P1 hostFindUpdate"], "\(asked)")
     turn.stop()
 }

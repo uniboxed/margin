@@ -65,6 +65,7 @@ final class Updates {
     var isReady: Bool { state == "ready" }
     // The Chrome Web Store has an extension that works with this Margin.
     var store: Bool { view["store"] as? Bool == true }
+    var storeVersion: String? { view["storeVersion"] as? String } // the one it has, whichever that is
     // The person pressed Restart to Update, and Margin is quitting for it.
     var restarting: Bool { state == "restarting" }
     var takenForGone: Bool { engine?.takenForGone == true }

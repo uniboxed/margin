@@ -547,6 +547,9 @@ impl Updates {
         {
             put("store", json!(true));
         }
+        if let Some(its) = self.store {
+            put("storeVersion", json!(its.to_string()));
+        }
         if !self.behind.is_empty() {
             put("behind", self.behind.iter().map(|b| json!({ "id": b.id, "name": b.name })).collect());
         }
