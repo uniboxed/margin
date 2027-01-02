@@ -38,13 +38,21 @@ Steps 4 and 5 are up to you. Margin needs macOS's permission below to set them, 
 
 ### Chrome, Edge and Brave
 
+Margin knows whether the Chrome Web Store has a version that works with this one, and its steps show the way that fits.
+
+**From the store:** press **Open Chrome Web Store**. Margin's page opens in that browser. Press **Add to Chrome**, **Get** (Edge) or
+**Add to Brave**, then **Add extension**. If Edge asks about other stores first, allow them. The browser may ask about your new tab
+page later. Keep Margin's.
+
+**From Margin's folder,** while the store has only an older version:
+
 1. Press **Open Both**. The browser's extensions page opens, and a folder named Margin beside it.
 2. Turn on **Developer mode** in the corner of that page.
 3. Drag the **Margin** folder onto the page. If that does nothing, press **Load unpacked** and choose the folder.
 4. Leave the folder where it is: the browser reads it from there each time.
 5. The browser may ask about your new tab page later. Keep Margin's.
 
-The Chrome Web Store still has version 0.1.0, which can't show pages in this version's window. Use the folder until the store has 0.2.0.
+If you already use the folder, keep it: it works the same, and Margin goes on showing the steps for it.
 
 ### Firefox (early)
 

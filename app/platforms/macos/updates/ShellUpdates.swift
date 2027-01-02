@@ -94,8 +94,10 @@ final class ShellUpdates {
     private func changed() {
         let now = view
         guard (now as NSDictionary) != (drawn as NSDictionary) else { return }
+        let store = drawn["store"] as? Bool
         drawn = now
         shell?.hostedSettings?.updatesChanged()
+        if store != now["store"] as? Bool { shell?.hostedSettings?.readBrowserSetup() } // (the steps for Chrome, Edge and Brave)
     }
 
     // ---- the buttons ----

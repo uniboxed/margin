@@ -47,9 +47,13 @@ private func updatesRun() {
     u.onChange = { changes += 1 }
     u.onUpdated = { news += 1 }
     u.start()
-    check("updates: a first start here says so, and doesn't look at once", news == 1 && engine.did.isEmpty && u.state == "idle" && kept.text?.contains(#""ran":"0.2.0""#) == true, "\(kept.text ?? "nothing kept")")
-    u.look()
-    check("updates: asked: the engine looks", engine.did == ["look"] && u.state == "looking")
+    check("updates: a first start here says so, and the very first looks at once", news == 1 && engine.did == ["look"] && u.state == "looking" && kept.text?.contains(#""ran":"0.2.0""#) == true, "\(kept.text ?? "nothing kept")")
+    engine.says(.store("0.1.0"))
+    check("updates: an extension in the store that won't do isn't offered", !u.store && u.state == "looking")
+    engine.says(.store("0.2.0"))
+    check("updates: the store's extension, as the feed said it last", u.store && updates("0.2.0", kept, engine: FakeEngine()).store && !updates("0.2.0", kept, fixed: .own, engine: nil).store)
+    engine.says(.store(nil))
+    check("updates: a feed that says nothing of it takes it back", !u.store)
     engine.says(.found("0.2.1", password: false))
     engine.says(.progress(40))
     check("updates: a newer one comes in by itself", engine.did == ["look", "download"] && u.state == "coming" && u.view["part"] as? Int == 40 && u.next == "0.2.1", "\(engine.did)")
@@ -69,7 +73,7 @@ private func updatesRun() {
     var from: String?
     again.onUpdated = { from = again.view["from"] as? String }
     again.start()
-    check("updates: the new one's first start knows the one before", from == "0.2.0")
+    check("updates: the new one's first start knows the one before, and looks later", from == "0.2.0" && again.state == "idle")
     again.setChannel("nightly")
     check("updates: the channel, kept, the engine told", (again.view["channel"] as? String) == "nightly" && kept.text?.contains("nightly") == true)
     again.stop()

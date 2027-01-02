@@ -17,6 +17,7 @@ nonisolated struct Browser: Sendable, Equatable {
     let hosts: String? // the folder it looks for Margin's host file under (most: its data's)
     let settingsPage: String?
     let developerMode: String?
+    let store: String? // what to press in the Chrome Web Store, if it takes Margin from there
     let extensions: String? // its own page for its extensions
     let privateKey: String? // its New Private Window's key in its own menu, with ⇧⌘ (nil: it has none)
     let privateStarts: Bool // ...and started once more it opens one at an address
@@ -33,6 +34,7 @@ nonisolated struct Browser: Sendable, Equatable {
         hosts = o["hosts"] as? String
         settingsPage = o["settingsPage"] as? String
         developerMode = o["developerMode"] as? String
+        store = o["store"] as? String
         extensions = o["extensions"] as? String
         let own = o["private"] as? JSONObject
         privateKey = own?["key"] as? String

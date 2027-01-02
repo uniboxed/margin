@@ -70,6 +70,7 @@ class Scenario {
   heads: IncomingMessage['headers'][] = [];
   feed: () => string | Buffer = () => '';
   answers: Say = () => false; // what the server says instead, for a path
+  store: string | null = null; // the extension its feed says the Chrome Web Store has
   private files = new Map<string, Buffer>();
   private server = createServer((q, r) => this.serve(q, r));
   private outcome: string[] = [];
@@ -150,7 +151,7 @@ class Scenario {
     return { version: made.claims ?? made.version, minimum, hardware, length: made.bytes ?? data.length, signature: signData(data, made.key ?? ours), url: `http://127.0.0.1:${this.port}${path}`, at: '2026-12-31T00:00:00Z' };
   }
   offer(...items: Item[]) { this.feed = () => this.signed(items); }
-  signed(items: Item[], key = ours) { return signFeed(feedText(items).replace('com.unibox.margin<', `${this.id}<`), key); }
+  signed(items: Item[], key = ours) { return signFeed(feedText(items, this.store).replace('com.unibox.margin<', `${this.id}<`), key); }
   open(app = this.app, ...args: string[]) { execFileSync('/usr/bin/open', ['-g', '-n', app, ...(args.length ? ['--args', ...args] : [])]); }
   // (A file for each, there only once it's whole: with one for all, the app read it just made and still empty, and took it away.)
   tell(what: string) {
@@ -244,11 +245,13 @@ const before: Record<string, Partial<Made>> = { busy: { quit: 3 }, helper: { hel
 const all: Record<string, (s: Scenario) => Promise<void>> = {
   // By itself while it's used, said once, in its place after a plain quit, and not started by that.
   async quit(s) {
+    s.store = '0.2.0';
     s.offer(await s.archive({ version: '0.9.1' }));
     s.open();
     await s.state('ready');
     const states = [...new Set(s.views().map((l) => l.view.state))];
     s.check('it came in by itself', ['looking', 'coming', 'ready'].every((x) => states.includes(x)), states);
+    s.check('the Chrome Web Store is offered, by the feed’s word', s.views().at(-1)!.view.store === true && !s.views()[0].view.store, s.views().at(-1)!.view);
     s.check('said once', s.log.filter((l) => l.what === 'say').map((l) => `${l.kind} ${l.next}`).join() === 'update-ready 0.9.1');
     s.check('the old one runs on meanwhile', s.version() === '0.9.0' && s.running().length === 1);
     s.check('a request says nothing of the Mac or the person', s.asked.every((u) => !u.includes('?')) && s.heads.every((h) => h['user-agent'] === 'Margin' && h['accept-language'] === 'en' && !h.cookie), s.heads);
@@ -258,6 +261,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     s.check('and not started by it', s.running().length === 0);
     s.open();
     await s.until('its start', () => s.log.some((l) => l.what === 'updated' && l.version === '0.9.1'));
+    s.check('and still by the new one, before its first look', s.views().find((l) => l.version === '0.9.1')?.view.store === true);
     s.check('it knows what was before it', s.log.some((l) => l.what === 'updated' && l.from === '0.9.0'));
     await s.state('newest');
     s.check('and has the newest version', s.views().at(-1)!.version === '0.9.1');
@@ -429,6 +433,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
   async newersystem(s) { s.offer({ ...(await s.archive({ version: '0.9.1' })), minimum: '99.0' }); s.open(); await s.state('system'); await s.quits(); s.check('one this Mac is too old for: said so', s.version() === '0.9.0' && !s.asked.includes('/0.9.1.zip')); },
   // The feed: gone, unsigned, signed by another, another app's, something else.
   async feeds(s) {
+    s.store = '0.2.0';
     const item = await s.archive({ version: '0.9.1' });
     s.open();
     await s.state('failed');
@@ -447,6 +452,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     await looks('a web page', '<!doctype html><html><body>Please sign in to the Wi-Fi</body></html>');
     await looks('no version', signFeed(feedText([{ ...item, version: '9.9-evil' }]).replace('com.unibox.margin<', `${s.id}<`), ours));
     s.check('nothing downloaded from any', !s.asked.includes('/0.9.1.zip'));
+    s.check('nor believed of the Chrome Web Store', s.views().every((l) => !l.view.store));
     await s.quits();
     s.check('the old one still there', s.version() === '0.9.0');
   },

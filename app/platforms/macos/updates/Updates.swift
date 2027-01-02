@@ -12,6 +12,7 @@ import MarginCore
 enum UpdateWord: Equatable {
     case found(String, password: Bool)
     case nothing, needsNewerMac
+    case store(String?) // the extension the Chrome Web Store has, as a feed says it that was just read
     case progress(Int), unpacking
     case staged(String) // it waits for Margin to quit, and it's from who made this one
     case failed(String) // why, by the core's name for it (updates/mod.rs `Why`)
@@ -21,6 +22,7 @@ enum UpdateWord: Equatable {
         case .found(let version, let password): ["is": "found", "version": version, "password": password]
         case .nothing: ["is": "nothing"]
         case .needsNewerMac: ["is": "tooNew"]
+        case .store(let version): ["is": "store", "version": version ?? ""]
         case .progress(let part): ["is": "progress", "part": part]
         case .unpacking: ["is": "unpacking"]
         case .staged(let version): ["is": "staged", "version": version]
@@ -61,6 +63,8 @@ final class Updates {
     var state: String { view["state"] as? String ?? "own" }
     var next: String? { view["next"] as? String }
     var isReady: Bool { state == "ready" }
+    // The Chrome Web Store has an extension that works with this Margin.
+    var store: Bool { view["store"] as? Bool == true }
     // The person pressed Restart to Update, and Margin is quitting for it.
     var restarting: Bool { state == "restarting" }
     var takenForGone: Bool { engine?.takenForGone == true }

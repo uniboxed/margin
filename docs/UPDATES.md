@@ -5,7 +5,8 @@ this way: `decisions/2026-12-31-margin-updates-itself.md`.
 
 ## What a person sees
 
-- **By itself.** Margin looks 20 s after it starts, every 4 hours while it runs, and 30 s after the Mac wakes. A new
+- **By itself.** Margin looks 20 s after it starts (the very first time at once: its first steps go by the feed too, "The
+  Chrome Web Store" below), every 4 hours while it runs, and 30 s after the Mac wakes. A new
   version comes in while Margin is used. It takes the old one's place once Margin has quit, however it quits.
 - **One notice**, "Margin 0.2.1 is ready", with **Restart to Update** and **Later**. It's said once per version, in a
   normal window in front, never over another app and never with the keyboard. After Later it stays in the menu (Check for
@@ -126,7 +127,9 @@ and has to be sent once more.
 know without a new version of its own. It's read where browsers ask for updates, without a key (`node scripts/chrome-store.mts version`),
 so it's right too when somebody makes a version live by hand, or the store takes Margin down. `store.yml` compares the two at each look,
 and has the feed made again when they differ. In the first steps for Chrome, Edge and Brave, Margin offers the store from 0.2.0 on
-(`STORE_FROM`, margin-core `updates/`; 0.1.0 can't show pages), and the folder in the app until then. Who has the folder keeps it.
+(`STORE_FROM`, margin-core `updates/`; 0.1.0 can't show pages), and the folder in the app until then. Who has the folder keeps it
+(margin-core `session/browser_setup.rs` `way`), and so does a build of one's own, which can need more of the extension than the store's has.
+Raise `STORE_FROM` when an older extension won't do for the app any more. What to press there is in the browser table (`store`, `app/engines/browsers`).
 
 **Once, by the publisher's owner:**
 

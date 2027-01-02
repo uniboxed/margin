@@ -3,6 +3,8 @@
 export type BrowserFacts = {
   id: string, name: string, short?: string, installed: boolean,
   names?: { id: string, name: string }[], tabbed?: boolean, state?: BrowserState, icon?: string, stage?: string, way?: string, corner?: string,
+  /** What to press on Margin's page in the Chrome Web Store (way `store`). */
+  press?: string,
   running?: boolean, outside?: boolean, linked?: boolean,
   extension?: 'on' | 'off' | 'missing' | 'unknown', profiles?: number,
   hostFile?: 'ok' | 'missing' | 'other',
@@ -99,7 +101,7 @@ export function browserList(setup: unknown): BrowserFacts[] {
     const state = one(b.state, STATES);
     if (state) facts.state = state;
     if (typeof b.icon === 'string' && /^data:image\/png;base64,[a-z0-9+/=]+$/i.test(b.icon)) facts.icon = b.icon;
-    for (const k of ['stage', 'way', 'corner'] as const) if (typeof b[k] === 'string') facts[k] = b[k];
+    for (const k of ['stage', 'way', 'corner', 'press'] as const) if (typeof b[k] === 'string') facts[k] = b[k];
     if (Array.isArray(b.names)) facts.names = b.names.slice(0, 100).filter((p: any) => typeof p?.id === 'string' && p.id && p.id.length <= 256 && typeof p.name === 'string')
       .map((p: any) => ({ id: p.id, name: p.name.slice(0, 40) }));
     if (typeof b.short === 'string') facts.short = b.short;
@@ -155,6 +157,12 @@ export function stepsFor(setup: any, id?: string): Step[] {
       current.button = 'Open Both';
       current.how = (b.state === 'silent' ? 'If Margin is in the list, turn it on. Otherwise, ' : '') +
         `Turn on Developer mode at the ${b.corner || 'top right'}. Drag the Margin folder onto the page. Leave the folder where it is. If that doesn’t work, press Load unpacked and drag the folder there. If ${short} asks about your new tab page, keep Margin’s.`;
+    }
+    if (n.id === 'extension' && b.way === 'store') {
+      const press = b.press || 'Add Margin there.';
+      Object.assign(steps.at(-1)!, { button: 'Open Chrome Web Store',
+        how: (b.state === 'silent' ? `If Margin is in ${short}’s extensions, turn it on there. Otherwise, ${press[0].toLowerCase()}${press.slice(1)}` : press) +
+          ` If ${short} asks about your new tab page, keep Margin’s.` });
     }
     if (n.id === 'extension' && b.way === 'absent') {
       // (The app GitHub builds has no add-on of Firefox's in it: the signed one is on the release page. ShellBrowsers.swift opens it.)

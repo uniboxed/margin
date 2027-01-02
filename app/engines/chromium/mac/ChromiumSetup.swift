@@ -37,6 +37,7 @@ nonisolated struct ChromiumBrowser: Sendable, Equatable {
 nonisolated enum ChromiumSetup {
     // Margin's extension's id (its manifest's fixed `key`) and its native messaging host's name: margin-chromium's.
     static let extensionId = "njeebbcmlenfopaecfbphgcfihbdmkec"
+    static let store = URL(string: "https://chromewebstore.google.com/detail/\(extensionId)")
     static let hostName = "com.unibox.margin"
 
     // What the files say of one browser (`root`: Application Support; a test's own folder).

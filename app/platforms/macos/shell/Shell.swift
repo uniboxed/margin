@@ -101,6 +101,7 @@ final class Shell: ExtensionLinkDelegate {
     var cardFixes: CardFixes? // what macOS has in the way of a page, from its card (CardFixes.swift)
     var browserStages = [String: String]()
     var browserSetupBegun = Set<String>()
+    var browserFolders = Set<String>() // whose folder was opened to drag over, in this run
     var browserWaiting: String?
     var browserMove: JSONObject?
     var openingSettings = [String: (token: UUID, profile: String?)]()
@@ -425,6 +426,8 @@ final class Shell: ExtensionLinkDelegate {
             }
             if Browsers.named(hello.browser)?.connector == true { extensionTurn.linked(connection.key, ext: hello.ext, ownFolder: hello.build != nil, ask: asks(connection)) }
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
+            // (Only the copy in Margin's folder has a build.)
+            if Browsers.named(hello.browser)?.store != nil { UserDefaults.standard.set(hello.build == nil ? "store" : "folder", forKey: "setup.from." + hello.browser) }
             if hello.browser == GeckoSetup.id { UserDefaults.standard.set(GeckoSetup.bundle, forKey: GeckoSetup.editionKey) }
             if browserStages[hello.browser] == "silent" || browserStages[hello.browser] == "waiting" { browserStages[hello.browser] = nil }
             if let folder = profilesOf(hello.browser).info[hello.profile]?.browserId, !folder.isEmpty {

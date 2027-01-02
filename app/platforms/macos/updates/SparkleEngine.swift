@@ -208,6 +208,11 @@ extension SparkleEngine: SPUUpdaterDelegate {
         guard failures >= 2, failures % 2 == 0 else { return nil } // (the Info.plist's)
         return bundle.object(forInfoDictionaryKey: "MarginUpdatesElsewhere") as? String
     }
+    // What the feed says beside the versions (scripts/updates.mts `feedText`): only one that Margin signed.
+    func updater(_ updater: SPUUpdater, didFinishLoading appcast: SUAppcast) {
+        guard appcast.signingValidationStatus == .succeeded else { return }
+        says(.store(appcast.items.lazy.compactMap { $0.propertiesDictionary["margin:chromeStore"] as? String }.first))
+    }
     func updater(_ updater: SPUUpdater, shouldDownloadReleaseNotesForUpdate updateItem: SUAppcastItem) -> Bool { false }
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
         forget()

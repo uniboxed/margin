@@ -41,6 +41,39 @@ pub fn state(facts: &Object) -> Value {
     json!({"state":state,"steps":steps})
 }
 
+/// How Margin gets into a browser that takes it from a folder: from the Chrome Web Store (`store`: it has an extension that works
+/// with this app, and the browser takes one from there), else from this copy's folder (`folder`). Who has the folder keeps
+/// it (`linked` once, and `from` what the copy said last; nothing said: before the store was offered), and so does who has it
+/// open to drag it over (`open`): the two are one extension to the browser, which never takes both.
+pub fn way(facts: &Object) -> &'static str {
+    let yes = |key: &str| facts.get(key).and_then(Value::as_bool) == Some(true);
+    let has_folder = yes("linked") && facts.get("from").and_then(Value::as_str) != Some("store");
+    if yes("store") && !has_folder && !yes("open") {
+        "store"
+    } else if yes("folder") {
+        "folder"
+    } else {
+        "absent"
+    }
+}
+
+#[test]
+fn the_store_is_offered_to_who_doesnt_have_the_folder() {
+    for (facts, want) in [
+        (json!({"folder":true}), "folder"),
+        (json!({}), "absent"),
+        (json!({"store":true,"folder":true}), "store"),
+        (json!({"store":true}), "store"),
+        (json!({"store":true,"folder":true,"open":true}), "folder"),
+        (json!({"store":true,"folder":true,"linked":true}), "folder"),
+        (json!({"store":true,"folder":true,"linked":true,"from":"folder"}), "folder"),
+        (json!({"store":true,"folder":true,"linked":true,"from":"store"}), "store"),
+        (json!({"folder":true,"linked":true,"from":"store"}), "folder"),
+    ] {
+        assert_eq!(way(facts.as_object().unwrap()), want, "{facts}");
+    }
+}
+
 #[test]
 fn browser_setup_state_keeps_an_earlier_hello_and_never_guesses_from_a_running_app() {
     for (extra, want) in [

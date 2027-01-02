@@ -90,8 +90,8 @@ You need macOS 27 or later, on a Mac with Apple silicon.
    onto the Applications folder in the window that comes up. It's signed and notarized by Apple.
 2. Open Margin from Applications. The first start brings your things over, or starts empty, then shows the steps for your browser:
    - **Safari:** turn Margin on under Extensions, and allow it on every website.
-   - **Chrome, Edge, Brave:** turn on Developer mode on the extensions page and drag Margin's folder onto it. The Chrome Web
-     Store has an older version, which doesn't work with this one yet.
+   - **Chrome, Edge, Brave:** add Margin from the Chrome Web Store, once the store has a version that works with this one.
+     Until then, turn on Developer mode on the extensions page and drag Margin's folder onto it. The steps show which.
 3. Give Margin the permission macOS asks for before one app may place another's windows. On macOS 27.3 it's called **System &
    App Protection Override**. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.
 

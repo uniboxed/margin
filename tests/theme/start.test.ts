@@ -319,6 +319,11 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
         await check('looks');
         await reply({ ...sources, mark: { is: 'open', picked: 'arc' }, just: { goneOn: true } });
         await check('steps');
+        // (Another browser's step at its longest: the Chrome Web Store's, for one that went quiet.)
+        await facts({ browserSetup: { ...setup, chosen: 'edge', browsers: [...setup.browsers, { id: 'edge', name: 'Microsoft Edge', short: 'Edge', installed: true, state: 'silent', extension: 'missing', linked: false, way: 'store',
+          press: 'Press Get, then Add extension. If Edge asks about other stores first, allow them.' }] } });
+        assert.equal(await key('fix').first().textContent(), 'Open Chrome Web Store', id);
+        await check('store');
         await facts({ browserSetup: { ...setup, access: 'on', browsers: [{ ...setup.browsers[0], sites: true, compact: false, newTabs: false }] } });
         await check('extras');
         await key('step-newTabs').click();
