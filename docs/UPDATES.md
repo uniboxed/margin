@@ -101,16 +101,32 @@ version of Margin's own.
 Who has the extension from the store gets a new one by the browser, without doing anything. It goes there by itself too:
 
 1. **With the draft of a release** (a version tag, `release.yml`), the same build goes to the store and is sent for Google's review,
-   marked not to go live by itself. Google takes a few days, sometimes weeks. A version still with Google makes way for a newer one.
+   marked not to go live by itself. Google takes a few days, sometimes weeks.
 2. **Once the release is public and Google has approved it,** `store.yml` makes it live. It looks when a release is published and every six
    hours. An extension that needs a newer Margin (`OLDEST_APP`, below) waits until that Margin has been out for a week, so
    people have had time to restart.
 3. **Turned down:** Google writes to the publisher, and the version people have stays. The next version goes the same way.
 
+With a version of Margin every few days there's a queue, so that Google gets through with one at all:
+
+- **The same extension isn't sent again.** Most versions change the app alone. Nothing but the version's number differs from what's
+  live: nothing is sent, and people's browsers keep what they have.
+- **A running review is never stopped for a newer version.** The newest goes after it, at one of the looks; the ones between are left out.
+  Approved, the older one goes live first. Only one whose release never came out makes way for a newer one.
+- **An urgent fix** doesn't wait: `gh workflow run store.yml -f now=true` gives up the running review and sends the newest version. It
+  also sends one again that Google turned down, once what they asked for is put right in the dashboard.
+- **Something only a person can settle** (Margin taken down by the store) stops it: nothing is sent until somebody asks for it that way.
+
 `node scripts/chrome-store.mts status` says what's live and what's with Google; the **Chrome store** workflow can be run by hand.
 Nightlies never go there. The store's page itself (texts, pictures, the answers on privacy) can only be changed by hand, in
 its dashboard; what stands there is in [store-listing.md](store-listing.md). Approved and not live for 30 days, a version is a draft again
 and has to be sent once more.
+
+**What the store has is in the feed** (`margin:chromeStore`, in each version of it), since Google's approval can come any day and the app has to
+know without a new version of its own. It's read where browsers ask for updates, without a key (`node scripts/chrome-store.mts version`),
+so it's right too when somebody makes a version live by hand, or the store takes Margin down. `store.yml` compares the two at each look,
+and has the feed made again when they differ. In the first steps for Chrome, Edge and Brave, Margin offers the store from 0.2.0 on
+(`STORE_FROM`, margin-core `updates/`; 0.1.0 can't show pages), and the folder in the app until then. Who has the folder keeps it.
 
 **Once, by the publisher's owner:**
 

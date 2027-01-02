@@ -5,7 +5,9 @@
 //   node scripts/updates.mts app <Margin.app>  whether that app can go on updating itself, and is signed as it has to be (a Mac)
 //   node scripts/updates.mts sign <zip>        → <zip>.sig beside it: its signature, length, version, oldest macOS and the Macs it's for (any
 //                                              computer with Node and unzip)
-//   node scripts/updates.mts feed <out.xml>    the feed of what's released on GitHub now (`--empty`: of nothing), signed
+//   node scripts/updates.mts feed <out.xml>    the feed of what's released on GitHub now (`--empty`: of nothing), signed. `--store=<version>`:
+//                                              what the Chrome Web Store has (`none`: nothing); not said: as in the one there
+//   node scripts/updates.mts store <feed.xml>  what that feed says the Chrome Web Store has (`none`: nothing)
 //   node scripts/updates.mts check <feed.xml>  whether the app would take that feed, by the public key
 //   node scripts/updates.mts info              what the app's Info.plist has for it (scripts/safari.sh)
 //   node scripts/updates.mts nightly           the version a nightly of HEAD has; nothing if nothing changed since the last stable
@@ -13,7 +15,7 @@
 // secret), else the Keychain.
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign as edSign, verify as edVerify, type KeyObject } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -197,18 +199,20 @@ export function pick(releases: Release[]): Picked[] {
 }
 
 const xml = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export function feedText(items: Item[]) {
+/** `store`: the version of the extension the Chrome Web Store has, for the first steps in Chrome, Edge and Brave (margin-core updates/: from
+ *  which one on they offer it). In each item, since that's all Sparkle hands on. A Margin that doesn't know the word passes over it. */
+export function feedText(items: Item[], store: string | null = null) {
   const item = (i: Item) => `    <item>
       <title>Margin ${xml(i.version)}</title>
       <pubDate>${new Date(i.at).toUTCString()}</pubDate>
       <sparkle:version>${xml(i.version)}</sparkle:version>
       <sparkle:shortVersionString>${xml(i.version)}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>${xml(i.minimum)}</sparkle:minimumSystemVersion>
-${i.hardware ? `      <sparkle:hardwareRequirements>${i.hardware}</sparkle:hardwareRequirements>\n` : ''}${isNightly(i.version) ? '      <sparkle:channel>nightly</sparkle:channel>\n' : ''}      <enclosure url="${xml(i.url)}" length="${i.length}" type="application/octet-stream" sparkle:edSignature="${xml(i.signature)}"/>
+${store ? `      <margin:chromeStore>${xml(store)}</margin:chromeStore>\n` : ''}${i.hardware ? `      <sparkle:hardwareRequirements>${i.hardware}</sparkle:hardwareRequirements>\n` : ''}${isNightly(i.version) ? '      <sparkle:channel>nightly</sparkle:channel>\n' : ''}      <enclosure url="${xml(i.url)}" length="${i.length}" type="application/octet-stream" sparkle:edSignature="${xml(i.signature)}"/>
     </item>
 `;
   return `<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"${store ? ' xmlns:margin="https://margin.style/updates"' : ''}>
   <channel>
     <title>Margin</title>
     <sparkle:bundleIdentifier>${APP}</sparkle:bundleIdentifier>
@@ -216,6 +220,8 @@ ${items.map(item).join('')}  </channel>
 </rss>
 `;
 }
+/** What a feed says the store has; null: nothing. */
+export const storeOf = (feed: string) => { const its = /<margin:chromeStore>([^<]*)<\/margin:chromeStore>/.exec(feed)?.[1]; return readVersion(its)?.length === 3 ? its! : null; };
 /** The feed with its own signature after it, as the app asks for: over everything before the comment. */
 export function signFeed(text: string, key: KeyObject) {
   const data = Buffer.from(text);
@@ -229,7 +235,9 @@ export function isFeedSigned(feed: string, half = UPDATES.key) {
 }
 
 const gh = (...args: string[]) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
-function makeFeed(out: string, empty: boolean) {
+function makeFeed(out: string, empty: boolean, said: string | undefined) {
+  if (said && said !== 'none' && readVersion(said)?.length !== 3) throw Error(`Not a version the store can have: ${said}`);
+  const store = said ? (said === 'none' ? null : said) : existsSync(out) ? storeOf(readFileSync(out, 'utf8')) : null;
   const picked = empty ? [] : pick(JSON.parse(gh('api', '--paginate', '--slurp', `repos/${REPO}/releases?per_page=100`)).flat());
   const work = mkdtempSync(join(tmpdir(), 'margin-feed-'));
   try {
@@ -241,10 +249,10 @@ function makeFeed(out: string, empty: boolean) {
       console.error(`${p.version}: its signature is right`);
       return { ...s, url: `https://github.com/${REPO}/releases/download/${p.tag}/${p.name}`, at: p.at };
     });
-    const feed = signFeed(feedText(items), theKey());
+    const feed = signFeed(feedText(items, store), theKey());
     if (!isFeedSigned(feed)) throw Error('The feed’s own signature came out wrong');
     writeFileSync(out, feed);
-    console.error(`${out}: ${items.length ? items.map((i) => i.version).join(', ') : 'offers nothing'}`);
+    console.error(`${out}: ${items.length ? items.map((i) => i.version).join(', ') : 'offers nothing'}; the Chrome Web Store has ${store ?? 'nothing'}`);
   } finally { rmSync(work, { recursive: true, force: true }); }
 }
 
@@ -255,7 +263,8 @@ function main([what, ...rest]: string[]) {
     case 'key': return makeKey(rest.includes('--secret'));
     case 'app': return checkApp(file);
     case 'sign': return console.log(signArchive(file));
-    case 'feed': return makeFeed(file, rest.includes('--empty'));
+    case 'feed': return makeFeed(file, rest.includes('--empty'), rest.find((a) => a.startsWith('--store='))?.slice(8));
+    case 'store': return console.log(storeOf(readFileSync(file, 'utf8')) ?? 'none');
     case 'check':
       if (!isFeedSigned(readFileSync(file, 'utf8'))) throw Error(`${file} isn’t signed with Margin’s key`);
       return console.log(`${file} is signed with Margin’s key`);
@@ -265,7 +274,7 @@ function main([what, ...rest]: string[]) {
       const version = nightlyVersion(tag, Number(git('rev-list', '--count', `${tag}..HEAD`)));
       return version ? console.log(version) : undefined;
     }
-    default: throw Error('key, app, sign, feed, check, info or nightly (the comment at the top of scripts/updates.mts)');
+    default: throw Error('key, app, sign, feed, store, check, info or nightly (the comment at the top of scripts/updates.mts)');
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

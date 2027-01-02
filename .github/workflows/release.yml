@@ -287,6 +287,7 @@ jobs:
           name: extension
           path: out
       - env:
+          GH_TOKEN: ${{ github.token }}
           CHROME_STORE_KEY: ${{ secrets.CHROME_STORE_KEY }}
           CHROME_STORE_PUBLISHER: ${{ vars.CHROME_STORE_PUBLISHER }}
-        run: node scripts/chrome-store.mts send "out/margin-${{ needs.version.outputs.version }}-chromium-extension.zip"
+        run: node scripts/chrome-store.mts next "out/margin-${{ needs.version.outputs.version }}-chromium-extension.zip"
