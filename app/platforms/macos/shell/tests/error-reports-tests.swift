@@ -173,6 +173,23 @@ private func errorsAsked() {
     r.rests()
     check("errors: and nothing is kept, asked or sent from then on", next.waiting.isEmpty && asked == 2 && r.sent.isEmpty)
     next.stop()
+
+    // Warnings alone, which nobody saw anything of: no question. Full of them, there's room for what somebody did see.
+    let other = ErrorsRig(), quiet = other.reports()
+    defer { other.ends() }
+    var said = 0
+    quiet.asks = { said += 1; return true }
+    quiet.start()
+    for line in 1...30 { quiet.happened(.warn, "HostEngine.swift:\(line)") }
+    other.now += ErrorReports.asksAfter + 1
+    quiet.look()
+    other.rests()
+    check("errors: warnings alone: no question", said == 0 && quiet.waiting.count == 20, "\(said), \(quiet.waiting.count)")
+    quiet.card("start")
+    check("errors: ...a card among them: it has a warning's place", quiet.waiting.count == 20 && quiet.waiting.keys.contains { $0.kind == .card }, "\(quiet.waiting.count)")
+    quiet.look()
+    check("errors: ...and the question comes", other.until { said == 1 })
+    quiet.stop()
 }
 
 private func errorsSent() {

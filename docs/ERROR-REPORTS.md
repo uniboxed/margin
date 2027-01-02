@@ -27,7 +27,8 @@ first.
 happens to them is up to the person's answer:
 
 - **Not asked yet:** the question comes up as a notice, once in each version, not in the first 24 hours, and only where it can be
-  seen: in the normal window in front, with somebody at the Mac. Closing it is no answer.
+  seen: in the normal window in front, with somebody at the Mac. Closing it is no answer. Only a crash, a card or a script's error
+  brings it up (`isSeen`): a warning is often about nothing anybody could see, so it waits for one of those and goes along.
 - **Send:** sent a minute after Margin starts and every four hours, if there are any. One that can't be sent waits.
 - **Don't Send:** thrown away, and none are noted from then on. macOS's crash reports aren't read either.
 

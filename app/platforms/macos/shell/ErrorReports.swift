@@ -11,7 +11,11 @@ import Foundation
 nonisolated struct MarginError: Hashable, Sendable {
     // A line that logs a warning; a card that said a page or an app couldn't be shown; a script of Margin's own pages; a crash, by
     // Margin's own part of it (from the front of the app's file: `atos` has the names).
-    enum Kind: String, CaseIterable, Sendable { case warn, card, script, crash }
+    enum Kind: String, CaseIterable, Sendable {
+        case warn, card, script, crash
+        // A warning is often about nothing a person could see (one comes at most first starts): it goes along, and asks nothing.
+        var isSeen: Bool { self != .warn }
+    }
     let kind: Kind, at: [String], margin: String
 
     // (cloud/errors/src/entry.ts has the same ones: tests/error-reports.test.ts.)
@@ -93,7 +97,12 @@ final class ErrorReports {
     // A card Margin shows in a page's or an app's place: only those that say something didn't work (margin-core session/failed.rs `why`).
     func card(_ why: String) { happened(.card, why.isEmpty ? "none" : why) }
     private func counts(_ error: MarginError) {
-        guard answer != false, waiting[error] != nil || waiting.count < Self.most else { return }
+        guard answer != false else { return }
+        if waiting[error] == nil, waiting.count >= Self.most {
+            // (Full: one that's seen has a warning's place.)
+            guard error.kind.isSeen, let other = waiting.keys.first(where: { !$0.kind.isSeen }) else { return }
+            waiting[other] = nil
+        }
         waiting[error] = min((waiting[error] ?? 0) + 1, Self.times)
         guard !saving else { return }
         saving = true
@@ -157,7 +166,7 @@ final class ErrorReports {
             waiting = [:]
             saves()
         case nil:
-            guard !waiting.isEmpty, !asking, options.defaults.string(forKey: Self.askedKey) != options.margin,
+            guard waiting.keys.contains(where: \.kind.isSeen), !asking, options.defaults.string(forKey: Self.askedKey) != options.margin,
                   let since = options.defaults.object(forKey: Self.sinceKey) as? Date, options.now().timeIntervalSince(since) > Self.asksAfter else { return }
             asking = true
             ask()
