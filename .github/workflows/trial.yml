@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [film, bar]
+        mode: [two]
     name: ${{ matrix.mode }}
     runs-on: xcode-27
     timeout-minutes: 12
