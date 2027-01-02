@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [setup, split, errors, screens]
+        mode: [lift]
     name: ${{ matrix.mode }}
     runs-on: xcode-27
     timeout-minutes: 20
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: |
           mkdir -p new out
-          gh run download "$(cat trial/build)" --repo "$GITHUB_REPOSITORY" -n macos -D new; ls -la new
+          [ "${{ matrix.mode }}" = lift ] || gh run download "$(cat trial/build)" --repo "$GITHUB_REPOSITORY" -n macos -D new
           swiftc -swift-version 5 -O trial/probe.swift -o probe
           sw_vers -productVersion
           set +e
