@@ -104,6 +104,18 @@ private func errorCrashes() {
     third.start()
     r.rests()
     check("errors: and is counted once", third.waiting.isEmpty || third.waiting.values.allSatisfy { $0 == 1 }, "\(third.waiting)")
+    // Written only once Margin runs again: read with its next look, which asks then.
+    var asked = 0
+    third.asks = { asked += 1; return true }
+    r.crash("Margin-2027-01-05-171500.ips", crashText(thread: "\"faultingThread\":0,"), at: r.now.addingTimeInterval(20))
+    r.now += ErrorReports.asksAfter + 60
+    third.checks()
+    check("errors: one written after Margin started again: read as it looks the next time, and asked about", r.until { asked == 1 } && third.waiting.keys.contains { $0.at == ["Margin+7"] }, "\(third.waiting) \(asked)")
+    let times = third.waiting
+    r.now += 60
+    third.checks()
+    r.rests()
+    check("errors: ...and counted once", third.waiting == times && asked == 1, "\(third.waiting)")
     third.stop()
     let none = r.reports()
     none.answers(false)

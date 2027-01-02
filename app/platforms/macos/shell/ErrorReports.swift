@@ -80,7 +80,7 @@ final class ErrorReports {
         Diagnostics.onWarn = { [weak self] file, line in self?.happened(.warn, "\(file.split(separator: "/").last ?? ""):\(line)") }
         if options.defaults.object(forKey: Self.sinceKey) == nil { options.defaults.set(options.now(), forKey: Self.sinceKey) }
         readCrashes()
-        let timer = Timer(fire: Date(timeIntervalSinceNow: options.first), interval: options.every, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+        let timer = Timer(fire: Date(timeIntervalSinceNow: options.first), interval: options.every, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checks() } }
         timer.tolerance = 30
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
@@ -118,15 +118,18 @@ final class ErrorReports {
             .sorted { (($0["at"] as? [String])?.first ?? "") < (($1["at"] as? [String])?.first ?? "") }
     }
 
-    // Margin's crashes since the last start, from the reports macOS leaves in the person's own Library. (None from before the
-    // first start with them, or from while the person didn't want any sent.)
-    private func readCrashes() {
-        defer { options.defaults.set(options.now(), forKey: Self.crashesKey) }
-        guard answer != false, let since = options.defaults.object(forKey: Self.crashesKey) as? Date else { return }
+    // Margin's crashes since they were read last, from the reports macOS leaves in the person's own Library: as it starts, and
+    // each time it looks whether there's something to send. (One is written up to half a minute after the crash, Margin often
+    // running again by then. None from before the first start with them, or from while the person didn't want any sent.)
+    private func readCrashes(_ then: @escaping () -> Void = {}) {
+        let last = options.defaults.object(forKey: Self.crashesKey) as? Date
+        options.defaults.set(options.now(), forKey: Self.crashesKey)
+        guard answer != false, let since = last else { return then() }
         let folder = options.crashes, bundle = options.bundle
         Task { [weak self] in
             let found = await Task.detached(priority: .utility) { Self.crashes(in: folder, since: since, bundle: bundle) }.value
             for error in found { self?.counts(error) }
+            then()
         }
     }
     nonisolated static func crashes(in folder: URL, since: Date, bundle: String) -> [MarginError] {
@@ -160,6 +163,7 @@ final class ErrorReports {
         onAnswer?()
         look()
     }
+    func checks() { readCrashes { [weak self] in self?.look() } }
     func look() {
         switch answer {
         case false?:

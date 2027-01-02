@@ -30,6 +30,8 @@ happens to them is up to the person's answer:
   seen: in the normal window in front, with somebody at the Mac. Closing it is no answer. Only a crash, a card or a script's error
   brings it up (`isSeen`): a warning is often about nothing anybody could see, so it waits for one of those and goes along.
 - **Send:** sent a minute after Margin starts and every four hours, if there are any. One that can't be sent waits.
+  Crashes are read from macOS's own reports as Margin starts and with each of these looks: macOS writes one up to half a minute
+  after the crash, when Margin may be running again.
 - **Don't Send:** thrown away, and none are noted from then on. macOS's crash reports aren't read either.
 
 The answer is this Mac's alone: it's not in the library's settings, and Put Everything Back leaves it.
