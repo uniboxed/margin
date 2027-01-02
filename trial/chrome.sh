@@ -23,5 +23,12 @@ echo "##### 3 Margin with it"; open -a Margin; sleep 4; ./probe words Margin | c
 buttons() { ./probe words Margin | grep -E "AXButton" | grep -iE "chrome|quit|web pages|done|continue" | cut -c1-160 | head -12; }
 buttons; for b in "Quit Chrome" "Quit Google Chrome"; do ./probe press Margin AXButton "$b"; done; sleep 10; shot d-quit; ./probe words Margin | cut -c1-260 | grep -iE "chrome" | head -12
 till 4 ./probe press Margin AXButton "Open Web Pages in Chrome" || { ./probe press Margin AXButton "Show Google Chrome"; sleep 2; till 5 ./probe press Margin AXButton "Open Web Pages in Chrome"; }; sleep 4; buttons; ./probe words Margin | cut -c1-200 | grep -iE "pages open|chrome" | head; shot d-chosen
-./probe hot 17 cmd; sleep 2; ./probe type "example.com"; sleep 2; ./probe key 36; sleep 18; look e-page 10
-log show --last 2m --info --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' | cut -c12-23,70-330 | grep -iE "chrome|hosted: t-|warn|hello" | tail -24; whole chrome
+chromes() { ps -axo pid,etime,stat,command | grep -F "Google Chrome.app/Contents/" | grep -v grep | grep -vE "crashpad|chrome_crash" | cut -c1-210 | head -${1:-4}; }
+echo "-- before: Chrome"; chromes
+if [ "$MODE" = direct ]; then echo "##### 4 the same start, by hand"; open -g -a "Google Chrome" --args --no-startup-window; for t in $(seq 1 8); do sleep 4; echo "-- $((t * 4)) s"; chromes 3; done; hear 1m 200 | grep -iE "chrome|link|hello" | tail; fi
+[ "$MODE" = direct ] && { whole direct; exit 0; }; echo "##### 5 a page"; ./probe hot 17 cmd; sleep 2; ./probe type "example.com"; sleep 2; ./probe key 36
+for t in $(seq 1 14); do sleep 5; echo "-- $((t * 5)) s: $(hear 2m 400 | grep -cE 'hello: chrome') hellos"; chromes 2 | cut -c1-150; ./probe words Margin | grep -iE "chrome|example|opening|answer|try again|open outside" | cut -c1-200 | head -5; ./probe order "" 30 | grep -iE "chrome|security|keychain|CoreServices|UserNotif" | head -4
+  hear 2m 400 | grep -qE "hosted: t-.*(shown in|placed|here after|hosted in)" && break; done; look e-page 12
+./probe words "Google Chrome" | cut -c1-140 | head -8
+log show --last 2m --info --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' | cut -c12-23,70-330 | grep -iE "chrome|hosted|host:|warn|hello|link" | tail -50
+log show --last 2m --style compact --predicate 'process == "Google Chrome" AND (messageType == error OR messageType == fault)' | cut -c12-23,40-260 | grep -viE "metal|audio|CoreUI" | tail -12; whole chrome
