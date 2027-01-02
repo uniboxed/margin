@@ -1,9 +1,10 @@
-name: Trial, the real update on a clean Mac
+name: Trial, 0.2.2 on a clean Mac
 on:
   push:
     branches: ["ci/trial-0-2-1"]
 permissions:
   contents: read
+  actions: read
 env:
   GH_TOKEN: ${{ github.token }}
 jobs:
@@ -11,15 +12,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [two]
+        mode: [setup, split, errors, screens]
     name: ${{ matrix.mode }}
     runs-on: xcode-27
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: |
-          mkdir -p old out
-          gh release download v0.2.0 --repo "$GITHUB_REPOSITORY" -p 'Margin-0.2.0-macOS.zip' -D old
+          mkdir -p new out
+          gh run download "$(cat trial/build)" --repo "$GITHUB_REPOSITORY" -n macos -D new; ls -la new
           swiftc -swift-version 5 -O trial/probe.swift -o probe
           sw_vers -productVersion
           set +e
