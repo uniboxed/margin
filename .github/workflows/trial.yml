@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [restart, quit]
+        mode: [restart, quit, chrome]
     name: ${{ matrix.mode }}
     runs-on: xcode-27
     timeout-minutes: 12
@@ -24,7 +24,7 @@ jobs:
           sw_vers -productVersion
           set +e
           MODE=${{ matrix.mode }}
-          . trial/real.sh
+          if [ "$MODE" = chrome ]; then . trial/chrome.sh; else . trial/real.sh; fi
           true
       - uses: actions/upload-artifact@v7
         if: always()
