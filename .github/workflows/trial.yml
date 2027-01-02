@@ -1,42 +1,31 @@
-name: Trial, 0.2.1 on a clean Mac
+name: Trial, the real update on a clean Mac
 on:
   push:
     branches: ["ci/trial-0-2-1"]
 permissions:
   contents: read
-  actions: read
 env:
   GH_TOKEN: ${{ github.token }}
-  BUILD: "53266261896"
 jobs:
-  built:
-    name: Its build is there
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - run: |
-          until [ "$(gh run view "$BUILD" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" = completed ]; do sleep 20; done
-          gh run view "$BUILD" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion | grep -x success
   trial:
-    needs: built
     strategy:
       fail-fast: false
       matrix:
-        part: [store]
-    name: ${{ matrix.part }}
+        mode: [restart, quit]
+    name: ${{ matrix.mode }}
     runs-on: xcode-27
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
       - run: |
-          mkdir -p dl old out
-          gh run download "$BUILD" --repo "$GITHUB_REPOSITORY" -n macos -D dl
+          mkdir -p old out
           gh release download v0.2.0 --repo "$GITHUB_REPOSITORY" -p 'Margin-0.2.0-macOS.zip' -D old
           swiftc -swift-version 5 -O trial/probe.swift -o probe
-          sw_vers -productVersion; spctl --status
+          sw_vers -productVersion
           set +e
-          . "trial/${{ matrix.part }}.sh"
+          MODE=${{ matrix.mode }}
+          . trial/real.sh
           true
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "trial-${{ matrix.part }}", path: out }
+        with: { name: "real-${{ matrix.mode }}", path: out }
