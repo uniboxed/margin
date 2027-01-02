@@ -13,7 +13,7 @@ enabled = false
 [[d1_databases]]
 binding = "DB"
 database_name = "margin-errors"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "1946de0c-ab3f-4a64-954d-0ed98ae1e03f"
 migrations_dir = "migrations"
 
 [[ratelimits]]
