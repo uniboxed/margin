@@ -9,13 +9,13 @@
       <sparkle:version>0.2.1</sparkle:version>
       <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-      <margin:chromeStore>0.2.0</margin:chromeStore>
+      <margin:chromeStore>0.2.1</margin:chromeStore>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
       <enclosure url="https://github.com/uniboxed/margin/releases/download/v0.2.1/Margin-0.2.1-macOS.zip" length="30370129" type="application/octet-stream" sparkle:edSignature="dQ+w8HInhKUh/XhV2xIe/5kjv3JSITsIiGk9s7HX7gXaac4ddlskvSneMKF1Ljki6AcB+GGzQdVPQHkJUG4SDA=="/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: lSmmRvoHyH33eFkBpM6jOz06FkofHtCc/zuTQKdTbWPDb6Dkp1ez54gOtQonZPI/tiKMUorG2ubrVhOG+8rrCA==
+edSignature: SBeciQSEblUCx+NU2GehVSnsy+gd+d7CzcNSqDDYti7rBoRfYSYgCNLGlOVipZanMFen6+mUL88IBf6gusFSAQ==
 length: 999
 -->
