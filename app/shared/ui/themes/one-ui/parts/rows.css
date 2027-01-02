@@ -117,8 +117,6 @@
 .one-ui .margin-sidebar .split-pane-btn > .title.m-renaming { margin-right: 0; }
 .one-ui .margin-sidebar .split-pane-btn > .icon { top: calc(50% - 12px); right: 4px; width: 24px; height: 24px; border-radius: 12px; }
 .arcadia.one-ui .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 13px; height: 13px; }
-.one-ui .split-pane-btn > .apart, .one-ui[m-option] .split-pane-btn > .close { display: none; }
-.one-ui[m-option] .split-pane-btn > .apart { display: grid; }
 .one-ui .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .one-ui .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 22px; }
 .one-ui .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 31px; }

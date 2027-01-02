@@ -113,8 +113,7 @@ const ON = {
     const target = p.beside ?? g.panes.at(-1), to = besideLeaf(tree, target, p.side ?? (tree.axis === 'vertical' ? 'bottom' : 'right'), m); return to && front(put(base, g, to), id);
   },
   openSplit: (s, p) => { const g = s.splits.find(x => x.id === p.splitId); return g && front(s, num(g.panes[0])); },
-  removeFromSplit: (s, p) => without(s, mid(idOf(s, p.tabId))),
-  closeSplitPane: (s, p) => ON.closeTab(s, p),
+  removeFromSplit: (s, p) => { const id = idOf(s, p.tabId), m = mid(id), to = without(s, m); return s.tabs[id]?.active ? front(to, num(picks(s).afterClose[m] ?? 0) || id) : to; },
   breakOutSplit: (s, p) => { const m = mid(idOf(s, p.tabId)); return p.all ? { ...s, splits: s.splits.filter(g => !g.panes.includes(m)) } : without(s, m); },
   resizeSplit: (s, p) => { const g = s.splits.find(x => x.id === p.splitId); if (!g) return; const set = (k, [i, ...more] = []) => i == null ? { ...k, ratios: normalizeRatios(p.ratios, k.kids.length) } : { ...k, kids: k.kids.map((x, j) => j === i ? set(x, more) : x) }; return put(s, g, set(treeOf(g), p.path)); },
   toggleSplitAxis: (s, p) => { const g = s.splits.find(x => x.id === p.splitId); return g && put(s, g, turned(treeOf(g))); },

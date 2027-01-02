@@ -140,8 +140,6 @@
 .fluent .split-pane-btn .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fluent .margin-sidebar .split-pane-btn > .icon { top: calc((var(--k-row) - 24px) / 2); right: 5px; width: 24px; height: 24px; }
 .arcadia.fluent .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 12px; height: 12px; }
-.fluent .split-pane-btn > .apart, .arcadia.fluent[m-option] .split-pane-btn > .close { display: none; }
-.arcadia.fluent[m-option] .split-pane-btn > .apart { display: grid; }
 .fluent .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .fluent .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
 @container (max-width: 62px) {

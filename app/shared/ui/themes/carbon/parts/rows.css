@@ -127,8 +127,6 @@
 .arcadia:where(.carbon) .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); }
 .arcadia:where(.carbon) .split-pane-btn .title { flex: 1; }
 :where(.carbon) .margin-sidebar .split-pane-btn > .icon { width: 28px; }
-.arcadia:where(.carbon) .split-pane-btn > .apart, .arcadia:where(.carbon)[m-option] .split-pane-btn > .close { display: none; }
-.arcadia:where(.carbon)[m-option] .split-pane-btn > .apart { display: grid; }
 :where(.carbon) .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .arcadia:where(.carbon) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
 /* Keep the speaker under the pointer. Close takes the end of the title, or the icon's place in a small pane. */

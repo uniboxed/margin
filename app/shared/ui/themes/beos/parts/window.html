@@ -30,7 +30,7 @@
         <m-for each="split.panes" as="pane">
           <div class="b-pane-top" m-style:--share="{{pane.percent}}">
             <span class="b-tab" m-class:front="{{pane.active}}">
-              <button class="b-box" data-help="Separate from Split View" aria-label="Separate from Split View" m-action="split.remove" m-arg="{{pane.tabId}}"><span class="bx c"><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 4.5l5 5m0-5l-5 5"/></svg></span></button>
+              <button class="b-box" data-help="Close Split Pane" aria-label="Close Split Pane, {{pane.title}}" m-action="split.closePane" m-arg="{{pane.tabId}}"><span class="bx c"><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 4.5l5 5m0-5l-5 5"/></svg></span></button>
               <button class="b-name" m-action="split.focus" m-arg="{{pane.tabId}}">{{pane.title}}</button>
             </span>
             <m-drag-region class="b-desk"></m-drag-region>

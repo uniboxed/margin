@@ -94,8 +94,6 @@
 .material .margin-sidebar .split-pane-btn > .row-sound { width: 24px; height: 24px; margin-right: -4px; }
 .material .margin-sidebar .split-pane-btn > .icon { top: calc((100% - 24px) / 2); right: 4px; width: 24px; height: 24px; border-radius: 12px; }
 .material .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 16px; height: 16px; }
-.material .split-pane-btn > .apart, .material[m-option] .split-pane-btn > .close { display: none; }
-.material[m-option] .split-pane-btn > .apart { display: grid; }
 .material .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .material .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 22px; }
 .material .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 26px; }

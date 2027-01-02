@@ -2039,8 +2039,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* A split's row (2026-11-29): a tab row's own
    size, corner and look, its panes side by side in it. In front: the tab's pill with a box for each pane, both alike (28 pt
    tall, 4 pt in and 4 apart, the ink at 7%). Else nothing behind it, a short line between them; under the pointer the row
-   lit as a tab's and the pane there once more. A pane's × comes in at its right with the pointer; with ⌥ held (Margin's
-   root `m-option`) the one that takes it out of the split comes in its place. */
+   lit as a tab's and the pane there once more. A pane's × comes in at its right with the pointer. */
 .split-row {
   position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: var(--row-h); padding: 4px; border-radius: 11.5px;
   background: var(--row, none); font-size: 13.5px; font-weight: 450; line-height: 19px;
@@ -2062,9 +2061,6 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .split-pane-btn .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .margin-sidebar .split-pane-btn > .icon { top: calc((var(--row-h) - 28px) / 2); right: 4px; width: 20px; height: 20px; border-radius: 5px; }
 .margin-sidebar .split-pane-btn > .icon .close-icon { width: 9px; height: 9px; }
-.margin-sidebar .split-pane-btn > .apart .close-icon { width: 12px; height: 12px; stroke-width: 1.4; }
-.split-pane-btn > .apart, .arcadia[m-option] .split-pane-btn > .close { display: none; }
-.arcadia[m-option] .split-pane-btn > .apart { display: grid; }
 .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
 /* (No room for a name, four panes in a slim sidebar: the icon alone, the × in its place.) */

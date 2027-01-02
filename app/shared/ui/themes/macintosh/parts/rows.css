@@ -97,8 +97,6 @@
 .macintosh .split-row.active .split-pane-btn.active { background: var(--blk); color: var(--wht); }
 .macintosh .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .macintosh .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
-.macintosh .margin-sidebar .split-pane-btn > .apart, .arcadia.macintosh[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.arcadia.macintosh[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
 @container (max-width: 56px) {
   .macintosh .split-pane-btn > .title { display: none; }
   .macintosh .split-pane-btn > .avatar { margin-inline: auto; }

@@ -67,8 +67,7 @@
                     </m-if>
                     <span class="title" m-rename="tab">{{pane.title}}</span>
                     <m-if test="pane.sound"><button class="row-sound" data-help="{{pane.sound}}" aria-label="{{pane.sound}}" m-class:muted="{{pane.muted}}" m-action="tab.mute" m-arg="{{pane.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon"></svg></button></m-if>
-                    <button class="icon close" data-help="Close tab" aria-label="Close {{pane.title}}" m-action="tab.close" m-arg="{{pane.tabId}}"><!-- icon: close --><svg class="line-icon close-icon"></svg></button>
-                    <button class="icon apart" data-help="Separate from Split View" aria-label="Separate from Split View" m-action="split.remove" m-arg="{{pane.tabId}}"><!-- icon: detach --><svg class="line-icon close-icon"></svg></button>
+                    <button class="icon close" data-help="Close Split Pane" aria-label="Close Split Pane, {{pane.title}}" m-action="split.closePane" m-arg="{{pane.tabId}}"><!-- icon: close --><svg class="line-icon close-icon"></svg></button>
                   </a>
                 </m-for>
               </div>

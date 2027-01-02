@@ -105,8 +105,6 @@
 .pixel .split-pane-btn .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .margin-sidebar .split-pane-btn > .icon { top: calc((var(--k-row) - 28px) / 2); right: 2px; width: 20px; height: 20px; }
 .pixel .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 12px; height: 12px; }
-.pixel .split-pane-btn > .apart, .pixel[m-option] .split-pane-btn > .close { display: none; }
-.pixel[m-option] .split-pane-btn > .apart { display: grid; }
 .pixel .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: inherit; }
 .pixel .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 16px; }
 @container (max-width: 56px) {

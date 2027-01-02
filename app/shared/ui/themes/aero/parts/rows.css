@@ -49,14 +49,12 @@
 .aero .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 26px) / 2); right: 1px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 2px; visibility: hidden; color: light-dark(#5d7083, #a9bccf); }
 .aero .margin-sidebar .icon::before { content: ""; position: absolute; inset: 4px; border-radius: 3px; }
 .aero .margin-sidebar .icon svg { position: relative; width: 9px; height: 9px; }
-.aero .margin-sidebar .apart svg { width: 13px; height: 13px; }
 .aero .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 25px; }
 .aero .margin-sidebar .close:is(:hover, :focus-visible) { color: #fff; }
 .aero .margin-sidebar .close:is(:hover, :focus-visible)::before { background: var(--w-red); box-shadow: inset 0 0 0 1px #8d2517, inset 0 0 0 2px rgb(255 255 255 / 30%); }
 .aero .margin-sidebar .close:active::before { background: linear-gradient(#b8604f, #8f2a16); }
-.aero .margin-sidebar .apart:is(:hover, :focus-visible)::before { background: var(--w-btn-hov); box-shadow: var(--w-tool-edge); }
 .aero .margin-sidebar .row-sound { position: relative; flex: none; display: grid; place-items: center; order: 1; width: 24px; height: 24px; margin: 0 -5px 0 -3px; padding: 0; border-radius: 2px; }
 .aero .margin-sidebar .row-sound svg { width: 16px; height: 16px; }
 .aero .margin-sidebar .row-sound:not(.muted) .k-off, .aero .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
@@ -92,8 +90,6 @@
 .aero .split-pane-btn:hover { border-color: var(--w-hov-edge); background: light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 10%)); }
 .aero .split-row.active .split-pane-btn.active { background: light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 8%)); }
 .aero .margin-sidebar .split-pane-btn > .icon { top: calc((var(--k-row) - 28px) / 2 - 1px); right: -1px; }
-.aero .split-pane-btn > .apart, .arcadia.aero[m-option] .split-pane-btn > .close { display: none; }
-.arcadia.aero[m-option] .split-pane-btn > .apart { display: grid; }
 .aero .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aero .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 17px; }
 .aero .margin-sidebar .split-pane-btn > .title.m-renaming { flex: 1; margin-right: 0; }

@@ -421,7 +421,7 @@ template{display:none!important}
 // sidebar meanwhile. `m-bar-away`: the sidebar is docked, and the theme's own bar for them isn't over the page (Hide Toolbar, or
 // a developer site's bar there): what's in it goes in the sidebar, as while that's out over the page.
 // `m-command` (ui/runtime.ts): ⌘ is held (a drifted pin's "Separate From Pinned Tab" in place of its way back);
-// `m-option`: ⌥ is (a split's part leaves the split in place of closing).
+// `m-option`: ⌥ is (a click on a split's part separates them all).
 // `m-arrived`: for a second after another theme was drawn here in this one's place (host/overlay.ts mount): Margin's own page
 // in the page area was there already, so a theme's way in for it doesn't play (Settings blinked at the end of a blend).
 // `m-list-more` (ui/behaviors/scroll.ts, a theme on Arcadia): the tab list goes on under the bottom bar.

@@ -41,7 +41,7 @@ pub mod undo;
 
 /// The actions the library takes (LT:810 `ACTION_NAMES`: `Object.keys(ACTIONS).sort()`, UTF-16 order); any other name
 /// is refused (`unsupported`).
-pub const ACTION_NAMES: [&str; 65] = [
+pub const ACTION_NAMES: [&str; 64] = [
     "activateTab",
     "addAirTrafficRule",
     "addFavorite",
@@ -50,7 +50,6 @@ pub const ACTION_NAMES: [&str; 65] = [
     "arrangeSplit",
     "breakOutSplit",
     "clearToday",
-    "closeSplitPane",
     "closeTab",
     "createFolder",
     "createSpace",
@@ -292,7 +291,6 @@ fn act(s: &LibState, action: &str, cx: &mut Cx) -> Option<Done> {
         "openSplit" => open_split(s, cx),
         "breakOutSplit" => break_out_split(s, cx),
         "removeFromSplit" => remove_from_split(s, cx),
-        "closeSplitPane" => close_tab(s, cx),
         "swapSplit" => swap_split(s, cx),
         "resizeSplit" => resize_split(s, cx),
         "toggleSplitAxis" => toggle_split_axis(s, cx),
@@ -1104,7 +1102,7 @@ fn activate_tab(s: &LibState, cx: &mut Cx) -> Done {
     Ok((used(s, &k.id, cx.win().as_deref(), cx.now), json!({ "shown": &*k.id })))
 }
 
-/// LT:414 `closeTab` (and LT:752 `closeSplitPane`): closed from Margin: to the archive (a web page's), forgotten when
+/// LT:414 `closeTab`: closed from Margin: to the archive (a web page's), forgotten when
 /// it's a pin's or favorite's (they stay, not open); out of its split first, the split's next pane (else the space's
 /// front item) shown after it.
 fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
@@ -2133,8 +2131,8 @@ fn break_out_split(s: &LibState, cx: &mut Cx) -> Done {
     done(next)
 }
 
-/// LT:737 `removeFromSplit`: the item out of its split, the rest shown (`focus` when it's one of the rest, else its
-/// next pane; one left: that one, alone).
+/// LT:737 `removeFromSplit`: the item out of its split, its tab kept, the rest shown (`focus` when it's one of the rest,
+/// else its next pane; one left: that one, alone). `behind`: a split the window doesn't show, nothing shown for it.
 fn remove_from_split(s: &LibState, cx: &mut Cx) -> Done {
     let group = splits::split_for_value(s, cx.get("tabId"));
     let (Some(group), Some(k)) = (group, item_of(s, cx.get("tabId"))) else { return done(s.clone()) };
@@ -2144,6 +2142,9 @@ fn remove_from_split(s: &LibState, cx: &mut Cx) -> Done {
         .map(Str::from);
     let after = kept_focus.or_else(|| picks::split_next(s, &k.id));
     let mut next = splits::remove_from_split(s, &group.id, &k.id);
+    if js::truthy(cx.get("behind")) {
+        return done(next);
+    }
     let left = next.splits.iter().find(|g| *g.id == *group.id).cloned();
     if let Some(after) = some_id(after.as_deref()).filter(|a| next.kept.contains_key(a)) {
         next = used(&next, after, cx.win().as_deref(), cx.now);

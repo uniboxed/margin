@@ -93,8 +93,6 @@
 .airbnb .margin-sidebar .split-pane-btn > .row-sound { width: 24px; height: 24px; margin-right: -4px; }
 .airbnb .margin-sidebar .split-pane-btn > .icon { top: calc((100% - 24px) / 2); right: 5px; width: 24px; height: 24px; }
 .airbnb .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 14px; height: 14px; }
-.airbnb .split-pane-btn > .apart, .airbnb[m-option] .split-pane-btn > .close { display: none; }
-.airbnb[m-option] .split-pane-btn > .apart { display: grid; }
 .airbnb .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .airbnb .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 22px; }
 @container (max-width: 56px) {

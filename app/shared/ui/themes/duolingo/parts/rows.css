@@ -110,8 +110,6 @@
 .duolingo .split-pane-btn > .title { flex: 1; min-width: 0; }
 .duolingo .margin-sidebar .split-pane-btn > .row-sound { margin: 0 -6px 0 -4px; }
 .duolingo .margin-sidebar .split-pane-btn > .icon { top: calc((var(--k-row) - 32px) / 2); right: 4px; width: 26px; height: 26px; }
-.duolingo .split-pane-btn > .apart, .duolingo[m-option] .split-pane-btn > .close { display: none; }
-.duolingo[m-option] .split-pane-btn > .apart { display: grid; }
 .duolingo .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: inherit; }
 .duolingo .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 22px; }
 @container (max-width: 52px) {

@@ -118,8 +118,6 @@
 .plasma .split-pane-btn .avatar { flex: none; width: 16px; height: 16px; border-radius: 3px; }
 .plasma .split-pane-btn .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plasma .margin-sidebar .split-pane-btn > .icon { right: 1px; }
-.plasma .split-pane-btn > .apart, .arcadia.plasma[m-option] .split-pane-btn > .close { display: none; }
-.arcadia.plasma[m-option] .split-pane-btn > .apart { display: grid; }
 .plasma .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 /* In a playing pane the speaker stays put. Close takes the site's place, as it does where it would cut the name. */
 .plasma .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }

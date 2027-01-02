@@ -81,8 +81,6 @@
 .gray .margin-sidebar .split-pane-btn > .icon { top: calc((var(--rh) - 28px) / 2); right: 0; }
 .gray .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .gray .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
-.gray .margin-sidebar .split-pane-btn > .apart, .arcadia.gray[m-option] .split-pane-btn > .close { display: none; }
-.arcadia.gray[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
 @container (max-width: 56px) {
   .gray .margin-sidebar .split-pane-btn > .title { display: none; }
   .gray .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }

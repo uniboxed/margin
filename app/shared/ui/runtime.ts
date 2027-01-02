@@ -3050,8 +3050,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const list = Object.values(behaviors);
 
   // ⌘ held: the theme's root marked `m-command` ("Separate From Pinned Tab" over a drifted pin's icon in place of
-  // "Back to Pinned URL"; a ⌘-click there separates it: themeClick); ⌥, `m-option` (a split's part offers to leave the
-  // split in place of closing). From the keys while the window has them, and from each pointer move's own modifiers (a
+  // "Back to Pinned URL"; a ⌘-click there separates it: themeClick); ⌥, `m-option` (a click on a split's part separates
+  // them all). From the keys while the window has them, and from each pointer move's own modifiers (a
   // sidebar over another app's window gets no keys).
   const holding = { 'm-command': false, 'm-option': false };
   const hold = (e: { metaKey: boolean, altKey: boolean }) => {

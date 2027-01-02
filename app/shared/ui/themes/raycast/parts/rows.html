@@ -75,8 +75,8 @@
           <!-- The tab list as drawn: today's tabs newest first, each split one row in its newest tab's place. -->
           <m-for each="space.rows" as="t">
             <m-if test="t.isSplit">
-              <!-- A split, one row: its panes side by side, each its own part: a press shows it, its × closes it (with ⌥
-                   held, takes it out of the split); a press with ⌥ held separates them all. -->
+              <!-- A split, one row: its panes side by side, each its own part: a press shows it, its × takes it out
+                   of the split (its tab stays); a press with ⌥ held separates them all. -->
               <div class="split-row" data-split-id="{{t.id}}" m-class:active="{{t.active}}" m-drag="split">
                 <m-for each="t.panes" as="pane">
                   <a class="split-pane-btn" role="button" m-class:active="{{pane.active}}" m-class:muted="{{pane.muted}}" m-class:asleep="{{pane.asleep}}" aria-label="{{pane.title}}" data-help="{{pane.title}}" data-help-kind="row" m-action="split.focus" m-arg="{{pane.tabId}}">
@@ -86,11 +86,8 @@
                     </m-if>
                     <m-if test="pane.sound"><button class="row-sound" data-help="{{pane.sound}}" aria-label="{{pane.sound}}" m-class:muted="{{pane.muted}}" m-action="tab.mute" m-arg="{{pane.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if>
                     <span class="title" m-rename="tab">{{pane.title}}</span>
-                    <button class="icon close" data-help="Close tab" aria-label="Close {{pane.title}}" m-action="tab.close" m-arg="{{pane.tabId}}">
+                    <button class="icon close" data-help="Close Split Pane" aria-label="Close Split Pane, {{pane.title}}" m-action="split.closePane" m-arg="{{pane.tabId}}">
                       <!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
-                    </button>
-                    <button class="icon apart" data-help="Separate from Split View" aria-label="Separate from Split View" m-action="split.remove" m-arg="{{pane.tabId}}">
-                      <!-- icon: detach --><svg class="line-icon close-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.9 1.4H2.6Q1.4 1.4 1.4 2.6V9.4Q1.4 10.6 2.6 10.6H3.9M8.1 1.4H9.4Q10.6 1.4 10.6 2.6V9.4Q10.6 10.6 9.4 10.6H8.1M6 3.4V8.6"></path></svg>
                     </button>
                   </a>
                 </m-for>

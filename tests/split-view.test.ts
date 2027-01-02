@@ -53,7 +53,13 @@ test('split view, UI: split.resize, split.addPane, split.remove are checked and 
   assert.deepEqual(requestFor('split.resize', { split: 'sp', ratios: [0.3, 0.7], path: [] }, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'resizeSplit', payload: { splitId: 'sp', ratios: [0.3, 0.7], windowId: 1 } });
   assert.deepEqual(requestFor('split.resize', { split: 'sp', ratios: [0.3, 0.7], path: [1] }, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'resizeSplit', payload: { splitId: 'sp', ratios: [0.3, 0.7], path: [1], windowId: 1 } });
   assert.deepEqual(requestFor('split.addPane', 3, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'addToSplit', payload: { tabId: 3, windowId: 1 } });
-  assert.deepEqual(requestFor('split.remove', 2, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'removeFromSplit', payload: { tabId: 2, windowId: 1 } });
+  // A part's × (split.closePane, split.remove the same): the page out of the split, its tab stays. In a split that isn't
+  // the one in front nothing is shown for it.
+  for (const name of ['split.remove', 'split.closePane'] as const) {
+    const sent = (tabId?: number | string | null) => requestFor(name, 2, { state: s, ui: { windowId: 1, ...(tabId === undefined ? {} : { tabId }) } });
+    for (const front of [undefined, 1, 2, 't-1']) assert.deepEqual(sent(front), { kind: 'send', type: 'removeFromSplit', payload: { tabId: 2, windowId: 1 } }, `${name} ${front}`);
+    for (const front of [3, 't-3', null]) assert.deepEqual(sent(front), { kind: 'send', type: 'removeFromSplit', payload: { tabId: 2, windowId: 1, behind: true } }, `${name} ${front}`);
+  }
 });
 
 test('split view, UI: a pane\'s menu has Separate, Swap, Stacked, and Separate All from three panes; another row Add to Split View', () => {

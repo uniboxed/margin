@@ -169,8 +169,9 @@ Two colours: the space's dark shade for the outline, white inside for the one sh
 - **Not in front**: nothing behind it, a short line between the panes, the icon and name where a tab's are.
 - **The pointer on a part**: that part a little darker, a × at its right. The parts never change their width for it; only the name is
   cut sooner. With no room for a name (four panes in a slim sidebar) the icon alone, the × in its place.
-- **Press** a part: the split, that pane with the keys. **⌥-click**: every pane a tab of its own again. **⌥ held**: the × becomes the
-  one that takes that pane out.
+- **Press** a part: the split, that pane with the keys. **⌥-click**: every pane a tab of its own again.
+- **Its ×** takes that page out of the split: its tab stays, a row of its own again, and the rest is shown, of two the other one
+  over the whole page. The same as the × on the pane's own bar. ⌘W closes the whole split, a right-click's Close Tab that tab.
 - **Right-click** a part: that tab's menu, *Separate from Split View* and, from three panes, *Separate All Tabs* in it.
 - **Dragged** by any part it moves as one row: among the tabs, or onto another space's icon.
 - **Not done**: a split among the pinned tabs or in a folder (`decisions/follow-ups.md`).
