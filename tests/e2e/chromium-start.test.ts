@@ -13,10 +13,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { buildTo } from '../../scripts/build.ts';
+import { elapse, until, untilOr } from '../support/wait.ts';
 
-const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-const until = async (is: () => unknown, ms: number) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (is()) return true; return !!is(); };
-const gone = async (p: ChildProcess) => { if (p.exitCode !== null || p.signalCode) return; const end = new Promise<void>((done) => p.once('exit', () => done())); p.kill('SIGTERM'); await Promise.race([end, wait(8000).then(() => p.kill('SIGKILL'))]); };
+const gone = async (p: ChildProcess) => { if (p.exitCode !== null || p.signalCode) return; const end = new Promise<void>((done) => p.once('exit', () => done())); p.kill('SIGTERM'); await Promise.race([end, elapse(8000, 'a browser that won\'t quit is ended').then(() => p.kill('SIGKILL'))]); };
 
 // (The Mac's: the Chrome build links to Margin.app only on the Mac, by its user agent; CI's Linux runner skips it.)
 test('Chrome on the Mac, started with no window: the store\'s copy starts with it, and asks for the app', { timeout: 120_000, skip: process.platform !== 'darwin' && 'the Mac only' }, async () => {
@@ -47,16 +46,14 @@ test('Chrome on the Mac, started with no window: the store\'s copy starts with i
     // Put in, and approved.
     const port = join(profile, 'DevToolsActivePort');
     const first = start('--remote-debugging-port=0');
-    assert.ok(await until(() => existsSync(port) && readFileSync(port, 'utf8').includes('\n'), 20_000), 'the browser is up');
+    await until(() => existsSync(port) && readFileSync(port, 'utf8').includes('\n'), { timeout: 20_000, interval: 100, what: 'the browser to be up' });
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${readFileSync(port, 'utf8').split('\n')[0]}`);
     const page = await browser.contexts()[0].newPage();
     await page.goto('chrome://extensions/');
     const on = () => page.evaluate((its) => new Promise<boolean>((done) => { const c = (globalThis as any).chrome; c.management.setEnabled(its, true, () => c.management.get(its, (e: any) => done(!!e?.enabled && !c.runtime.lastError))); }), id);
-    let approved = false;
-    for (let i = 0; i < 40 && !approved; i++, await wait(250)) approved = await on().catch(() => false);
-    assert.ok(approved, 'the copy is in the browser, and on');
+    assert.ok(await untilOr(() => on().catch(() => false), { timeout: 10_000, interval: 250 }), 'the copy is in the browser, and on');
     await page.goto('about:blank');
-    assert.ok(await until(() => existsSync(asked), 15_000), 'it asks for the app as it\'s put in');
+    assert.ok(await untilOr(() => existsSync(asked), { timeout: 15_000, interval: 100 }), 'it asks for the app as it\'s put in');
     await browser.close().catch(() => {});
     await gone(first);
 
@@ -64,7 +61,7 @@ test('Chrome on the Mac, started with no window: the store\'s copy starts with i
     for (const time of ['first', 'second']) {
       rmSync(asked, { force: true });
       const p = start('--no-startup-window');
-      assert.ok(await until(() => existsSync(asked), 15_000), `the ${time} start with no window: its background runs, and asks for the app`);
+      assert.ok(await untilOr(() => existsSync(asked), { timeout: 15_000, interval: 100 }), `the ${time} start with no window: its background runs, and asks for the app`);
       assert.match(readFileSync(asked, 'utf8'), new RegExp(`^chrome-extension://${id}/`));
       await gone(p);
     }
