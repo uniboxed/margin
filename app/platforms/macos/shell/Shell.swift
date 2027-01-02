@@ -174,6 +174,15 @@ final class Shell: ExtensionLinkDelegate {
             for browser in newerCopies { ownUpdates?.updates.met(browser, newer: true) }
         }
     }
+    // The browsers' own updates of the extension (updates/ExtensionTurn.swift).
+    lazy var extensionTurn: ExtensionTurn = {
+        var its = ExtensionTurn.Options()
+        its.unseen = { [weak self] in self?.apps.unseen == true }
+        return ExtensionTurn(options: its)
+    }()
+    private func asks(_ connection: LinkConnection) -> ExtensionTurn.Ask {
+        { [weak connection] in (try? await connection?.request(type: $0, payload: [:], windowId: nil))?["result"] }
+    }
     private var newerCopies: Set<String> = [] // the browsers whose copy speaks a newer link than this app's
     var quitPrompt: QuitPrompt? // Margin's quit prompt, while it's up (ShellQuit.swift)
     var quitChoices: [QuitChoice] = [] // how each prompt was taken down, the last few (the tests read them)
@@ -414,6 +423,7 @@ final class Shell: ExtensionLinkDelegate {
                     }
                 }
             }
+            if Browsers.named(hello.browser)?.connector == true { extensionTurn.linked(connection.key, ext: hello.ext, ownFolder: hello.build != nil, ask: asks(connection)) }
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
             if hello.browser == GeckoSetup.id { UserDefaults.standard.set(GeckoSetup.bundle, forKey: GeckoSetup.editionKey) }
             if browserStages[hello.browser] == "silent" || browserStages[hello.browser] == "waiting" { browserStages[hello.browser] = nil }
@@ -464,6 +474,10 @@ final class Shell: ExtensionLinkDelegate {
             // answered at once, the copy giving up on one, the card's page, Esc and ⌘↩ in it: the session's own, never
             // passed to a page as they come); what its UI shows for that window (UIPush's types, checked and cut there)
             // to the Margin window it belongs in; any other: not the page's.
+            if push.type == "extensionUpdate" {
+                if !options.harness, let version = push["version"] as? String { extensionTurn.waits(connection.key, version, ask: asks(connection)) }
+                return
+            }
             if push.type == "quickKey", push["key"] as? String == "expand" { windowForQuick() }
             hosted?.copyMessage(browser: connection.hello.browser, profile: connection.hello.profile, windowId: windowId, text: push.text)
         case .keys:
@@ -479,6 +493,7 @@ final class Shell: ExtensionLinkDelegate {
     func linkDown(_ connection: LinkConnection, _ why: String) {
         guard links[connection.key]?.connection === connection else { return }
         links[connection.key] = nil
+        extensionTurn.down(connection.key)
         // (Every browser's: what a copy said of its private pages is known no more.)
         hosted?.linkChanged(profile: connection.hello.profile)
         if connection.hello.browser != "safari" { hostedSettings?.readBrowserSetup() }

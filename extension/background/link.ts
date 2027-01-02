@@ -170,6 +170,8 @@ export const APP_REQUESTS = new Set([
   'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostChatText', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
   // …the browser's toolbar in an item's window for a moment (not Safari's), and its own page about its site (hosted.ts).
   'hostUpgrade', 'hostToolbar', 'hostBrowserPage', 'hostOrdinaryWindow',
+  // …the browser's own update of this copy, taken in or looked for (upgrade.ts `storeUpdate`).
+  'hostTakeUpdate', 'hostFindUpdate',
   // …and what's on a page held in its place while its window's toolbar comes or goes (hold.ts).
   'hostHold',
   // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows),

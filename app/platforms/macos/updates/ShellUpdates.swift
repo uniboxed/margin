@@ -21,7 +21,7 @@ final class ShellUpdates {
         var heals = !PrivateCalls.inTests
     }
     // (Any event at all: kCGAnyInputEventType, which Swift has no name for.)
-    private static let anyInput = CGEventType(rawValue: ~0) ?? .mouseMoved
+    static let anyInput = CGEventType(rawValue: ~0) ?? .mouseMoved
     static let placeSaid = "MarginUpdatePlaceSaid"
 
     let updates: Updates

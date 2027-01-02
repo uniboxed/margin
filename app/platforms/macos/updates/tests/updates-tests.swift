@@ -37,6 +37,7 @@ func updatesTests() {
     updatePlaces()
     movesIn()
     updateCares()
+    extensionTurns()
 }
 
 private func updatesRun() {
@@ -258,4 +259,57 @@ private func updateCares() {
     check("care: Safari's extension listed as this version, from here",
           UpdateCare.isListed(line, app: app, version: "0.2.1") && !UpdateCare.isListed(line, app: app, version: "0.2.0")
           && !UpdateCare.isListed(line, app: URL(fileURLWithPath: "/Users/a/Applications/Margin.app"), version: "0.2.1") && !UpdateCare.isListed("", app: app, version: "0.2.1"))
+}
+
+// The extension's turn (ExtensionTurn.swift): when a version waiting in a browser is taken in, and when a browser is asked
+// to look for one.
+private func extensionTurns() {
+    var clock = 100.0, still = 0.0, unseen = false, asked: [String] = [], answer: Any? = true
+    var o = ExtensionTurn.Options()
+    (o.version, o.tick) = ("0.2.1", 3600)
+    (o.still, o.unseen, o.now) = ({ still }, { unseen }, { clock })
+    let turn = ExtensionTurn(options: o)
+    func ask(_ key: String) -> ExtensionTurn.Ask { { asked.append("\(key) \($0)"); return answer } }
+    func run(_ work: @escaping () async -> Void) {
+        var done = false
+        Task { await work(); done = true }
+        let most = Date().addingTimeInterval(5)
+        while !done, Date() < most { _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+    }
+    // A look each `tick`, as the timer has it.
+    func looks(_ n: Int = 1, after: Double = 3600) { for _ in 0..<n { clock += after; run { await turn.look() } } }
+    func since(_ work: () -> Void) -> [String] { asked = []; work(); return asked }
+
+    turn.waits("chrome:P1", "0.2.1", ask: ask("chrome"))
+    check("extension's turn: somebody is here: it waits", since { looks(3) }.isEmpty)
+    unseen = true
+    check("extension's turn: the screen just locked: not yet", since { looks() }.isEmpty)
+    check("extension's turn: and still: taken in, once", since { looks(3) } == ["chrome hostTakeUpdate"], "\(asked)")
+    turn.waits("chrome:P1", "0.2.1", ask: ask("chrome"))
+    answer = false
+    check("extension's turn: it can't yet (something plays): asked again at each look", since { looks(3) }.count >= 2, "\(asked)")
+    unseen = false
+    check("extension's turn: back at the Mac: no more", since { looks(2) }.isEmpty)
+    (still, answer) = (700, true)
+    check("extension's turn: nothing touched for long is away too", since { looks(2) } == ["chrome hostTakeUpdate"], "\(asked)")
+    turn.waits("edge:P1", "0.2.1", ask: ask("edge"))
+    turn.down("edge:P1")
+    check("extension's turn: one whose link is gone isn't asked", since { looks(3) }.isEmpty)
+    turn.waits("edge:P1", "0.2.1", ask: ask("edge"))
+    still = 0
+    looks()
+    still = 700
+    looks()
+    check("extension's turn: the first look after a sleep doesn't count", since { looks(after: 30_000) }.isEmpty && since { looks() } == ["edge hostTakeUpdate"], "\(asked)")
+
+    func met(_ key: String, _ ext: String?, own: Bool = false) -> [String] {
+        since { turn.linked(key, ext: ext, ownFolder: own, ask: ask(key)); run { await Task.yield(); await Task.yield() } }
+    }
+    check("extension's turn: one of this version, Firefox's signed one of it, or Margin's own folder: no browser is asked",
+          met("a", "0.2.1").isEmpty && met("b", "0.2.1.5301").isEmpty && met("c", "0.2.0", own: true).isEmpty && met("d", nil).isEmpty)
+    check("extension's turn: one of another version: its browser looks in its store", met("chrome:P1", "0.2.0") == ["chrome:P1 hostFindUpdate"], "\(asked)")
+    check("extension's turn: not again with each link", met("chrome:P1", "0.2.0").isEmpty)
+    clock += 6 * 3600
+    check("extension's turn: again hours later", met("chrome:P1", "0.2.0") == ["chrome:P1 hostFindUpdate"])
+    turn.stop()
 }

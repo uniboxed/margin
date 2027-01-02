@@ -15,7 +15,7 @@ import { capabilities } from './shared/capabilities.ts';
 import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
 import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
-import { handlers, hostedTabs, mediaHub, newTabHandOff, privatePages, quickWindows, silentPages, tabHistories } from './background/handlers.ts';
+import { handlers, hostedTabs, mediaHub, newTabHandOff, ownUpdate, privatePages, quickWindows, silentPages, tabHistories } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
@@ -51,6 +51,10 @@ api.runtime.onInstalled.addListener(owned((details) => {
   console.log('[margin] installed', details.reason);
   if (details.reason === 'install' || details.reason === 'update') return repairAfterLink();
 }));
+
+// A newer version of this copy, which the browser has brought and puts in place once this one starts again (upgrade.ts).
+api.runtime.onUpdateAvailable?.addListener(({ version }) => ownUpdate.found(version));
+appLink.onPageState((state) => ownUpdate.link(state));
 
 // A browser starting a fresh session (where there's no storage.session to tell it: below): its open pages repaired.
 if (!api.storage.session) {

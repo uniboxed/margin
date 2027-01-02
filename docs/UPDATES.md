@@ -42,6 +42,7 @@ A build made on somebody's own Mac isn't a version Margin gave out, so it never 
 | `updates.margin.style` | `cloud/updates/` |
 | Firefox's list | `scripts/firefox-updates.mts`; its address is in `extension/engines/gecko/manifest.json` |
 | The Chrome Web Store | `scripts/chrome-store.mts`, `.github/workflows/store.yml` |
+| When an extension the browser has brought is taken in | `extension/background/upgrade.ts`, `ExtensionTurn.swift` |
 | The oldest app an extension works with | `extension/shared/oldest-app.ts`, `tests/link-versions/` |
 
 `BundleWatch` stays what it was: a build put in this one's place by something else (the install script, by hand) makes
@@ -118,10 +119,29 @@ and has to be sent once more.
 With that key somebody could send Google another extension under Margin's name, for its review. Leaked, it's deleted in the Google Cloud
 console, and a new one made.
 
+## The extension's turn
+
+A browser brings an approved extension by itself and puts it in place once the old one is idle. One that's linked to Margin never is: the
+link keeps it running. Left at that, it would wait for the browser's next start, which can be weeks away.
+
+- **The extension says that one waits** (`extensionUpdate`, `extension/background/upgrade.ts` `storeUpdate`). Margin says when:
+  once nobody is at the Mac, which is a locked or dark screen, or nothing touched for 10 minutes, at two looks half a minute
+  apart (`ExtensionTurn.swift`). The extension then starts again as the new one, and its link is back in about a second. Pages aren't loaded
+  again, and what's typed in them stays.
+- **Not while something would be lost or noticed:** a private window of Margin's, a small window for a link, or a page with sound. It's
+  asked again half a minute later.
+- **With no Margin running,** the extension takes it in by itself, by the same rule.
+- **Right after Margin's own update** the extension is the older one. Margin then asks its browser to look in the store now, not in
+  some hours (`hostFindUpdate`), at most every 5 hours: a browser asked more often doesn't look.
+
+For Chrome, Edge, Brave and Firefox. Firefox has no such question and looks once a day. Safari's extension is in the app, and the copy
+Margin keeps in a folder of its own is started again as before (`hostUpgrade`).
+
 ## App and extension a version apart
 
 They get their new versions by different clocks. The app's comes with a restart, so somebody who never quits Margin keeps the old
-one for weeks. Firefox brings its add-on within a day, and the Chrome Web Store its extension within hours of it going live. Google's
+one for weeks. Firefox brings its add-on within a day, and the Chrome Web Store its extension within hours of it going live. Both are taken in the next
+time nobody is at the Mac (above). Google's
 and Mozilla's checks can take longer than ours, so the app can be the one ahead too. Either way Margin has to go on working:
 
 - **Both ends leave out what they don't know.** A kind of message or a field neither end has heard of is ignored, and the app is told

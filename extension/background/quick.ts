@@ -88,6 +88,11 @@ export function createQuickWindows(deps: QuickDeps) {
   };
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : undefined);
   return {
+    /** Whether one is open (a copy that starts anew from nothing would no longer know it: upgrade.ts). */
+    async any() {
+      await relearn();
+      return quick.size > 0;
+    },
     // A repeated outside link. Recheck the living tab before raising it. A missing window or a
     // page that moved on is left alone and the core makes a fresh quick window for the link.
     async focus({ quickId, url }: { quickId?: unknown, url?: unknown }) {
