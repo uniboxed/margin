@@ -485,6 +485,7 @@ What each file covers:
 |---|---|
 | `chrome-build` | the Chrome build on its own |
 | `chromium-relay` | Chrome's and Edge's copy linked through the real connector to a stand-in app: the link, the state mirror (`snapshot`, `delta`, the windows) |
+| `chromium-start` | Chrome's copy as the store gives it (packed), in a browser started with no window: its background starts, and asks for the app |
 | `chromium-hosted` | Chrome and Edge hosted like Safari: a window made for an item, the item shown, its picture, full screen, closed |
 | `ask-page` | Ask on a page: a local picture made into a reference without an upload, excerpts, only the reviewed control changed |
 | `webkit-chat` | Ask reading a page in WebKit without its editors or what's typed in its forms (a Mac only) |

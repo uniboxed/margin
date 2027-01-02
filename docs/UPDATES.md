@@ -126,8 +126,8 @@ and has to be sent once more.
 **What the store has is in the feed** (`margin:chromeStore`, in each version of it), since Google's approval can come any day and the app has to
 know without a new version of its own. It's read where browsers ask for updates, without a key (`node scripts/chrome-store.mts version`),
 so it's right too when somebody makes a version live by hand, or the store takes Margin down. `store.yml` compares the two at each look,
-and has the feed made again when they differ. In the first steps for Chrome, Edge and Brave, Margin offers the store from 0.2.0 on
-(`STORE_FROM`, margin-core `updates/`; 0.1.0 can't show pages), and the folder in the app until then. Who has the folder keeps it
+and has the feed made again when they differ. In the first steps for Chrome, Edge and Brave, Margin offers the store from 0.2.2 on
+(`STORE_FROM`, margin-core `updates/`; 0.1.0 can't show pages, and the store's 0.2.0 and 0.2.1 don't start in a browser Margin started), and the folder in the app until then. Who has the folder keeps it
 (margin-core `session/browser_setup.rs` `way`), and so does a build of one's own, which can need more of the extension than the store's has.
 Raise `STORE_FROM` when an older extension won't do for the app any more. What to press there is in the browser table (`store`, `app/engines/browsers`).
 

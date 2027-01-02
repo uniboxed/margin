@@ -288,7 +288,9 @@ fn the_first_start_of_a_new_version_is_told() {
 #[test]
 fn the_store_is_offered_once_it_has_an_extension_that_works() {
     let mut u = looking(json!({}));
-    for (said, offered) in [("0.1.0", false), ("0.2.0", true), ("0.3.1", true), ("0.2.0.4", false), ("", false)] {
+    for (said, offered) in
+        [("0.1.0", false), ("0.2.1", false), ("0.2.2", true), ("0.3.1", true), ("0.2.2.4", false), ("", false)]
+    {
         let event = Event::read(&kept(json!({ "is": "store", "version": said }))).unwrap();
         assert_eq!(u.happened(event, NOW), [], "nothing to do for it");
         assert_eq!(u.view().get("store"), offered.then_some(&json!(true)), "{said}");
@@ -298,7 +300,7 @@ fn the_store_is_offered_once_it_has_an_extension_that_works() {
         assert_eq!(again.view().get("store"), u.view().get("store"), "{said}, after a start");
     }
     assert_eq!(u.state(), State::Looking, "the look goes on");
-    u.happened(Event::Store(Some(v("0.2.0"))), NOW);
+    u.happened(Event::Store(Some(v("0.2.2"))), NOW);
     u.happened(Event::Failed(Why::Offline), NOW);
     assert_eq!(u.view()["store"], true, "a look that failed says nothing of it");
     for fixed in [Fixed::Own, Fixed::Place] {
