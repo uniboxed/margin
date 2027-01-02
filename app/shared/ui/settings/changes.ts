@@ -47,7 +47,7 @@ export function changesPage(entries: Change[], recent = false, now = new Date())
 export function resetPatch(settings: Record<string, unknown>) {
   const keys = new Set<string>();
   for (const r of ROWS) {
-    if (r.comes === undefined || r.at === 'brief' || ['defaultBrowser', 'openAtSignIn', 'webBrowser', 'updateDownloads', 'updateChannel'].includes(r.id)) continue;
+    if (r.comes === undefined || r.at === 'brief' || ['defaultBrowser', 'openAtSignIn', 'webBrowser', 'updateDownloads', 'updateChannel', 'errorReports'].includes(r.id)) continue;
     if (r.sets) for (const patch of Object.values(r.sets)) Object.keys(patch).forEach(k => keys.add(k));
     else keys.add(r.id);
   }

@@ -175,6 +175,8 @@ final class Shell: ExtensionLinkDelegate {
             for browser in newerCopies { ownUpdates?.updates.met(browser, newer: true) }
         }
     }
+    // What went wrong in Margin, for the people who make it, if the person says so (ErrorReports.swift; nil: this copy tells nobody).
+    var errors: ErrorReports? { didSet { hostedSettings?.errors = errors } }
     // The browsers' own updates of the extension (updates/ExtensionTurn.swift).
     lazy var extensionTurn: ExtensionTurn = {
         var its = ExtensionTurn.Options()

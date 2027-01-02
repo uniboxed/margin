@@ -104,7 +104,7 @@ class Scenario {
     const info = {
       ...INFO, SUFeedURL: `http://127.0.0.1:${this.port}/mac.xml`, MarginUpdatesElsewhere: `http://127.0.0.1:${this.port}/elsewhere.xml`, SUPublicEDKey: publicHalf(ours),
       CFBundleIdentifier: this.id, CFBundleExecutable: 'stand-in', CFBundleName: 'Margin Updates Test', CFBundlePackageType: 'APPL', CFBundleVersion: version, CFBundleShortVersionString: version,
-      LSMinimumSystemVersion: minimum, LSUIElement: true, MarginTestFolder: this.dir, NSAppTransportSecurity: '', MarginTestQuit: '',
+      LSMinimumSystemVersion: minimum, LSUIElement: true, MarginTestFolder: this.dir, MarginErrors: '', NSAppTransportSecurity: '', MarginTestQuit: '',
     };
     writeFileSync(join(c, 'Info.plist'), infoPlist(info).replace('<key>NSAppTransportSecurity</key><string></string>', '<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>')
       .replace('<key>MarginTestQuit</key><string></string>', `<key>MarginTestQuit</key><real>${quit}</real>`));

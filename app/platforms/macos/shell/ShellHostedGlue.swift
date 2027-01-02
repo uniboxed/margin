@@ -281,6 +281,7 @@ extension Shell {
                                            settingsKeeper: options.harness ? nil : .appDefaults)
         hostedSettings = profiles
         profiles.updates = ownUpdates
+        profiles.errors = errors
         // (Asking before ⌘Q turned off before it was a setting, "Always quit" in the app's defaults (`MarginAskBeforeQuit`
         // NO): carried into Settings › Apps once, so its switch shows what Margin does.)
         if !options.harness, profiles.drawnSettings[Shell.askBeforeQuitSetting] == nil, !options.asksBeforeQuit() {
@@ -359,7 +360,10 @@ extension Shell {
             if SafariAX.trusted, host.safariRun() == nil { _ = await host.start(bundleId: safariIdentifier) }
             return await host.safariForPerson(opens)
         })
-        session.onFailedCard = { [weak fixes] in fixes?.card($0, $1, $2) }
+        session.onFailedCard = { [weak self, weak session, weak fixes] window, why, app in
+            fixes?.card(window, why, app)
+            if let why, session?.isPrivate(window) == false { self?.errors?.card(why) }
+        }
         session.readSafariExtension = { [weak fixes] in if let fixes { fixes.reads($0, $1) } else { $1(nil) } }
         cardFixes = fixes
         watchBrowsersQuit()
@@ -400,6 +404,7 @@ extension Shell {
         source.onPrivateAllow = { [weak self] browser in self?.privateSwitch(browser) }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
         source.onUpdates = { [weak self] what in self?.ownUpdates?.perform(what) }
+        source.onScriptError = { [weak self] at in self?.errors?.happened(.script, at) }
         source.onCardFix = { [weak self] why in
             if CardFixes.permission(why) != nil { self?.browserFix("margin", "access") }
             else { self?.cardFixes?.fix(why) }

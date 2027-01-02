@@ -37,6 +37,7 @@
   "updateDownloads": ["automatic updates", "stop updating by itself"],
   "updateChannel": ["nightly", "beta versions"],
   "news": ["what's new", "release notes"],
+  "errorReports": ["telemetry", "crash reports", "do you collect my data"],
   "changes": ["restore default settings", "undo my changes to settings", "factory reset", "reset everything"],
   "smartAsk": ["ask chatgpt", "connect my chatgpt", "ai", "turn off ai"],
   "briefOpen": ["daily summary", "summary", "brief"],

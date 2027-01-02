@@ -1,5 +1,6 @@
 {
   "feed": "https://updates.margin.style/mac.xml",
   "elsewhere": "https://raw.githubusercontent.com/uniboxed/margin/updates/mac.xml",
-  "key": "cG22X62AR+s1SXfPvJ/CATbnkxtOGPvaIuckaG3hlac="
+  "key": "cG22X62AR+s1SXfPvJ/CATbnkxtOGPvaIuckaG3hlac=",
+  "errors": "https://errors.margin.style/"
 }

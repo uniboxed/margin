@@ -111,6 +111,9 @@ export const ROWS: readonly Row[] = [
     values: [['stable', 'Stable'], ['nightly', 'Nightly']], note: 'Finished ones, or a new one most nights with the newest work.',
     find: 'channel nightly stable beta early preview test versions release track' },
   { id: 'news', at: 'apps', group: 'Updates', name: 'What’s new', kind: 'button', button: 'Show', feature: 'updates', find: 'changelog release notes changes in this version news new features' },
+  { id: 'errorReports', at: 'apps', group: 'Privacy', name: 'Send error reports', kind: 'toggle', comes: false, feature: 'errorReports',
+    note: 'Where in Margin’s code it went wrong, and your Margin and macOS versions. Nothing about you.',
+    find: 'crash crashes bug bugs telemetry analytics diagnostics data collect privacy report reports send developer' },
   { id: 'smartAsk', at: 'brief', name: 'Ask in Margin', kind: 'toggle', feature: 'ask', comes: true, find: 'ai intelligence chat chatgpt connect provider assistant model usage' },
   // (What the Brief may use, each its own switch: the app reads the same keys, ShellBrief.swift `smartEnabled`.)
   { id: 'briefOpen', at: 'brief', name: 'Daily summary', kind: 'button', button: 'Open Brief…', feature: 'briefAi',

@@ -22,8 +22,9 @@ import { pathToFileURL } from 'node:url';
 
 export const REPO = 'uniboxed/margin';
 export const APP = 'com.unibox.margin';
-/** Where the app looks, and the key it goes by: `feed` can't change once a version is out that looks there. */
-export const UPDATES: { feed: string, elsewhere: string, key: string } =
+/** Where the app looks, the key it goes by, and where an error's place goes if the person says so (cloud/errors). `feed` and
+ *  `errors` can't change once a version is out that has them. */
+export const UPDATES: { feed: string, elsewhere: string, key: string, errors: string } =
   JSON.parse(readFileSync(new URL('../app/platforms/macos/updates/updates.json', import.meta.url), 'utf8'));
 const SERVICE = 'Margin updates', ACCOUNT = 'margin-update-key';
 
@@ -34,6 +35,7 @@ export const INFO: Record<string, string | boolean | number> = {
   SUEnableAutomaticChecks: false, SUEnableSystemProfiling: false, SUAllowsAutomaticUpdates: false,
   SUVerifyUpdateBeforeExtraction: true, SURequireSignedFeed: true, SURequireFeedBundleIdentifier: true, SUSignedFeedFailureExpirationInterval: 0,
   SUAllowsPackageUpdates: false, SUAllowsKeyRotationBeforeExtraction: false,
+  MarginErrors: UPDATES.errors,
 };
 export const infoPlist = (info = INFO) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

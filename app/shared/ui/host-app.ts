@@ -742,7 +742,7 @@ export function createAppHost({ hello, post: posted, onMessage = () => {}, onNot
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'updates', 'importing', 'firstStart', 'addOns'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'updates', 'errorReports', 'importing', 'firstStart', 'addOns'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (the "+" menu's New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -1369,6 +1369,11 @@ export function createAppHost({ hello, post: posted, onMessage = () => {}, onNot
         case 'updates':
           if (!appWindow || !(platform.features as any).updates || !UPDATE_ACTS.includes(arg?.do)) return false;
           void post('perform', { name, arg: { do: arg.do } }).catch(() => {});
+          return true;
+        // An error in one of this page's own scripts: where (app/shared/host/script-errors.ts).
+        case 'scriptError':
+          if (!appWindow || !(platform.features as any).errorReports || typeof arg?.at !== 'string') return false;
+          void post('perform', { name, arg: { at: arg.at } }).catch(() => {});
           return true;
         case 'browser.fix':
           if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'show', 'access', 'desktop', 'get', 'settings', 'check', 'replace', 'cancel', 'move', 'compact', 'newTabs'].includes(arg?.action)) return false;

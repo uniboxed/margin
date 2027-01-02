@@ -2180,6 +2180,8 @@ final class LibraryWindowSource: MarginWindowSource {
     var onBrowserFix: ((String, String) -> Void)?
     // Margin's own updates, a button of Settings or of a notice (`updates`: what to do; updates/ShellUpdates.swift).
     var onUpdates: ((String) -> Void)?
+    // An error in a script of Margin's own page: where in it, nothing of what it says (app/shared/host/script-errors.ts; ErrorReports.swift).
+    var onScriptError: ((String) -> Void)?
     // A page card's button for what's in macOS (`failed.fix`: the card's why): the shell's (CardFixes.swift).
     var onCardFix: ((String) -> Void)?
 
@@ -2223,6 +2225,10 @@ final class LibraryWindowSource: MarginWindowSource {
         if type == "updates" {
             guard let what = payload["do"] as? String, let onUpdates else { return ["ok": false, "error": "no updates here"] }
             onUpdates(what)
+            return ["ok": true, "result": NSNull()]
+        }
+        if type == "scriptError" {
+            if let at = payload["at"] as? String { onScriptError?(at) }
             return ["ok": true, "result": NSNull()]
         }
         if type == "browser.fix" {

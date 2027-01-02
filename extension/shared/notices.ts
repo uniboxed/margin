@@ -168,6 +168,16 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     local: true,
     yields: true,
   },
+  // Something went wrong in Margin itself (app/platforms/macos/shell/ErrorReports.swift): asked until it's answered, once in each
+  // version, and nothing is sent before.
+  'error-reports': {
+    text: 'Something went wrong in Margin. Send error reports? They say only where in its code it was, and which Margin and macOS you have. Nothing about you or what you do.',
+    actions: [{ id: 'never', label: 'Don’t Send' }, { id: 'send', label: 'Send', primary: true }],
+    ms: 30000,
+    tab: false,
+    local: true,
+    yields: true,
+  },
   'desktop-full': {
     text: 'Margin has no Desktop of its own because macOS has no room for another. Close one you don’t need in Mission Control, then quit Margin and open it again.',
     actions: [{ id: 'ok', label: 'OK', primary: true }],

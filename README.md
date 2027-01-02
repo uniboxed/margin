@@ -23,7 +23,8 @@ the page, and you can pick one, change one or write your own.
 - **Private by design.** No account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. What
   goes online: search suggestions, from the search engine set in Safari or in Margin's Settings (on at first, you can turn
   them off); sites' own icons, and the cover of what plays on them; the look for a newer Margin,
-  which says nothing about you; the theme catalog, when you open it; what you ask an AI you chose; and themes or Easels you decide to share.
+  which says nothing about you; the theme catalog, when you open it; what you ask an AI you chose; themes or Easels you decide
+  to share; and, only if you say yes, where in Margin's own code an error was.
   [PRIVACY.md](PRIVACY.md) has the details.
 
 ## Features
@@ -159,7 +160,8 @@ elsewhere.
   signing request by hand.
 - **Privacy:** no account, no analytics, no ads. Beyond what you ask for, Margin sends what you type in its command bar to
   your search engine for suggestions (you can turn them off) and fetches the icons of the sites you visit and the cover of
-  what plays on them ([PRIVACY.md](PRIVACY.md) has the details).
+  what plays on them. Error reports go out only if you say yes, with nothing about you in them ([PRIVACY.md](PRIVACY.md) has
+  the details).
 
 ## License
 

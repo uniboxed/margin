@@ -44,6 +44,7 @@
     "themes:vectors": "node cloud/themes/scripts/make-vectors.ts",
     "workspace:dev": "node cloud/workspace/scripts/dev.ts",
     "themes:dev": "node cloud/themes/scripts/dev.ts",
+    "errors": "node scripts/errors.mts",
     "typecheck": "tsc -p . && tsc -p tsconfig.tests.json",
     "test:webkit": "node scripts/build.ts && tools/webkit-host/run.sh all",
     "test:screen": "tools/screen-tests/run.sh",
