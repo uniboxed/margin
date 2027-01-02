@@ -110,6 +110,7 @@ case "pixel": // pixel <x> <y> ...: the colours there
   let shot = "/tmp/pixel.png"; let t = Process(); t.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); t.arguments = ["-x", shot]; try! t.run(); t.waitUntilExit()
   let rep = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: shot)))!, k = Double(rep.pixelsWide) / NSScreen.screens[0].frame.width
   var i = 2; while i + 1 < a.count { let x = Double(a[i])!, y = Double(a[i + 1])!; let c = rep.colorAt(x: Int(x * k), y: Int(y * k))!; print("   at \(a[i]),\(a[i + 1]): \(Int(c.redComponent * 255)),\(Int(c.greenComponent * 255)),\(Int(c.blueComponent * 255))"); i += 2 }
+case "notify": DistributedNotificationCenter.default().postNotificationName(.init(a[2]), object: nil, userInfo: nil, deliverImmediately: true); usleep(300000)
 case "screens": for s in NSScreen.screens { print("screen \(s.frame) visible \(s.visibleFrame) safe \(s.safeAreaInsets.top) bar \(NSStatusBar.system.thickness) menu \(NSApplication.shared.mainMenu?.menuBarHeight ?? -1)") }
 case "pick": // pick <app> <popup label> <item>: one of a page's own list of choices
   var b: AXUIElement?; every(a[2]) { e, r, t in if b == nil, r == "AXPopUpButton" || r == "AXComboBox", [t, get(e, "AXTitle") as? String ?? "", get(e, "AXDescription") as? String ?? ""].contains(where: { $0.hasPrefix(a[3]) }) { b = e } }

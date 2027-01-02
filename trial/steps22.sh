@@ -9,7 +9,7 @@ till 60 ./probe press Safari AXCheckBox "com.unibox.margin.Extension (VSNN5UW99X
 till 30 ./probe press Safari AXButton action-button-2; sleep 2
 till 20 ./probe press Safari AXButton "Always Allow on Every Website"; sleep 2; till 5 ./probe press Safari AXButton action-button-1
 for n in 1 2 3; do sleep 2; top "after Safari's step, $((n * 2)) s" 8; done; vis; shot s2-after-safari
-mark "the permission"; row "Let Margin place windows" "Open System Settings"; sleep 5; top "System Settings asked for" 8; shot s3-settings; allow
+mark "the permission"; row "Let Margin place windows" "Open System Settings"; sleep 5; top "System Settings asked for" 8; shot s3-settings; allow; ./probe notify com.apple.accessibility.api
 for n in 1 2 3 4; do sleep 2; top "allowed, $((n * 2)) s" 8; done; vis; shot s4-after-permission
 mark "Margin again, allowed"; pkill -x Margin; pkill -x "System Settings"; sleep 3; open /Applications/Margin.app; sleep 12; ./probe words Margin >/dev/null; look s5-again 14
 mark "Safari quit once"; row "Quit Safari once" "Quit Safari"; sleep 9; till 5 ./probe press Margin AXButton "Skip These" || till 5 ./probe press Margin AXButton "Do This Later"; sleep 5; look s6-quit 14

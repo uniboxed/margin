@@ -12,10 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [lift]
+        mode: [setup, split, errors, screens]
     name: ${{ matrix.mode }}
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v7
       - run: |
