@@ -25,7 +25,7 @@ jobs:
         part: [store]
     name: ${{ matrix.part }}
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
       - run: |

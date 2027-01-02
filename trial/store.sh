@@ -1,8 +1,7 @@
 . trial/helpers.sh
 ditto -x -k dl/Margin-0.2.1-macOS.zip /Applications
 # (Both used before, as on a person's Mac.)
-for b in "Google Chrome" "Microsoft Edge"; do open -g -a "$b" --args --no-first-run --no-default-browser-check; done; sleep 12; for b in "Google Chrome" "Microsoft Edge"; do pkill -x "$b"; done; sleep 4
-ls ~/Library/Application\ Support/Google/Chrome | head -3; ls ~/Library/Application\ Support/Microsoft\ Edge | head -3
+mkdir -p ~/Library/Application\ Support/Google/Chrome ~/Library/Application\ Support/Microsoft\ Edge
 browsers() { ./probe menuof com.unibox.margin 1 "Settings" press; sleep 4; ./probe words Margin >/dev/null; till 10 ./probe press Margin AXButton "Browsers"; sleep 2; ./probe words Margin | cut -c1-330 | grep -iE "chrome|edge|set up|browser" | head -20; }
 setup() { # setup <picture> <browser>
   for b in "Hide" "Set Up… $2"; do ./probe press Margin AXButton "$b"; sleep 2; done; ./probe words Margin | cut -c1-460 | grep -iE "developer|store|folder|open both|press|add margin" | head -12; shot "$1"; }
