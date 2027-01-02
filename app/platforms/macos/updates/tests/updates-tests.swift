@@ -9,7 +9,7 @@ import ServiceManagement
 
 private final class FakeEngine: UpdateEngine {
     var says: (UpdateWord) -> Void = { _ in }
-    var nightlies = false
+    var nightlies = false, takenForGone = false
     var did: [String] = []
     func look() { did.append("look") }
     func download() { did.append("download") }
@@ -153,6 +153,12 @@ private func updateSwaps() {
     check("swap: the updater runs from inside the app it replaces", UpdateSwap.isUpdater("\(app)/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin"))
     check("swap: ...and from the caches once they changed places", UpdateSwap.isUpdater("/Users/a/Library/Caches/com.unibox.margin/org.sparkle-project.Sparkle/Installation/x/y/Margin.app/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin"))
     check("swap: ...not another app's, nor another program", !UpdateSwap.isUpdater("/Applications/Other.app/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin") && !UpdateSwap.isUpdater("\(app)/Contents/MacOS/Margin", of: app, bundle: "com.unibox.margin"))
+    let agent = "Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater", caches = "/Users/a/Library/Caches/com.unibox.margin/org.sparkle-project.Sparkle/Installation/x/y/Margin.app/Contents/Frameworks"
+    check("swap: the one that asks Margin to quit is another program of its, in the same two places",
+          ["\(app)/Contents/Frameworks/\(agent)", "\(caches)/\(agent)"].allSatisfy { UpdateSwap.isUpdater($0, of: app, bundle: "com.unibox.margin", asks: true) && !UpdateSwap.isUpdater($0, of: app, bundle: "com.unibox.margin") }
+          && !UpdateSwap.isUpdater("/Applications/Other.app/Contents/Frameworks/\(agent)", of: app, bundle: "com.unibox.margin", asks: true) && !UpdateSwap.isUpdater("\(app)/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin", asks: true))
+    let quit = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEQuitApplication), targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+    check("swap: a quit by the person, or by another program, isn't the updater's", !UpdateSwap.asked(nil) && !UpdateSwap.asked(quit))
     check("swap: no updater of Margin's runs in the tests", !UpdateSwap.updaterRuns(for: "com.unibox.margin.nobody"))
 }
 

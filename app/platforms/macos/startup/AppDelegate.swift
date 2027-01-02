@@ -466,10 +466,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // (Its own new version is put in place once it's gone, after Restart to Update by the updater's quit: that one opens
         // it then. The moved one's too. After an ordinary quit none is started.)
         let restarts = updates?.restarting == true
-        let update = signalled || bundle?.quitting == true || restarts || next != nil, window = windows?.controllers.isEmpty == false
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        // (Or put in its place under it, this Margin thought not to be running, by what asks it to quit now: UpdateSwap `asked`.)
+        let under = updates?.takenForGone == true || !restarts && UpdateSwap.asked(event)
+        let update = signalled || bundle?.quitting == true || restarts || under || next != nil, window = windows?.controllers.isEmpty == false
         // The menu and the Dock get the same question as the key. Never hold up a
         // logout, a replacement build or a quit the prompt has already approved.
-        let event = NSAppleEventManager.shared().currentAppleEvent
         let systemQuit = event?.eventID == kAEQuitApplication && event?.paramDescriptor(forKeyword: kAEQuitReason) != nil
         if window, !ending.on, !update, !relaunching, !systemQuit, shell.quitsAsked == 0, shell.asksBeforeQuit {
             if shell.quitPrompt == nil { shell.quitKey() }
@@ -490,11 +492,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             beat.stop()
             self.shell.library.flush() // (what its windows and its apps left as they went)
             // (A new version waits: put in this one's place in the next moments. updates/UpdateSwap.swift.)
-            if restarts || self.updates?.isReady == true { UpdateSwap.leave(version: self.updates?.view["version"] as? String ?? "") }
+            let under = under || self.updates?.takenForGone == true // (said only now)
+            if restarts || under || self.updates?.isReady == true { UpdateSwap.leave(version: self.updates?.view["version"] as? String ?? "") }
             // (A build put here some other way, with nothing to start it: this one does, as its window was open.)
-            let itself = self.bundle?.quitting == true && window || self.next != nil
-            guard self.ending.startsAgain(told: self.signalled || restarts, itself: itself) else { return NSApp.reply(toApplicationShouldTerminate: true) }
-            self.startAgain { NSApp.reply(toApplicationShouldTerminate: true) }
+            let itself = (self.bundle?.quitting == true || under) && window || under && restarts || self.next != nil
+            guard self.ending.startsAgain(told: self.signalled || restarts && !under, itself: itself) else { return NSApp.reply(toApplicationShouldTerminate: true) }
+            Task {
+                if under { await UpdateSwap.settled(self.bundle?.started) }
+                self.startAgain { NSApp.reply(toApplicationShouldTerminate: true) }
+            }
         }
         if let windows { windows.quits(then: done) } else { done() }
         shell.stop(then: done)

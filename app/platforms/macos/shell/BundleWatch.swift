@@ -41,7 +41,7 @@ nonisolated struct FileIdentity: Equatable {
 final class BundleWatch {
     private let read: () -> FileIdentity?
     private let quit: () -> Void
-    private let started: FileIdentity?
+    let started: FileIdentity?
     private(set) var quitting = false
 
     // `read`: the executable's identity now (the tests give their own); `quit`: called once.

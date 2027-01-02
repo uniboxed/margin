@@ -37,6 +37,7 @@ protocol UpdateEngine: AnyObject {
     func stop() // the look or the download under way
     func drop() // what waits for the quit
     func restart() // Margin quit, the new one put in place and started
+    var takenForGone: Bool { get } // it's put in place now, this Margin thought not to be running (UpdateSwap.swift)
 }
 
 final class Updates {
@@ -62,6 +63,7 @@ final class Updates {
     var isReady: Bool { state == "ready" }
     // The person pressed Restart to Update, and Margin is quitting for it.
     var restarting: Bool { state == "restarting" }
+    var takenForGone: Bool { engine?.takenForGone == true }
 
     var onChange: () -> Void = {}
     var onSay: (_ kind: String, _ version: String) -> Void = { _, _ in }

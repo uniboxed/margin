@@ -18,6 +18,7 @@ final class SparkleEngine: NSObject, UpdateEngine {
 
     var says: (UpdateWord) -> Void = { _ in }
     var nightlies = false
+    private(set) var takenForGone = false
 
     private let bundle: Bundle
     private lazy var updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: self, delegate: self)
@@ -192,6 +193,9 @@ extension SparkleEngine: SPUUserDriver {
     }
     func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool, retryTerminatingApplication: @escaping () -> Void) {
         again = applicationTerminated ? nil : retryTerminatingApplication
+        guard applicationTerminated, !takenForGone else { return }
+        takenForGone = true
+        Diagnostics.warn("updates: \(item?.versionString ?? "a version") is put in this Margin's place while it runs: macOS said it doesn't")
     }
     func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) { acknowledgement() }
     func dismissUpdateInstallation() { forget() }

@@ -55,7 +55,7 @@ const plist = (of: unknown): string => {
 
 // ---- a scenario ----
 
-type Line = { what: string, version: string, pid: number, at: string, view?: any, kind?: string, next?: string, line?: string, from?: string | null, to?: string, arguments?: string[] };
+type Line = { what: string, version: string, pid: number, at: string, view?: any, kind?: string, next?: string, line?: string, from?: string | null, to?: string, arguments?: string[], under?: boolean };
 type Say = (req: IncomingMessage, res: ServerResponse) => boolean | void;
 type Made = { version: string, helper?: boolean, extension?: boolean, by?: string, quit?: number, key?: KeyObject, tag?: string, claims?: string, bytes?: number };
 
@@ -157,10 +157,8 @@ class Scenario {
     const file = join(this.dir, `cmd-${String(++this.told).padStart(4, '0')}`);
     writeFileSync(`${file}~`, what);
     renameSync(`${file}~`, file);
-    if (['quit', 'restart', 'move'].includes(what)) this.ends++;
   }
   private told = 0;
-  private ends = 0; // told to end
   get log(): Line[] {
     const file = join(this.dir, 'log');
     return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
@@ -208,9 +206,16 @@ class Scenario {
    * It quit with nobody asking. Sparkle's Updater looks once whether the app it updates runs, and macOS 27 can
    * leave a running one out of that list for an instant while other apps start (Finder too: 22 of 1,257 looks with eight of these apps
    * starting at a time, none of 377 with the Mac at rest; 2027-01-01). It takes the app for gone then: the new version is put in place at
-   * once and the old one asked to quit. Nothing a scenario is about, so it's played once more.
+   * once and the old one asked to quit. It knows, and starts the new one (UpdateSwap.swift), which is looked at here. What the scenario
+   * is about is played once more.
    */
-  get takenForGone() { return this.log.filter((l) => l.what === 'quits').length > this.ends; }
+  get takenForGone() { return this.log.some((l) => l.what === 'quits' && l.under); }
+  private async cameBack() {
+    const came = await this.until('the new one', () => this.log.some((l) => l.what === 'started' && l.version !== '0.9.0') && this.running().length === 1 && !this.updater(), 10_000).then(() => true, () => false);
+    this.lost = !came || this.version() === '0.9.0' || !this.verifies();
+    return `${this.lost ? 'FAIL' : 'ok  '} ${this.name}: taken for gone while it ran: the new one in its place, started by the old one${this.lost ? ` ${this.version()} ${this.log.slice(-8).map((l) => `${l.version} ${l.what}`).join(' | ')}` : ''}`;
+  }
+  lost = false;
   async play(does: (s: Scenario) => Promise<void>) {
     const began = Date.now();
     try {
@@ -219,12 +224,13 @@ class Scenario {
       await does(this);
     } catch (e) { this.check((e as Error).message, false, this.log.slice(-12).map((l) => l.line ?? (l.view ? `${l.view.state}${l.view.why ? `/${l.view.why}` : ''}` : l.what)).join(' | ')); }
     if (this.outcome.some((o) => o.startsWith('FAIL'))) this.outcome.push(`     ${this.name}, what its app said: ${this.log.map((l) => `${l.version} ${l.line ?? (l.view ? l.view.state : l.what)}`).join(' | ')}`);
+    const gone = this.takenForGone ? await this.cameBack() : null;
     for (const pid of this.running()) try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
     this.server.closeAllConnections();
     this.server.close();
     const good = !this.outcome.some((o) => o.startsWith('FAIL')), again = !good && this.takenForGone;
-    console.log([...this.outcome.map((o) => again ? o.replace(/^FAIL/, '    ') : o), `     ${this.name}: ${((Date.now() - began) / 1000).toFixed(1)} s${again ? ', taken for gone while it ran: once more' : ''}`].join('\n'));
-    return good;
+    console.log([...this.outcome.map((o) => again ? o.replace(/^FAIL/, '    ') : o), ...(gone ? [gone] : []), `     ${this.name}: ${((Date.now() - began) / 1000).toFixed(1)} s${again && !this.lost ? ': once more' : ''}`].join('\n'));
+    return good && !this.lost;
   }
   clean() {
     try { execFileSync('/usr/bin/defaults', ['delete', this.id], { stdio: 'ignore' }); } catch { /* none kept */ }
@@ -570,7 +576,7 @@ try {
   const left = [...scenarios];
   await Promise.all(Array.from({ length: 4 }, async () => { for (let s = left.shift(); s; s = left.shift()) {
     let fine = await s.play(all[s.kind]);
-    if (!fine && s.takenForGone && s.name === s.kind) {
+    if (!fine && s.takenForGone && !s.lost && s.name === s.kind) {
       scenarios.push(s = new Scenario(s.kind, '-again'));
       fine = await s.play(all[s.kind]);
     }

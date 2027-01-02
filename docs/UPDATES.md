@@ -48,6 +48,11 @@ A build made on somebody's own Mac isn't a version Margin gave out, so it never 
 `BundleWatch` stays what it was: a build put in this one's place by something else (the install script, by hand) makes
 Margin quit and start again. An update of Margin's own is put in place after Margin has quit, so it never sees one.
 
+One exception: Sparkle looks once whether Margin runs, as it has unpacked a new version. On a Mac that's starting several apps at
+that very instant macOS can leave a running one out of its list. The new version is then put in place under a running Margin, and Sparkle asks
+it to quit. Margin knows that quit by who sent it, or by Sparkle's own word (`UpdateSwap.asked`, `takenForGone`). It asks the person nothing, and
+starts the new one itself, with the windows it had.
+
 ## What is checked before anything runs
 
 In this order; one that fails is thrown away, and the version there stays as it was.
