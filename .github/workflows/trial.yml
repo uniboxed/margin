@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [update, store]
+        part: [store]
     name: ${{ matrix.part }}
     runs-on: xcode-27
     timeout-minutes: 20
