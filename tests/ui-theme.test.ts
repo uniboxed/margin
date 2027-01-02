@@ -13,8 +13,7 @@ import {
   BUILTIN_THEMES, PACKAGE_LIMITS, checkPackage, sanitizeTheme, resolveSettings, settingsCss, settingVar,
   encodeStoredTheme, type ThemePackage,
 } from '../app/shared/ui/theme-loader.ts';
-import { readThemePackage } from '../extension/background/theme-package.ts';
-import { builtinThemeCss } from '../scripts/build.ts';
+import { themePackage } from '../scripts/build.ts';
 import { readTheme, themeDir } from './theme/package.ts';
 
 const base = { format: 2, id: 'my-theme', name: 'My theme', version: '1.2.3' };
@@ -243,23 +242,13 @@ test('the whole package: the example sanitizes with nothing removed; images only
   assert.match(declared.css, /url\("?data:image\/png;base64,AAAA"?\)/);
 });
 
-test('a built-in theme is read from its files: theme.json first, then only what it names', async () => {
-  const read: string[] = [];
-  const pixel = readTheme(themeDir('pixel')), texts: Record<string, string> = { 'theme.json': pixel.manifest, 'theme.html': pixel.html, 'theme.css': builtinThemeCss('pixel') };
-  const fetchFile = async (path: string) => { read.push(path); return new Response(texts[path] ?? new Uint8Array(pixel.files[path])); };
-  const msg = await readThemePackage('pixel', { fetchFile });
-  assert.deepEqual(read.slice(0, 3), ['theme.json', 'theme.html', 'theme.css']);
-  assert.deepEqual(read.slice(3).sort(), ['fonts/ark-pixel-10.woff2', 'fonts/press-start-2p-latin-ext.woff2', 'fonts/press-start-2p-latin.woff2']);
+test('a built-in theme, as the build makes it for the app: its three texts, and only the files it names', () => {
+  const msg = themePackage('pixel');
   assert.equal(msg.id, 'pixel');
-  assert.equal(typeof msg.manifest, 'string');
+  assert.deepEqual(Object.keys(msg.files).sort(), ['fonts/ark-pixel-10.woff2', 'fonts/press-start-2p-latin-ext.woff2', 'fonts/press-start-2p-latin.woff2']);
   const pkg: ThemePackage = { ...msg, files: Object.fromEntries(Object.entries(msg.files).map(([p, b64]) => [p, new Uint8Array(Buffer.from(b64, 'base64'))])) };
   assert.deepEqual(checkPackage(pkg), []);
   assert.equal(sanitizeTheme({ ...pkg, files: Object.keys(pkg.files) }).ok, true);
-  await assert.rejects(readThemePackage('gone', { fetchFile: async () => new Response('') }), /no built-in theme/);
-  // A manifest naming a path outside the package: never asked for.
-  const asked: string[] = [];
-  await readThemePackage('pixel', { fetchFile: async (p) => { asked.push(p); return new Response(p === 'theme.json' ? JSON.stringify({ ...base, fonts: [{ family: 'A', file: '../../../secret.woff2' }, { family: 'B', file: 'https://evil.test/x.woff2' }] }) : ''); } });
-  assert.deepEqual(asked, ['theme.json', 'theme.html', 'theme.css']);
 });
 
 test('an imported theme, stored: its files as base64, checked as it\'s stored', () => {

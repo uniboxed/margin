@@ -69,13 +69,10 @@
 // under 1 MB ({ ev: 'tooBig' } if not).
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { connect as tcpConnect } from 'node:net';
-import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
 import { smallState } from '../../tests/ui/fixtures.ts';
 import { toStorage } from '../../extension/shared/stored.ts';
-import { readThemePackage } from '../../extension/background/theme-package.ts';
-import { builtinThemeCss, builtinThemeHtml } from '../../scripts/build.ts';
+import { themePackage } from '../../scripts/build.ts';
 
 // What the host and the app send, and a copy's storage: parsed JSON, read field by field where it's used.
 type Msg = Record<string, any>;
@@ -114,21 +111,17 @@ function storedState(): Msg {
   return toStorage(s, keys, { origin: ORIGIN, since: 1, synced: true });
 }
 
+// (The theme, as a copy before 0.2.1 sends it: docs/PROTOCOL.md `theme`. One since then sends none.)
 const themes = new Map<string, Msg>();
-async function themeMessage(id: string) {
-  if (!themes.has(id)) {
-    const dir = fileURLToPath(new URL(`../../app/shared/ui/themes/${id}/`, import.meta.url));
-    // As the extension reads it (background/theme-package.ts ThemeMessage: the files' bytes as base64), from disk: its
-    // style sheet as the build ships it (scripts/build.ts builtinThemeCss: minified, as the size limit measures it).
-    themes.set(id, await readThemePackage(id, { fetchFile: async (p: string) => new Response(p === 'theme.css' ? builtinThemeCss(id) : p === 'theme.html' ? builtinThemeHtml(id) : readFileSync(dir + p)) }));
-  }
+function themeMessage(id: string) {
+  if (!themes.has(id)) themes.set(id, themePackage(id));
   return themes.get(id);
 }
 
 // `edit`: changes to the package before it's sent ({ manifest, html, css }: text put in their place;
 // a broken theme for the overlay's fallback to Arcadia).
 async function sendTheme(s: Sock, id: string, chunkBytes = 512 * 1024, corrupt = false, edit: Msg | null = null) {
-  const whole = Buffer.from(JSON.stringify({ ...(await themeMessage(id)), ...(edit ?? {}) }), 'utf8');
+  const whole = Buffer.from(JSON.stringify({ ...themeMessage(id), ...(edit ?? {}) }), 'utf8');
   const transfer = createHash('sha256').update(whole).digest('hex');
   const parts = Math.max(1, Math.ceil(whole.length / chunkBytes));
   for (let part = 0; part < parts; part++) {

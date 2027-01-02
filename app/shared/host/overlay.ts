@@ -911,7 +911,7 @@ function makeNextSpaces() {
 // (A theme's way in for one of Margin's own pages is over by then, however long: played again as the mark goes, else.)
 const ARRIVED_MS = 1000;
 /**
- * @param pkg the theme package (background/theme-package.ts ThemeMessage)
+ * @param pkg the theme package (scripts/build.ts themePackage)
  * @param options `fallback`: it's Arcadia standing in (never falls back again)
  */
 async function mount(pkg: any, { fallback = false, preview: previewing = false, giveWay = null }: { fallback?: boolean, preview?: boolean, giveWay?: (() => boolean) | null } = {}): Promise<unknown> {

@@ -345,7 +345,7 @@ export function startCore() {
   let changedWhileHidden = false;
   const onStorageChanged = (changes: Record<string, BrowserStorageChange>, area: string) => {
     if (area !== 'local' || dormant) return;
-    // The theme's package is for Margin.app (background/theme-package.ts): nothing here.
+    // The theme a copy before 0.2.1 kept for Margin.app, cleared away (background.ts): nothing here.
     if ('uiTheme' in changes) {
       const { uiTheme: _, ...rest } = changes;
       if (!Object.keys(rest).length) return;

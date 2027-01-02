@@ -61,9 +61,8 @@ test('each build loads one bundled script per context', () => {
     // (But a page's own `window.open` in Chromium, in Margin's windows alone: engines/chromium/new-tabs.ts `reachPageOpen`.)
     assert.equal(background.match(/world: ?["']MAIN["']/g)?.length ?? 0, target === 'chrome' ? 1 : 0, `${target}: nothing else run in the page's world`);
     for (const gone of ['content/page.bundle.js', 'content/page', 'content/layout']) assert.ok(!existsSync(join(dir, gone)), `${target}/${gone}: gone`);
-    // Each built-in theme ships as its package (read by the background for
-    // Margin.app); no theme script is registered.
-    for (const id of PACKAGE_THEMES) for (const f of ['theme.json', 'theme.html', 'theme.css']) assert.ok(statSync(join(dir, `themes/${id}/${f}`)).size > 0, `${target}/themes/${id}/${f}`);
+    // None of the themes: the app draws its own (15 of each build's 16 MB, until 0.2.1).
+    assert.ok(!existsSync(join(dir, 'themes')), `${target}/themes: gone`);
     // Pages draw none of Margin's UI (Margin 2 Phase 2 step 5): the UI
     // runtime and the theme loader aren't in the content
     // script or the new-tab page.
@@ -74,8 +73,7 @@ test('each build loads one bundled script per context', () => {
   }
 });
 
-// Every built-in theme as dist/ ships it (each engine's themes/<id>/, Margin.app's theme.<id>.json and its fallback
-// Arcadia) under the sanitizer's limits with room to spare: at least 10% of each limit free, so the next change to a
+// Every built-in theme as dist/ ships it (Margin.app's theme.<id>.json and its fallback Arcadia) under the sanitizer's limits with room to spare: at least 10% of each limit free, so the next change to a
 // theme can't silently reach it (Arcadia's theme.css came within 31 bytes of 256 KB, and over it with CRLF on
 // GitHub's Windows runner, 2026-12-01). And still accepted as it is, minified (scripts/build.ts minifyThemeCss).
 const HEADROOM = 0.1;
@@ -88,18 +86,12 @@ const fits = (where: string, kind: 'css' | 'html', text: string, headroom: numbe
 };
 test('every built-in theme in dist/ is under the sanitizer\'s limits with room to spare, and accepted', () => {
   for (const id of PACKAGE_THEMES) {
-    const packages: [string, { html: string, css: string }][] = TARGETS.map((target) => {
-      const dir = join(root, 'dist', DIST[target], 'themes', id);
-      return [`dist/${DIST[target]}/themes/${id}`, { html: readFileSync(join(dir, 'theme.html'), 'utf8'), css: readFileSync(join(dir, 'theme.css'), 'utf8') }];
-    });
-    packages.push([`dist/app/theme.${id}.json`, JSON.parse(readFileSync(join(root, 'dist', 'app', `theme.${id}.json`), 'utf8'))]);
-    for (const [where, pkg] of packages) {
-      const headroom = Object.hasOwn(ARCADIA_LOOKS, id) ? LOOK_HEADROOM : HEADROOM;
-      fits(`${where} theme.css`, 'css', pkg.css, headroom);
-      fits(`${where} theme.html`, 'html', pkg.html, headroom);
-      const css = sanitizeCss(pkg.css, { files: [] });
-      assert.deepEqual(css.errors, [], `${where}: its theme.css accepted`);
-    }
+    const where = `dist/app/theme.${id}.json`, pkg = JSON.parse(readFileSync(join(root, 'dist', 'app', `theme.${id}.json`), 'utf8'));
+    const headroom = Object.hasOwn(ARCADIA_LOOKS, id) ? LOOK_HEADROOM : HEADROOM;
+    fits(`${where} theme.css`, 'css', pkg.css, headroom);
+    fits(`${where} theme.html`, 'html', pkg.html, headroom);
+    const css = sanitizeCss(pkg.css, { files: [] });
+    assert.deepEqual(css.errors, [], `${where}: its theme.css accepted`);
   }
   // The fallback Arcadia bundled with Margin.app's overlay: the same package.
   const fallback = readFileSync(join(root, 'dist', 'app', 'arcadia.js'), 'utf8');

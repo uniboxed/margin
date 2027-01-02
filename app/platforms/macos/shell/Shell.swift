@@ -63,7 +63,7 @@ final class Shell: ExtensionLinkDelegate {
     final class Link {
         let connection: LinkConnection
         var mirror: StateMirror { connection.mirror } // (the core's, kept per link: a gap's resync is the core's too)
-        var theme: String? // the theme package's JSON (background/theme-package.ts ThemeMessage)
+        var theme: String? // the theme package's JSON, from a copy before 0.2.1 (docs/PROTOCOL.md `theme`)
         var themeId: String?
         init(_ connection: LinkConnection) { self.connection = connection }
     }

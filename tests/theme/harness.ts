@@ -58,9 +58,8 @@ w.alert = (m) => { w.__tripped.push(`alert:${m}`); };
 
 const decode = (b64: string) => { const bin = atob(b64); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 const unpack = (pkg: PagePackage): ThemePackage => ({ ...pkg, files: Object.fromEntries(Object.entries(pkg.files).map(([k, v]) => [k, decode(v)])) });
-// A built-in theme's package read as the extension reads it (background/theme-package.ts readThemePackage, tested in
-// tests/ui-theme.test.ts; not loaded here, the theme suite stays off the background): theme.json, the template and the
-// stylesheet, then only the files theme.json names, by plain paths in the package.
+// A built-in theme's package: theme.json, the template and the stylesheet, then only the files theme.json names, by plain
+// paths in the package.
 const PACKAGE_PATH = /^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
 async function readBuiltin(id: string, readFile: (path: string) => Promise<string | Uint8Array>): Promise<ThemePackage> {
   const asText = async (path: string) => { const v = await readFile(path); return typeof v === 'string' ? v : new TextDecoder().decode(v); };

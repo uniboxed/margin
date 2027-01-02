@@ -18,7 +18,6 @@ import { switchLog, switchLogTo } from './background/switch-log.ts';
 import { handlers, hostedTabs, mediaHub, newTabHandOff, ownUpdate, privatePages, quickWindows, silentPages, tabHistories } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
-import { storeActiveTheme } from './background/theme-package.ts';
 import { appLink, marginWindow } from './background/app-link.ts';
 import * as pageLoads from './background/page-loads.ts';
 import { linkedAgain } from './background/notices.ts';
@@ -336,13 +335,6 @@ appLink.onDrawn((windowId, drawn, previous) => {
   }, () => {});
 });
 
-// The theme Margin.app draws with follows the settings (background/theme-package.ts), one write at a time.
-let themeWrites = Promise.resolve();
-const queueTheme = () => (themeWrites = themeWrites.then(storeActiveTheme).catch((err) => console.warn('[margin] theme', err)));
-api.storage.onChanged.addListener(owned((changes, area) => {
-  if (area === 'local' && changes.settings) void queueTheme();
-}));
-owned(queueTheme)();
 // What the page box left (removed 2026-11-16, DECISIONS.md "Hosted only"): its content script
 // registrations (kept by Safari and Chrome across launches) and its kept sheet walks.
 owned(async () => {
@@ -355,9 +347,11 @@ owned(async () => {
   const index = (await api.storage.local.get(['sheetWalkIndex']).catch(() => null))?.sheetWalkIndex;
   if (index && typeof index === 'object') await api.storage.local.remove(['sheetWalkIndex', ...Object.keys(index).map((origin) => `sheetWalk:${origin}`)]).catch(() => {});
   // What the overlay over a browser's windows kept (removed 2026-11-17, DECISIONS.md "Hosted only: the cleanup"):
-  // each site's zoom (for where the page's area sat in its window) and the record of the windows the app had parked.
-  const old = await Promise.resolve().then(() => api.storage.local.get(['pageZoom', 'parkedWindows'])).catch(() => null);
-  if (old && ('pageZoom' in old || 'parkedWindows' in old)) await Promise.resolve().then(() => api.storage.local.remove(['pageZoom', 'parkedWindows'])).catch(() => {});
+  // each site's zoom (for where the page's area sat in its window) and the record of the windows the app had parked. And
+  // the theme a copy kept for the app, which has had its own since 0.2.0 (gone in 0.2.1).
+  const left = ['pageZoom', 'parkedWindows', 'uiTheme'];
+  const old = await Promise.resolve().then(() => api.storage.local.get(left)).catch(() => null);
+  if (old && left.some((key) => key in old)) await Promise.resolve().then(() => api.storage.local.remove(left)).catch(() => {});
 })();
 
 

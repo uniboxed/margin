@@ -95,7 +95,7 @@ function safari({ app = null, together = 15, answers = null }: { app?: FakeApp |
       const link = createLink({
         api: fakeBrowser(api), isOwner: () => true, copy: () => ({ origin: `safari-web-extension://${profile}/`, since: 1 }), instanceId: profile,
         WebSocket: globalThis.WebSocket, enabled: () => true, canSocket: () => true,
-        theme: async () => null, commandKeys: () => ({}), log: (...a) => notes.push(a.join(' ')), timing: s.timing,
+        commandKeys: () => ({}), log: (...a) => notes.push(a.join(' ')), timing: s.timing,
       });
       const c = { api, link, ports, native, notes, profile, wantLinks: () => native.filter((m) => m.type === 'wantLink').length };
       copies.push(c);

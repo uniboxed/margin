@@ -1,10 +1,9 @@
 // This copy's link to Margin.app (background/link.ts), with what it needs
-// from the rest of the background: the store (ownership), the active theme's
-// package, Safari's command keys. One per background; background.ts starts it
+// from the rest of the background: the store (ownership), Safari's command
+// keys. One per background; background.ts starts it
 // once the copy knows it owns the state.
 import { createLink } from './link.ts';
 import { api, gate, isOwner, thisCopy } from './store.ts';
-import { activeThemeId, STORED_THEME, themePackage } from './theme-package.ts';
 import { commandKeys } from '../shared/shortcuts.ts';
 
 export const appLink = createLink({
@@ -14,12 +13,6 @@ export const appLink = createLink({
   copy: thisCopy,
   instanceId: globalThis.crypto?.randomUUID?.() ?? null,
   commandKeys,
-  // The active theme's package: as stored for pages, else read.
-  theme: async () => {
-    const got = await api.storage.local.get(['settings', STORED_THEME]);
-    const id = activeThemeId(got.settings);
-    return got[STORED_THEME]?.id === id && got[STORED_THEME]?.pkg ? got[STORED_THEME].pkg : themePackage(id);
-  },
 });
 
 // Where Margin acts on its own (DECISIONS.md "Nothing outside Margin's windows", 2026-12-01): only in a window Margin.app
