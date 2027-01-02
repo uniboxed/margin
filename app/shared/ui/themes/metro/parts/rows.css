@@ -112,8 +112,6 @@
 .metro .margin-sidebar .split-pane-btn > .avatar { display: none; width: 18px; height: 18px; margin: 0; border-radius: 0; }
 .metro .margin-sidebar .private-row > .avatar { flex: none; width: 20px; height: 20px; margin: 0 6px 0 0; border-radius: 0; }
 .metro .margin-sidebar .split-pane-btn > .icon { right: 2px; }
-.metro .margin-sidebar .split-pane-btn > .apart, .metro[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.metro[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
 .metro .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .metro .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
 /* (Too narrow for a word: its icon.) */

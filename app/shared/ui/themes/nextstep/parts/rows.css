@@ -110,8 +110,6 @@
 .nextstep .margin-sidebar .split-row.active .split-pane-btn:not(.active) { color: var(--n-sel-2); }
 .nextstep .margin-sidebar .split-row:not(.active) .split-pane-btn:hover { box-shadow: var(--n-cell); }
 .nextstep .margin-sidebar .split-pane-btn > .icon { right: 4px; }
-.nextstep .margin-sidebar .split-pane-btn > .icon.apart, .arcadia.nextstep[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.arcadia.nextstep[m-option] .margin-sidebar .split-pane-btn > .icon.apart { display: grid; }
 .nextstep .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .nextstep .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 17px; }
 @container (max-width: 40px) {

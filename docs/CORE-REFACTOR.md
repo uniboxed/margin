@@ -1962,8 +1962,8 @@ unchanged); the observers told with the collections changed (only when some chan
 then each request to the sink. Each request's body is LT's object as built (its `windowId` the payload's, passed
 through as JS would: a number through f64).
 
-Each action is one Rust function with LT's name, its body LT's line by line. `closeSplitPane` (LT:752) and
-`mediaControl`'s `focus`/`mute` (LT:465-466) call the other actions, as LT does; `renameSpace` runs `setSpaceProfile`
+Each action is one Rust function with LT's name, its body LT's line by line. `closeSplitPane` (LT:752; gone
+2027-01-02, a pane's close is `removeFromSplit`) and `mediaControl`'s `focus`/`mute` (LT:465-466) call the other actions, as LT does; `renameSpace` runs `setSpaceProfile`
 on its result (LT:310).
 
 **FFI.** `margin_library_call {"type":"perform","action","payload"}` → `{ ok, result, error, changed, requests }` (a

@@ -15,13 +15,14 @@ final class ShellUpdates {
         var place = UpdatePlace.canBeReplaced()
         var password: () -> Bool = { UpdatePlace.takesPassword() }
         var defaults = UserDefaults.standard
-        var here: () -> Bool = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) < 60 }
+        var here: () -> Bool = { ShellUpdates.somebodyHere }
         var every: TimeInterval = 3
         var move: () throws -> URL = { try UpdatePlace.move() }
         var heals = !PrivateCalls.inTests
     }
     // (Any event at all: kCGAnyInputEventType, which Swift has no name for.)
     static let anyInput = CGEventType(rawValue: ~0) ?? .mouseMoved
+    static var somebodyHere: Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) < 60 }
     static let placeSaid = "MarginUpdatePlaceSaid"
 
     let updates: Updates
@@ -199,8 +200,7 @@ final class ShellUpdates {
     func says() {
         waiting.removeAll { !stands($0.kind, $0.version) }
         guard let next = waiting.first else { timer?.invalidate(); timer = nil; return }
-        guard options.here(), let shell, !shell.startQuietly, let windows = shell.marginWindows, !windows.holdsMenu(),
-              let window = windows.front, !window.isPrivate, !window.closeHeld, window.isShownAndDrawn, window.onCurrentSpace() else { return }
+        guard options.here(), let window = shell?.windowForNotice else { return }
         waiting.removeFirst()
         if next.kind == "update-place" { options.defaults.set(next.version, forKey: Self.placeSaid) }
         window.push(note(next.kind, next.version))
@@ -213,6 +213,15 @@ final class ShellUpdates {
         Diagnostics.note(from.map { "updates: Margin \(version), \($0) before" } ?? "updates: Margin \(version)'s first start here")
         if from != nil { say("updated", version) }
         first = from != nil
+    }
+}
+
+extension Shell {
+    // The window Margin says something in by itself: the normal one in front, drawn, on the Desktop shown (nil: none now).
+    var windowForNotice: MarginWindowController? {
+        guard !startQuietly, let windows = marginWindows, !windows.holdsMenu(), let window = windows.front,
+              !window.isPrivate, !window.closeHeld, window.isShownAndDrawn, window.onCurrentSpace() else { return nil }
+        return window
     }
 }
 

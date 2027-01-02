@@ -40,7 +40,7 @@
 /* Close, on the row under the pointer: a small ✕, on red once it's pointed at itself (a pin's − on blue). */
 .luna .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; visibility: hidden; }
 .luna .margin-sidebar .icon::before { content: ""; position: absolute; inset: 3px; box-sizing: border-box; border: 1px solid #fff; border-radius: 3px; background: var(--x-red); opacity: 0; }
-.luna .margin-sidebar .pin > .icon::before, .luna .margin-sidebar .icon.apart::before { background: var(--x-blue); }
+.luna .margin-sidebar .pin > .icon::before { background: var(--x-blue); }
 .luna .margin-sidebar .icon svg { position: relative; width: 14px; height: 14px; }
 .luna .margin-sidebar .icon:is(:hover, :focus-visible) { color: #fff; }
 .luna .margin-sidebar .icon:is(:hover, :focus-visible)::before { opacity: 1; }
@@ -83,8 +83,6 @@
 .luna .split-pane-btn:hover { background: var(--k-hover); }
 .luna .split-row.active .split-pane-btn:hover { background: rgb(0 15 70 / 24%); }
 .luna .split-pane-btn .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.luna .split-pane-btn > .apart, .arcadia.luna[m-option] .split-pane-btn > .close { display: none; }
-.arcadia.luna[m-option] .split-pane-btn > .apart { display: grid; }
 .luna .margin-sidebar .split-pane-btn > .icon { right: 1px; }
 .luna .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
 @container (max-width: 56px) {

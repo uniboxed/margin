@@ -4,7 +4,7 @@ import '../styles/words.css';
 import Page from '../layouts/Page.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { out, repo, updates } from '../data/latest.js';
+import { out, repo, reports, updates } from '../data/latest.js';
 const file = p => `${repo}/blob/main/${p}`;
 const stays = [
   ['Your logins and passwords', 'They stay in your browser. Margin never asks for them.'],
@@ -19,6 +19,7 @@ const online = [
   ['Other people’s themes and styles', 'The theme catalog, and the styles people share for sites, are fetched from Margin’s server when you open them.'],
   ['The sites you’re on', 'In Safari, Margin fetches a site’s icon from that site. When a page plays music or a video and names a cover for it, Margin fetches that picture to show beside the title. Both without cookies.'],
   updates && ['New versions', 'Every few hours Margin asks a small server of ours whether there’s a newer version, and fetches it from GitHub. The question doesn’t say who you are or which Mac you have. As with any website, Cloudflare and GitHub see your IP address. You can turn the download off in Settings.'],
+  reports && ['Error reports, if you say yes', 'When something goes wrong in Margin, it asks once whether it may tell us. Until you press Send, nothing goes out. A report says where in Margin’s own code the error was, how often it happened, and which Margin and macOS you have. Nothing about you, your pages or your apps, and nothing that tells your Mac from another. Our server adds it to a count and never writes down your IP address.'],
 ].filter(Boolean);
 ---
 <Page path="/privacy/" title="Privacy · Margin" description="No account, no analytics, no ads. What stays on your Mac when you use Margin, and what goes online.">

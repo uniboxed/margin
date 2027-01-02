@@ -28,6 +28,7 @@ pub const FEATURES: &[Feature] = &[
     Feature::WindowLook,
     Feature::PrivateWindows,
     Feature::Updates,
+    Feature::ErrorReports,
     Feature::Importing,
     Feature::FirstStart,
 ];

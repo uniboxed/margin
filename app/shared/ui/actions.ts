@@ -690,6 +690,14 @@ function droppedAt(arg: any, state: Record<string, any> | null): Record<string, 
   return { nextTo: arg.nextTo, axis, at: arg.side === 'left' || arg.side === 'top' ? 0 : 1 };
 }
 
+// Whether a pane's split is another than the one the window shows (`front` the tab in front, null for none).
+function splitBehind(pane: number | string, front: number | string | null | undefined, state: { splits?: State['splits'], tabs?: Record<string, any> } | null): boolean {
+  if (front === undefined) return false;
+  const idOf = (id: number | string) => (typeof id === 'number' ? state?.tabs?.[id]?.mid ?? String(id) : id);
+  const split = state?.splits?.find((g) => g.panes.includes(idOf(pane)));
+  return !!split && (front == null || !split.panes.includes(idOf(front)));
+}
+
 /**
  * What a checked action becomes (`checkAction` first: this trusts its
  * argument). `state`: the host's state (as read from storage, as the view model takes it: its settings may be only
@@ -866,8 +874,10 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'split.focus': return send('activateTab', { tabId: arg, ...(typeof arg === 'string' && windowId != null ? { windowId } : {}), ...show });
     case 'split.breakOut': return send('breakOutSplit', { tabId: arg, windowId });
     case 'split.separate': return send('breakOutSplit', { tabId: arg, all: true, windowId });
-    case 'split.remove': return send('removeFromSplit', { tabId: arg, windowId });
-    case 'split.closePane': return send('closeSplitPane', { tabId: arg, windowId });
+    // (A part's ×, the pane's own, the menu's Close Split Pane: the page leaves the split, its tab stays. In a split that
+    // isn't the one in front nothing is shown for it: `behind`.)
+    case 'split.remove':
+    case 'split.closePane': return send('removeFromSplit', { tabId: arg, windowId, ...(splitBehind(arg, ui.tabId, state) ? { behind: true } : {}) });
     case 'split.swap': return send('swapSplit', { splitId: arg, windowId });
     case 'split.toggleAxis': return send('toggleSplitAxis', { splitId: arg, windowId });
     case 'split.swapPanes': return send('swapSplit', { splitId: arg.split, a: arg.a, b: arg.b, windowId });

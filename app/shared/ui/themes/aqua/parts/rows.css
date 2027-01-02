@@ -92,8 +92,6 @@
 .aqua .margin-sidebar .split-pane-btn > .icon { top: -1px; right: 0; }
 .aqua .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aqua .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 19px; }
-.aqua .margin-sidebar .split-pane-btn > .apart, .arcadia.aqua[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.arcadia.aqua[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
 @container (max-width: 56px) {
   .aqua .margin-sidebar .split-pane-btn > .title { display: none; }
   .aqua .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }

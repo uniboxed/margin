@@ -972,6 +972,15 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
                     "They have the newest work, and some of it may break.",
                     "Get Nightlies",
                 ),
+                ("errorReports", Some(v))
+                    if world.facts.setting(id).and_then(|s| s.read(v)) == Some(Value::Bool(true)) =>
+                {
+                    ask(
+                        "Send error reports?".into(),
+                        "Only where in Margin's code it was, and which Margin and macOS you have.",
+                        "Send Them",
+                    )
+                }
                 _ => None,
             }
         }
@@ -1137,9 +1146,7 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "media.dismiss",
             "preview.close",
             "quickBar.close",
-            "split.closePane",
             "clearToday",
-            "closeSplitPane",
             "closeTab",
             "unloadTab",
         ],
@@ -1231,6 +1238,7 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "split.breakOut",
             "split.separate",
             "split.remove",
+            "split.closePane",
             "split.swap",
             "split.toggleAxis",
             "split.swapPanes",

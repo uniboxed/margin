@@ -71,11 +71,15 @@ nonisolated final class PageLifts: @unchecked Sendable {
     // The person's button held in that window: text being selected would end with the pull's own release.
     var pressed: (Int) -> Bool = { _ in false }
     var falls: ((Int, Bool) -> Void)? // one that was up there is about to be seen at the line as it's put elsewhere; and it's up again
+    var said: (@Sendable (String) -> Void)? // for Margin's log: one that came late
     // A pull ends that long after its last step (s): let go of before its place was the window server's, it went down again.
     static let dragged = 0.25, settles = 0.05
     // Looked at for longer than a frame after it was last put there, and for so long at most in all. Brought forward, it's down again
     // in the next one; and given another size, now and then: 1 of 30 in a test Edge, 24 ms after (2026-12-31).
     static let looks = 0.026, atMost = 0.2
+    // Of one answer's or one wait's time no more counts toward that: a busy app (a Safari with a new tab just opened, 2027-01-02)
+    // answered one question late, and all of the time was gone with nothing tried again. Given up after `longest` all the same.
+    static let counts = 0.07, longest = 1.0
     private var told = -1.0, beat = PageLift.beat // when its app last heard any of it, and how long this one takes: more once it came late, less again by and by (under `one`)
 
     init(wait: @escaping (Double) -> Void = { usleep(useconds_t($0 * 1e6)) }, clock: @escaping () -> Double = { ProcessInfo.processInfo.systemUptime },
@@ -158,16 +162,26 @@ nonisolated final class PageLifts: @unchecked Sendable {
     // app made of it then, a size of its own: left at that.)
     private func stays(_ lift: PageLift, _ frame: CGRect, _ hand: PageLift.Hand, looks: Double = PageLifts.looks, _ late: () -> Void = {}) {
         let t0 = clock()
-        var last = t0, its: CGSize?, pace = beat, missed = false
+        var last = t0, its: CGSize?, pace = beat, missed = false, spent = 0.0, at = t0, pulls = 0, slowest = 0.0, top: CGFloat?
+        defer { if pulls > 0 { said?("a window's title bar past the screen's line: pulled \(pulls) more time\(pulls == 1 ? "" : "s") in \(Int((clock() - t0) * 1000)) ms (\(Int(slowest * 1000)) ms its longest step), \(top.map { abs($0 - frame.minY) <= 1 ? "up by then" : "still at \(Int($0)), not \(Int(frame.minY))" } ?? "no answer")") } }
         func differs(_ a: CGSize, _ b: CGSize) -> Bool { abs(a.height - b.height) > 1 || abs(a.width - b.width) > 1 }
         func puts() {
             hand.puts(frame.offsetBy(dx: 0, dy: 1), false)
             hand.puts(frame, false)
             last = clock()
         }
-        while clock() - t0 < Self.atMost {
-            guard let says = hand.says() else { return }
+        func goesOn() -> Bool {
+            let now = clock()
+            slowest = max(slowest, now - at)
+            (spent, at) = (spent + min(now - at, Self.counts), now)
+            return spent < Self.atMost && now - t0 < Self.longest
+        }
+        while goesOn() {
+            let word = hand.says()
+            top = word?.minY
+            guard let says = word else { return }
             if abs(says.minY - frame.minY) > 1 {
+                pulls += 1
                 late()
                 lift.ends(says.size)
                 (pace, missed) = (min(pace * 2, 0.06), true)

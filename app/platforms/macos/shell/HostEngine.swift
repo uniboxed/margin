@@ -93,6 +93,7 @@ final class HostEngine {
         var copy: Int?
         var top: CGFloat = 0
         var bare = true
+        var toolbar = false // ...or in it all the same: how much is above its page changes with its row of tabs (`keepsTops`)
         var madeAt = -10.0 // when its window was last made again (a new one has the keys by itself)
         var popupTop: CGFloat? // a page of Chrome's or Edge's: that of its popup, its window having had their toolbar
         var frame: CGFloat = 0 // what's round its page on the other three sides there: Edge's own frame, with its toolbar, or Chrome's round a side panel
@@ -104,7 +105,7 @@ final class HostEngine {
         var mindedUntil = 0.0, minded = false // its bounds read off the main thread until then (`minds`)
         var over: [Int] = [] // its app's other windows that lay over it as it went out of sight, the front one first
         var cut = 0, cutAt = 0.0 // macOS made it lower than asked (what it keeps clear for the Dock): how often, and when last
-        var flat = false, drops: [Double] = [] // its title bar didn't stay out of its page: covered there, as long as it's shown; and when it came down by itself
+        var flat = false, drops: [Double] = [] // its title bar didn't stay out of its page: covered there, till it's tried again (`staysFlat`); and when it came down by itself
         // (Its windows are drawn by a browser's engine. Read once: a folder looked into.)
         lazy var web = StayPut.isWeb(bundle())
         var bundle: () -> URL? = { nil }
@@ -1019,20 +1020,23 @@ final class HostEngine {
     // ---- a page's title bar out of its page (PageLift.swift, docs/WINDOWED-HOSTING.md) ----
     //
     // Whether its window goes higher than macOS lets one be put, behind the band over Margin or past the screen's edge. Only on
-    // Margin's own Desktop, where that band is. Not with its browser's toolbar in for a moment, which is to be seen. Not one
-    // Stage Manager hides, down again each time it's shown. Not where another display lies above with one Desktop over both: it
-    // would be seen there. And not where it didn't work: its title bar is covered then, as it is below that line (`titleInView`).
+    // Margin's own Desktop, where that band is. Not with its browser's toolbar in for a moment, which is to be seen; a Safari's
+    // that keeps its toolbar goes up with it (`keepsTops`). Not one Stage Manager hides, down again each time it's shown. Not
+    // where another display lies above with one Desktop over both: it would be seen there. And not where it didn't work: its
+    // title bar is covered then, as it is below that line (`titleInView`).
     private func lifts(_ h: Host, _ page: CGRect) -> Bool {
-        guard options.lifts, h.isCopys, !h.card, h.resizable, !h.flat, (flats[h.pid] ?? 0) < Self.flatAfter, h.top > 0, h.top <= Self.liftedTop,
+        guard options.lifts, h.isCopys, !h.card, h.resizable, !h.flat, flats[h.pid].map({ $0.misses < Self.flatAfter || sys.now() >= $0.till }) ?? true, h.top > 0, h.top <= (h.isSafari ? Self.safariTop : Self.liftedTop),
               ownDesktop?() ?? 0 != 0, !(hides && staged(h.pid)) else { return false }
-        if let usual = h.isSafari ? safari?.title : h.popupTop, usual > 0, h.top > usual { return false }
+        if h.isSafari { if let run = safari, run.lends, h.top > run.title { return false } } else if let usual = h.popupTop, usual > 0, h.top > usual { return false }
         guard sys.spansDisplays, case let all = sys.screens().map(\.all), let mine = all.first(where: { $0.intersects(page) }) else { return true }
         return !all.contains { $0.maxY <= mine.minY + 1 && $0.maxX > page.minX && $0.minX < page.maxX }
     }
     private static let liftedTop: CGFloat = 90 // a title bar, with a line for the address under it at most (Firefox's: 73)
-    private static let flatAfter = 3
+    private static let safariTop: CGFloat = 160 // Safari's toolbar where it's not Margin's to hide, its row of tabs and its Favorites Bar under it
+    private static let flatAfter = 3, flatFor = [1.0, 4, 15, 60, 300] // after the first miss, the second in a row …
     private var inDock: Set<pid_t> = [] // browsers whose title bars are covered for Stage Manager: said once
-    private var flats: [pid_t: Int] = [:] // browsers whose windows didn't go up, that many in a row: not asked any more
+    private var flats: [pid_t: (misses: Int, till: Double)] = [:] // browsers whose windows didn't go up: that many in a row, and when they're tried again
+    private var fell: [pid_t: Int] = [:], triedAgain: Set<pid_t> = [] // ...that came down by themselves over and over, so many times; and those `risesAgain` waits for
     private func isLifted(_ h: Host, _ frame: CGRect) -> Bool { frame.minY < screenTop(placement(of: h).page) - 0.5 }
     // The menu bar about to be seen, an app's own: the pages waiting behind that app are put down to the line, out of the bar's
     // strip, or macOS lays the wallpaper there (DesktopLook `plain`). Each goes up again as it's next shown (`place`).
@@ -1045,12 +1049,38 @@ final class HostEngine {
             Task { _ = await h.ax.setFrame(pid: h.pid, window: h.window, CGRect(x: b.minX, y: line, width: b.width, height: b.height), size: false) }
         }
     }
-    // It's below the place it was put up to: its title bar is covered there, as long as this page is shown.
-    private func staysFlat(_ h: Host, _ want: CGRect, _ why: String) {
+    // It's below the place it was put up to: its title bar is covered there, for now. Most often its browser was only busy, a new
+    // tab of its opening (on a new Mac each page had an empty strip from then on, 2027-01-02). So it's tried again, later each
+    // time it doesn't go, and where it never does that's seldom soon. One that `falls` over and over is left longer.
+    private func staysFlat(_ h: Host, _ want: CGRect, _ why: String, falls: Bool = false) {
         h.flat = true
-        flats[h.pid, default: 0] += 1
+        if falls { fell[h.pid, default: 0] += 1 }
+        let misses = (flats[h.pid]?.misses ?? 0) + 1
+        let wait = falls ? min(60 * pow(5, Double(fell[h.pid]! - 1)), 3600) : Self.flatFor[min(misses, Self.flatFor.count) - 1]
+        flats[h.pid] = (misses, max(flats[h.pid]?.till ?? 0, sys.now() + wait))
         count("a title bar covered instead")
-        note("\(h.id): \(why), at \(r(sys.bounds(window: h.window))), asked \(r(want)): its title bar covered\(flats[h.pid]! >= Self.flatAfter ? ", and so of all its browser's pages" : "")")
+        note("\(h.id): \(why), at \(r(sys.bounds(window: h.window))), asked \(r(want)): its title bar covered\(misses >= Self.flatAfter ? ", and so of all its browser's pages" : ""), tried again in \(Int(wait)) s")
+        risesAgain(h.pid)
+    }
+    // (Not under the person's hand, as they type or into a switch. One that isn't shown by then goes up as it is.)
+    private func risesAgain(_ pid: pid_t) {
+        guard triedAgain.insert(pid).inserted else { return }
+        Task {
+            defer { triedAgain.remove(pid) }
+            while !quitting, sys.processRuns(pid: pid), let till = flats[pid]?.till {
+                let left = till - sys.now()
+                if left > 0 { await sys.sleep(left); continue }
+                let all = hosts.values.filter { $0.pid == pid }, its = all.filter { visible[$0.id] != nil && $0.phase == .shown }
+                if !its.isEmpty, !hidden, !desktopAway, sys.buttonsDown || sys.typing || busy || following { await sys.sleep(0.25); continue }
+                for h in all { h.flat = false }
+                guard !its.isEmpty, !hidden, !desktopAway else { return }
+                await serial {
+                    for h in its where visible[h.id] != nil && h.phase == .shown { await place(h) }
+                }
+                for h in its { boundsChanged?(h.window) }
+                if flats[pid]?.till == till { return } // (none of them goes up where it is now)
+            }
+        }
     }
     // One up there about to be brought forward, or just so (HostAX `forward`): its app has it down at the line for a moment,
     // and the screen is held still for that long.
@@ -1207,8 +1237,10 @@ final class HostEngine {
                     learnLater(h, b.size, want) // (an app slow to answer)
                     return true
                 }
-                // (Down at the screen's line still, asked several times over by then: PageLift.)
+                // (Down at the screen's line still, asked several times over by then: PageLift. Or again: its browser brought it forward
+                // for a tab of its a moment after, and macOS has it at the line with that. So it's put up once more first.)
                 if up, took, h.asked == want, let b = sys.bounds(window: h.window), b.minY > want.minY + 1 {
+                    if attempt == 0 { note("\(h.id): down at the screen's line as it was put past it: once more"); continue }
                     staysFlat(h, want, "not taken past the screen's line")
                     return await place(h, keepsSize: keepsSize, exactly: exactly)
                 }
@@ -3350,7 +3382,7 @@ final class HostEngine {
             // (Its app has it down at the screen's line again and again: left there, its title bar covered.)
             if let b = sys.bounds(window: h.window), let a = h.asked, isLifted(h, a), b.minY > a.minY + 1 {
                 h.drops = h.drops.filter { now - $0 < 20 } + [now]
-                if h.drops.count > 3 { staysFlat(h, a, "down at the screen's line \(h.drops.count) times in 20 s") }
+                if h.drops.count > 3 { staysFlat(h, a, "down at the screen's line \(h.drops.count) times in 20 s", falls: true); h.drops = [] }
             }
             count("put back")
             await serial { guard h.phase == .shown else { return }; await place(h, keepsSize: keeps, exactly: true); if there != nil { return }; if visible.count > 1 { hostedWindows?(shownList()) }; hostedWindow?(shownWindow) }
@@ -3840,6 +3872,7 @@ final class HostEngine {
     // window asks nothing here, nor its row picked again once a click put the page over them).
     private var asked: Set<String> = []
     func itemsChanged() {
+        topsChange()
         let before = asked
         asked = askedFor()
         guard safari?.popups.isEmpty == false else { return }

@@ -154,6 +154,7 @@ pub fn facts() -> Facts {
               "text": "Tabs nobody used go to the archive.", "form": "choice", "default": 12,
               "values": [{ "id": "12", "name": "After 12 hours", "value": 12 }, { "id": "24", "name": "After 24 hours", "value": 24 }, { "id": "0", "name": "Never", "value": 0 }] },
             { "kind": "setting", "id": "keepHistory", "name": "Keep history", "place": "Settings › Privacy", "form": "toggle", "default": true },
+            { "kind": "setting", "id": "errorReports", "name": "Send error reports", "place": "Settings › Apps & Startup", "form": "toggle", "default": false },
             { "kind": "setting", "id": "defaultBrowser", "name": "Open links with Margin", "place": "Settings › Browsers", "form": "toggle", "default": false },
             { "kind": "setting", "id": "sidebarPinnedOpen", "name": "Keep the sidebar open", "place": "Settings › Sidebar", "form": "toggle", "default": true },
             { "kind": "key", "id": "copyUrl", "name": "Copy the address", "keys": "⇧⌘C" },

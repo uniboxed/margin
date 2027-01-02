@@ -73,6 +73,9 @@ features! {
     ThemeChanges = "themeChanges",
     /// Margin's own updates (updates/): what Settings shows and does about them.
     Updates = "updates",
+    /// The errors in Margin itself, sent to the people who make it if the person says so: the switch in Settings, and the
+    /// page's own errors told to the app (ErrorReports.swift).
+    ErrorReports = "errorReports",
     Importing = "importing",
     FirstStart = "firstStart",
     /// Personal actions, saved questions and cards. No platform offers them yet.

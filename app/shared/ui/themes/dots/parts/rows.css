@@ -108,8 +108,6 @@
 .dots .margin-sidebar .split-pane-btn.asleep { color: var(--k-muted); }
 .dots .margin-sidebar .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--k-fg); }
 .dots .margin-sidebar .split-pane-btn > .icon { top: 2px; right: 2px; }
-.dots .margin-sidebar .split-pane-btn > .apart, .dots[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.dots[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
 .dots .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .dots .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) { padding-right: 26px; }
 /* (Too narrow for a word: its icon.) */

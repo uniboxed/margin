@@ -59,7 +59,7 @@ appLink.onPageState((state) => ownUpdate.link(state));
 if (!api.storage.session) {
   api.runtime.onStartup.addListener(owned(repairAfterLink));
 } else if (capabilities.listensForStart) {
-  // (Firefox starts an add-on's background as it starts only for one that listens for that: engines/gecko.)
+  // (Chrome and Firefox start a background with the browser only for one that listens for that: engines/chromium, engines/gecko.)
   api.runtime.onStartup.addListener(() => {});
 }
 

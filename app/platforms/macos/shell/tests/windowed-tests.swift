@@ -97,6 +97,9 @@ func windowedTests() {
     check("own Desktop: no name, a button not drawn yet or outside the row: none", DesktopCalls.Plate(name: "", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 900, y: 44, width: 166, height: 127)) == nil
           && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 900, y: 70, width: 10, height: 10)) == nil
           && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 2400, y: 40, width: 120, height: 60)) == nil)
+    check("own Desktop: a press on its picture or its name takes it, one beside it or under the row doesn't", corner.map { c in
+        [CGPoint(x: 845, y: 70), CGPoint(x: 920, y: 120), CGPoint(x: 995, y: 188)].allSatisfy(c.holds) && ![CGPoint(x: 835, y: 120), CGPoint(x: 1005, y: 120), CGPoint(x: 920, y: 200), CGPoint(x: 920, y: 20)].contains(where: c.holds)
+    } ?? false)
     check("own Desktop: an opened row's place isn't kept", corner?.kept == nil && closed?.kept != nil)
     if let closed {
         let c = closed.cover(40, number: 58)

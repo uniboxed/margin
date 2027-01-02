@@ -1242,11 +1242,11 @@ else is ignored and logged.
 - Picture in picture for the page in front (Margin.app, docs/PICTURE-IN-PICTURE.md): `pip.open`. The floating video itself is Margin's own element, `<m-pip>`, over everything in the window (never in a theme's tree); a theme may restyle it with rules on `m-pip` and its pieces (`[m-pip-controls]`, `[m-pip-top]`, `[m-pip-middle]`, `[m-pip-bottom]`, `[m-pip-poster]`, `[m-pip-tab]`; `m-pip[m-paused]`, `[m-tucked]`, `[m-dragging]`, `[m-size="small"]`, `[m-unavailable]`).
 - Link Rules: `linkRules.addHost` (a tab: always open its site in this space), `linkRules.remove` (rule), `linkRules.toggle` (rule).
 - Split View: `split.focus` (a pane's tab: the split shown with it focused), `split.add` (also `split.addPane`: a tab into the
-  split of the item in front, or split with it), `split.open` (a split's id: shown), `split.remove` (a pane out, the rest
-  shown), `split.breakOut` (a pane out, shown alone), `split.separate` (a pane's tab: every pane a tab of its own again,
-  that one shown), `split.closePane` (its tab closed: the split goes on), `split.swap` and `split.toggleAxis` (a split's id).
-  An ⌥-click on a `split.focus` control separates them all instead, and while ⌥ is held your root has `m-option` (Arcadia:
-  a part's × becomes `split.remove`). `split.resize`, `split.drop`, `split.dropPin`, `split.dropFavorite`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
+  split of the item in front, or split with it), `split.open` (a split's id: shown), `split.closePane` (a part's ×: the pane
+  out of the split, its tab stays, the rest shown; `split.remove` is the same), `split.breakOut` (a pane out, shown alone),
+  `split.separate` (a pane's tab: every pane a tab of its own again, that one shown), `split.swap` and `split.toggleAxis`
+  (a split's id).
+  An ⌥-click on a `split.focus` control separates them all instead, and while ⌥ is held your root has `m-option`. `split.resize`, `split.drop`, `split.dropPin`, `split.dropFavorite`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too), `space.icon`
   and `folder.icon` (Margin's icon picker, beside the button: emoji, symbols, a search, No Icon), `space.askDelete`

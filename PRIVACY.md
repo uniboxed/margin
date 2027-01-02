@@ -1,7 +1,8 @@
 # Privacy
 
 Margin keeps its library on your device. There is no Margin account, advertising or analytics. Online features
-include search suggestions, the look for a newer Margin, optional sharing and the web AI you can choose for Ask.
+include search suggestions, the look for a newer Margin, error reports if you say yes to them, optional sharing and the
+web AI you can choose for Ask.
 
 ## Asking a question
 
@@ -152,6 +153,33 @@ macOS, or who you are, and it has no cookie or number of yours.
   Margin on Firefox’s Add-ons page and set **Allow automatic updates** to Off.
 
 A Margin you built yourself never looks and never updates itself.
+
+## Error reports
+
+Off until you say yes. When something has gone wrong in Margin itself, it asks you once in that version whether to send error
+reports. Until you press **Send**, nothing goes out. **Don’t Send** throws away what it had noted. Change it any time under
+Settings → Apps & Startup, **Send error reports**.
+
+This is a whole report:
+
+```json
+{ "macos": "27.3.1", "errors": [{ "margin": "0.2.2", "kind": "warn", "at": ["HostEngine.swift:2121"], "times": 3 }] }
+```
+
+- **What’s in it.** For each error, the line of Margin’s own code it came from, how often it happened, and the version of Margin
+  it happened in. And your version of macOS. `kind` is one of four: a warning in Margin’s log, a card that said a page or an app
+  couldn’t be shown, an error in a script of Margin’s window, or a crash. Of a crash only the places in Margin’s own file are
+  taken from the report macOS leaves on your Mac.
+- **What’s never in it.** Anything about you or what you do: no address, title, site or app name, no file name of yours, no text
+  from the log, no time, nothing from a page, and no number that tells your Mac from another. Your Mac’s model and language
+  aren’t in it either. Nothing that doesn’t have the form of such a place can get in: the app checks each one, and the server
+  throws away a whole report with anything else in it.
+- **Where it goes.** To `errors.margin.style`, a small server of ours at Cloudflare, over an encrypted connection without cookies.
+  It adds the report to a count for that day and that place, for 180 days. It can’t say which reports came from the same Mac. As
+  with any request, Cloudflare sees your IP address. The server uses it to stop a flood of reports, and never writes it down.
+
+The code for both ends is open: [docs/ERROR-REPORTS.md](docs/ERROR-REPORTS.md). A Margin you built yourself never asks and never
+sends any. Errors in the browser extension aren’t reported.
 
 ## Optional workspace sharing
 

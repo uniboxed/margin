@@ -310,6 +310,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         own.startsMoved = { [weak self] app in self?.next = app; NSApp.terminate(nil) }
         shell.ownUpdates = own
         own.start()
+        startErrorReports()
+    }
+    private func startErrorReports() {
+        guard shell.errors == nil, let address = ErrorReports.address() else { return }
+        let errors = ErrorReports(address)
+        errors.onAnswer = { [weak shell] in shell?.hostedSettings?.updatesChanged() }
+        errors.asks = { [weak shell] in
+            guard ShellUpdates.somebodyHere, let window = shell?.windowForNotice else { return false }
+            window.push(KeysCore.json(["type": "hostNote", "kind": "error-reports"]))
+            return true
+        }
+        shell.errors = errors
+        errors.start()
     }
     private var updates: Updates? { shell.ownUpdates?.updates }
 

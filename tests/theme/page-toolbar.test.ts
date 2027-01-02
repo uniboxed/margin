@@ -459,7 +459,7 @@ for (const [name, engine] of ENGINES) {
         near(bar.right.controls, 89, 'Site controls');
       }
       const other = await page.evaluate(() => T.rtPaneToolbars().panes.find((p) => !p.focused)!.id);
-      const closed = () => page.evaluate(() => T.rtSent().filter(([type]) => type === 'closeSplitPane').map(([, p]) => String(p.tabId)));
+      const closed = () => page.evaluate(() => T.rtSent().filter(([type]) => type === 'removeFromSplit').map(([, p]) => String(p.tabId)));
       // The options, for that pane: the focus left where it is.
       await page.locator('m-page-toolbar[m-face] [data-tool=panes]').click();
       const items = page.locator('m-menu .menu-item');

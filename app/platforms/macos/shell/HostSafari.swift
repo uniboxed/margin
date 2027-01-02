@@ -17,6 +17,8 @@ extension HostEngine {
         let asks = Turns() // one new window at a time
         let presses = Turns() // its toolbars made again, and a page of its coming into view
         var title: CGFloat = 32 // how much of a window is above its page, once its toolbar is gone
+        var stays = (times: 0, at: 0.0) // its toolbars stayed in its windows whatever was tried: how often in a row, and when last
+        var tops = (until: 0.0, at: -10.0, reads: false) // how much is above its pages with them: looked at all the time until then, and when last (`keepsTops`)
         var others: Set<Int> = [] // its windows that aren't pages' (the one it starts with): under Margin's base
         var popups: [Int: (host: HostID, item: String?)] = [:] // the ones a page opened: over that page, shown with it
         var out = false // on screen, under Margin's base
@@ -243,7 +245,7 @@ extension HostEngine {
         let foundIn = ms(t1)
         let window = await run.ax.window(pid: pid, number: number) ?? HostWindow(number: number, fullScreen: false)
         let h = Host(id: id, target: .safariWindow(profile, role), app: run.app, byMargin: true, ax: run.ax, window: window, at: sys.now())
-        (h.copy, h.top, h.bare, h.rect) = (made.id, run.title, !run.pinned, rect)
+        (h.copy, h.top, h.bare, h.toolbar, h.rect) = (made.id, run.title, !run.pinned, !run.pinned, rect)
         if !run.pinned, let head = await run.ax.safariHead(pid: pid, window: number)?.page { h.top = head }
         hosts[id] = h
         // (Ordered in by Safari itself: under Margin's base again, and under what's shown.)
@@ -276,7 +278,8 @@ extension HostEngine {
         await run.presses.take {
             let left = list.filter { $0.isSafari && !$0.bare && hosts[$0.id] === $0 }
             guard !left.isEmpty, !pageSeen else { return }
-            let t0 = sys.now(), pid = run.app.pid
+            // (One that has no such menu, as 27.0's, or won't: not tried for each page again, which waits for it.)
+            let t0 = sys.now(), pid = run.app.pid, most = run.stays.times == 0 ? 3 : run.stays.times < Self.staysAfter || t0 - run.stays.at > 300 ? 0.5 : 0
             var said = "", pressed = 0, still = left, tries: [Int] = []
             func look() async {
                 for h in still {
@@ -285,7 +288,7 @@ extension HostEngine {
                 }
             }
             await look()
-            while !still.isEmpty, pressed < 3, sys.now() - t0 < 3, sys.processRuns(pid: pid), !quitting {
+            while !still.isEmpty, pressed < 3, sys.now() - t0 < most, sys.processRuns(pid: pid), !quitting {
                 let t1 = sys.now(), (done, what) = await sys.rebuildSafariToolbars(pid: pid)
                 said = what
                 if done { pressed += 1 } // (else its menus aren't up yet)
@@ -294,10 +297,11 @@ extension HostEngine {
                 repeat { await look(); if !still.isEmpty { await sys.sleep(0.01) } } while !still.isEmpty && sys.now() - t2 < (done ? 0.6 : 0.1)
                 tries.append(ms(t1))
             }
-            for h in left where !still.contains(where: { $0 === h }) { h.bare = true }
+            if most > 0 { run.stays = still.isEmpty ? (0, 0) : (run.stays.times + 1, sys.now()) }
+            for h in left where !still.contains(where: { $0 === h }) { (h.bare, h.toolbar) = (true, false) }
             // (A press is for every window there is: one more of its that has lost its toolbar with these.)
             for h in hosts.values where h.isSafari && !h.bare && !still.contains(where: { $0 === h }) {
-                if await run.ax.safariHead(pid: pid, window: h.window)?.toolbar == false { h.bare = true }
+                if await run.ax.safariHead(pid: pid, window: h.window)?.toolbar == false { (h.bare, h.toolbar) = (true, false) }
             }
             for h in left {
                 // (Its page isn't there to be read for a moment after its window is: the last one's then.)
@@ -305,7 +309,10 @@ extension HostEngine {
                     h.top = top
                     if h.bare { run.title = top }
                 }
-                if !h.bare { h.bare = true; count("a toolbar kept"); note("\(h.id): Safari's toolbar is still in its window (\(said)): \(Int(h.top)) pt above its page") }
+                if !h.bare {
+                    (h.bare, h.toolbar) = (true, true)
+                    if most > 0 { count("a toolbar kept"); note("\(h.id): Safari's toolbar is still in its window (\(said)): \(Int(h.top)) pt above its page") }
+                }
             }
             if pressed > 0 { toolbarsMade() }
             if pressed > 0 { note("Safari's toolbar out of \(left.count) window\(left.count == 1 ? "" : "s") in \(ms(t0)) ms (\(said); \(tries.map { "\($0)" }.joined(separator: " + ")) ms): \(Int(run.title)) pt above the page") }
@@ -318,22 +325,65 @@ extension HostEngine {
     func seesBare(_ ids: [HostID]) async {
         guard let run = safari, run.pinned, !run.lends else { return }
         for h in ids.compactMap({ hosts[$0] }) where h.isSafari && !h.bare {
-            if await run.ax.safariHead(pid: h.pid, window: h.window)?.toolbar == false, hosts[h.id] === h { h.bare = true }
+            if await run.ax.safariHead(pid: h.pid, window: h.window)?.toolbar == false, hosts[h.id] === h { (h.bare, h.toolbar) = (true, false) }
         }
     }
 
     // A page's window read once more after its first show: one with a toolbar all the same is made again as soon as no page
-    // is seen (`makeAhead`).
+    // is seen (`makeAhead`), and is out of view with it until then.
     func checkBare(_ list: [Host]) async {
-        guard safari?.lends != true else { return }
-        for h in list where hosts[h.id] === h && h.bare && safari?.pinned == true {
-            if await h.ax.safariHead(pid: h.pid, window: h.window)?.toolbar == true { h.bare = false; count("a toolbar came back"); note("\(h.id): has Safari's toolbar: out of it once it's out of sight") }
+        guard let run = safari, !run.lends else { return }
+        for h in list where hosts[h.id] === h && h.bare && run.pinned {
+            guard await h.ax.safariHead(pid: h.pid, window: h.window)?.toolbar == true, hosts[h.id] === h, !run.lends else { continue }
+            h.toolbar = true
+            guard run.stays.times < Self.staysAfter else { continue }
+            h.bare = false
+            count("a toolbar came back")
+            note("\(h.id): has Safari's toolbar: out of it once it's out of sight")
         }
-        // (With toolbars that aren't Margin's to hide, how much is above its page is known only once the page is there.)
-        for h in list where hosts[h.id] === h && safari?.pinned == false {
-            guard let top = await h.ax.safariHead(pid: h.pid, window: h.window)?.page, top >= 0, top < 200, abs(top - h.top) > 0.5 else { continue }
+        await fits(list.filter(\.toolbar))
+    }
+    private static let staysAfter = 2
+
+    // ---- a Safari that keeps its toolbar ----
+
+    // Its toolbar is Margin's to hide only with Full Disk Access (SafariBare), and where View › Tab Layout is there to have it
+    // made again (27.0 has none): on any other Mac each page's window has it for good, and a row of tabs under it from its
+    // second tab on. All of that goes up out of its page with the title bar (HostEngine `lifts`). Its page is as much higher or
+    // lower in its window as that row comes or goes, and nothing tells of it: read every half second while it's shown, and all
+    // the time for a moment after a tab came or went (`topsChange`).
+    func keepsTops() {
+        guard let run = safari, !run.tops.reads, !run.lends, !quitting, !hidden, pagesSeen(run).contains(where: \.toolbar) else { return }
+        let now = sys.now()
+        guard now < run.tops.until || now - run.tops.at > 0.45 else { return }
+        run.tops.reads = true
+        Task {
+            repeat {
+                run.tops.at = sys.now()
+                await fits(pagesSeen(run).filter(\.toolbar))
+                if sys.now() < run.tops.until { await sys.sleep(0.05) }
+            } while sys.now() < run.tops.until && safari === run && !run.lends && !quitting && !hidden
+            run.tops.reads = false
+        }
+    }
+    func topsChange() {
+        guard let run = safari else { return }
+        run.tops.until = sys.now() + 1.5
+        keepsTops()
+    }
+    // (Read twice: its window moved between one of its places and the other, and it was neither.)
+    private func fits(_ list: [Host]) async {
+        for h in list {
+            func read() async -> CGFloat? {
+                guard safari?.lends == false, hosts[h.id] === h, !following, !h.writing, let top = await h.ax.safariHead(pid: h.pid, window: h.window)?.page, top >= 0, top < 200 else { return nil }
+                return top
+            }
+            guard let top = await read(), abs(top - h.top) > 0.5, let again = await read(), abs(again - top) < 0.5, safari?.lends == false, hosts[h.id] === h else { continue }
+            note("\(h.id): \(Int(top)) pt above its page, \(Int(h.top)) before")
             h.top = top
-            if visible[h.id] != nil { _ = await serial { await place(h) } }
+            guard visible[h.id] != nil else { continue }
+            boundsChanged?(h.window)
+            _ = await serial { await place(h) }
         }
     }
 
@@ -343,27 +393,31 @@ extension HostEngine {
     // it hidden, the menu's own press for those did nothing (27.3, 2026-12-25). So the toolbar is there for as long as what
     // `press` opened is: the other Tab Layout, whose toolbar isn't hidden (SafariBare `lent`), then the person's again.
     // Margin draws over it as over the title bar (`titleInView`): from before it's there until after it's gone. Its page
-    // starts lower meanwhile: that toolbar is to be seen (`lifts`). Nil: no toolbar came (a Safari started by an older Margin).
+    // starts lower meanwhile: that toolbar is to be seen (`lifts`). One that's in its window for good (`keepsTops`) only comes
+    // down for that, or what's pressed opened past the screen's edge. Nil: no toolbar came (a Safari started by an older Margin).
     func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? {
-        guard let run = safari, run.pinned, let h = hosts.values.first(where: { $0.window == window && $0.isSafari }) else { return nil }
+        guard let run = safari, let h = hosts.values.first(where: { $0.window == window && $0.isSafari }) else { return nil }
         return await withCheckedContinuation { c in
             Task {
                 await run.presses.take {
                     guard safari === run, visible[h.id] != nil, !quitting else { return c.resume(returning: false) }
-                    let t0 = sys.now(), pid = run.app.pid
+                    let t0 = sys.now(), pid = run.app.pid, own = await h.ax.safariHead(pid: pid, window: window)?.toolbar == true
+                    guard own || run.pinned else { return c.resume(returning: nil) }
+                    let before = Dictionary(uniqueKeysWithValues: hosts.values.filter(\.isSafari).map { ($0.id, $0.top) })
                     (run.lends, run.shuts) = (true, false)
                     defer { run.lends = false }
-                    // (As tall as it can be, its row of tabs too: which it is can't be known before.)
-                    tops(run, Self.lentTop)
+                    // (As tall as it can be, its row of tabs too: which it is can't be known before. One up there comes down by as much.)
+                    tops(run, own ? 2 * (h.top + 1) : Self.lentTop)
                     await holds(pagesSeen(run), true)
-                    let (asked, said) = await sys.showSafariToolbars(pid: pid)
+                    if own, !busy { await placePages(run) }
+                    let (asked, said) = own ? (true, "its own") : await sys.showSafariToolbars(pid: pid)
                     var there = false
                     while asked, !there, sys.now() - t0 < 1, sys.processRuns(pid: pid) {
                         there = await h.ax.safariHead(pid: pid, window: window)?.toolbar == true
                         if !there { await sys.sleep(0.01) }
                     }
                     if there {
-                        await readTops(run, until: { $0 > run.title + 1 }, else: Self.lentTop)
+                        await readTops(run, until: { own ? $0 >= 0 : $0 > run.title + 1 }, else: own ? before[h.id] ?? Self.lentTop : Self.lentTop)
                         // (A switch under way places its windows itself, and may be waiting for this turn.)
                         if !busy { await placePages(run) }
                         let pressed = await press(), t1 = sys.now()
@@ -385,15 +439,22 @@ extension HostEngine {
                     }
                     if run.hung != nil { run.hung = nil; hungChanged(window) }
                     if there { await holds(pagesSeen(run), false) }
-                    let t2 = sys.now(), (gone, how) = asked ? await sys.hideSafariToolbars(pid: pid) : (true, said)
-                    if gone, there {
+                    let t2 = sys.now(), (gone, how) = asked && !own ? await sys.hideSafariToolbars(pid: pid) : (true, said)
+                    if gone, there, !own {
                         while sys.now() - t2 < 1, sys.processRuns(pid: pid), await h.ax.safariHead(pid: pid, window: window)?.toolbar == true { await sys.sleep(0.01) }
                     }
-                    if gone { tops(run, run.title) } else { count("a toolbar kept"); for h in hosts.values where h.isSafari { h.bare = false } }
+                    if gone {
+                        for h in hosts.values where h.isSafari && h.pid == pid { tops(h, before[h.id] ?? run.title) }
+                    } else {
+                        count("a toolbar kept")
+                        for h in hosts.values where h.isSafari { (h.bare, h.toolbar) = (false, true) }
+                    }
                     note("\(h.id): Safari's toolbar \(there ? "out again in \(ms(t2)) ms" : "didn't come") (\(how))")
                     if !there { c.resume(returning: nil) }
                 }
+                run.lends = false
                 await placePages(run)
+                if pagesSeen(run).contains(where: \.toolbar) { topsChange() }
             }
         }
     }
@@ -405,9 +466,7 @@ extension HostEngine {
         return await h.ax.safariWarns(pid: h.pid, window: h.window)
     }
     private func pagesSeen(_ run: SafariRun) -> [Host] { visible.keys.compactMap { hosts[$0] }.filter { $0.isSafari && $0.pid == run.app.pid } }
-    private func tops(_ run: SafariRun, _ top: CGFloat) {
-        for h in hosts.values where h.isSafari && h.pid == run.app.pid && h.top != top { h.top = top; if visible[h.id] != nil { boundsChanged?(h.window) } }
-    }
+    private func tops(_ run: SafariRun, _ top: CGFloat) { for h in hosts.values where h.isSafari && h.pid == run.app.pid { tops(h, top) } }
     private func readTops(_ run: SafariRun, until good: (CGFloat) -> Bool, else other: CGFloat) async {
         for h in pagesSeen(run) {
             let t0 = sys.now()
@@ -651,6 +710,7 @@ extension HostEngine {
         outOfHiding(run)
         countWoken()
         makeAhead()
+        keepsTops()
         if run.pinned, sys.now() > run.repairAt { run.repairAt = sys.now() + 60; repair(final: false) }
     }
     // Safari kept on Margin's Desktop would take a small window for a link there, and the person along: on none in particular

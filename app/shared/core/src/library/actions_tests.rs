@@ -205,7 +205,7 @@ fn a_failure_changes_and_asks_nothing() {
     assert!(out.changes.is_empty() && out.requests.is_empty() && out.result.is_null());
     // An item of a gone space archived with no space left: model.ts's throw (`state.spaces[0].id`).
     let none = lib(json!({ "tabs": { "t-1": { "url": "https://a.com/", "spaceId": "gone", "order": 0 } } }));
-    for action in ["closeTab", "itemClosed", "closeSplitPane"] {
+    for action in ["closeTab", "itemClosed"] {
         let out = run(&none, action, json!({ "tabId": "t-1" }), &["abcd"]);
         assert_eq!(out.error.as_deref(), Some(format!("failed: {}", kept::NO_FIRST_SPACE).as_str()), "{action}");
         assert!(out.requests.is_empty(), "{action}: the close not asked");
@@ -1018,6 +1018,23 @@ fn a_split_moves_as_the_one_row_it_is_and_separates_whole() {
         );
         let split = out.changes.iter().find(|c| c.collection() == "splits").unwrap().to_json()["value"].clone();
         assert_eq!(split["panes"], if all { Value::Null } else { json!(["t-1", "t-3"]) }, "{split}");
+    }
+    // Close Split Pane (2027-01-02): the page out of the split, its tab kept, the rest shown; of two, the other one alone.
+    // In a split the window doesn't show (`behind`) nothing is shown for it.
+    let out = run(&three, "removeFromSplit", json!({ "tabId": "t-2", "windowId": 1 }), &[]);
+    assert_eq!((&out.requests[0]["type"], &out.requests[0]["item"]), (&json!("showSplit"), &json!("t-3")));
+    assert!(out.changes.iter().all(|c| c.collection() != "archive" && !matches!(c, Change::Deleted { .. })));
+    let two = lib(json!({
+        "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } },
+        "tabs": { "t-1": { "url": "https://a.com/", "spaceId": "a", "order": 1 }, "t-2": { "url": "https://b.com/", "spaceId": "a", "order": 2 } },
+        "splits": { "spv-x": { "panes": ["t-1", "t-2"], "spaceId": "a", "axis": "horizontal" } },
+    }));
+    for behind in [false, true] {
+        let out = run(&two, "removeFromSplit", json!({ "tabId": "t-2", "windowId": 1, "behind": behind }), &[]);
+        let asked: Vec<_> = out.requests.iter().map(|r| (r["type"].clone(), r["item"].clone())).collect();
+        assert_eq!(asked, if behind { vec![] } else { vec![(json!("activateTab"), json!("t-1"))] });
+        let gone = |c: &str| out.changes.iter().any(|x| x.collection() == c && matches!(x, Change::Deleted { .. }));
+        assert!(gone("splits") && !gone("tabs"), "the split gone, both tabs kept");
     }
 }
 

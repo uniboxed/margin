@@ -32,7 +32,6 @@ pub const TAKEN: &[&str] = &[
     "arrangeSplit",
     "breakOutSplit",
     "clearToday",
-    "closeSplitPane",
     "closeTab",
     "createFolder",
     "createSplit",
@@ -554,7 +553,7 @@ fn words(s: &LibState, action: &str, payload: &Value, out: &Outcome) -> Option<S
         return None;
     }
     match action {
-        "closeTab" | "closeSplitPane" => match gone("tabs")[..] {
+        "closeTab" => match gone("tabs")[..] {
             [] => None,
             // (A page has ⇧⌘T too. An app hasn't.)
             [one] => match s.kept.get(one).map(|k| &k.target) {

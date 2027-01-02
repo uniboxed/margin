@@ -47,8 +47,9 @@ const HREF_MAX: usize = 2048;
 /// Settings never kept: the OS's own, read at each draw (the default browser as macOS has it; opening at sign-in as the
 /// OS has it registered: sign_in.rs; on the Mac, the browser web pages open in, kept in the app's own defaults, and what
 /// each browser needs as the app read it: Settings › Browsers; what macOS is being asked: `defaultBrowserPending`; Margin's
-/// own updates, and what was asked of them: updates/mod.rs keeps its own).
-const NEVER_KEPT: [&str; 9] = [
+/// own updates, and what was asked of them: updates/mod.rs keeps its own; whether its error reports are sent, which is this
+/// computer's alone: ErrorReports.swift).
+const NEVER_KEPT: [&str; 10] = [
     "defaultBrowser",
     "defaultBrowserPending",
     super::sign_in::SETTING,
@@ -58,6 +59,7 @@ const NEVER_KEPT: [&str; 9] = [
     "updates",
     "updateChannel",
     "updateDownloads",
+    "errorReports",
 ];
 
 /// The settings a window draws: the store's, each theme's under `themes` (keys in their ids' order, `themes` last).

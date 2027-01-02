@@ -92,8 +92,6 @@
 .beos .margin-sidebar .split-pane-btn > .icon { right: 1px; }
 .beos .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .beos .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 19px; }
-.beos .margin-sidebar .split-pane-btn > .apart, .arcadia.beos[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.arcadia.beos[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
 @container (max-width: 56px) {
   .beos .margin-sidebar .split-pane-btn > .title { display: none; }
   .beos .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }

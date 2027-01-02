@@ -17,6 +17,8 @@ export const download = repo + '/releases/latest/download/Margin.dmg';
 export const inStore = false;
 /** Whether the Margin that's out updates itself: from 0.2.0 on (docs/UPDATES.md). Until it's out the site doesn't speak of it. */
 export const updates = out;
+/** Whether the Margin that's out can send error reports: from 0.2.2 on (docs/ERROR-REPORTS.md). */
+export const reports = out && !['0.2.0', '0.2.1'].includes(version);
 
 export const store = 'https://chromewebstore.google.com/detail/margin/njeebbcmlenfopaecfbphgcfihbdmkec', steps = repo + '/blob/main/docs/INSTALL.md';
 /** For somebody with Chrome, Edge or Brave. */

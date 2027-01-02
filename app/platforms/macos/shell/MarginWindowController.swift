@@ -4418,12 +4418,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return ["ok": true, "result": found.map { $0.map { ["id": $0.id, "name": $0.name] } as Any } ?? "no toolbar"]
         }
         guard let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari" else { return unavailable }
-        if bare, tool.needsToolbar {
+        // (One with its toolbar in it: that's above the screen's edge with the title bar, and down for as long, `overToolbar`.)
+        if tool.needsToolbar, tool != .extensions {
             let done = await session.engine.overToolbar(number) {
                 guard current() else { return false }
                 return await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool) != nil
             }
-            return ["ok": true, "result": done.map { $0 as Any } ?? "no toolbar"]
+            if bare || done != nil { return ["ok": true, "result": done.map { $0 as Any } ?? "no toolbar"] }
         }
         guard let buttons = await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool), current() else { return unavailable }
         if tool == .extensions {
@@ -5124,6 +5125,7 @@ final class MarginWindows {
         hearsRow()
     }
     private func tells(_ name: DesktopName, _ first: Bool) {
+        name.letGo = { [weak self, n = name.n] in self?.desktopGoes(n, to: $0) }
         guard first else {
             (name.overview, name.closed, name.arrives, name.gaveUp, name.alone, name.opened, name.inSight) = ({ _ in }, {}, {}, {}, { _ in }, { _ in }, {})
             return
@@ -5142,6 +5144,22 @@ final class MarginWindows {
             for c in controllers { c.clears(on) }
         }
     }
+    // One of Margin's Desktops let go over another display in Mission Control: its window fills that one then.
+    private func desktopGoes(_ n: Int, to screen: CGDirectDisplayID) {
+        guard let own, !hidden, !quitting else { return }
+        Diagnostics.note("own Desktop: let go over display \(screen) in Mission Control")
+        own.moves(n, to: screen) { [weak self] in
+            let t0 = ProcessInfo.processInfo.systemUptime
+            func fills() {
+                guard let self, !hidden, !quitting else { return own.uncover() }
+                // (Mission Control's end is still to be told.)
+                guard !isHeld || ProcessInfo.processInfo.systemUptime - t0 > 1 else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { fills() } }
+                spaceIsNew()
+                opensUnder(own)
+            }
+            fills()
+        }
+    }
     // The fingers' swipe into Mission Control, whichever of the two is there first.
     func hearsRow() {
         guard let tap = desktop?.swipe else { return }
@@ -5150,7 +5168,7 @@ final class MarginWindows {
         func all(_ does: @escaping @MainActor (DesktopName) -> Void) -> @Sendable () -> Void {
             { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { for name in self?.ownNames ?? [] { does(name) } } } }
         }
-        let picks = all { $0.picks() }
+        let picks = all { $0.grabs(); $0.picks() }
         first.opened = { [weak tap] foot in tap?.hearsPresses(above: foot, picks) }
         let along = ownNames.map(\.along)
         tap.hears(upright: all { $0.swiped() }, keys: DesktopKey.rowNow(), pressed: all { $0.pressed() }, aside: { for a in along { a.pressed() } },

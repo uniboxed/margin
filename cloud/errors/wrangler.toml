@@ -1,0 +1,26 @@
+# errors.margin.style: where Margin's error reports go, if the person says so (docs/ERROR-REPORTS.md). Nothing here is secret.
+# The database is made once: `npx wrangler@4 d1 create margin-errors`, its id put here.
+name = "margin-errors"
+main = "src/entry.ts"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "errors.margin.style", custom_domain = true }]
+
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "margin-errors"
+database_id = "1946de0c-ab3f-4a64-954d-0ed98ae1e03f"
+migrations_dir = "migrations"
+
+[[ratelimits]]
+name = "SENDERS"
+namespace_id = "1004"
+simple = { limit = 10, period = 60 }
+
+# Once a day: what's older than half a year goes.
+[triggers]
+crons = ["17 4 * * *"]

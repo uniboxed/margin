@@ -43,7 +43,9 @@ export const capabilities: Capabilities = {
   // Chrome's service worker opens WebSockets fine: no socket guard.
   socketInWorker: true,
   socketGuard: false,
-  listensForStart: false,
+  // (Margin.app starts Chrome with no window, where nothing else would start the service worker. A copy from a folder starts
+  // at every start anyway, the store's doesn't: tests/e2e/chromium-start.test.ts.)
+  listensForStart: true,
   // Chrome matches its commands before the page.
   pageCommandKeys: false,
   toolbarTint: false,

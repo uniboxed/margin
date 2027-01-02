@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { UPDATE_ACTS, UPDATE_STATES, UPDATE_WHYS, checkedText, channelHelp, tooNewIn, updateWords, updatesOf } from '../app/shared/ui/updates.ts';
 import { pageCard, paneCard } from '../app/shared/ui/page-card.ts';
-import { settingsFields } from '../app/shared/ui/settings-form.ts';
+import { saveField, settingsFields } from '../app/shared/ui/settings-form.ts';
+import { resetPatch } from '../app/shared/ui/settings/changes.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { NOTICES, fillNotice } from '../extension/shared/notices.ts';
 import { newsFor, newsIn } from '../scripts/news.ts';
@@ -89,6 +90,16 @@ test('Settings: the version and how it stands, the channel, by itself or not, wh
   for (const state of ['own', 'place']) assert.deepEqual(rows({ state }).map((f) => f.id), ['updates', 'news'], state);
   assert.equal(rows({ state: 'own' })[0].kind, 'info');
   assert.deepEqual(settingsFields({}, { updates: true, appSearch: true }, { os: 'mac' }).filter((f) => f.id === 'updates'), [], 'an app that says nothing of them');
+});
+
+test('Settings: error reports, off until the person says so, and only where they can be sent', () => {
+  const row = (settings: object, features: object = { errorReports: true, appSearch: true }) => settingsFields(settings, features, { os: 'mac' }).find((f) => f.id === 'errorReports');
+  assert.equal(row({}), undefined, 'a Margin built on this computer');
+  assert.equal(row({ errorReports: false }, { appSearch: true }), undefined);
+  const off = row({ errorReports: false })!;
+  assert.deepEqual([off.kind, off.checked, off.label, row({ errorReports: true })!.checked], ['toggle', false, 'Send error reports', true]);
+  assert.deepEqual(saveField(off, true, {}), { type: 'updateSettings', payload: { patch: { errorReports: true } } });
+  assert.equal('errorReports' in resetPatch({ errorReports: true, textSize: 15 }), false, 'Put Everything Back leaves the answer');
 });
 
 test('the sidebar’s card is there while a new version waits, never in a private window', () => {

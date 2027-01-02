@@ -157,8 +157,6 @@
 .blocks .split-pane-btn > .title { flex: 1; min-width: 0; }
 .blocks .margin-sidebar .split-pane-btn > .row-sound { width: 26px; margin: 0 -8px 0 0; }
 .blocks .margin-sidebar .split-pane-btn > .icon { width: 28px; }
-.blocks .split-pane-btn > .apart, .blocks[m-option] .split-pane-btn > .close { display: none; }
-.blocks[m-option] .split-pane-btn > .apart { display: grid; }
 .blocks .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: inherit; }
 .blocks .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
 @container (max-width: 64px) {

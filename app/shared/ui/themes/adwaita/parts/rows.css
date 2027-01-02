@@ -104,8 +104,6 @@
 .adwaita .margin-sidebar .split-pane-btn > .title.m-renaming { margin-right: 0; }
 .adwaita .margin-sidebar .split-pane-btn > .icon { top: 3px; right: 3px; width: 22px; height: 22px; }
 .adwaita .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 11px; height: 11px; }
-.adwaita .split-pane-btn > .apart, .adwaita[m-option] .split-pane-btn > .close { display: none; }
-.adwaita[m-option] .split-pane-btn > .apart { display: grid; }
 .adwaita .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 /* In a playing pane the speaker stays put. Close takes the site's place, as it does where it would cut the name. */
 .adwaita .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }

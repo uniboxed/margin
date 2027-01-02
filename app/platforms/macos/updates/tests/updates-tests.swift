@@ -50,7 +50,7 @@ private func updatesRun() {
     check("updates: a first start here says so, and the very first looks at once", news == 1 && engine.did == ["look"] && u.state == "looking" && kept.text?.contains(#""ran":"0.2.0""#) == true, "\(kept.text ?? "nothing kept")")
     engine.says(.store("0.1.0"))
     check("updates: an extension in the store that won't do isn't offered", !u.store && u.state == "looking")
-    engine.says(.store("0.2.0"))
+    engine.says(.store("0.2.2"))
     check("updates: the store's extension, as the feed said it last", u.store && updates("0.2.0", kept, engine: FakeEngine()).store && !updates("0.2.0", kept, fixed: .own, engine: nil).store)
     engine.says(.store(nil))
     check("updates: a feed that says nothing of it takes it back", !u.store)

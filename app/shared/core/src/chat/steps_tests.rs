@@ -140,6 +140,11 @@ fn margin_asks_before_what_cant_be_taken_back_or_is_big() {
         Some("Stop keeping history?")
     );
     assert_eq!(ask(json!({ "do": "change_setting", "setting": "archiveAfterHours", "value": "24" })), None);
+    assert_eq!(
+        ask(json!({ "do": "change_setting", "setting": "errorReports", "value": "on" })).as_deref(),
+        Some("Send error reports?")
+    );
+    assert_eq!(ask(json!({ "do": "change_setting", "setting": "errorReports", "value": "off" })), None);
     assert_eq!(ask(json!({ "do": "find", "list": "downloads" })).as_deref(), Some("Show the names of your downloads?"));
     // An address nobody typed and Margin doesn't know could carry out what the AI read.
     assert_eq!(

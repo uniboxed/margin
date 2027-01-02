@@ -16,6 +16,7 @@ func pageLiftTests() {
     engineFallsBack()
     engineKeeps()
     engineLeaves()
+    engineToolbars()
 }
 
 // ---- one browser's AppKit, as measured on 27.3 (2026-12-31) ----
@@ -212,6 +213,21 @@ private func doesNotWork() {
         check("title bar: ...nor as it's brought forward", b.told.last == "letGo", "\(b.told)")
         b.lifts.down(7)
     }
+    // Busy for longer than all of it may take, a new tab of its just opening: it answers late, and hears only then what it was
+    // told. Tried once more, and up.
+    for busy in [0.15, 0.3, 0.6] {
+        let b = OneBrowser()
+        b.goes(CGRect(x: 0, y: 2, width: 800, height: 950))
+        b.passes(0.5)
+        b.late = 0.01
+        b.busyTill = b.clock + busy
+        let t0 = b.clock
+        b.goes(OneBrowser.up)
+        b.passes(0.1)
+        check("title bar: a browser busy for \(busy) s: up all the same", b.server == OneBrowser.up && b.clock - t0 < busy + 0.45, "\(b.server), \(b.clock - t0) s, \(b.told.count)")
+        check("title bar: ...every press let go of", b.told.filter { $0 == "press" }.count == b.told.filter { $0 == "letGo" }.count, "\(b.told)")
+        b.lifts.down(7)
+    }
     // (The window server's own word missing: its app's is enough.)
     let b = OneBrowser()
     b.lifts.bounds = { _ in nil }
@@ -259,8 +275,8 @@ private func broughtForward() {
 // ---- the engine ----
 
 // The page area up to the band's edge, as with Margin's toolbar hidden.
-private func rig(_ lifts: Bool = true, flat: Set<String> = []) -> HostRig {
-    let r = HostRig()
+private func rig(_ lifts: Bool = true, flat: Set<String> = [], toolbars: Bool = false) -> HostRig {
+    let r = HostRig(toolbars: toolbars)
     r.placement = HostPlacement(page: CGRect(x: 290, y: FakeHostWorld.bar, width: 1412, height: 1065), area: CGRect(x: 0, y: 34, width: 1710, height: 1073), display: FakeHostWorld.screen)
     r.engine.options.lifts = lifts
     r.margin.lifts = lifts && flat.isEmpty
@@ -347,17 +363,54 @@ private func engineFallsBack() {
     r.waits(2)
     r.shows("title bar that stays: covered as before", "page")
     check("title bar that stays: ...said to the window controller", r.engine.titleInView(r.window("page")) == 33 && r.top("page") == FakeHostWorld.bar, r.at("page"))
-    let once = r.asksUp("page")
-    check("title bar that stays: ...asked for once", once <= 2, "\(once)")
-    r.waits(20)
-    check("title bar that stays: ...and no more while it's shown", r.asksUp("page") == once, "\(r.asksUp("page"))")
     check("title bar that stays: ...in Margin's log", r.said.contains { $0.contains("its title bar covered") })
-    // Three in a row: that browser isn't asked any more.
-    for _ in 0..<4 { r.open("Notes"); r.waits(0.3); r.open("page"); r.waits(0.5) }
+    // Tried again, each time later: a few times in the first minutes, then hardly ever.
+    func tries() -> Int { r.said.filter { $0.contains("its title bar covered") }.count }
+    r.waits(100)
+    check("title bar that stays: ...tried again, less and less often", (4...6).contains(tries()), "\(tries())")
+    r.shows("title bar that stays: ...covered all the same", "page")
+    // Three in a row: no page of that browser's is tried in between.
     let after = r.asksUp("page")
     for _ in 0..<4 { r.open("Notes"); r.waits(0.3); r.open("page"); r.waits(0.5) }
-    check("title bar that stays: three times: its browser asked no more", r.asksUp("page") == after && r.said.contains { $0.contains("all its browser's pages") }, "\(r.asksUp("page")), \(after)")
+    check("title bar that stays: three times: its browser left alone in between", r.asksUp("page") == after && r.said.contains { $0.contains("all its browser's pages") }, "\(r.asksUp("page")), \(after)")
     r.shows("title bar that stays: ...the page there all the same", "page")
+    // It goes by now: up at the next try, by itself.
+    (r.world.flat, r.margin.lifts) = ([], true)
+    r.waits(320)
+    r.shows("title bar that stayed: up once it goes", "page")
+    check("title bar that stayed: ...above the band's edge", r.top("page") < FakeHostWorld.bar, r.at("page"))
+
+    // Its browser busy just as it's placed (a new tab of its, 2027-01-02): covered for a moment, up by itself after it.
+    let busy = rig(flat: [safari])
+    busy.open("page")
+    busy.waits(0.1)
+    check("title bar that missed once: covered", busy.top("page") == FakeHostWorld.bar && busy.host("page")?.flat == true, busy.at("page"))
+    (busy.world.flat, busy.margin.lifts) = ([], true)
+    busy.waits(2)
+    busy.shows("title bar that missed once: up a moment later", "page")
+    check("title bar that missed once: ...by itself", busy.top("page") < FakeHostWorld.bar && busy.host("page")?.flat == false, busy.at("page"))
+    // Missed for a tenth of a second only: put up once more at once, its title bar never covered for it.
+    let brief = rig(flat: [safari])
+    brief.margin.lifts = true
+    brief.world.onCall = { call in
+        guard call.hasPrefix("frame "), let y = Int(call.split(separator: " ")[2].split(separator: ",")[1]), y < Int(FakeHostWorld.bar) else { return }
+        brief.world.onCall = nil
+        brief.world.after(0.05) { brief.world.flat = [] }
+    }
+    brief.open("page")
+    brief.waits(0.1)
+    check("title bar that missed for a moment: put up again at once", brief.world.flat.isEmpty && brief.top("page") < FakeHostWorld.bar && brief.host("page")?.flat == false, brief.at("page"))
+    check("title bar that missed for a moment: ...said, and never covered", brief.said.contains { $0.contains("once more") } && !brief.said.contains { $0.contains("its title bar covered") }, "\(brief.said.suffix(6))")
+    // Not while a button is held.
+    let held = rig(flat: [safari])
+    held.open("page")
+    held.waits(0.1)
+    (held.world.flat, held.world.buttonsDown) = ([], true)
+    held.waits(3)
+    check("title bar that missed once: a button held: left till it's let go of", held.top("page") == FakeHostWorld.bar, held.at("page"))
+    (held.world.buttonsDown, held.margin.lifts) = (false, true)
+    held.waits(1.5)
+    held.shows("title bar that missed once: ...then up", "page")
 }
 
 private func engineKeeps() {
@@ -410,6 +463,9 @@ private func engineKeeps() {
     let asked = r.asksUp("page")
     r.waits(10)
     check("title bar that won't stay up: ...and left alone", r.host("page")?.flat == true && r.asksUp("page") == asked)
+    (w.rises, r.margin.lifts) = (true, true)
+    r.waits(60)
+    r.shows("title bar that wouldn't stay up: a minute later: up again", "page")
 }
 
 private func engineLeaves() {
@@ -435,5 +491,84 @@ private func engineLeaves() {
         let n = r.window("page")
         r.quit(keeping: [r.pid("page")])
         check("title bar out of the page: Margin quits, its browser runs on: down where it can be reached", (r.world.bounds(window: n)?.minY ?? 99) >= FakeHostWorld.bar, "\(r.engine.r(r.world.bounds(window: n)))")
+    }
+}
+
+// A Safari whose toolbar isn't Margin's to hide (no Full Disk Access), and one that has it still whatever was tried (27.0: no
+// View › Tab Layout): all of it out of the page, its row of tabs too as that comes and goes.
+private func engineToolbars() {
+    for (what, theirs) in [("not Margin's to hide", true), ("kept whatever is tried", false)] {
+        let r = rig(toolbars: theirs), w = r.world
+        if !theirs { w.fail = ["rebuild"] }
+        let t0 = w.clock
+        r.open("page")
+        check("Safari's toolbar, \(what): its page shown in good time", w.clock - t0 < 5, "\(w.clock - t0) s")
+        r.waits(1.5)
+        let n = r.window("page")
+        check("Safari's toolbar, \(what): it's there", w.toolbars.contains(n) && w.pageTop(n) == 84)
+        r.shows("Safari's toolbar, \(what): out of the page", "page")
+        check("Safari's toolbar, \(what): ...all of it above the band's edge", r.top("page") == FakeHostWorld.bar - 85, r.at("page"))
+        // Its second tab, by itself and as Margin hears of it.
+        for hears in [false, true] {
+            w.tabRows.insert(n)
+            if hears { r.engine.itemsChanged() }
+            r.waits(hears ? 0.3 : 2)
+            r.shows("Safari's toolbar, \(what): a row of tabs under it\(hears ? ", heard of" : ""): out of the page", "page")
+            check("Safari's toolbar, \(what): ...that much higher", r.top("page") == FakeHostWorld.bar - 123 && r.engine.titleInView(n) == 123, r.at("page"))
+            w.tabRows.remove(n)
+            if hears { r.engine.itemsChanged() }
+            r.waits(hears ? 0.3 : 2)
+            r.shows("Safari's toolbar, \(what): the row gone\(hears ? ", heard of" : "")", "page")
+        }
+        // Away and back: no loader, nothing tried for it again and again.
+        r.open("Notes")
+        r.waits(8)
+        r.open("page")
+        r.waits(1)
+        r.shows("Safari's toolbar, \(what): an app and back", "page")
+        for _ in 0..<4 { r.open("Notes"); r.waits(8); r.open("page"); r.waits(1) }
+        let loads = r.loading.count, tried = r.times("rebuild")
+        for _ in 0..<3 { r.open("Notes"); r.waits(8); r.open("page"); r.waits(1) }
+        check("Safari's toolbar, \(what): ...let be after a few times", r.times("rebuild") == tried && r.loading.count == loads, "\(r.times("rebuild")) \(tried), \(r.loading.count) \(loads)")
+        r.shows("Safari's toolbar, \(what): ...the page as it was", "page")
+        // One of its buttons pressed: down for as long, drawn over all the time, then up again.
+        w.tabRows.insert(n)
+        r.waits(2)
+        let was = r.frame("page")
+        var during: (top: CGFloat, title: CGFloat?) = (-99, nil), answer: Bool??, panel: Int?, seen: [CGFloat] = []
+        w.onCall = { if $0.hasPrefix("frame \(n) ") { w.after(0.004) { seen.append((w.bounds(window: n)?.minY ?? -999) + (r.engine.titleInView(n) ?? 0) - 1 - (w.bounds(window: n)?.minY ?? 0) - w.pageTop(n)) } } }
+        Task {
+            answer = .some(await r.engine.overToolbar(n) {
+                during = (r.top("page"), r.engine.titleInView(n))
+                panel = w.attach(.popover, to: n, CGRect(x: 700, y: 60, width: 300, height: 400))
+                return true
+            })
+        }
+        r.waits(1.5)
+        check("Safari's toolbar, \(what): a button of its pressed: pressed in view, drawn over", answer == .some(true) && during.top >= FakeHostWorld.bar && during.title == 123, "\(during) \(String(describing: answer))")
+        check("Safari's toolbar, \(what): ...never less drawn over than there is of it", seen.allSatisfy { $0 >= -0.5 }, "\(seen)")
+        check("Safari's toolbar, \(what): ...no other Tab Layout for it", r.times("toolbars in") == 0 && r.engine.hungOver != nil)
+        if let panel { w.closeWindow(panel) }
+        r.waits(2)
+        w.onCall = nil
+        check("Safari's toolbar, \(what): ...closed: up again as it was", r.frame("page") == was && r.engine.titleInView(n) == 123 && r.engine.hungOver == nil, "\(r.at("page"))")
+        r.shows("Safari's toolbar, \(what): ...the page", "page")
+    }
+    // One whose toolbar Margin hides, and that came back as its page was shown: out of the page at once, out of its window later.
+    do {
+        let r = rig(), w = r.world
+        w.onCall = { if $0.hasPrefix("focus page"), let n = Int($0.dropFirst(11)) { w.toolbars.insert(n) } }
+        r.open("page")
+        r.waits(1)
+        w.onCall = nil
+        r.shows("Safari's toolbar back in a page that's shown: out of the page", "page")
+        check("Safari's toolbar back in a page that's shown: ...with all of it", w.toolbars.contains(r.window("page")) && r.top("page") == FakeHostWorld.bar - 85, r.at("page"))
+        r.open("Notes")
+        r.waits(4)
+        check("Safari's toolbar back in a page that's shown: ...out of its window once it's out of sight", !w.toolbars.contains(r.window("page")))
+        r.open("page")
+        r.waits(1)
+        r.shows("Safari's toolbar back in a page that's shown: ...then as any page", "page")
+        check("Safari's toolbar back in a page that's shown: ...its title bar alone above", r.top("page") == FakeHostWorld.bar - 33, r.at("page"))
     }
 }

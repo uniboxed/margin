@@ -592,7 +592,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     var dock: CGFloat = 0
     // (`lifted`: its app takes it as pulled, PageLift: as high as asked, unless `flat` has its app; down at the band again as it's
     // brought forward or shown, or put anywhere without that.)
-    var flat: Set<String> = [] // apps this does nothing with
+    var flat: Set<String> = [] // apps this does nothing with (for now: too busy to hear it)
     fileprivate(set) var lifted: Set<Int> = []
     fileprivate func puts(_ n: Int, at p: CGPoint, lifted up: Bool = false) {
         guard !unmovable.contains(n) else { return }
@@ -787,7 +787,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
     private(set) var bare: Set<pid_t> = []
     var toolbars: Set<Int> = [], keepToolbars = 0, pageAfter = 0.1, rebuildTakes = 0.35
     var pageFocused: [Int] = []
-    func pageTop(_ n: Int) -> CGFloat { toolbars.contains(n) ? 84 : 32 }
+    var tabRows: Set<Int> = [] // a row of tabs under it, its window having more than one
+    func pageTop(_ n: Int) -> CGFloat { (toolbars.contains(n) ? 84 : 32) + (tabRows.contains(n) ? 38 : 0) }
     fileprivate func pageThere(_ n: Int) -> Bool { wins[n] != nil && clock - (born[n] ?? 0) >= pageAfter }
     func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
         calls.append("rebuild \(pid)")

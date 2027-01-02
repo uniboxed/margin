@@ -30,8 +30,9 @@ pub const AWAY: f64 = 24.0 * 60.0 * MINUTE;
 
 /// The Chrome Web Store is offered to Chrome, Edge and Brave from the extension of this version on. The feed says which one it
 /// has, since Google's approval comes on a day of its own (docs/UPDATES.md "The Chrome Web Store"). 0.1.0, which was there
-/// first, can't show pages. To go up when an older extension won't do for this app.
-const STORE_FROM: &str = "0.2.0";
+/// first, can't show pages, and 0.2.0's and 0.2.1's don't start in a browser Margin started. To go up when an older
+/// extension won't do for this app.
+const STORE_FROM: &str = "0.2.2";
 
 /// Which versions a person gets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

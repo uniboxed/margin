@@ -487,6 +487,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
     if (at === 'brief' && !f.ask) continue; // (No Ask there: that page is the Brief's own, below.)
     if (r.feature && !f[r.feature] || !mac && ['trackpadTicks', 'autoPip', 'pageToolbar', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'newTabHint', 'hideAppsFromDock', 'appIcon'].includes(id)) continue;
     if (id === 'importBrowser' && !f.importing) continue;
+    if (id === 'errorReports' && typeof s.errorReports !== 'boolean') continue; // (A Margin built on this computer sends none.)
     // (A press opens the pictures: ui/behaviors/app-icon.ts.)
     if (id === 'appIcon') { add(field({ id, kind: 'button', title: name, label: 'Change Icon…', help: `${appIconOf(s.appIcon).name}, in the Dock while Margin is open.` }), at); continue; }
     if (id === 'updates' || id === 'updateDownloads' || id === 'updateChannel' || id === 'news') {

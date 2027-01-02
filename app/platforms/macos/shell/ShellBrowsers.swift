@@ -309,7 +309,7 @@ extension Shell {
             SafariAX.deferCheck(false)
             SafariAX.askOnce()
             SystemSettings.access.open()
-            stepCard.show(.access, met: { SafariAX.accessState == "on" }, done: { [weak self] in self?.backToSetUp() })
+            stepCard.show(.access, met: { SafariAX.accessState == "on" }, done: { [weak self] in self?.backToSetUp(from: SystemSettings.bundle) })
             return
         }
         if action == "desktop" { return SystemSettings.desktop.open() }

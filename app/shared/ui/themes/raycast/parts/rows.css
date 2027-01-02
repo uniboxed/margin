@@ -83,8 +83,6 @@
 .raycast .margin-sidebar .split-pane-btn > .row-sound { width: 22px; height: 22px; margin-right: -4px; }
 .raycast .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .raycast .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
-.raycast .margin-sidebar .split-pane-btn > .apart, .arcadia.raycast[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.arcadia.raycast[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
 @container (max-width: 56px) {
   .raycast .margin-sidebar .split-pane-btn > .title { display: none; }
   .raycast .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }

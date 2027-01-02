@@ -74,6 +74,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     if let n = ProcessInfo.processInfo.environment["MARGIN_LIBRARY_BASELINE"].flatMap({ Int($0) }) { libraryBaseline(items: n); exit(failures == 0 ? 0 : 1) }
     bringFileTests()
     updatesTests() // app/platforms/macos/updates/tests/updates-tests.swift: Margin's own updates
+    errorReportsTests() // error-reports-tests.swift: where in Margin something went wrong, sent if the person says so
     linkMessages()
     appMessages()
     stateMessages()

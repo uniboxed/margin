@@ -149,32 +149,26 @@ for (const [name, engine] of ENGINES) {
           assert.deepEqual((await ev(() => T.rtSent())).map(([type]) => type).filter((type) => /split|move|pin/i.test(type)), []);
         });
 
-        if (arcadiaBuilt(id)) await t.test('a part\'s × comes with the pointer and nothing moves for it; with ⌥, out of the split instead', async () => {
+        if (arcadiaBuilt(id)) await t.test('a part\'s × comes with the pointer and nothing moves for it: that page out of the split, its tab kept', async () => {
           await start();
           const was = await row();
           assert.ok(was.controls.every((c) => !c.shown), `none of them at rest: ${JSON.stringify(was.controls)}`);
           await page.mouse.move(was.parts[1].x, was.parts[1].y);
           await frames(page);
           const over = await row();
-          assert.deepEqual(over.controls.filter((c) => c.shown).map((c) => [c.action, c.arg]), [['tab.close', two]]);
+          assert.deepEqual(over.controls.filter((c) => c.shown).map((c) => [c.action, c.arg]), [['split.closePane', two]]);
           assert.deepEqual(over.parts.map((p) => [p.left, p.width, p.title]), was.parts.map((p) => [p.left, p.width, p.title]));
           const x = over.controls.find((c) => c.shown)!;
           assert.ok(x.inside && x.x > over.parts[1].x, JSON.stringify(x));
-          await page.keyboard.down('Alt');
-          await frames(page);
-          const held = (await row()).controls.filter((c) => c.shown);
-          assert.deepEqual(held.map((c) => [c.action, c.arg]), [['split.remove', two]]);
-          assert.ok(near(held[0].x, x.x) && near(held[0].y, x.y), 'in its place');
-          await page.mouse.click(held[0].x, held[0].y);
-          await page.keyboard.up('Alt');
-          await comes('removeFromSplit', [{ tabId: two, windowId: 1 }]);
-          assert.deepEqual(await sent('breakOutSplit'), [], 'that pane alone');
+          await page.mouse.click(x.x, x.y);
+          await comes('removeFromSplit', [{ tabId: two, windowId: 1, behind: true }]);
+          assert.deepEqual([...await sent('closeTab'), ...await sent('breakOutSplit')], [], 'that pane alone, no tab closed');
           await start();
           await page.mouse.move(was.parts[0].x, was.parts[0].y);
           await frames(page);
-          const close = (await row()).controls.find((c) => c.shown)!;
-          await page.mouse.click(close.x, close.y);
-          await eventually(async () => assert.deepEqual((await sent('closeTab')).map((p) => p?.tabId), [one]));
+          const first = (await row()).controls.find((c) => c.shown)!;
+          await page.mouse.click(first.x, first.y);
+          await comes('removeFromSplit', [{ tabId: one, windowId: 1, behind: true }]);
         });
         assert.deepEqual(errors, []);
       } finally {

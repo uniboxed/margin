@@ -5,7 +5,7 @@
 /** What an OS's app can do that not every one does (margin-core page/features.rs, which tests/one-table.test.ts compares). */
 export const FEATURES = ['briefAi', 'pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock',
   'browserChoice', 'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'themeStore', 'windowHover', 'mediaFolders',
-  'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'updates', 'importing', 'firstStart', 'addOns'] as const;
+  'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'updates', 'errorReports', 'importing', 'firstStart', 'addOns'] as const;
 export type Feature = typeof FEATURES[number];
 
 /** A browser a page can be of (app/engines/browsers). `tabbed`: a space's pages are tabs of one window of it (Safari). `bundle`: the app whose icon a page of its has while it opens. */

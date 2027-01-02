@@ -322,7 +322,7 @@
       {"perform":"arrangeSplit","payload":{"tabId":5,"spaceId":{},"pinIds":"x"},"env":{"now":0,"ids":["zq004801x","zq004802x"]},"expect":{"ok":false,"result":null,"error":"no such split","changes":[],"requests":[]}},
       {"perform":"breakOutSplit","payload":{"tabId":5,"spaceId":{},"pinIds":"x"},"env":{"now":0,"ids":["zq004849x","zq004850x"]},"expect":{"ok":true,"result":null,"changes":[],"requests":[]}},
       {"perform":"clearToday","payload":{"tabId":5,"spaceId":{},"pinIds":"x"},"env":{"now":0,"ids":["zq004897x","zq004898x"]},"expect":{"ok":true,"result":[],"changes":[],"requests":[]}},
-      {"perform":"closeSplitPane","payload":{"tabId":5,"spaceId":{},"pinIds":"x"},"env":{"now":0,"ids":["zq004945x","zq004946x"]},"expect":{"ok":false,"result":null,"error":"no such item","changes":[],"requests":[]}},
+      {"perform":"closeTab","payload":{"tabId":5,"spaceId":{},"pinIds":"x"},"env":{"now":0,"ids":["zq004945x","zq004946x"]},"expect":{"ok":false,"result":null,"error":"no such item","changes":[],"requests":[]}},
       {"perform":"closeTab","payload":{"tabId":5,"spaceId":{},"pinIds":"x"},"env":{"now":0,"ids":["zq004993x","zq004994x"]},"expect":{"ok":false,"result":null,"error":"no such item","changes":[],"requests":[]}},
       {"perform":"createFolder","payload":{"tabId":5,"spaceId":{},"pinIds":"x"},"env":{"now":0,"ids":["zq005041x","zq005042x","zq005043x"]},"expect":{"ok":true,"result":"f-zq005041x","changes":[{"collection":"folders","id":"f-zq005041x","value":{"spaceId":"a","name":"New Folder","open":true,"pos":0}}],"requests":[]}}
       ]

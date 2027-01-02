@@ -150,6 +150,8 @@ final class DataSetWindowSource {
 
     // Margin's own updates as Settings › Apps & Startup draws them, and its two choices (updates/ShellUpdates.swift; nil: a test's).
     var updates: ShellUpdates? { didSet { updatesChanged() } }
+    // Its error reports, for their switch there (ErrorReports.swift; nil: no switch).
+    var errors: ErrorReports? { didSet { updatesChanged() } }
     func updatesChanged() {
         edits += 1
         onChange?()
@@ -237,6 +239,7 @@ final class DataSetWindowSource {
         if let jit = pageJIT() { out[OverlayJIT.stateKey] = jit }
         if let setup = browserSetupNow { out["browserSetup"] = setup }
         if let updates { out["updates"] = updates.view }
+        if let errors { out["errorReports"] = errors.answer == true }
         return out
     }
 
@@ -277,6 +280,7 @@ final class DataSetWindowSource {
             // (Margin's own updates: kept with them.)
             if let channel = patch.removeValue(forKey: "updateChannel") as? String { updates?.updates.setChannel(channel) }
             if let on = patch.removeValue(forKey: "updateDownloads") as? Bool { updates?.updates.setByItself(on) }
+            if let on = patch.removeValue(forKey: "errorReports") as? Bool { errors?.answers(on) }
             payload["patch"] = patch
         }
         guard library.performSetting(type, payload) else { return ["ok": false, "error": "Nothing changed."] }

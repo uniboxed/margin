@@ -23,18 +23,20 @@ extension Shell {
                 CardFixes.safariExtension { [weak self] in self?.safariExtensionOn = $0 }
             }
             return isOn() && Self.allSites(UserDefaults.standard.dictionary(forKey: Self.allSitesKey) as? [String: Bool] ?? [:], in: self.pageChoice["profile"] as? String)
-        }, done: { [weak self] in self?.backToSetUp() })
+        }, done: { [weak self] in self?.backToSetUp(from: safariIdentifier) })
     }
 
     // Margin in front again, looked at until it is: a new person's first step was done, and Safari's settings stayed there over
     // it (a Mac that never had Margin, 2026-12-31). Hidden, or the person gone on to another app meanwhile: left so.
     // While Safari's settings are on its Extensions the window server takes no such ask from an app without Accessibility
     // (error -13066, the same app let in front with them closed). Margin opens itself then, as its Dock icon's click does.
-    func backToSetUp() {
+    // The app the step was in goes out of sight then, if Margin opened it for that (`OpensOver.leaves`).
+    func backToSetUp(from app: String) {
         hostedSettings?.readBrowserSetup()
         func front() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         let own = ProcessInfo.processInfo.processIdentifier, was = front()
         Task { [weak self] in
+            defer { if !NSApp.isHidden { OpensOver.leaves(app) } }
             for ask in 0..<4 {
                 guard let self, !NSApp.isHidden, front() == was || ask == 0, front() != own else { return }
                 let window = marginWindows?.front?.window.windowNumber
@@ -92,7 +94,7 @@ extension Shell {
             if set {
                 SafariSetup.note(wish)
                 if let pid = self.safariPid { await ax.closes(pid) }
-                self.backToSetUp()
+                self.backToSetUp(from: safariIdentifier)
             } else { self.hostedSettings?.readBrowserSetup() }
         }
     }

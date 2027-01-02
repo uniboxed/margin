@@ -112,8 +112,6 @@
 .shadcn .margin-sidebar .split-pane-btn > .title.m-renaming { flex: 1; margin-right: 0; }
 .shadcn .margin-sidebar .split-pane-btn > .icon { top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 4px; }
 .shadcn .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 12px; height: 12px; }
-.shadcn .split-pane-btn > .apart, .shadcn[m-option] .split-pane-btn > .close { display: none; }
-.shadcn[m-option] .split-pane-btn > .apart { display: grid; }
 .shadcn .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .shadcn .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
 /* Keep the speaker under the pointer. Close takes the end of the title, or the icon's place in a small pane. */

@@ -115,8 +115,6 @@
 .ubuntu .split-row.active::before { content: ""; position: absolute; left: -9px; top: calc(50% - 11px); width: 4px; height: 22px; border-radius: 2px; background: var(--u-orange); }
 .arcadia.ubuntu[data-side="right"] .split-row.active::before { left: auto; right: -9px; }
 .ubuntu .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .close { display: grid; }
-.arcadia.ubuntu[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.arcadia.ubuntu[m-option] .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .apart { display: grid; }
 .ubuntu .margin-sidebar .split-pane-btn > .icon { position: absolute; right: 3px; margin: 0; }
 /* In a playing pane the speaker stays put. Close takes the site's place, as it does where it would cut the name. */
 .ubuntu .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }

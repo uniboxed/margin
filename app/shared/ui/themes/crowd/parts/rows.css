@@ -148,8 +148,6 @@
 :where(.crowd) .split-pane-btn > .avatar { background-color: transparent; }
 :where(.crowd) .split-row.active .split-pane-btn.active > .avatar:not(.letter) { border-radius: 2px; box-shadow: 0 0 0 1.5px #ffffff; background-color: #ffffff; }
 :where(.crowd) .margin-sidebar .split-pane-btn > .icon { right: 2px; }
-:where(.crowd) .split-pane-btn > .apart, .arcadia:where(.crowd)[m-option] .split-pane-btn > .close { display: none; }
-.arcadia:where(.crowd)[m-option] .split-pane-btn > .apart { display: grid; }
 :where(.crowd) .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 :where(.crowd) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
 @container (max-width: 58px) {

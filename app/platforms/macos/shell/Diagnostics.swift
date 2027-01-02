@@ -25,9 +25,13 @@ enum Diagnostics {
         echo?(line)
     }
 
-    static func warn(_ line: String) {
+    // Where in Margin's code a warning came from, never what it says (ErrorReports.swift).
+    static var onWarn: ((_ file: String, _ line: Int) -> Void)?
+
+    static func warn(_ line: String, file: StaticString = #fileID, at number: Int = #line) {
         logger.error("\(line, privacy: .public)")
         echo?("warning: " + line)
+        onWarn?("\(file)", number)
     }
 
     // Anything in `text` that could be a page's address or a quoted title taken out, and the rest cut

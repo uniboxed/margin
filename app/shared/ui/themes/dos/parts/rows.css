@@ -130,10 +130,8 @@
 :where(.dos) .split-row.active > .split-pane-btn { color: var(--d-strong); }
 :where(.dos) .split-row.active > .split-pane-btn:is(:hover, :focus-visible) { color: var(--d-hov-ink); }
 :where(.dos) .split-row.active > .split-pane-btn.active { --sig: currentColor; --soft: currentColor; background: var(--d-cur); color: var(--d-cur-ink); }
-:where(.dos) .split-pane-btn > .apart, .arcadia:where(.dos)[m-option] .split-pane-btn > .close { display: none; }
 :where(.dos) .split-pane-btn > .icon { margin-left: 0; }
-:where(.dos) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .close, .arcadia:where(.dos)[m-option] .split-pane-btn:is(:hover, :focus-visible) > .apart { display: block; }
-.arcadia:where(.dos)[m-option] .split-pane-btn:is(:hover, :focus-visible) > .close { display: none; }
+:where(.dos) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .close { display: block; }
 @container (max-width: 62px) {
   :where(.dos) .split-pane-btn > .title { display: none; }
   :where(.dos) .split-pane-btn:is(:hover, :focus-visible) > :is(.avatar, .row-sound) { display: none; }

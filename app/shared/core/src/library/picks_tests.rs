@@ -163,7 +163,7 @@ fn a_whole_split_closes_every_pane_and_shows_the_space_s_item_used_last_but_them
     }));
     let out = perform(&alone, "closeTab", &json!({ "windowId": 1, "tabId": "t-l", "split": true }), env(), c);
     assert_eq!((out.requests.len(), &out.requests[0]["next"]), (2, &Value::Null), "{out:?}");
-    // Without `split`: the pane alone, its split's next pane shown (the sidebar's pane close, closeSplitPane).
+    // Without `split`: the pane alone, its split's next pane shown (a pane's tab closed from its menu).
     let out = perform(&s, "closeTab", &json!({ "windowId": 1, "tabId": "t-l" }), env(), c);
     assert_eq!((out.requests.len(), &out.requests[0]["next"]), (1, &json!("t-r")));
     // Not a pane: as any close.

@@ -48,6 +48,7 @@ import { describeSwitchRun } from '../../../extension/shared/switching.ts';
 import { cycleSpace } from '../../../extension/shared/view.ts';
 import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
+import { watchScriptErrors } from './script-errors.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
 import { cardParts, circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, revealDuration, type Cover } from '../ui/space-switch-motion.ts';
@@ -74,6 +75,7 @@ const post = (op: string, body: Record<string, any> = {}): Promise<any> => {
 const log = (level: 'note' | 'warn' | 'error', ...args: any[]) => { void post('log', { level, text: args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ') }).catch(() => {}); };
 
 let host: ReturnType<typeof createAppHost> | null = null;
+watchScriptErrors((at) => host?.perform?.('scriptError', { at }));
 let runtime: ReturnType<typeof createRuntime> | null = null;
 let theme: any = null;
 let saidReady = false;
@@ -106,6 +108,8 @@ const notices = createAppNotices({
     // Margin's own updates (app/platforms/macos/updates/): the notice's button does what Settings' does.
     if (kind.startsWith('update-') && ['restart', 'go', 'fetch', 'move'].includes(action)) host?.perform?.('updates', { do: action === 'go' ? 'restartNow' : action });
     if (kind === 'updated' && action === 'news') openSettings('news');
+    // Margin's errors told to the people who make it, or never (app/platforms/macos/shell/ErrorReports.swift).
+    if (kind === 'error-reports' && (action === 'send' || action === 'never')) void host?.send('updateSettings', { patch: { errorReports: action === 'send' } });
     if (kind === 'default-browser') void host?.send('updateSettings', { patch: action === 'use' ? { defaultBrowser: true, defaultBrowserAsked: true } : { defaultBrowserAsked: true } });
   },
 });
@@ -2192,6 +2196,7 @@ function onMessage(msg: any) {
       // (Its `{how}` by the OS: macOS asks to confirm; Windows lets only the person choose, on Margin's page in Settings.)
       if (msg.kind === 'downloads') notices.say(msg.kind);
       if (msg.kind === 'updated' || typeof msg.kind === 'string' && msg.kind.startsWith('update-')) notices.say(msg.kind, { version: msg.version });
+      if (msg.kind === 'error-reports') notices.say(msg.kind);
       if (msg.kind === 'default-browser') notices.say(msg.kind, { os: (host?.platform as any)?.os });
       return;
     case 'push':

@@ -49,11 +49,15 @@ the band, or past the display's top edge where there is none.
   `HostAX.forward` puts it back in the same pull and looks in the same way, the screen held still
   meanwhile (`HostEngine.rises`), as it is for a size a busy browser took late. A real click, another app in front and back, and the one step of `fronts` leave it up. So a press in a split's other
   pane gives that window the keys with nothing raised (`PaneFocusing.isUp`), and one with the person's button held in it is left alone.
-- **Not lifted** (`HostEngine.lifts`): an app's own window, a card, a page with its browser's toolbar in for a moment, one that Stage Manager
+- **Not lifted** (`HostEngine.lifts`): an app's own window, a card, a page with its browser's toolbar lent for a moment, one that Stage Manager
   hides, and under another display with one Desktop over both. Stage Manager's are the browsers with a Dock icon, which one Margin started
   gets as soon as anything opens it through macOS: Margin's own message to Safari's extension did (`SafariWaker.invitesAfter`).
-- **Where it doesn't work** the window is at the line, and its title bar is painted over as before. That page isn't asked again while
-  it's shown (`Host.flat`), nor any of that browser's after three in a row. One that comes down four times in 20 s is left there too.
+- **Safari's toolbar, where it isn't Margin's to take off** (no Full Disk Access: `SafariBare`; or no View › Tab Layout, as on 27.0), goes up
+  with the title bar: 52 pt, and 38 more with a row of tabs from the window's second one on. Nothing tells of that row, so how much is above
+  the page is read again while it's shown (`HostSafari.keepsTops`). For one of its buttons the window comes down for as long (`overToolbar`).
+- **Where it doesn't work** the window is at the line, and its title bar is painted over as before (`Host.flat`). Most often its browser was
+  only busy, so it's tried again after 1, 4, 15 and 60 s, then every five minutes (`HostEngine.staysFlat`); after three misses in a row no
+  other page of that browser's is tried in between. One that comes down four times in 20 s is left for a minute, longer each time.
   Down once by itself, its title bar is painted over at once and it's put up again (`HostEngine.putBack`).
 - **Posted to one app, these events count as input for macOS's idle timer** (`HIDIdleTime`), and for nothing else: no event tap, no monitor,
   no button's state and no "last click" hears them (measured, 27.3). So a test can't tell by that timer whether somebody's at the Mac.
@@ -120,7 +124,10 @@ anything fails, Margin opens on the Desktop shown.
   Margin goes on to the one the person was on, if that's another.
 - **Its display** is the one that Desktop is on (`OwnDisplay`). Unplugged, macOS moves the Desktop to another one, and back once
   it's plugged in again: Margin's windows go with it, looked at again 1 and 3 s after such a change. The person can drag it to
-  another one in Mission Control: every app is placed anew there (`onDisplay`). Without a Desktop of its
+  another one in Mission Control: every app is placed anew there (`onDisplay`). macOS takes only a Desktop that isn't shown over that
+  way, and puts the one shown back in its place. So Margin moves it there itself once it's let go over another display, and has it
+  shown there, under its cover (`DesktopName.grabs`, `OwnDesktop.moves`,
+  `decisions/2027-01-02-margins-desktop-goes-to-another-display.md`). Without a Desktop of its
   own, Margin goes back to its display by itself.
 - **Another display beside or below it** (`HostEngine` `beyond`, `decisions/2026-12-25-two-displays.md`): macOS gives a window whose
   centre is past the edge to the display there. An app wider than its pane at that edge keeps its centre on Margin's (`inside`),
