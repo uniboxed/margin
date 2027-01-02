@@ -245,7 +245,7 @@ const before: Record<string, Partial<Made>> = { busy: { quit: 3 }, helper: { hel
 const all: Record<string, (s: Scenario) => Promise<void>> = {
   // By itself while it's used, said once, in its place after a plain quit, and not started by that.
   async quit(s) {
-    s.store = '0.2.0';
+    s.store = '0.8.0'; // (past STORE_FROM, margin-core updates)
     s.offer(await s.archive({ version: '0.9.1' }));
     s.open();
     await s.state('ready');
@@ -435,7 +435,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
   async newersystem(s) { s.offer({ ...(await s.archive({ version: '0.9.1' })), minimum: '99.0' }); s.open(); await s.state('system'); await s.quits(); s.check('one this Mac is too old for: said so', s.version() === '0.9.0' && !s.asked.includes('/0.9.1.zip')); },
   // The feed: gone, unsigned, signed by another, another app's, something else.
   async feeds(s) {
-    s.store = '0.2.0';
+    s.store = '0.8.0'; // (past STORE_FROM, margin-core updates)
     const item = await s.archive({ version: '0.9.1' });
     s.open();
     await s.state('failed');
