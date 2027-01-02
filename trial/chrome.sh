@@ -1,20 +1,21 @@
 . trial/helpers.sh
 ID=njeebbcmlenfopaecfbphgcfihbdmkec; D=~/Library/Application\ Support/Google/Chrome
-# (The store's own copy, put in by a policy: what "Add to Chrome" puts in, without the press.)
-sudo mkdir -p "/Library/Managed Preferences"; sudo defaults write "/Library/Managed Preferences/com.google.Chrome" ExtensionInstallForcelist -array "$ID;https://clients2.google.com/service/update2/crx"; sudo chmod 644 "/Library/Managed Preferences/com.google.Chrome.plist"; sudo killall cfprefsd
-mkdir -p "$D"; gh release download v0.2.1 --repo "$GITHUB_REPOSITORY" -p 'Margin-0.2.1-macOS.zip' -D new; ditto -x -k new/Margin-0.2.1-macOS.zip /Applications
-echo "##### 1 Margin's first start, the store's word from the feed"
-open /Applications/Margin.app; till 40 ./probe press Margin AXButton "Get Started"; till 20 ./probe press Margin AXButton "Start Empty"; till 20 ./probe press Margin AXButton "Continue"; sleep 2; till 10 ./probe press Margin AXButton "Do This Later"; sleep 2
-allow; sleep 8; pkill -x Margin; sleep 3; open /Applications/Margin.app; sleep 12; ./probe words Margin >/dev/null; defaults read com.unibox.margin MarginUpdates
-./probe menuof com.unibox.margin 1 "Settings" press; sleep 4; ./probe words Margin > /dev/null; till 10 ./probe press Margin AXButton "Browsers"; sleep 2; ./probe press Margin AXButton "Set Up… Google Chrome"; sleep 2; ./probe words Margin | cut -c1-300 | grep -iE "store|folder|add to" | head -4; ls "$D/NativeMessagingHosts"
-echo "##### 2 Chrome with the store's copy"
+gh release download v0.2.1 --repo "$GITHUB_REPOSITORY" -p 'Margin-0.2.1-macOS.zip' -D new; ditto -x -k new/Margin-0.2.1-macOS.zip /Applications
 xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" 2>/dev/null
 ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check > chrome.log 2>&1 &)
-for t in $(seq 1 40); do ls "$D/Default/Extensions/$ID" 2>/dev/null | grep . && { echo "in Chrome after $((t * 3)) s"; break; }; sleep 3; done
-sleep 10; ./probe order "Chrome" 10; shot a-chrome; hear 2m 300 | grep -iE "hello|chrome|link" | tail -12
-./probe words Margin | cut -c1-260 | grep -iE "chrome" | head -12
-echo "##### 3 a page of Chrome's in Margin"
-for b in "Quit Chrome" "Open Web Pages in Chrome"; do till 6 ./probe press Margin AXButton "$b"; sleep 7; done; ./probe words Margin | cut -c1-260 | grep -iE "chrome" | head -12; shot b-settings
-./probe press Margin AXButton "Show Google Chrome"; sleep 2; till 5 ./probe press Margin AXButton "Open Web Pages in Chrome"; sleep 3
-./probe hot 17 cmd; sleep 2; ./probe type "example.com"; sleep 2; ./probe key 36; sleep 16; look c-page 10
-hear 3m 400 | grep -iE "chrome|hosted|warn" | tail -30; whole chrome; tail -5 chrome.log
+sleep 25; osascript -e 'quit app "Google Chrome"' & sleep 6; pkill -x "Google Chrome"; sleep 2; ls "$D" | grep -cE "Default|Local State"
+echo "##### 1 Margin's first start, the store's word from the feed"
+open /Applications/Margin.app; till 40 ./probe press Margin AXButton "Get Started"; till 20 ./probe press Margin AXButton "Start Empty"; till 20 ./probe press Margin AXButton "Continue"; sleep 2; till 10 ./probe press Margin AXButton "Do This Later"; sleep 2
+allow; sleep 8; pkill -x Margin; sleep 3; open /Applications/Margin.app; sleep 14; ./probe words Margin >/dev/null; defaults read com.unibox.margin MarginUpdates
+settings() { ./probe menuof com.unibox.margin 1 "Settings" press; sleep 4; ./probe words Margin > /dev/null; till 10 ./probe press Margin AXButton "Browsers"; sleep 2; }
+settings; ./probe press Margin AXButton "Set Up… Google Chrome"; sleep 2
+echo "##### 2 its button, and the store's"
+till 5 ./probe press Margin AXButton "Open Chrome Web Store"; sleep 16; look a-store 10; ./probe words "Google Chrome" | grep -iE "add to chrome|margin|add extension" | cut -c1-200 | head -10
+till 20 ./probe press "Google Chrome" AXButton "Add to Chrome"; sleep 5; shot b-asked; ./probe words "Google Chrome" | grep -iE "add extension|read and change|cancel" | cut -c1-200 | head; till 15 ./probe press "Google Chrome" AXButton "Add extension"
+for t in $(seq 1 20); do ls "$D/Default/Extensions/$ID" 2>/dev/null | grep . && { echo "in Chrome after $((t * 2)) s"; break; }; sleep 2; done
+sleep 8; look c-added 10; ./probe words "Google Chrome" | grep -iE "margin|new tab|keep" | cut -c1-200 | head; log show --last 3m --info --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' | cut -c12-23,70-330 | grep -iE "hello|chrome|link|extension" | tail -14
+echo "##### 3 Margin with it"; open -a Margin; sleep 4; ./probe words Margin | cut -c1-260 | grep -iE "chrome|edge" | head -12; shot d-margin
+for b in "Quit Chrome" "Quit Google Chrome"; do ./probe press Margin AXButton "$b"; done; sleep 9; ./probe words Margin | cut -c1-260 | grep -iE "chrome" | head -12
+./probe press Margin AXButton "Show Google Chrome"; sleep 2; till 5 ./probe press Margin AXButton "Open Web Pages in Chrome"; sleep 4; ./probe words Margin | cut -c1-200 | grep -iE "pages open|chrome" | head
+./probe hot 17 cmd; sleep 2; ./probe type "example.com"; sleep 2; ./probe key 36; sleep 18; look e-page 10
+log show --last 2m --info --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' | cut -c12-23,70-330 | grep -iE "chrome|hosted: t-|warn|hello" | tail -24; whole chrome
