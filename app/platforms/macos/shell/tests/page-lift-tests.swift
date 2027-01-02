@@ -16,6 +16,7 @@ func pageLiftTests() {
     engineFallsBack()
     engineKeeps()
     engineLeaves()
+    engineToolbars()
 }
 
 // ---- one browser's AppKit, as measured on 27.3 (2026-12-31) ----
@@ -259,8 +260,8 @@ private func broughtForward() {
 // ---- the engine ----
 
 // The page area up to the band's edge, as with Margin's toolbar hidden.
-private func rig(_ lifts: Bool = true, flat: Set<String> = []) -> HostRig {
-    let r = HostRig()
+private func rig(_ lifts: Bool = true, flat: Set<String> = [], toolbars: Bool = false) -> HostRig {
+    let r = HostRig(toolbars: toolbars)
     r.placement = HostPlacement(page: CGRect(x: 290, y: FakeHostWorld.bar, width: 1412, height: 1065), area: CGRect(x: 0, y: 34, width: 1710, height: 1073), display: FakeHostWorld.screen)
     r.engine.options.lifts = lifts
     r.margin.lifts = lifts && flat.isEmpty
@@ -435,5 +436,84 @@ private func engineLeaves() {
         let n = r.window("page")
         r.quit(keeping: [r.pid("page")])
         check("title bar out of the page: Margin quits, its browser runs on: down where it can be reached", (r.world.bounds(window: n)?.minY ?? 99) >= FakeHostWorld.bar, "\(r.engine.r(r.world.bounds(window: n)))")
+    }
+}
+
+// A Safari whose toolbar isn't Margin's to hide (no Full Disk Access), and one that has it still whatever was tried (27.0: no
+// View › Tab Layout): all of it out of the page, its row of tabs too as that comes and goes.
+private func engineToolbars() {
+    for (what, theirs) in [("not Margin's to hide", true), ("kept whatever is tried", false)] {
+        let r = rig(toolbars: theirs), w = r.world
+        if !theirs { w.fail = ["rebuild"] }
+        let t0 = w.clock
+        r.open("page")
+        check("Safari's toolbar, \(what): its page shown in good time", w.clock - t0 < 5, "\(w.clock - t0) s")
+        r.waits(1.5)
+        let n = r.window("page")
+        check("Safari's toolbar, \(what): it's there", w.toolbars.contains(n) && w.pageTop(n) == 84)
+        r.shows("Safari's toolbar, \(what): out of the page", "page")
+        check("Safari's toolbar, \(what): ...all of it above the band's edge", r.top("page") == FakeHostWorld.bar - 85, r.at("page"))
+        // Its second tab, by itself and as Margin hears of it.
+        for hears in [false, true] {
+            w.tabRows.insert(n)
+            if hears { r.engine.itemsChanged() }
+            r.waits(hears ? 0.3 : 2)
+            r.shows("Safari's toolbar, \(what): a row of tabs under it\(hears ? ", heard of" : ""): out of the page", "page")
+            check("Safari's toolbar, \(what): ...that much higher", r.top("page") == FakeHostWorld.bar - 123 && r.engine.titleInView(n) == 123, r.at("page"))
+            w.tabRows.remove(n)
+            if hears { r.engine.itemsChanged() }
+            r.waits(hears ? 0.3 : 2)
+            r.shows("Safari's toolbar, \(what): the row gone\(hears ? ", heard of" : "")", "page")
+        }
+        // Away and back: no loader, nothing tried for it again and again.
+        r.open("Notes")
+        r.waits(8)
+        r.open("page")
+        r.waits(1)
+        r.shows("Safari's toolbar, \(what): an app and back", "page")
+        for _ in 0..<4 { r.open("Notes"); r.waits(8); r.open("page"); r.waits(1) }
+        let loads = r.loading.count, tried = r.times("rebuild")
+        for _ in 0..<3 { r.open("Notes"); r.waits(8); r.open("page"); r.waits(1) }
+        check("Safari's toolbar, \(what): ...let be after a few times", r.times("rebuild") == tried && r.loading.count == loads, "\(r.times("rebuild")) \(tried), \(r.loading.count) \(loads)")
+        r.shows("Safari's toolbar, \(what): ...the page as it was", "page")
+        // One of its buttons pressed: down for as long, drawn over all the time, then up again.
+        w.tabRows.insert(n)
+        r.waits(2)
+        let was = r.frame("page")
+        var during: (top: CGFloat, title: CGFloat?) = (-99, nil), answer: Bool??, panel: Int?, seen: [CGFloat] = []
+        w.onCall = { if $0.hasPrefix("frame \(n) ") { w.after(0.004) { seen.append((w.bounds(window: n)?.minY ?? -999) + (r.engine.titleInView(n) ?? 0) - 1 - (w.bounds(window: n)?.minY ?? 0) - w.pageTop(n)) } } }
+        Task {
+            answer = .some(await r.engine.overToolbar(n) {
+                during = (r.top("page"), r.engine.titleInView(n))
+                panel = w.attach(.popover, to: n, CGRect(x: 700, y: 60, width: 300, height: 400))
+                return true
+            })
+        }
+        r.waits(1.5)
+        check("Safari's toolbar, \(what): a button of its pressed: pressed in view, drawn over", answer == .some(true) && during.top >= FakeHostWorld.bar && during.title == 123, "\(during) \(String(describing: answer))")
+        check("Safari's toolbar, \(what): ...never less drawn over than there is of it", seen.allSatisfy { $0 >= -0.5 }, "\(seen)")
+        check("Safari's toolbar, \(what): ...no other Tab Layout for it", r.times("toolbars in") == 0 && r.engine.hungOver != nil)
+        if let panel { w.closeWindow(panel) }
+        r.waits(2)
+        w.onCall = nil
+        check("Safari's toolbar, \(what): ...closed: up again as it was", r.frame("page") == was && r.engine.titleInView(n) == 123 && r.engine.hungOver == nil, "\(r.at("page"))")
+        r.shows("Safari's toolbar, \(what): ...the page", "page")
+    }
+    // One whose toolbar Margin hides, and that came back as its page was shown: out of the page at once, out of its window later.
+    do {
+        let r = rig(), w = r.world
+        w.onCall = { if $0.hasPrefix("focus page"), let n = Int($0.dropFirst(11)) { w.toolbars.insert(n) } }
+        r.open("page")
+        r.waits(1)
+        w.onCall = nil
+        r.shows("Safari's toolbar back in a page that's shown: out of the page", "page")
+        check("Safari's toolbar back in a page that's shown: ...with all of it", w.toolbars.contains(r.window("page")) && r.top("page") == FakeHostWorld.bar - 85, r.at("page"))
+        r.open("Notes")
+        r.waits(4)
+        check("Safari's toolbar back in a page that's shown: ...out of its window once it's out of sight", !w.toolbars.contains(r.window("page")))
+        r.open("page")
+        r.waits(1)
+        r.shows("Safari's toolbar back in a page that's shown: ...then as any page", "page")
+        check("Safari's toolbar back in a page that's shown: ...its title bar alone above", r.top("page") == FakeHostWorld.bar - 33, r.at("page"))
     }
 }

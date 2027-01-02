@@ -787,7 +787,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
     private(set) var bare: Set<pid_t> = []
     var toolbars: Set<Int> = [], keepToolbars = 0, pageAfter = 0.1, rebuildTakes = 0.35
     var pageFocused: [Int] = []
-    func pageTop(_ n: Int) -> CGFloat { toolbars.contains(n) ? 84 : 32 }
+    var tabRows: Set<Int> = [] // a row of tabs under it, its window having more than one
+    func pageTop(_ n: Int) -> CGFloat { (toolbars.contains(n) ? 84 : 32) + (tabRows.contains(n) ? 38 : 0) }
     fileprivate func pageThere(_ n: Int) -> Bool { wins[n] != nil && clock - (born[n] ?? 0) >= pageAfter }
     func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
         calls.append("rebuild \(pid)")

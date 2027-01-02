@@ -93,6 +93,7 @@ final class HostEngine {
         var copy: Int?
         var top: CGFloat = 0
         var bare = true
+        var toolbar = false // ...or in it all the same: how much is above its page changes with its row of tabs (`keepsTops`)
         var madeAt = -10.0 // when its window was last made again (a new one has the keys by itself)
         var popupTop: CGFloat? // a page of Chrome's or Edge's: that of its popup, its window having had their toolbar
         var frame: CGFloat = 0 // what's round its page on the other three sides there: Edge's own frame, with its toolbar, or Chrome's round a side panel
@@ -1019,17 +1020,19 @@ final class HostEngine {
     // ---- a page's title bar out of its page (PageLift.swift, docs/WINDOWED-HOSTING.md) ----
     //
     // Whether its window goes higher than macOS lets one be put, behind the band over Margin or past the screen's edge. Only on
-    // Margin's own Desktop, where that band is. Not with its browser's toolbar in for a moment, which is to be seen. Not one
-    // Stage Manager hides, down again each time it's shown. Not where another display lies above with one Desktop over both: it
-    // would be seen there. And not where it didn't work: its title bar is covered then, as it is below that line (`titleInView`).
+    // Margin's own Desktop, where that band is. Not with its browser's toolbar in for a moment, which is to be seen; a Safari's
+    // that keeps its toolbar goes up with it (`keepsTops`). Not one Stage Manager hides, down again each time it's shown. Not
+    // where another display lies above with one Desktop over both: it would be seen there. And not where it didn't work: its
+    // title bar is covered then, as it is below that line (`titleInView`).
     private func lifts(_ h: Host, _ page: CGRect) -> Bool {
-        guard options.lifts, h.isCopys, !h.card, h.resizable, !h.flat, (flats[h.pid] ?? 0) < Self.flatAfter, h.top > 0, h.top <= Self.liftedTop,
+        guard options.lifts, h.isCopys, !h.card, h.resizable, !h.flat, (flats[h.pid] ?? 0) < Self.flatAfter, h.top > 0, h.top <= (h.isSafari ? Self.safariTop : Self.liftedTop),
               ownDesktop?() ?? 0 != 0, !(hides && staged(h.pid)) else { return false }
-        if let usual = h.isSafari ? safari?.title : h.popupTop, usual > 0, h.top > usual { return false }
+        if h.isSafari { if let run = safari, run.lends, h.top > run.title { return false } } else if let usual = h.popupTop, usual > 0, h.top > usual { return false }
         guard sys.spansDisplays, case let all = sys.screens().map(\.all), let mine = all.first(where: { $0.intersects(page) }) else { return true }
         return !all.contains { $0.maxY <= mine.minY + 1 && $0.maxX > page.minX && $0.minX < page.maxX }
     }
     private static let liftedTop: CGFloat = 90 // a title bar, with a line for the address under it at most (Firefox's: 73)
+    private static let safariTop: CGFloat = 160 // Safari's toolbar where it's not Margin's to hide, its row of tabs and its Favorites Bar under it
     private static let flatAfter = 3
     private var inDock: Set<pid_t> = [] // browsers whose title bars are covered for Stage Manager: said once
     private var flats: [pid_t: Int] = [:] // browsers whose windows didn't go up, that many in a row: not asked any more
@@ -3840,6 +3843,7 @@ final class HostEngine {
     // window asks nothing here, nor its row picked again once a click put the page over them).
     private var asked: Set<String> = []
     func itemsChanged() {
+        topsChange()
         let before = asked
         asked = askedFor()
         guard safari?.popups.isEmpty == false else { return }

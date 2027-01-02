@@ -351,7 +351,7 @@ extension HostEngine {
         _ = await serial { await place(h) }
     }
     private static let framed: CGFloat = 12 // no browser's is more
-    private func tops(_ h: Host, _ top: CGFloat) {
+    func tops(_ h: Host, _ top: CGFloat) {
         guard h.top != top else { return }
         h.top = top
         if visible[h.id] != nil { boundsChanged?(h.window) }

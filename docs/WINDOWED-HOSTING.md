@@ -49,9 +49,12 @@ the band, or past the display's top edge where there is none.
   `HostAX.forward` puts it back in the same pull and looks in the same way, the screen held still
   meanwhile (`HostEngine.rises`), as it is for a size a busy browser took late. A real click, another app in front and back, and the one step of `fronts` leave it up. So a press in a split's other
   pane gives that window the keys with nothing raised (`PaneFocusing.isUp`), and one with the person's button held in it is left alone.
-- **Not lifted** (`HostEngine.lifts`): an app's own window, a card, a page with its browser's toolbar in for a moment, one that Stage Manager
+- **Not lifted** (`HostEngine.lifts`): an app's own window, a card, a page with its browser's toolbar lent for a moment, one that Stage Manager
   hides, and under another display with one Desktop over both. Stage Manager's are the browsers with a Dock icon, which one Margin started
   gets as soon as anything opens it through macOS: Margin's own message to Safari's extension did (`SafariWaker.invitesAfter`).
+- **Safari's toolbar, where it isn't Margin's to take off** (no Full Disk Access: `SafariBare`; or no View › Tab Layout, as on 27.0), goes up
+  with the title bar: 52 pt, and 38 more with a row of tabs from the window's second one on. Nothing tells of that row, so how much is above
+  the page is read again while it's shown (`HostSafari.keepsTops`). For one of its buttons the window comes down for as long (`overToolbar`).
 - **Where it doesn't work** the window is at the line, and its title bar is painted over as before. That page isn't asked again while
   it's shown (`Host.flat`), nor any of that browser's after three in a row. One that comes down four times in 20 s is left there too.
   Down once by itself, its title bar is painted over at once and it's put up again (`HostEngine.putBack`).

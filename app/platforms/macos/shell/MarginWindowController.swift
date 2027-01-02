@@ -4418,12 +4418,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return ["ok": true, "result": found.map { $0.map { ["id": $0.id, "name": $0.name] } as Any } ?? "no toolbar"]
         }
         guard let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari" else { return unavailable }
-        if bare, tool.needsToolbar {
+        // (One with its toolbar in it: that's above the screen's edge with the title bar, and down for as long, `overToolbar`.)
+        if tool.needsToolbar, tool != .extensions {
             let done = await session.engine.overToolbar(number) {
                 guard current() else { return false }
                 return await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool) != nil
             }
-            return ["ok": true, "result": done.map { $0 as Any } ?? "no toolbar"]
+            if bare || done != nil { return ["ok": true, "result": done.map { $0 as Any } ?? "no toolbar"] }
         }
         guard let buttons = await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool), current() else { return unavailable }
         if tool == .extensions {
