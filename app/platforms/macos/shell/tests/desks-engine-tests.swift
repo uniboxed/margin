@@ -224,6 +224,23 @@ func desksEngineTests() {
         check("desks: ...nothing left on the person's: the app in view there and the one behind it are on Margin's", theirs && r.lies("TextEdit", on: 1) && r.lies("Notes", on: 1), "\(theirs) \(r.desk(of: "TextEdit")) \(r.desk(of: "Notes"))")
     }
 
+    // A browser started hidden on one, its first window there as the person is on another: out of hiding on the one in use. It came in
+    // over the app in view on the first, and had the keys as the person was back (2027-01-01).
+    do {
+        let r = HostRig(), safari = FakeHostWorld.safari
+        r.open("Notes")
+        r.world.windowTakes[safari] = 2
+        let pid = r.run { await r.engine.start(bundleId: safari) }??.pid ?? 0
+        r.newMargin(1)
+        let before = r.world.hidden.contains(pid) && r.world.windows(of: pid).isEmpty
+        r.pass(3)
+        let its = r.world.windows(of: pid)
+        check("desks: Safari, started hidden on the first, its window there once the person is on the second: out of hiding there", before && !its.isEmpty && !r.world.hidden.contains(pid) && its.allSatisfy { r.world.spaces(window: $0) == [r.world.marginDesks[1]!] }, "\(before) \(its.map { r.world.spaces(window: $0) ?? [] }) hidden \(r.world.hidden)")
+        r.shows("desks: ...behind Margin's empty page")
+        r.goes(to: 0)
+        r.shows("desks: ...and the app on the first is in front there still, with the keys", "Notes")
+    }
+
     // All of Margin hidden, and back; and quit.
     do {
         let r = HostRig()
