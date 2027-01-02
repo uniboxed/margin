@@ -12,7 +12,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 WEB_EXT=web-ext@10.10.0
-SOURCES="extension app/shared/core/websites/NOTICE.txt app/shared/host app/shared/ui scripts types package.json package-lock.json tsconfig.json LICENSE"
+SOURCES="extension app/platforms/macos/updates/updates.json app/shared/core/websites/NOTICE.txt app/shared/host app/shared/ui scripts types package.json package-lock.json tsconfig.json LICENSE"
 dry=; [ "${1:-}" != --dry ] || { dry=1; shift; }
 commit=$(git rev-parse --verify "${1:-HEAD}^{commit}")
 key() { if [ -n "$2" ]; then cat "$2"; else security find-generic-password -s margin-mozilla-addon -a "$1" -w 2>/dev/null; fi; }
