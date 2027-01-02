@@ -108,7 +108,7 @@ test('the app and the server go by the same rules', () => {
   const raw = (name: string) => swift.match(new RegExp(`\\b${name}(?: =|:) #"(.*?)"#`))?.[1];
   assert.deepEqual([raw('version'), raw('system')], [VERSION, SYSTEM]);
   assert.deepEqual(Object.fromEntries(Object.keys(PLACES).map((k) => [k, swift.match(new RegExp(`\\.${k}: #"(.*?)"#,`))?.[1]])), PLACES);
-  assert.equal(Number(swift.match(/enum Kind.*case warn, card, script, crash/) ? 4 : 0), Object.keys(PLACES).length);
+  assert.equal(Number(swift.match(/enum Kind[^{]*\{\s*case warn, card, script, crash\n/) ? 4 : 0), Object.keys(PLACES).length);
   const most = (name: string) => Number(swift.match(new RegExp(`\\b${name} = (\\d+)`))?.[1]);
   assert.deepEqual([most('most'), most('times')], [MOST.places, MOST.times]);
   assert.equal(Number(swift.match(/private static let most = (\d+)/)?.[1]), MOST.errors);
